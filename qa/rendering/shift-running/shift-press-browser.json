@@ -1,0 +1,29 @@
+{
+  "requests": [
+    {
+      "t": 0.9000000059604645,
+      "running": false
+    },
+    {
+      "t": 451,
+      "running": true
+    },
+    {
+      "t": 684.4000000059605,
+      "running": true
+    }
+  ],
+  "state": {
+    "mapId": 1,
+    "x": 5,
+    "y": 6,
+    "direction": 0,
+    "hp": 36,
+    "maxHp": 36,
+    "maxMana": 51,
+    "mana": 51,
+    "maxEnergy": 41,
+    "energy": 39
+  },
+  "errors": []
+}

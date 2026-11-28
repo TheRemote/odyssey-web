@@ -1,0 +1,43 @@
+{
+  "progress": {
+    "running": false,
+    "started": 1795552772777,
+    "newKills": 191,
+    "level": 14,
+    "xp": 30800,
+    "done": 1795552979656
+  },
+  "error": null,
+  "character": {
+    "classId": 2,
+    "experience": 0,
+    "className": "Mage",
+    "level": 15,
+    "stats": {
+      "physicalAttack": 28,
+      "totalDefense": 2,
+      "magicDefense": 1,
+      "maxHp": 46,
+      "maxMana": 72,
+      "maxEnergy": 57
+    }
+  },
+  "items": [
+    {
+      "slot": 1,
+      "objectId": 24,
+      "quantity": 1,
+      "equipped": true,
+      "value": 468,
+      "durability": 468
+    },
+    {
+      "slot": 2,
+      "objectId": 36,
+      "quantity": 1,
+      "equipped": true,
+      "value": 335,
+      "durability": 335
+    }
+  ]
+}

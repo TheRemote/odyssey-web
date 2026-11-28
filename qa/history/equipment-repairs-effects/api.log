@@ -1,0 +1,46 @@
+Error: EISDIR: illegal operation on a directory, rename '/home/james/.hermes/cache/scratch/batch04-drop-8vGnkZ/.sessions-8701560a-93e8-4afa-b091-fcaf0d08c621.tmp' -> '/home/james/.hermes/cache/scratch/batch04-drop-8vGnkZ/save.json'
+    at renameSync (node:fs:1357:11)
+    at SessionStore.save (file:///home/james/odyssey-web/game/session-store.mjs:37:7)
+    at commit (file:///home/james/odyssey-web/server.mjs:137:13)
+    at Server.<anonymous> (file:///home/james/odyssey-web/server.mjs:241:24)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5) {
+  errno: -21,
+  code: 'EISDIR',
+  syscall: 'rename',
+  path: '/home/james/.hermes/cache/scratch/batch04-drop-8vGnkZ/.sessions-8701560a-93e8-4afa-b091-fcaf0d08c621.tmp',
+  dest: '/home/james/.hermes/cache/scratch/batch04-drop-8vGnkZ/save.json'
+}
+✔ batch04 HTTP actual dagger drop/recover restart isolation/forgery and forced durable rollback (632.473082ms)
+Error: EISDIR: illegal operation on a directory, rename '/home/james/.hermes/cache/scratch/batch04-atomic-CpnXio/.sessions-39312ab6-0452-462c-a000-7b10828261f2.tmp' -> '/home/james/.hermes/cache/scratch/batch04-atomic-CpnXio/save.json'
+    at renameSync (node:fs:1357:11)
+    at SessionStore.save (file:///home/james/odyssey-web/game/session-store.mjs:37:7)
+    at commit (file:///home/james/odyssey-web/server.mjs:137:13)
+    at Server.<anonymous> (file:///home/james/odyssey-web/server.mjs:191:24)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5) {
+  errno: -21,
+  code: 'EISDIR',
+  syscall: 'rename',
+  path: '/home/james/.hermes/cache/scratch/batch04-atomic-CpnXio/.sessions-39312ab6-0452-462c-a000-7b10828261f2.tmp',
+  dest: '/home/james/.hermes/cache/scratch/batch04-atomic-CpnXio/save.json'
+}
+Error: EISDIR: illegal operation on a directory, rename '/home/james/.hermes/cache/scratch/batch04-atomic-CpnXio/.sessions-0d3a035e-f63f-4ad4-9c09-b910cfcb8625.tmp' -> '/home/james/.hermes/cache/scratch/batch04-atomic-CpnXio/save.json'
+    at renameSync (node:fs:1357:11)
+    at SessionStore.save (file:///home/james/odyssey-web/game/session-store.mjs:37:7)
+    at commit (file:///home/james/odyssey-web/server.mjs:137:13)
+    at Server.<anonymous> (file:///home/james/odyssey-web/server.mjs:197:24)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5) {
+  errno: -21,
+  code: 'EISDIR',
+  syscall: 'rename',
+  path: '/home/james/.hermes/cache/scratch/batch04-atomic-CpnXio/.sessions-0d3a035e-f63f-4ad4-9c09-b910cfcb8625.tmp',
+  dest: '/home/james/.hermes/cache/scratch/batch04-atomic-CpnXio/save.json'
+}
+✔ labelled test-only old-save fixture: repair and Vanish durable rollback, optional ability malformed startup rejection, runtime effect forbidden (1006.790861ms)
+ℹ tests 2
+ℹ suites 0
+ℹ pass 2
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1777.729396

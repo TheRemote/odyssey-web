@@ -1,0 +1,13 @@
+{
+  "testExitCodes": {
+    "javascript": 0,
+    "maps": 0
+  },
+  "browserClients": 4,
+  "restartClients": 4,
+  "originalSessionsPreserved": 6,
+  "mainPid": 607714,
+  "candidatePid": 613857,
+  "candidatePort": 8093,
+  "mainDeployed": false
+}

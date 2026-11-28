@@ -1,0 +1,16 @@
+{
+  "sourceAsset": "effects_rsc.png",
+  "crop": [
+    0,
+    192,
+    32,
+    32
+  ],
+  "nonBlackSourcePixels": 18,
+  "best": {
+    "matched": 18,
+    "x": 216,
+    "y": 16
+  },
+  "passed": true
+}

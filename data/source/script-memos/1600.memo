@@ -1,0 +1,11 @@
+ÿþSUB Main(Player AS LONG)
+if hasobj(player,334) then
+playerwarp(player,594,1,2)
+
+playermessage(PLayer,"You hop over the barrel.",white)
+
+else
+playerwarp(player,594,2,2)
+playermessage(player,"You can't go upstairs",white)
+end if
+END SUB

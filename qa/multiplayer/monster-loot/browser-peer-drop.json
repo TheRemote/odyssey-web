@@ -1,0 +1,18 @@
+{
+  "drop": {
+    "key": "loot:1",
+    "slot": 0,
+    "objectId": 6,
+    "x": 9,
+    "y": 4,
+    "value": 9,
+    "mapId": 159,
+    "mapGround": false
+  },
+  "inventory": {
+    "items": [],
+    "capacity": 20,
+    "level": 1
+  },
+  "errors": []
+}

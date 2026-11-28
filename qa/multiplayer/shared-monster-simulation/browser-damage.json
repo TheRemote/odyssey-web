@@ -1,0 +1,32 @@
+{
+  "actors": [
+    {
+      "id": "325daff3-49b3-4dde-b1ab-635a9903c718:1",
+      "hp": 5
+    },
+    {
+      "id": "325daff3-49b3-4dde-b1ab-635a9903c718:2",
+      "hp": 14
+    },
+    {
+      "id": "325daff3-49b3-4dde-b1ab-635a9903c718:3",
+      "hp": 14
+    }
+  ],
+  "players": [
+    {
+      "id": 1,
+      "mapId": 30,
+      "x": 2,
+      "y": 0,
+      "direction": 1,
+      "sprite": 1,
+      "name": "Frame Amber",
+      "dead": false
+    }
+  ],
+  "errors": [],
+  "worldErrors": 0,
+  "ticks": 0,
+  "streamTiles": false
+}

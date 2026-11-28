@@ -1,0 +1,13 @@
+ÿþSub Main(Player as Long)
+
+If GetPlayerGuild(Player) > 0 Then
+	If GetGuildHall(GetPlayerGuild(Player)) = 35 Then
+		If GetPlayerGuildRank(Player) = 2 | GetPlayerGuildRank(Player) = 3 Then
+			OpenDoor(1034, 2, 4)
+		Else
+			PlayerMessage(Player, "Only leaders may open this vault.", White)
+		End If
+	End If
+End If
+
+End Sub

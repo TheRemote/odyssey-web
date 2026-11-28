@@ -1,0 +1,48 @@
+{
+  "identity": {
+    "name": "Frame Blue",
+    "description": ""
+  },
+  "state": {
+    "mapId": 5,
+    "x": 5,
+    "y": 5,
+    "direction": 1,
+    "hp": 51,
+    "maxHp": 51,
+    "maxMana": 35,
+    "mana": 35,
+    "maxEnergy": 41,
+    "energy": 41
+  },
+  "character": {
+    "classId": 1,
+    "experience": 0,
+    "className": "Knight",
+    "level": 1,
+    "stats": {
+      "physicalAttack": 10,
+      "totalDefense": 0,
+      "magicDefense": 0,
+      "maxHp": 51,
+      "maxMana": 35,
+      "maxEnergy": 41
+    }
+  },
+  "inventory": {
+    "items": [
+      {
+        "slot": 1,
+        "objectId": 6,
+        "quantity": 9,
+        "equipped": false,
+        "value": 9,
+        "durability": null
+      }
+    ],
+    "capacity": 20,
+    "level": 1
+  },
+  "errors": [],
+  "worldErrors": 0
+}

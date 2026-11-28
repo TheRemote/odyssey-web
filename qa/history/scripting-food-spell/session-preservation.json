@@ -1,0 +1,9 @@
+{
+  "originalSessions": 13,
+  "finalSessions": 14,
+  "allOriginalSessionIdsPreserved": true,
+  "unrelatedOriginalSessions": 12,
+  "unrelatedGameplayEqualExcludingTouchedLastMove": 12,
+  "mainSaveCompared": false,
+  "completeTargetGameplayEqualAcrossRestartExcludingTouchedLastMove": true
+}

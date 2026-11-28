@@ -1,0 +1,16 @@
+{
+  "mainHealth": {
+    "ok": true,
+    "maps": 1520,
+    "mode": "exploration",
+    "persistence": "local"
+  },
+  "mainPID": 41897,
+  "mainSaveByteUnchanged": true,
+  "candidate8092Stopped": true,
+  "privateDirectoryModes": {
+    ".private": "0o700",
+    ".private/batch06": "0o700",
+    ".private/batch06/memos": "0o700"
+  }
+}

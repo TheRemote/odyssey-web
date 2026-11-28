@@ -1,0 +1,228 @@
+{
+  "decoded_maps": 1520,
+  "missing_exit_reference_count": 37,
+  "missing_exit_references": [
+    {
+      "map": 239,
+      "name": "Calindori",
+      "direction": "left",
+      "missing_target": 1661
+    },
+    {
+      "map": 346,
+      "name": "Two Rivers Castle <PK>",
+      "direction": "down",
+      "missing_target": 1830
+    },
+    {
+      "map": 346,
+      "name": "Two Rivers Castle <PK>",
+      "direction": "right",
+      "missing_target": 348
+    },
+    {
+      "map": 382,
+      "name": "The Sanctuary",
+      "direction": "right",
+      "missing_target": 383
+    },
+    {
+      "map": 509,
+      "name": "Calindor Wastelands",
+      "direction": "right",
+      "missing_target": 440
+    },
+    {
+      "map": 512,
+      "name": "Calindor Wastelands",
+      "direction": "right",
+      "missing_target": 443
+    },
+    {
+      "map": 523,
+      "name": "Calindor Wastelands",
+      "direction": "right",
+      "missing_target": 441
+    },
+    {
+      "map": 555,
+      "name": "NEW TUT",
+      "direction": "up",
+      "missing_target": 443
+    },
+    {
+      "map": 599,
+      "name": "Overdose'aK{rXhrK{aKhrXhaK{aXh",
+      "direction": "up",
+      "missing_target": 29272
+    },
+    {
+      "map": 599,
+      "name": "Overdose'aK{rXhrK{aKhrXhaK{aXh",
+      "direction": "down",
+      "missing_target": 26738
+    },
+    {
+      "map": 599,
+      "name": "Overdose'aK{rXhrK{aKhrXhaK{aXh",
+      "direction": "left",
+      "missing_target": 19323
+    },
+    {
+      "map": 599,
+      "name": "Overdose'aK{rXhrK{aKhrXhaK{aXh",
+      "direction": "right",
+      "missing_target": 24907
+    },
+    {
+      "map": 627,
+      "name": "Crendale Housing District",
+      "direction": "down",
+      "missing_target": 1875
+    },
+    {
+      "map": 627,
+      "name": "Crendale Housing District",
+      "direction": "left",
+      "missing_target": 1756
+    },
+    {
+      "map": 634,
+      "name": "The Square Of Death",
+      "direction": "right",
+      "missing_target": 1896
+    },
+    {
+      "map": 747,
+      "name": "Crendale Housing District",
+      "direction": "down",
+      "missing_target": 1761
+    },
+    {
+      "map": 747,
+      "name": "Crendale Housing District",
+      "direction": "left",
+      "missing_target": 1755
+    },
+    {
+      "map": 747,
+      "name": "Crendale Housing District",
+      "direction": "right",
+      "missing_target": 1756
+    },
+    {
+      "map": 771,
+      "name": "Devil's Mouth",
+      "direction": "down",
+      "missing_target": 1726
+    },
+    {
+      "map": 986,
+      "name": "Robert Strife's Garden",
+      "direction": "right",
+      "missing_target": 332
+    },
+    {
+      "map": 1267,
+      "name": "Slasher's Coast House",
+      "direction": "right",
+      "missing_target": 1739
+    },
+    {
+      "map": 1270,
+      "name": "Death's Crib",
+      "direction": "down",
+      "missing_target": 1639
+    },
+    {
+      "map": 1274,
+      "name": "TaloN's House",
+      "direction": "down",
+      "missing_target": 1768
+    },
+    {
+      "map": 1516,
+      "name": "Castle Dragonia",
+      "direction": "down",
+      "missing_target": 356
+    },
+    {
+      "map": 1522,
+      "name": "Castle Dragonia",
+      "direction": "left",
+      "missing_target": 357
+    },
+    {
+      "map": 1581,
+      "name": "Dragoon's Uber Vault xD",
+      "direction": "left",
+      "missing_target": 1711
+    },
+    {
+      "map": 1593,
+      "name": "Dragoon's Hideout",
+      "direction": "down",
+      "missing_target": 433
+    },
+    {
+      "map": 1594,
+      "name": "Mars' Volcano",
+      "direction": "right",
+      "missing_target": 433
+    },
+    {
+      "map": 1597,
+      "name": "Fagoon's Grove",
+      "direction": "left",
+      "missing_target": 433
+    },
+    {
+      "map": 1615,
+      "name": "Rampage's Palace",
+      "direction": "left",
+      "missing_target": 332
+    },
+    {
+      "map": 1620,
+      "name": "Leveling Room",
+      "direction": "down",
+      "missing_target": 1736
+    },
+    {
+      "map": 1625,
+      "name": "Calindori",
+      "direction": "left",
+      "missing_target": 1662
+    },
+    {
+      "map": 1636,
+      "name": "DEVIL'S PLAYGROUND",
+      "direction": "left",
+      "missing_target": 1640
+    },
+    {
+      "map": 1638,
+      "name": "Chess Piece Carnage",
+      "direction": "up",
+      "missing_target": 1639
+    },
+    {
+      "map": 1675,
+      "name": "The Devil's Playground",
+      "direction": "left",
+      "missing_target": 1640
+    },
+    {
+      "map": 1689,
+      "name": "Zef and Dooleys' Empire",
+      "direction": "up",
+      "missing_target": 1901
+    },
+    {
+      "map": 1793,
+      "name": "Treasure Chest Game",
+      "direction": "up",
+      "missing_target": 1795
+    }
+  ]
+}

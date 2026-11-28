@@ -1,0 +1,7 @@
+# GetPlayerClass binding and unchanged Living Essence gate
+
+Include DirectXClient/mbsc.inc:22 slot10 -> Server/modScript.bas:1920 FunctionTable10 -> GetPlayerClass:691-695 reads actual Player(Index).Class. Port uses existing session.character.classId1..4, refuses absent/invalid/foreign context. Existing unclassed exploration saves remain unchanged and cannot fabricate a selected class.
+
+TDD tests/scripting/natives/player-class.test.mjs4 groups RED Unsupported native GetPlayerClass (scratch/player-class-red.log), minimal real binding,4 GREEN. Cases all4 IDs, malformed/missing/foreign inputs, rollback after real TakeObj including external inventory alias. Executes exact unchanged getobj411: class4 Continue0/no message, classes1/2/3 Stop1/original burns-you text. Commented HasObj+incomingValue>2 cap remains inactive; test class4 with2 held and incoming100 continues and makes no HasObj call. No rewritten script or gameplay pickup authorization.
+
+Extended tools/exercise_scripts.mjs4 class reference scenarios and test-only-context classification. Fresh33 scenarios15 unchanged sources2811 not verified;34/145 native bindings111 unsupported;2826 parsed0 diagnostics. Full256/256 JS,2/2 maps. Logs scratch/player-class-full.log and player-class-maps.log. Foreground only; no main process/save changes, candidate or rollout. Native referenced by30 original sources; only this newly verified full source counted.

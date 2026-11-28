@@ -1,0 +1,242 @@
+[
+  {
+    "name": "spell255",
+    "rowOrdinal": 827,
+    "sourceSha256": "627979ebf61190e8bab466e228f7cfc954c238e86b13660538b0fd35236566e0",
+    "lines": 55,
+    "calls": [
+      {
+        "name": "HasObj",
+        "line": 3
+      },
+      {
+        "name": "TakeObj",
+        "line": 4
+      },
+      {
+        "name": "HasObj",
+        "line": 7
+      },
+      {
+        "name": "TakeObj",
+        "line": 8
+      },
+      {
+        "name": "HasObj",
+        "line": 11
+      },
+      {
+        "name": "TakeObj",
+        "line": 12
+      },
+      {
+        "name": "HasObj",
+        "line": 15
+      },
+      {
+        "name": "TakeObj",
+        "line": 16
+      },
+      {
+        "name": "HasObj",
+        "line": 19
+      },
+      {
+        "name": "TakeObj",
+        "line": 20
+      },
+      {
+        "name": "HasObj",
+        "line": 23
+      },
+      {
+        "name": "TakeObj",
+        "line": 24
+      },
+      {
+        "name": "HasObj",
+        "line": 27
+      },
+      {
+        "name": "TakeObj",
+        "line": 28
+      },
+      {
+        "name": "HasObj",
+        "line": 31
+      },
+      {
+        "name": "TakeObj",
+        "line": 32
+      },
+      {
+        "name": "HasObj",
+        "line": 35
+      },
+      {
+        "name": "TakeObj",
+        "line": 36
+      },
+      {
+        "name": "PlayerMessage",
+        "line": 39
+      },
+      {
+        "name": "SetPlayerHP",
+        "line": 51
+      },
+      {
+        "name": "GetPlayerHP",
+        "line": 51
+      },
+      {
+        "name": "GetPlayerHP",
+        "line": 52
+      },
+      {
+        "name": "GetPlayerMaxHP",
+        "line": 52
+      },
+      {
+        "name": "SetPlayerHP",
+        "line": 52
+      },
+      {
+        "name": "GetPlayerMaxHP",
+        "line": 52
+      },
+      {
+        "name": "CreatePlayerFloatText",
+        "line": 53
+      },
+      {
+        "name": "str",
+        "line": 53
+      }
+    ]
+  },
+  {
+    "name": "resetpots",
+    "rowOrdinal": 2056,
+    "sourceSha256": "ea4d8fed9ec9ad94ffff8f3fda7f35661757e29d763f0dfafac252d5b0577416",
+    "lines": 43,
+    "calls": [
+      {
+        "name": "HasObj",
+        "line": 4
+      },
+      {
+        "name": "TakeObj",
+        "line": 5
+      },
+      {
+        "name": "HasObj",
+        "line": 9
+      },
+      {
+        "name": "HasObj",
+        "line": 9
+      },
+      {
+        "name": "TakeObj",
+        "line": 10
+      },
+      {
+        "name": "HasObj",
+        "line": 14
+      },
+      {
+        "name": "TakeObj",
+        "line": 15
+      },
+      {
+        "name": "HasObj",
+        "line": 19
+      },
+      {
+        "name": "TakeObj",
+        "line": 20
+      },
+      {
+        "name": "HasObj",
+        "line": 24
+      },
+      {
+        "name": "TakeObj",
+        "line": 25
+      },
+      {
+        "name": "HasObj",
+        "line": 29
+      },
+      {
+        "name": "TakeObj",
+        "line": 30
+      },
+      {
+        "name": "HasObj",
+        "line": 34
+      },
+      {
+        "name": "TakeObj",
+        "line": 35
+      },
+      {
+        "name": "HasObj",
+        "line": 39
+      },
+      {
+        "name": "TakeObj",
+        "line": 40
+      }
+    ]
+  },
+  {
+    "name": "useobj477",
+    "rowOrdinal": 509,
+    "sourceSha256": "dd37bf31716243d2e62cd0d8cbc8f1bac15f26b392252c157493f8472b39085d",
+    "lines": 14,
+    "calls": [
+      {
+        "name": "GetPlayerMap",
+        "line": 4
+      },
+      {
+        "name": "GetPlayerX",
+        "line": 5
+      },
+      {
+        "name": "GetPlayerX",
+        "line": 5
+      },
+      {
+        "name": "GetPlayerY",
+        "line": 6
+      },
+      {
+        "name": "GetPlayerDirection",
+        "line": 7
+      },
+      {
+        "name": "TakeObj",
+        "line": 8
+      }
+    ]
+  },
+  {
+    "name": "getobj257",
+    "rowOrdinal": 70,
+    "sourceSha256": "e8e05ce4cff431f3a8f9e1fd76cf6f1c59cef6a5ebca84065a6f72294e367ba4",
+    "lines": 6,
+    "calls": [
+      {
+        "name": "playermessage",
+        "line": 2
+      },
+      {
+        "name": "takeobj",
+        "line": 3
+      }
+    ]
+  }
+]

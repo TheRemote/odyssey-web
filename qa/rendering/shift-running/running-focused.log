@@ -1,0 +1,32 @@
+✔ Shift held before direction is carried through each polled movement request (1.018788ms)
+✔ pressing and releasing Shift while direction stays held changes subsequent steps only (0.324566ms)
+✔ Shift state survives releasing an alias and is cleared on blur (3.921804ms)
+✔ running request returns authoritative fast step and spends one energy; absent flag walks (451.282144ms)
+✔ invalid run flags and blocked running never spend energy or change position (208.5342ms)
+✔ spending every original energy point falls back to walk even with Shift still requested (4376.852793ms)
+Error: EISDIR: illegal operation on a directory, rename '/home/james/.hermes/cache/scratch/odyssey-running-bFdf8a/.sessions-d9b99549-66b4-476a-9433-6ca0136d8780.tmp' -> '/home/james/.hermes/cache/scratch/odyssey-running-bFdf8a/save.json'
+    at renameSync (node:fs:1357:11)
+    at SessionStore.save (file:///home/james/odyssey-web/game/session-store.mjs:37:7)
+    at commit (file:///home/james/odyssey-web/server.mjs:147:13)
+    at Server.<anonymous> (file:///home/james/odyssey-web/server.mjs:312:22)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5) {
+  errno: -21,
+  code: 'EISDIR',
+  syscall: 'rename',
+  path: '/home/james/.hermes/cache/scratch/odyssey-running-bFdf8a/.sessions-d9b99549-66b4-476a-9433-6ca0136d8780.tmp',
+  dest: '/home/james/.hermes/cache/scratch/odyssey-running-bFdf8a/save.json'
+}
+✔ durable run failure restores position, energy and movement deadline; retry and reload preserve paid energy (452.515239ms)
+✔ a valid running tile consumes exactly one source energy point (1.261705ms)
+✔ last energy point allows one full run then depleted energy falls back to walking (4.235039ms)
+✔ blocked movement and map-edge exits do not spend running energy (0.272867ms)
+✔ valid warp tile spends energy before landing; invalid warp does not (0.677042ms)
+✔ lethal callback sees paid running energy; rejected lethal transition restores it (0.250307ms)
+ℹ tests 12
+ℹ suites 0
+ℹ pass 12
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 5625.188169

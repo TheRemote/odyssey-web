@@ -1,0 +1,213 @@
+{
+  "log": [
+    {
+      "step": "original Blinding Powder pickup",
+      "state": {
+        "mapId": 1973,
+        "x": 5,
+        "y": 5,
+        "direction": 1,
+        "hp": 46,
+        "maxHp": 46,
+        "maxMana": 36,
+        "mana": 36,
+        "maxEnergy": 46,
+        "energy": 46
+      },
+      "items": [
+        {
+          "slot": 1,
+          "objectId": 407,
+          "quantity": 5,
+          "equipped": false,
+          "value": 5,
+          "durability": null
+        }
+      ]
+    },
+    {
+      "step": "real Vanish cast",
+      "before": {
+        "mana": 36,
+        "targets": 1,
+        "powder": 5
+      },
+      "after": {
+        "mana": 33,
+        "targets": 0,
+        "powder": 4,
+        "readyAt": 1795552042754
+      },
+      "message": "You vanish and return: pursuit cleared, not invisibility. 3 mana and one Blinding Powder consumed."
+    },
+    {
+      "step": "immediate replay",
+      "powder": 4,
+      "message": "Casting is cooling down."
+    },
+    {
+      "step": "real powder partial drop/recovery",
+      "before": 4,
+      "left": 2,
+      "pickup": "Pick up Blinding Powder \u00b7 G",
+      "recovered": 4
+    },
+    {
+      "step": "real payment acquired",
+      "items": [
+        {
+          "slot": 1,
+          "objectId": 407,
+          "quantity": 4,
+          "equipped": false,
+          "value": 4,
+          "durability": null
+        },
+        {
+          "slot": 2,
+          "objectId": 9,
+          "quantity": 1,
+          "equipped": false,
+          "value": 1400,
+          "durability": 1400
+        },
+        {
+          "slot": 3,
+          "objectId": 36,
+          "quantity": 1,
+          "equipped": true,
+          "value": 450,
+          "durability": 450
+        }
+      ],
+      "buttons": [
+        {
+          "text": "Exchange",
+          "label": "Exchange for Quarterstaff"
+        },
+        {
+          "text": "Exchange",
+          "label": "Exchange for Stabbin' Dagger"
+        },
+        {
+          "text": "Exchange",
+          "label": "Exchange for Spear"
+        },
+        {
+          "text": "Exchange",
+          "label": "Exchange for Rapier"
+        },
+        {
+          "text": "Exchange",
+          "label": "Exchange for Gold Coins"
+        },
+        {
+          "text": "Exchange",
+          "label": "Exchange for Gold Coins"
+        },
+        {
+          "text": "Exchange",
+          "label": "Exchange for Gold Coins"
+        },
+        {
+          "text": "Exchange",
+          "label": "Exchange for Gold Coins"
+        },
+        {
+          "text": "Repair all eligible equipment",
+          "label": null
+        }
+      ]
+    },
+    {
+      "step": "earned repair funds",
+      "coins": 800
+    },
+    {
+      "step": "source boundary",
+      "message": "Leather sellPrice0 is not repairable; no fake repair. Switching to original Hatchet27."
+    },
+    {
+      "step": "real NPC RepairAll",
+      "worn": 48,
+      "beforeCoins": 800,
+      "quote": {
+        "npc": {
+          "id": 1,
+          "name": "Garad"
+        },
+        "items": [
+          {
+            "slot": 2,
+            "cost": 1
+          }
+        ],
+        "note": "Repair all eligible items, source slot order. Bag repair cost retains the native parentheses quirk; zero-cost items are skipped."
+      },
+      "afterCoins": 799,
+      "durability": 50,
+      "message": "Repaired 1 item(s) for 1 Gold Coins."
+    }
+  ],
+  "error": null,
+  "character": {
+    "classId": 3,
+    "experience": 220,
+    "className": "Rogue",
+    "level": 1,
+    "stats": {
+      "physicalAttack": 12,
+      "totalDefense": 2,
+      "magicDefense": 1,
+      "maxHp": 46,
+      "maxMana": 36,
+      "maxEnergy": 46
+    }
+  },
+  "items": [
+    {
+      "slot": 1,
+      "objectId": 407,
+      "quantity": 4,
+      "equipped": false,
+      "value": 4,
+      "durability": null
+    },
+    {
+      "slot": 3,
+      "objectId": 36,
+      "quantity": 1,
+      "equipped": true,
+      "value": 448,
+      "durability": 448
+    },
+    {
+      "slot": 4,
+      "objectId": 6,
+      "quantity": 799,
+      "value": 799,
+      "durability": null,
+      "equipped": false
+    },
+    {
+      "slot": 2,
+      "objectId": 27,
+      "quantity": 1,
+      "equipped": true,
+      "value": 50,
+      "durability": 50
+    }
+  ],
+  "state": {
+    "mapId": 5,
+    "x": 5,
+    "y": 5,
+    "direction": 1,
+    "hp": 46,
+    "maxHp": 46,
+    "maxMana": 36,
+    "mana": 36,
+    "maxEnergy": 46,
+    "energy": 46
+  }
+}

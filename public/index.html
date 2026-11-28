@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1b1f2a">
+  <title>Odyssey Classic</title>
+  <link rel="icon" href="/favicon.ico">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.mjs"></script>
+</head>
+<body>
+<div id="frame">
+  <div id="stage" class="stage">
+
+    <!-- ===================== Login (frmLogin / frmAccount) ===================== -->
+    <section id="login-screen" class="screen login-screen" aria-labelledby="login-title">
+      <div class="dialog login-dialog">
+        <header class="dialog-title"><h1 id="login-title">Odyssey Classic</h1></header>
+        <div class="dialog-body">
+          <form id="account-form" autocomplete="on">
+            <label for="account-username">Name</label>
+            <input id="account-username" name="username" minlength="3" maxlength="15" pattern="[A-Za-z][A-Za-z0-9_]{2,14}" autocomplete="username" required>
+            <label for="account-password">Password</label>
+            <input id="account-password" name="password" type="password" maxlength="15" autocomplete="current-password" required>
+            <div class="button-row">
+              <button id="account-login" type="submit" name="action" value="login" class="primary">Log in</button>
+              <button id="account-register" type="submit" name="action" value="register">New account</button>
+            </div>
+          </form>
+          <p id="account-status" class="status" role="status" aria-live="polite"></p>
+          <p class="fine">Account names are 3–15 letters, numbers or underscores. This is a local server: use a password you don’t use anywhere else.</p>
+        </div>
+      </div>
+      <div class="login-loading" id="loading" hidden><span id="loading-text">Loading…</span></div>
+    </section>
+
+    <!-- ===================== Main game screen (frmMain) ===================== -->
+    <section id="game-screen" class="screen game-screen" hidden>
+      <canvas id="world" class="viewport" width="384" height="384" tabindex="0" aria-label="Game world"></canvas>
+      <div id="viewport-banner" class="viewport-banner" hidden></div>
+
+      <div id="location" class="location" title="Current map">[—]</div>
+      <canvas id="stats" class="stats" width="150" height="45" aria-label="Health, energy, mana and experience"></canvas>
+      <canvas id="inventory" class="inventory" width="181" height="181" tabindex="0" aria-label="Inventory. Click to select, double-click to use or equip, right-click to drop."></canvas>
+      <div id="spell-list" class="spell-list" hidden>
+        <div class="spell-list-title" id="spell-list-title">Magic</div>
+        <ol id="spell-items" tabindex="0" aria-label="Spells and skills. Double-click to cast; press F1–F10 to bind a hotkey."></ol>
+        <p class="spell-hint">Double-click to cast · select, then F1–F10 to bind</p>
+      </div>
+      <canvas id="cur-object" class="cur-object" width="32" height="32" aria-hidden="true"></canvas>
+      <div id="cur-object-name" class="cur-object-name"></div>
+      <div id="object-info" class="object-info" aria-live="polite"></div>
+
+      <nav class="menu" aria-label="Game menu">
+        <button class="menu-button" data-menu="stats">Stats</button>
+        <button class="menu-button" data-menu="trade">Trade</button>
+        <button class="menu-button" data-menu="sell">Sell</button>
+        <button class="menu-button" data-menu="bank">Bank</button>
+        <button class="menu-button" data-menu="repair">Repair</button>
+        <button class="menu-button" data-menu="guilds">Guilds</button>
+        <button class="menu-button" data-menu="options">Options</button>
+        <button class="menu-button" data-menu="inventory">Inventory</button>
+        <button class="menu-button" data-menu="magic">Magic</button>
+        <button class="menu-button" data-menu="skills">Skills</button>
+        <button class="menu-button" data-menu="players">Players</button>
+      </nav>
+      <span class="light" data-light="stats"></span>
+      <span class="light" data-light="trade"></span>
+      <span class="light" data-light="sell"></span>
+      <span class="light" data-light="bank"></span>
+      <span class="light" data-light="repair"></span>
+      <span class="light" data-light="guilds"></span>
+      <span class="light" data-light="options"></span>
+      <span class="light" data-light="inventory"></span>
+      <span class="light" data-light="magic"></span>
+      <span class="light" data-light="skills"></span>
+      <span class="light" data-light="players"></span>
+      <button id="fullscreen" class="title-button fullscreen" title="Toggle full screen" aria-label="Toggle full screen"></button>
+      <button id="account-logout" class="title-button close" title="Log out" aria-label="Log out"></button>
+
+      <!-- Chat (picChatContainer) -->
+      <section class="chat" aria-label="Chat">
+        <ol id="chat-log" class="chat-log" role="log" aria-live="polite"></ol>
+        <form id="chat-form" class="chat-form" autocomplete="off">
+          <label for="chat-input" class="sr-only">Chat</label>
+          <input id="chat-input" maxlength="255" placeholder="Press Enter to talk · /help for commands" spellcheck="false">
+        </form>
+      </section>
+
+
+      <!-- ============ Windows (picBuy / picBank / picRepair / … overlay the viewport) ============ -->
+      <section class="window" id="window-stats" data-window="stats" hidden aria-labelledby="stats-title">
+        <header class="window-title"><h2 id="stats-title">Character</h2><button class="window-close" aria-label="Close">×</button></header>
+        <div class="window-body">
+          <p class="char-name" id="traveler-name">—</p>
+          <dl class="stat-grid" id="stat-grid"></dl>
+          <form id="description-form" class="stack">
+            <label for="description-text">Description <span class="fine">(shown when others look at you)</span></label>
+            <textarea id="description-text" maxlength="255" rows="3" required></textarea>
+            <div class="button-row"><button id="description-submit" type="submit">Save description</button></div>
+          </form>
+        </div>
+      </section>
+
+      <section class="window" id="window-trade" data-window="trade" hidden aria-labelledby="trade-title">
+        <header class="window-title"><h2 id="trade-title">Trade</h2><button class="window-close" aria-label="Close">×</button></header>
+        <div class="window-body" id="trade-body"></div>
+      </section>
+
+      <section class="window" id="window-sell" data-window="sell" hidden aria-labelledby="sell-title">
+        <header class="window-title"><h2 id="sell-title">Sell</h2><button class="window-close" aria-label="Close">×</button></header>
+        <div class="window-body" id="sell-body"></div>
+      </section>
+
+      <section class="window" id="window-bank" data-window="bank" hidden aria-labelledby="bank-title">
+        <header class="window-title"><h2 id="bank-title">Bank</h2><button class="window-close" aria-label="Close">×</button></header>
+        <div class="window-body" id="bank-body"></div>
+      </section>
+
+      <section class="window" id="window-repair" data-window="repair" hidden aria-labelledby="repair-title">
+        <header class="window-title"><h2 id="repair-title">Repair</h2><button class="window-close" aria-label="Close">×</button></header>
+        <div class="window-body" id="repair-body"></div>
+      </section>
+
+      <section class="window" id="window-guilds" data-window="guilds" hidden aria-labelledby="guilds-title">
+        <header class="window-title"><h2 id="guilds-title">Guilds</h2><button class="window-close" aria-label="Close">×</button></header>
+        <div class="window-body" id="guilds-body"></div>
+      </section>
+
+      <section class="window" id="window-players" data-window="players" hidden aria-labelledby="players-title">
+        <header class="window-title"><h2 id="players-title">Players</h2><button class="window-close" aria-label="Close">×</button></header>
+        <div class="window-body">
+          <ul id="nearby-players" class="list"></ul>
+          <p id="inspection-result" class="inspection" role="status"></p>
+        </div>
+      </section>
+
+      <section class="window" id="window-options" data-window="options" hidden aria-labelledby="options-title">
+        <header class="window-title"><h2 id="options-title">Options</h2><button class="window-close" aria-label="Close">×</button></header>
+        <div class="window-body">
+          <p id="options-account" class="fine"></p>
+          <fieldset>
+            <legend>Display &amp; sound</legend>
+            <label class="slider"><span>Sound effects</span><input type="range" id="opt-sound-volume" min="0" max="100" step="5" aria-describedby="opt-sound-volume-value"><output id="opt-sound-volume-value" for="opt-sound-volume">100%</output></label>
+            <label class="slider"><span>Music</span><input type="range" id="opt-music-volume" min="0" max="100" step="5" aria-describedby="opt-music-volume-value"><output id="opt-music-volume-value" for="opt-music-volume">60%</output></label>
+            <label class="check"><input type="checkbox" id="opt-broadcasts" checked> Show broadcasts</label>
+            <label class="check"><input type="checkbox" id="opt-names" checked> Show player names</label>
+            <label class="check"><input type="checkbox" id="opt-lighting" checked> Lighting</label>
+          </fieldset>
+          <fieldset>
+            <legend>Macros (Alt+F1–F10)</legend>
+            <div id="macro-list" class="macro-list"></div>
+          </fieldset>
+          <fieldset>
+            <legend>Change password</legend>
+            <form id="password-change-form" class="stack">
+              <label for="password-current">Current password</label><input id="password-current" type="password" maxlength="15" autocomplete="current-password" required>
+              <label for="password-new">New password</label><input id="password-new" type="password" maxlength="15" autocomplete="new-password" required>
+              <label for="password-confirm">Confirm new password</label><input id="password-confirm" type="password" maxlength="15" autocomplete="new-password" required>
+              <span id="password-feedback" class="fine" role="status" aria-live="polite"></span>
+              <div class="button-row"><button id="password-submit" type="submit">Change password</button></div>
+            </form>
+          </fieldset>
+          <fieldset id="dev-tools" hidden>
+            <legend>Developer</legend>
+            <label class="check"><input type="checkbox" id="overlay"> Tile attributes</label>
+            <label for="map-jump">Jump to map</label>
+            <div class="button-row"><input id="map-jump" type="number" min="1" max="5000" inputmode="numeric"><button id="jump" type="button">Jump</button></div>
+          </fieldset>
+          <div class="button-row"><button id="options-logout" type="button">Log out</button></div>
+        </div>
+      </section>
+
+      <!-- Small prompts (picDrop) -->
+      <section class="prompt" id="amount-prompt" hidden aria-labelledby="amount-title">
+        <form id="amount-form" class="stack">
+          <label id="amount-title" for="amount-input">How many?</label>
+          <input id="amount-input" type="number" min="1" step="1" required>
+          <div class="button-row"><button type="submit" class="primary">OK</button><button type="button" id="amount-cancel">Cancel</button></div>
+        </form>
+      </section>
+
+      <!-- Character creation (frmNewCharacter) -->
+      <section class="window creator" id="creator" hidden aria-labelledby="creator-title">
+        <header class="window-title"><h2 id="creator-title">New character</h2></header>
+        <div class="window-body">
+          <div id="creator-class" class="stack">
+            <p class="fine">Choose your class. This cannot be changed later.</p>
+            <div class="class-grid" id="class-grid"></div>
+          </div>
+          <div id="creator-gender" class="stack">
+            <p class="fine">Choose your appearance.</p>
+            <div class="gender-grid" id="gender-grid"></div>
+          </div>
+          <form id="identity-form" class="stack">
+            <label for="identity-name">Character name <span class="fine">(3–15 letters, numbers, spaces or _)</span></label>
+            <input id="identity-name" minlength="3" maxlength="15" pattern="[A-Za-z0-9_ ]{3,15}" autocomplete="off" required>
+            <div class="button-row"><button id="identity-submit" type="submit" class="primary">Enter the world</button></div>
+          </form>
+          <p id="creator-status" class="status" role="status"></p>
+        </div>
+      </section>
+
+      <div id="death-banner" class="death-banner" hidden>You have died.<br><span>Waiting to be resurrected…</span></div>
+      <div id="connection-banner" class="connection-banner" hidden><span id="connection-text">Reconnecting…</span><button id="retry" type="button">Retry</button></div>
+    </section>
+  </div>
+  <!-- Touch controls -->
+  <div class="touch-pad" id="touch-pad" hidden>
+    <button data-direction="up" aria-label="Move up">▲</button>
+    <button data-direction="left" aria-label="Move left">◀</button>
+    <button data-direction="right" aria-label="Move right">▶</button>
+    <button data-direction="down" aria-label="Move down">▼</button>
+    <button data-touch="attack" aria-label="Attack">⚔</button>
+    <button data-touch="pickup" aria-label="Pick up">✋</button>
+  </div>
+</div>
+</body>
+</html>

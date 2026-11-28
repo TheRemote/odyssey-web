@@ -1,0 +1,448 @@
+{
+  "frames": [
+    {
+      "y": 160,
+      "frame": 0,
+      "active": true,
+      "pixelHash": 1797117725
+    },
+    {
+      "y": 164,
+      "frame": 0,
+      "active": true,
+      "pixelHash": 1372515570
+    },
+    {
+      "y": 166,
+      "frame": 0,
+      "active": true,
+      "pixelHash": -1000069710
+    },
+    {
+      "y": 168,
+      "frame": 0,
+      "active": true,
+      "pixelHash": 1759708668
+    },
+    {
+      "y": 172,
+      "frame": 0,
+      "active": true,
+      "pixelHash": -2104856145
+    },
+    {
+      "y": 174,
+      "frame": 0,
+      "active": true,
+      "pixelHash": 630393008
+    },
+    {
+      "y": 176,
+      "frame": 1,
+      "active": true,
+      "pixelHash": -151708802
+    },
+    {
+      "y": 180,
+      "frame": 1,
+      "active": true,
+      "pixelHash": 62685540
+    },
+    {
+      "y": 182,
+      "frame": 1,
+      "active": true,
+      "pixelHash": -1377356483
+    },
+    {
+      "y": 184,
+      "frame": 1,
+      "active": true,
+      "pixelHash": 1247460829
+    },
+    {
+      "y": 188,
+      "frame": 1,
+      "active": true,
+      "pixelHash": -627918156
+    },
+    {
+      "y": 190,
+      "frame": 1,
+      "active": true,
+      "pixelHash": 2062726495
+    },
+    {
+      "y": 192,
+      "frame": 0,
+      "active": false,
+      "pixelHash": 564859802
+    },
+    {
+      "y": 192,
+      "frame": 0,
+      "active": false,
+      "pixelHash": 564859802
+    },
+    {
+      "y": 192,
+      "frame": 0,
+      "active": false,
+      "pixelHash": 564859802
+    },
+    {
+      "y": 192,
+      "frame": 0,
+      "active": false,
+      "pixelHash": 564859802
+    },
+    {
+      "y": 192,
+      "frame": 0,
+      "active": false,
+      "pixelHash": 564859802
+    },
+    {
+      "y": 192,
+      "frame": 0,
+      "active": false,
+      "pixelHash": 564859802
+    }
+  ],
+  "log": [
+    {
+      "eligible": {
+        "readyAt": 0,
+        "spells": [
+          {
+            "id": 117,
+            "name": "Static Tear",
+            "description": "Create a blast of electricity.",
+            "level": 1,
+            "supported": true,
+            "cost": "3 mana; facing projectile"
+          },
+          {
+            "id": 255,
+            "name": "Use Health Pot",
+            "description": "Uses your strongest health potion.",
+            "level": 1,
+            "supported": true,
+            "cost": "One health food, source priority"
+          }
+        ]
+      }
+    },
+    "Picked up Yeti Prison Key.",
+    {
+      "unlock": [
+        "1021:5:10"
+      ],
+      "message": "Yeti Prison Key opens the door for ten seconds. Key consumed."
+    },
+    {
+      "crossed": {
+        "mapId": 1021,
+        "x": 5,
+        "y": 10,
+        "direction": 1,
+        "hp": 36,
+        "maxHp": 36,
+        "maxMana": 51,
+        "mana": 51,
+        "maxEnergy": 41,
+        "energy": 41
+      }
+    },
+    {
+      "foodPath": true
+    },
+    "Picked up Sushi.",
+    {
+      "castBefore": 51,
+      "castAfter": 48,
+      "message": "Static Tear cast: 3 mana."
+    },
+    {
+      "castBefore": 48,
+      "castAfter": 45,
+      "message": "Static Tear cast: 3 mana."
+    },
+    {
+      "castBefore": 45,
+      "castAfter": 42,
+      "message": "Static Tear cast: 3 mana."
+    },
+    {
+      "castBefore": 49,
+      "castAfter": 46,
+      "message": "Static Tear cast: 3 mana."
+    },
+    {
+      "castBefore": 46,
+      "castAfter": 43,
+      "message": "Static Tear cast: 3 mana."
+    },
+    {
+      "castBefore": 50,
+      "castAfter": 47,
+      "message": "Static Tear cast: 3 mana."
+    },
+    {
+      "castBefore": 47,
+      "castAfter": 44,
+      "message": "Static Tear cast: 3 mana."
+    },
+    {
+      "castBefore": 44,
+      "castAfter": 41,
+      "message": "Static Tear cast: 3 mana."
+    },
+    {
+      "castBefore": 51,
+      "castAfter": 48,
+      "message": "Static Tear cast: 3 mana."
+    },
+    {
+      "castBefore": 51,
+      "castAfter": 48,
+      "message": "Static Tear cast: 3 mana."
+    },
+    {
+      "castBefore": 48,
+      "castAfter": 45,
+      "message": "The Troll Scout hits you for 4."
+    },
+    {
+      "castBefore": 51,
+      "castAfter": 48,
+      "message": "Static Tear cast: 3 mana."
+    },
+    {
+      "castBefore": 48,
+      "castAfter": 45,
+      "message": "Static Tear cast: 3 mana."
+    },
+    {
+      "castBefore": 51,
+      "castAfter": 48,
+      "message": "Static Tear cast: 3 mana."
+    },
+    {
+      "castBefore": 48,
+      "castAfter": 45,
+      "message": "The Troll Scout hits you for 4."
+    },
+    {
+      "castBefore": 45,
+      "castAfter": 49,
+      "message": "Static Tear cast: 3 mana."
+    },
+    {
+      "castBefore": 51,
+      "castAfter": 48,
+      "message": "Static Tear cast: 3 mana."
+    },
+    {
+      "healBefore": 28,
+      "healAfter": 34,
+      "message": "Use Health Pot: 6 HP (clamped); one food consumed."
+    },
+    {
+      "huntResult": {
+        "classId": 2,
+        "experience": 660,
+        "className": "Mage",
+        "level": 1,
+        "stats": {
+          "physicalAttack": 10,
+          "totalDefense": 0,
+          "magicDefense": 0,
+          "maxHp": 36,
+          "maxMana": 51,
+          "maxEnergy": 41
+        }
+      },
+      "state": {
+        "mapId": 30,
+        "x": 4,
+        "y": 6,
+        "direction": 2,
+        "hp": 34,
+        "maxHp": 36,
+        "maxMana": 51,
+        "mana": 51,
+        "maxEnergy": 41,
+        "energy": 41
+      },
+      "inventory": {
+        "items": [],
+        "capacity": 20,
+        "level": 1
+      }
+    },
+    {
+      "protectedResurrection": {
+        "mapId": 677,
+        "x": 2,
+        "y": 2,
+        "direction": 2,
+        "hp": 36,
+        "maxHp": 36,
+        "maxMana": 51,
+        "mana": 51,
+        "maxEnergy": 41,
+        "energy": 41
+      },
+      "experience": 660
+    },
+    "Picked up Wine."
+  ],
+  "errors": [],
+  "checkpoint": {
+    "state": {
+      "mapId": 5,
+      "x": 5,
+      "y": 6,
+      "direction": 1,
+      "hp": 36,
+      "maxHp": 36,
+      "maxMana": 51,
+      "mana": 51,
+      "maxEnergy": 41,
+      "energy": 41
+    },
+    "inventory": {
+      "items": [
+        {
+          "slot": 1,
+          "objectId": 7,
+          "quantity": 1,
+          "equipped": false,
+          "value": 0,
+          "durability": null
+        }
+      ],
+      "capacity": 20,
+      "level": 1
+    },
+    "shop": {
+      "npc": {
+        "id": 8,
+        "name": "Banker Tyler",
+        "greeting": "Welcome, my friend, to the Crendale Bank.  Type /bank to deposit and withdraw your gold and items.  I never believed the barkeep before...fools we were! Now its too late! AH",
+        "farewell": "Please Come again.  Store your valuables here! Our vault is barricaded finer than any in the kingdom.  Whatever comes, they'll be safe, even if you're not!",
+        "sayings": [
+          "We can exchange goods for quick cash.",
+          "I proposed to my wife with a Sapphire ring. She was unimpressed to say the least.",
+          "We sell gems here.",
+          "We buy gems here.",
+          "We buy gems here."
+        ],
+        "flags": 5
+      },
+      "offers": [
+        {
+          "index": 0,
+          "giveObjectId": 66,
+          "giveValue": 1,
+          "giveQuantity": 1,
+          "takeObjectId": 6,
+          "takeValue": 100,
+          "takeQuantity": 100,
+          "requiresScripts": false,
+          "giveName": "Sapphire ring",
+          "takeName": "Gold Coins",
+          "supported": true,
+          "unsupportedReason": null
+        },
+        {
+          "index": 1,
+          "giveObjectId": 6,
+          "giveValue": 100,
+          "giveQuantity": 100,
+          "takeObjectId": 66,
+          "takeValue": 1,
+          "takeQuantity": 1,
+          "requiresScripts": false,
+          "giveName": "Gold Coins",
+          "takeName": "Sapphire ring",
+          "supported": true,
+          "unsupportedReason": null
+        }
+      ]
+    },
+    "bank": {
+      "balance": 0,
+      "items": [],
+      "capacity": 30,
+      "moneyObjectId": 6,
+      "npc": {
+        "id": 8,
+        "name": "Banker Tyler"
+      }
+    },
+    "character": {
+      "classId": 2,
+      "experience": 660,
+      "className": "Mage",
+      "level": 1,
+      "stats": {
+        "physicalAttack": 10,
+        "totalDefense": 0,
+        "magicDefense": 0,
+        "maxHp": 36,
+        "maxMana": 51,
+        "maxEnergy": 41
+      }
+    },
+    "combat": {
+      "supported": false,
+      "message": "Only map119 Wolf Rats, map20 Sand Nymphs and map30 single-player Troll Scouts support combat. Other present hooks deny.",
+      "monsters": []
+    },
+    "spells": {
+      "readyAt": 1795534188295,
+      "spells": [
+        {
+          "id": 117,
+          "name": "Static Tear",
+          "description": "Create a blast of electricity.",
+          "level": 1,
+          "supported": true,
+          "cost": "3 mana; facing projectile"
+        },
+        {
+          "id": 255,
+          "name": "Use Health Pot",
+          "description": "Uses your strongest health potion.",
+          "level": 1,
+          "supported": true,
+          "cost": "One health food, source priority"
+        }
+      ]
+    },
+    "unlockedDoors": [],
+    "animation": {
+      "x": 160,
+      "y": 192,
+      "walkFrame": 0,
+      "frame": 0,
+      "active": false,
+      "source": {
+        "x": 96,
+        "y": 0,
+        "width": 32,
+        "height": 32
+      },
+      "destination": {
+        "x": 160,
+        "y": 176,
+        "width": 32,
+        "height": 32
+      }
+    },
+    "mapId": 5,
+    "loading": false
+  }
+}

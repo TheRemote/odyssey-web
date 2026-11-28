@@ -1,0 +1,19 @@
+{
+  "start": {
+    "mapId": 1,
+    "x": 5,
+    "y": 5,
+    "direction": 1,
+    "hp": 100,
+    "maxHp": 100
+  },
+  "held": {
+    "mapId": 1,
+    "x": 5,
+    "y": 6,
+    "direction": 1,
+    "hp": 100,
+    "maxHp": 100
+  },
+  "tiles": 1
+}

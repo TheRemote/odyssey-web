@@ -1,0 +1,65 @@
+{
+  "state": {
+    "mapId": 5,
+    "x": 5,
+    "y": 6,
+    "direction": 1,
+    "hp": 36,
+    "maxHp": 36,
+    "maxMana": 51,
+    "mana": 51,
+    "maxEnergy": 41,
+    "energy": 41
+  },
+  "inventory": {
+    "items": [
+      {
+        "slot": 1,
+        "objectId": 7,
+        "quantity": 1,
+        "equipped": false,
+        "value": 0,
+        "durability": null
+      }
+    ],
+    "capacity": 20,
+    "level": 1
+  },
+  "character": {
+    "classId": 2,
+    "experience": 660,
+    "className": "Mage",
+    "level": 1,
+    "stats": {
+      "physicalAttack": 10,
+      "totalDefense": 0,
+      "magicDefense": 0,
+      "maxHp": 36,
+      "maxMana": 51,
+      "maxEnergy": 41
+    }
+  },
+  "spells": {
+    "readyAt": 1795534188295,
+    "spells": [
+      {
+        "id": 117,
+        "name": "Static Tear",
+        "description": "Create a blast of electricity.",
+        "level": 1,
+        "supported": true,
+        "cost": "3 mana; facing projectile"
+      },
+      {
+        "id": 255,
+        "name": "Use Health Pot",
+        "description": "Uses your strongest health potion.",
+        "level": 1,
+        "supported": true,
+        "cost": "One health food, source priority"
+      }
+    ]
+  },
+  "unlockedDoors": [],
+  "ready": true
+}

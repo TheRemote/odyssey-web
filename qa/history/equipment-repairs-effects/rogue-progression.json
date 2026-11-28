@@ -1,0 +1,68 @@
+{
+  "at": 1795554588940,
+  "progress": {
+    "running": false,
+    "started": 1795553703631,
+    "newKills": 809,
+    "level": 14,
+    "xp": 30800,
+    "done": 1795554576955
+  },
+  "error": null,
+  "character": {
+    "classId": 3,
+    "experience": 0,
+    "className": "Rogue",
+    "level": 15,
+    "stats": {
+      "physicalAttack": 28,
+      "totalDefense": 2,
+      "magicDefense": 1,
+      "maxHp": 60,
+      "maxMana": 44,
+      "maxEnergy": 66
+    }
+  },
+  "items": [
+    {
+      "slot": 1,
+      "objectId": 407,
+      "quantity": 4,
+      "equipped": false,
+      "value": 4,
+      "durability": null
+    },
+    {
+      "slot": 3,
+      "objectId": 36,
+      "quantity": 1,
+      "equipped": true,
+      "value": 355,
+      "durability": 355
+    },
+    {
+      "slot": 4,
+      "objectId": 6,
+      "quantity": 799,
+      "value": 799,
+      "durability": null,
+      "equipped": false
+    },
+    {
+      "slot": 2,
+      "objectId": 27,
+      "quantity": 1,
+      "equipped": false,
+      "value": 50,
+      "durability": 50
+    },
+    {
+      "slot": 5,
+      "objectId": 24,
+      "quantity": 1,
+      "equipped": true,
+      "value": 469,
+      "durability": 469
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "backup": "/home/james/odyssey-web/.saves/backups/pre-live-world-20261127T013224557482Z.json",
+  "mainSave": "/home/james/odyssey-web/.saves/sessions.json",
+  "saveSha256": "f658c251a76cd090a8fe97061305ae4c92cc7859f89fa2098991fb16970e21d0",
+  "savedSessions": 19,
+  "oldMainPid": 486789,
+  "testedBuildFiles": 64,
+  "mainPid": 496296,
+  "mainProcess": "proc_4cd91cb78b5f",
+  "health": {
+    "ok": true,
+    "maps": 1520,
+    "mode": "multiplayer",
+    "engine": "source",
+    "clock": "server",
+    "transport": "sse",
+    "persistence": "local"
+  },
+  "frozenPublicRoutesMatched": 20,
+  "privatePaths404": 4,
+  "allOriginalSessionIdsRetained": true
+}

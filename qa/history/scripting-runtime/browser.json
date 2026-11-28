@@ -1,0 +1,38 @@
+{
+  "log": [
+    {
+      "action": "source GETOBJ7 pickup",
+      "beforeWine": 1,
+      "afterWine": 2,
+      "hpUnchanged": true
+    },
+    {
+      "action": "MISDIRECTED QA attempt: four map5 bank Sapphire Ring purchases, NOT Wine or a cap denial; excluded from scripting evidence",
+      "wine": 2,
+      "coins": 199,
+      "denialUnchanged": false,
+      "body": "\u25c7\nODYSSEY\nCLASSIC\nTHE EXPLORATION BUILD\n\nAN OLD WORLD. A NEW WINDOW.\n\nYour next adventure\nis just a step away.\n\nReturn to Crendale and wander the original world of Odyssey Classic. One tile at a time.\n\nYOUR SURROUNDINGS\n\nCrendale Bank\nMAP 0005\n YOU ARE HERE 5, 5\nTile attributes\nExchanged for Sapphire ring.\n\nAutosaved locally \u00b7 survives server restarts \u00b7 keep this browser\u2019s site data to resume.\n\nThe traveler\nRogue\nVitality\n60 / 60\n\nRogue \u00b7 Level 15\n\nExperience 440 \u00b7 Attack 31 \u00b7 Defense 2 \u00b7 Magic defense 1\n\nWeapons, armor and helmets derive source stats; shields block on a 30% roll. Reviewed Fen"
+    }
+  ],
+  "state": {
+    "mapId": 203,
+    "x": 9,
+    "y": 6,
+    "direction": 1,
+    "hp": 60,
+    "maxHp": 60,
+    "maxMana": 44,
+    "mana": 44,
+    "maxEnergy": 66,
+    "energy": 66
+  },
+  "wine": 5,
+  "notices": [
+    "You can not carry more than five energy boosters."
+  ],
+  "canvas": {
+    "w": 384,
+    "h": 384,
+    "colors": 235
+  }
+}

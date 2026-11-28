@@ -1,0 +1,20 @@
+{
+  "state": {
+    "mapId": 10,
+    "x": 5,
+    "y": 9,
+    "direction": 0,
+    "hp": 100,
+    "maxHp": 100
+  },
+  "inventory": {
+    "items": [],
+    "capacity": 20,
+    "level": 1
+  },
+  "bank": null,
+  "character": null,
+  "ordinaryDoors": [
+    "10:5:10"
+  ]
+}

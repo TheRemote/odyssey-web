@@ -1,0 +1,20 @@
+{
+  "state": {
+    "mapId": 678,
+    "x": 5,
+    "y": 5,
+    "direction": 3,
+    "hp": 36,
+    "maxHp": 36,
+    "maxMana": 51,
+    "mana": 51,
+    "maxEnergy": 41,
+    "energy": 41
+  },
+  "appearance": {
+    "gender": 1,
+    "sprite": 4
+  },
+  "spriteRow": 96,
+  "errors": []
+}

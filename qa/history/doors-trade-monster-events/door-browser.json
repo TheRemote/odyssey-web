@@ -1,0 +1,54 @@
+{
+  "opened": {
+    "pos": {
+      "mapId": 10,
+      "x": 5,
+      "y": 10,
+      "direction": 1,
+      "hp": 60,
+      "maxHp": 60,
+      "maxMana": 44,
+      "mana": 44,
+      "maxEnergy": 66,
+      "energy": 66
+    },
+    "doors": [
+      "10:5:10"
+    ]
+  },
+  "expired": {
+    "pos": {
+      "mapId": 10,
+      "x": 5,
+      "y": 9,
+      "direction": 0,
+      "hp": 60,
+      "maxHp": 60,
+      "maxMana": 44,
+      "mana": 44,
+      "maxEnergy": 66,
+      "energy": 66
+    },
+    "doors": []
+  },
+  "reopened": {
+    "pos": {
+      "mapId": 10,
+      "x": 5,
+      "y": 10,
+      "direction": 1,
+      "hp": 60,
+      "maxHp": 60,
+      "maxMana": 44,
+      "mana": 44,
+      "maxEnergy": 66,
+      "energy": 66
+    },
+    "doors": [
+      "10:5:10"
+    ]
+  },
+  "closedHash": "4a47759ea904e660febb7869b505ad0d735b3df016cdac114848a331b74b3ca5",
+  "openHash": "e85c45b9b7630e37652b73511445d57b3e2d3957d3eb2071c9713986bb7cddbf",
+  "reclosedHash": "4a47759ea904e660febb7869b505ad0d735b3df016cdac114848a331b74b3ca5"
+}

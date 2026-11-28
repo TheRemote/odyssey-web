@@ -1,0 +1,58 @@
+✔ unchanged tutorial executes conditional native message and original Continue (2.809772ms)
+✔ unchanged nested ration helpers count real physical items and retain contradictory original denial text (1.703077ms)
+✔ unchanged restore script mutates actual vitals using real native clamps, no persisted stats (0.400345ms)
+✔ test-only Long/type validation, local case/scoping, calls and true=-1 comparisons (1.255413ms)
+✔ test-only unsupported binding, recursion, loop and memory budgets roll back actual state (1.032926ms)
+✖ test-only staged transaction does not leak mutation through caller aliases on failure (1.326273ms)
+✔ test-only native authority, physical vs currency counts, parameter sharing and absent/present unsupported (0.684671ms)
+✖ test-only injected RNG and bounded timer scheduling executes unchanged source at inclusive deadline, isolated and transactional (0.678961ms)
+ℹ tests 8
+ℹ suites 0
+ℹ pass 6
+ℹ fail 2
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 84.60938
+
+✖ failing tests:
+
+test at tests/script-runtime.test.mjs:46:1
+✖ test-only staged transaction does not leak mutation through caller aliases on failure (1.326273ms)
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    {
+  +   energy: 255,
+  -   energy: 4,
+      hp: 2,
+      mana: 3,
+      mapId: 678,
+      maxEnergy: 41,
+      maxHp: 51,
+  
+      at TestContext.<anonymous> (file:///home/james/odyssey-web/tests/script-runtime.test.mjs:49:72)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
+    generatedMessage: true,
+    code: 'ERR_ASSERTION',
+    actual: { mapId: 678, hp: 2, maxHp: 51, mana: 3, maxMana: 35, energy: 255, maxEnergy: 41 },
+    expected: { mapId: 678, hp: 2, maxHp: 51, mana: 3, maxMana: 35, energy: 4, maxEnergy: 41 },
+    operator: 'deepStrictEqual',
+    diff: 'simple'
+  }
+
+test at tests/script-runtime.test.mjs:60:1
+✖ test-only injected RNG and bounded timer scheduling executes unchanged source at inclusive deadline, isolated and transactional (0.678961ms)
+  TypeError [Error]: r.runDueTimers is not a function
+      at TestContext.<anonymous> (file:///home/james/odyssey-web/tests/script-runtime.test.mjs:64:91)
+      at Test.runInAsyncScope (node:async_hooks:226:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18)
+      at Test.postRun (node:internal/test_runner/test:1542:19)
+      at Test.run (node:internal/test_runner/test:1467:12)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7)

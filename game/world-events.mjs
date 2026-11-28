@@ -1,0 +1,73 @@
+// Browser transport adaptation of original entity/slot/resource messages.
+// Input is the sanitized recipient view, never sessions or runtime records.
+const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const omit=(v,key)=>v==null?v:Object.fromEntries(Object.entries(v).filter(([k])=>k!==key));
+function change(before={},after={}){
+  const changes={},unset=[];
+  for(const [key,value] of Object.entries(after))if(!equal(value,before?.[key]))changes[key]=value;
+  for(const key of Object.keys(before??{}))if(!Object.hasOwn(after,key))unset.push(key);
+  return {...(Object.keys(changes).length?{changes}:{}),...(unset.length?{unset}:{})};
+}
+function fields(before,after,path=[],set=[],unset=[]){
+  if(equal(before,after))return {set,unset};
+  if(after!==null&&typeof after==='object'){
+    if(before===null||typeof before!=='object'||Array.isArray(before)!==Array.isArray(after))set.push({path,value:Array.isArray(after)?[]:{}});
+    for(const key of Object.keys(after))fields(before?.[key],after[key],[...path,key],set,unset);
+    for(const key of Object.keys(before??{}))if(!Object.hasOwn(after,key))unset.push([...path,key]);
+    if(Array.isArray(after)&&before?.length!==after.length)set.push({path:[...path,'length'],value:after.length});
+  }else set.push({path,value:after});
+  return {set,unset};
+}
+function component(events,type,before,after){
+  if(equal(before,after))return;
+  if(after==null){events.push({type:`${type}.clear`});return;}
+  const delta=fields(before,after);events.push({type:`${type}.update`,...delta});
+}
+function entities(events,type,before=[],after=[],key='id'){
+  const old=new Map(before.map(v=>[v[key],v])),next=new Map(after.map(v=>[v[key],v]));
+  for(const id of old.keys())if(!next.has(id))events.push({type:`${type}.leave`,id});
+  for(const [at,entity] of after.entries()){
+    const id=entity[key];if(!old.has(id)){events.push({type:`${type}.enter`,entity,at});continue;}
+    const delta=change(old.get(id),entity);
+    if(Object.keys(delta).length)events.push({type:`${type}.update`,id,...delta});
+  }
+}
+export function worldEvents(before,after){
+  const events=[];
+  const changedMap=!equal(before.mapRef,after.mapRef);
+  if(changedMap){events.push({type:'map.enter',ref:after.mapRef});before={...before,players:[],groundItems:[],combat:{...before.combat,monsters:[]},ordinaryDoors:[],unlockedDoors:[]};}
+  const moveKeys=['mapId','x','y','direction'],resourceKeys=['hp','maxHp','mana','maxMana','energy','maxEnergy'];
+  for(const [type,keys] of [['player.move',moveKeys],['player.resources',resourceKeys]]){
+    const delta=change(Object.fromEntries(keys.filter(k=>Object.hasOwn(before.state,k)).map(k=>[k,before.state[k]])),Object.fromEntries(keys.filter(k=>Object.hasOwn(after.state,k)).map(k=>[k,after.state[k]])));
+    if(Object.keys(delta).length)events.push({type,id:after.self,...delta});
+  }
+  component(events,'player.attributes',Object.fromEntries(Object.entries(before.state).filter(([k])=>![...moveKeys,...resourceKeys].includes(k))),Object.fromEntries(Object.entries(after.state).filter(([k])=>![...moveKeys,...resourceKeys].includes(k))));
+  component(events,'inventory.meta',omit(before.inventory,'items'),omit(after.inventory,'items'));
+  component(events,'bank.meta',omit(before.bank,'items'),omit(after.bank,'items'));
+  component(events,'combat.meta',omit(before.combat,'monsters'),omit(after.combat,'monsters'));
+  entities(events,'player',before.players,after.players);
+  entities(events,'monster',before.combat?.monsters,after.combat?.monsters,'instanceId');
+  entities(events,'inventory.slot',before.inventory?.items,after.inventory?.items,'slot');
+  if(after.bank)entities(events,'bank.slot',before.bank?.items,after.bank.items,'slot');
+  entities(events,'ground',before.groundItems,after.groundItems,'key');
+  entities(events,'projectile',before.projectiles,after.projectiles);
+  for(const key of ['identity','character','appearance','shop','repair','spells','death','guild','outdoorLight','spriteOverride',...(Array.isArray(after.projectiles)?[]:['projectileEffect'])])component(events,key,before[key],after[key]);
+  for(const [kind,key] of [['ordinary','ordinaryDoors'],['key','unlockedDoors']]){
+    const previous=new Set(before[key]??[]),next=new Set(after[key]??[]);
+    for(const value of previous)if(!next.has(value))events.push({type:'door.close',kind,key:value});
+    for(const value of next)if(!previous.has(value))events.push({type:'door.open',kind,key:value});
+  }
+  return events;
+}
+export function resultEvents(result={},commandId=null){
+  const events=[];
+  if(commandId!==null){
+    const event={type:'command.result',id:commandId,ok:result?.ok!==false,event:result?.event??'ack'};
+    for(const key of ['message','notices','damage','experience','moveStep','actorEvent'])if(result?.[key]!==undefined)event[key]=result[key];
+    events.push(event);
+  }else{
+    if(result?.message||['death','resurrect','damaged'].includes(result?.event))events.push({type:'message',event:result.event,message:result.message??'',ok:result.ok!==false});
+    for(const notice of result?.notices??[])events.push({type:'notice',notice});
+  }
+  return events;
+}

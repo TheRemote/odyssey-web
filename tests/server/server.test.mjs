@@ -1,0 +1,37 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import {start,player} from '../helpers/live-world.mjs';
+
+const serverUrl = new URL('../../server.mjs', import.meta.url);
+test('web server implementation exists', () => assert.ok(existsSync(serverUrl), 'server.mjs is not implemented'));
+
+test('real HTTP API serves maps and per-account players without exposing private exports', async (t) => {
+  const api = await start(t), base = api.origin;
+  const post = (path, body, headers = {}) => fetch(base + path, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: typeof body === 'string' ? body : JSON.stringify(body) });
+  let res = await fetch(base + '/api/maps');
+  assert.equal(res.status, 200);
+  const maps = await res.json();
+  assert.equal(maps.length, 1520);
+  assert.equal(maps.find(m => m.id === 1).name, 'City of Crendale');
+  const a = await player(t, api, 'Wanderer'), b = await player(t, api, 'Stayer');
+  assert.notEqual(a.id, b.id);
+  res = await fetch(`${base}/api/map?id=1`);
+  assert.equal((await res.json()).tiles.length, 144);
+  assert.equal((await post('/api/jump', {sessionId:a.id, mapId:2})).status, 200);
+  assert.equal(a.session.state.mapId, 2);
+  assert.notEqual(b.session.state.mapId, 2, 'one player\'s jump never moves another');
+  for (const mapId of [0,332,'2',null]) assert.equal((await post('/api/jump', {sessionId:a.id,mapId})).status, 400);
+  assert.equal((await post('/api/move',{sessionId:a.id,direction:'diagonal'})).status, 400);
+  assert.equal((await post('/api/move',{sessionId:'missing',direction:'up'})).status, 404);
+  assert.equal((await post('/api/move',{sessionId:a.id,direction:'up'})).status, 200);
+  for (const path of ['/data/game/scripts.json','/data/game/catalog.json','/data/source/schema.sql','/data/source/tables/Accounts.csv','/data/source/maps/manifest.json','/data/Accounts.csv','/data/Accounts.json','/data/game/npcs.json','/data/NPCs.csv','/data/Scripts.csv','/server_schema.sql','/tools/extract_maps','/.saves/sessions.json','/game/session-store.mjs','/game/bank.mjs','/data/game/monsters.json','/.saves/pre-bank-backup.json','/COMBAT_SOURCE_NOTES.md','/maps-raw/manifest.json','/data/game/maps/map_0001.json','/assets/../data/Accounts.csv','/assets/%2e%2e%2fdata%2fAccounts.csv']) assert.equal((await fetch(base + path)).status, 404, path);
+  res = await fetch(base + '/assets/tiles_rsc.png');
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get('content-type'), 'image/png');
+  assert.equal((await fetch(base + '/api/state?sessionId=' + a.id)).status, 200);
+  assert.equal((await post('/api/move', '{')).status, 400);
+  assert.equal((await post('/api/move', {padding:'x'.repeat(5000)})).status, 413);
+  assert.equal((await post('/api/move', {sessionId:a.id,direction:'up'}, {Origin:'https://evil.example'})).status, 403);
+  assert.equal((await post('/api/session', {})).status, 404, 'players log in with an account; there are no anonymous sessions');
+});

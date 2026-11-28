@@ -1,0 +1,41 @@
+{
+  "candidate": "http://127.0.0.1:8092",
+  "candidatePid": 580495,
+  "candidateSave": "/home/james/.hermes/cache/scratch/odyssey-names-candidate-8p9l99mv/save.json",
+  "priorQAAccountFieldsPreserved": {
+    "candidateone": true,
+    "candidatetwo": true
+  },
+  "priorQATokenStillValid": true,
+  "frozenAssetsMatchDisk": {
+    "/": true,
+    "/app.mjs": true,
+    "/character.css": true,
+    "/world-protocol.mjs": true
+  },
+  "privateRoutes": {
+    "/server.mjs": 404,
+    "/game/character-identity.mjs": 404,
+    "/.saves/sessions.json": 404,
+    "/.private/batch06/corpus.json": 404
+  },
+  "candidateHealth": {
+    "ok": true,
+    "maps": 1520,
+    "mode": "multiplayer",
+    "engine": "source",
+    "clock": "server",
+    "transport": "sse",
+    "persistence": "local"
+  },
+  "mainHealthReadOnly": {
+    "ok": true,
+    "maps": 1520,
+    "mode": "multiplayer",
+    "engine": "source",
+    "clock": "server",
+    "transport": "sse",
+    "persistence": "local"
+  },
+  "mainRestarted": false
+}

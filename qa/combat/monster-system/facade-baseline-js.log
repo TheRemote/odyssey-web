@@ -1,0 +1,814 @@
+✔ bank HTTP upgrades an old save without losing progress, stores money/items and survives restart (1556.616804ms)
+✔ money deposit and withdrawal preserve old-save bag and isolate sessions (7.470879ms)
+✔ money requests reject invalid context, amounts, insufficient funds, full bag and overflow atomically (5.085037ms)
+✔ physical banking preserves durability and stable 1-based slots without granting extras (3.569207ms)
+✔ source value-item partial deposit/withdraw merges ammo and currency without clipping (3.293749ms)
+✔ persisted bank validator rejects malformed state and engine rejects tampering without mutation (4.669233ms)
+✔ equipped, invalid slots, physical partials and full destinations reject atomically (4.14594ms)
+✔ bank policy exactly regenerates from private schema-aligned data and script hook names (47.934184ms)
+✔ existing directional GETOBJ and DROPOBJ hooks fail closed rather than being bypassed (6.885445ms)
+✔ empty bank is isolated, validated and described only at original bank NPCs (3.356119ms)
+Error: EISDIR: illegal operation on a directory, rename '/home/james/.hermes/cache/scratch/character-appearance-kjMpCR/.sessions-b6661020-8010-476a-87b8-da4354973fe8.tmp' -> '/home/james/.hermes/cache/scratch/character-appearance-kjMpCR/save.json'
+    at renameSync (node:fs:1357:11)
+    at SessionStore.save (file:///home/james/odyssey-web/game/session-store.mjs:37:7)
+    at commit (file:///home/james/odyssey-web/server.mjs:147:13)
+    at Server.<anonymous> (file:///home/james/odyssey-web/server.mjs:277:24)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5) {
+  errno: -21,
+  code: 'EISDIR',
+  syscall: 'rename',
+  path: '/home/james/.hermes/cache/scratch/character-appearance-kjMpCR/.sessions-b6661020-8010-476a-87b8-da4354973fe8.tmp',
+  dest: '/home/james/.hermes/cache/scratch/character-appearance-kjMpCR/save.json'
+}
+✔ old-save appearance choice is authoritative, durable, isolated and rolls back a failed commit (1023.766718ms)
+✔ malformed present appearance refuses startup without erasing the old save (1315.813952ms)
+✔ all original class/gender pairs choose the source sprite without changing gameplay state (1.724399ms)
+✔ legacy appearance stays absent and malformed or unauthorized choices reject atomically (0.440335ms)
+✔ old saves remain unselected; selection initializes real derived stats without resetting possessions (4.00541ms)
+✔ strict character/level bounds and one-time selection reject atomically (1.812698ms)
+✔ all actual classes interpolate using VB6 CInt ties-to-even, with byte caps (2.621758ms)
+✔ exporter deterministically selects actual Classic Main VB6 classes and allowlisted world fields (105.37919ms)
+✔ source2000ms player timer restores HP8/mana7 and energy from post-heal HP ratio, clamped, no poll spam/offline catchup (1.539341ms)
+✔ dead/unselected and present unknown PLAYERREGEN never receive invented restoration, source values immutable (1.895237ms)
+✔ armor helmet derive defense and magic columns, shield conditional30% block; wear bit1 sets1 (2.283863ms)
+✔ armor destruction recalculates before subtraction; shield still subtracts its base on breaking block (0.607642ms)
+✔ defense denies ring unknown invalid durability duplicates and class exclusions (0.205977ms)
+✔ class choice is source-defined, one-time, isolated, persisted and cannot accept client combat stats (1296.3937ms)
+✔ runtime state validates strictly; descriptions are read-only and unsupported maps are explicit (4.314427ms)
+✔ attacks use source damage, strict miss, retaliation and >850ms cooldown; kill gives XP without loot (3.079103ms)
+✔ attack prerequisites reject absent class, malformed stats, gear, range, walls, map bit5 and missing maxLevel without mutation (17.197189ms)
+✔ ordinary XP increments once, resets overflow, respects world max and level80 accrual gate (6.217265ms)
+✔ real map119 spawns by inverse chance at 50ms ticks, with shared 500ms pair timers and isolation (5.318415ms)
+✔ spawn overlap is deliberately prevented, first five definitions only, and catch-up is bounded (2.897754ms)
+✔ protected native death preserves possessions and XP, waits strict source6000ms then source resurrection warps677 (6.421522ms)
+✔ unsupported death contexts and invalid destination reject before changing vitals inventory XP (2.196973ms)
+✔ tile lethal callback rejects atomically rather than bypassing protected policy (0.993968ms)
+✔ real Graystone map61 naturally spawns both species from their own definition pairs (12.365359ms)
+✔ Mercenary original sword loot is normalized, retained and picked up without a replacement roll (5.941928ms)
+✔ new encounter description identifies both original species rather than the old Wolf Rat slice (5.548882ms)
+✔ magic collision rejects a Mercenary injected into a Spider-only runtime (4.303687ms)
+✔ existing source-checked Rogue Vanish clears mixed-area pursuit with original powder and mana cost (7.172162ms)
+✔ reset maps56/62 create exactly their original doubled Spider pairs (16.838233ms)
+✔ mixed natural pairs retain strict shared500ms timers and own species on odd-slot replenishment (8.634394ms)
+✔ each species preserves all three original loot outcomes and its own XP (37.834427ms)
+✔ both original species acquire moving players, pursue and use their own strength on melee hits (13.938539ms)
+✔ unreviewed hooks on either species or roster/catalog drift deny the whole mixed encounter (58.77158ms)
+✔ existing Static Tear reaches a real mixed-roster target with its own magic defense (11.141874ms)
+✔ new Vanish areas still reject newly present join/part hooks before enabling traversal (29.39317ms)
+✔ reviewed offensive Fenrir ring adds3 attack, wears only on offense, breaks before damage recalculation (1.931967ms)
+✔ defensive legacy Inv5 corruption branch and magic ring remain denied; class/level/modifiers and flags stay strict (0.327226ms)
+✔ unreviewed Freya mode0 still denies combat even in a labelled legacy equipped fixture (0.136148ms)
+✔ map20 reset creates only real Sand Nymphs; acquisition, pursuit and source damage are playable (13.1508ms)
+✔ kill selects exactly one loot slot:8 coins,9 coins,or empty without reroll; map30 remains blocked (17.208049ms)
+✔ durable loot validation, expiry, source80 slot limit, overflow, scripts and isolation are fail closed (41.317105ms)
+✔ fresh case-insensitive policy preserves lowercase death hooks; lethal hits and newly present encounter hooks deny explicitly (4.232678ms)
+✔ plain weapon stats and source wear destroy before damage recalculation; bit1 flag retains value1 (4.486165ms)
+✔ weapon combat fails closed on armor, malformed durability, affixes and unknown objects (1.474812ms)
+✔ selected class exclusion mask and present USEOBJ are enforced before replacing gear (5.646141ms)
+✔ real Wine ration pickup and full-vital use consume once, persist and isolate sessions (1518.139176ms)
+✔ restorative consumables change the source-selected vital, clamp, and consume one physical slot (2.547159ms)
+✔ source consumes a restorative even when already full (0.709141ms)
+✔ unsupported scripts, effects, class restrictions, missing class, dead and malformed states reject atomically (4.336787ms)
+✔ consumable hook policy exactly regenerates from schema-mapped script names without exposing them (77.402603ms)
+✔ source ration hook continues real Wine pickup into bag, once, without changing vitals (5.144096ms)
+✔ ration helpers count physical instances, actual threshold five despite three text, lowercase names and atomic caps (3.388089ms)
+✔ ration pins, context, malformed physical counts and capability budget fail closed (4.322207ms)
+✔ labelled dynamic food fixture uses identical GETOBJ gate/capacity/replay semantics with no immediate heal (1.584ms)
+✔ real original dagger pickup drop recover preserves durability, identity and collected spawn (8.435617ms)
+✔ drop quantity vs durability, bounds, equipped/dead/script and full ground atomicity (5.059828ms)
+✔ labelled affix/save fixture preserves existing modifiers, full ground denies, source attribute5 prevents expiry (6.224363ms)
+✔ real map206 dagger pickup restores durability, requires same tile and cannot duplicate (2.939274ms)
+✔ original bank coin spawn quantity stacks, missing references and full bags fail safely (1.544561ms)
+✔ inventory API preserves empty starters, picks up real map loot, equips, and isolates sessions (749.770752ms)
+✔ new sessions have the verified empty inventory and independent state (4.361936ms)
+✔ equipment fixture toggles by stable slot without turning durability into quantity (1.316144ms)
+✔ invalid actions and missing slots reject without mutation or exceptions (1.084446ms)
+✔ use rejects unported systems without consuming items (1.883187ms)
+✔ equipment categories are exclusive while separate categories coexist (1.501612ms)
+✔ level requirements and unknown class restrictions fail closed before replacement (1.798698ms)
+✔ repeated transitions reject explicitly and unknown objects cannot equip (1.691239ms)
+✔ exporter derives sanitized catalog and EMPTY starter config from schema-aligned CSV (75.560375ms)
+✔ real catalog gap at1 yields no natural affixes, consumes each41% chance roll without fabricating names (1.212996ms)
+✔ supported modifier lifecycle validates absent vs malformed fields and exact names/effects (0.352596ms)
+✔ Magic and affix catalogs preserve every schema field of every accepted source row (36.439594ms)
+✔ extended catalog regeneration is deterministic outside project cwd (67.207837ms)
+✔ NPC repair-all source costs use VB Long ties-even, equipped vs bag parentheses quirk; charges gold and restores original maximum (1.681879ms)
+✔ repair off-NPC, dead, wrong flags, unknown items, no cash, flagbits0/1 and replay reject without mutation (1.258195ms)
+✔ explicit sanitized monster hit/miss/death correlation and stable unique runtime attack IDs; strict attack gate (10.391603ms)
+✔ renderer uses only explicit matching hit/death events, never generic HP changes, misses, other map/identity; exact five draws and replay bound (2.826086ms)
+✔ lethal damage leaves zero HP when no safe respawn is available (7.911184ms)
+✔ monster attacks fail closed without derived defense or with unsupported equipped gear (8.656653ms)
+✔ untargeted Wolf Rat wanders on the 30% rule at the 440 ms move cadence (42.023585ms)
+✔ a stationary player does not aggro a non-supersight Wolf Rat; only the move hook targets (3.026013ms)
+✔ player-move aggro uses Euclidean distance <= sight, and only on the current map (5.429563ms)
+✔ chase walks a straight line then attacks from adjacency for 1 damage (3.681996ms)
+✔ chase resolves L shapes with the source H priority and coin-flip tie-break (2.196522ms)
+✔ a walled-in horizontal chase side-steps up on the source vertical fallback (2.317552ms)
+✔ attack roll: floor(rng*100) > 13 hits (agility 17 vs stat 30), otherwise misses (4.149959ms)
+✔ an adjacent monster behind a directional wall steps away instead of attacking (2.258412ms)
+✔ monster attacks respect the 800 ms attackTimer between move ticks (2.48759ms)
+✔ lethal monster damage kills, clears the target and respawns via the simplified rules (4.0508ms)
+✔ a dead or off-map player drops the target instead of crashing the AI (6.465001ms)
+✔ monsterAt reports live occupancy for the player-move block (2.741976ms)
+✔ describe exposes the hunting state for the client (2.705077ms)
+✔ verified monster catalog preserves every schema-mapped source field and ID (50.708689ms)
+✔ exporter --stdout is deterministic, works outside the repo, and exports only public fields (76.970268ms)
+✔ source sprite indices fit the verified shared 12-frame sheet and loot references resolve (6.183804ms)
+✔ real test targets and unresolved map references remain explicit, never renumbered (466.848226ms)
+✔ original monster idle frames stride three columns per direction on the shared12-frame sheet (1.182356ms)
+✔ native magic adds source concentration without melee wear/miss and returns True even without a kill (16.423038ms)
+✔ source warp retains old-map actors, clears departing player targets, and joins destination without inventing new enemies (16.604817ms)
+✔ source ResetMap clears actors/ordinary loot/doors but preserves other maps and protected objects (10.318924ms)
+✔ map reset reuses first free ground slots without overlapping protected loot and static spawns (13.320257ms)
+✔ SpawnObject uses real source normalization, remote map allocation and its original minus-one return (9.85541ms)
+✔ script reset/spawn preserves actor slot aliases instead of overwriting a removed slot with another array position (11.929014ms)
+✔ visual natives emit actual transactional effect packets, including the client monster-frame decoding quirk (13.092979ms)
+✔ guild bank natives mutate supplied authoritative records and preserve unused source slots as zero (9.421565ms)
+✔ SetPlayerHP preserves the source one-to255 clamp without inventing death or a max-HP clamp (16.673117ms)
+✔ native monster lethal hit executes unchanged PLAYERDIE protection and records source death time (14.751389ms)
+✔ unprotected monster death runs original drop hooks and loses the actual selected bag item without rerolling (15.892986ms)
+✔ source resurrection waits strictly past death time, uses actual starts, then runs unchanged resurrection/warp hooks (23.310985ms)
+✔ AttackPlayer preserves guild/friendly/range predicates and damages the real supplied target rather than a monster (19.469301ms)
+✔ native AttackMonster executes the real lethal pipeline for slot20 and returns original True (17.9726ms)
+✔ monster script capability fills all 21 original slots instead of the old ten-slot limit (10.384103ms)
+✔ original actor getters and target setters address slot20 and preserve empty-slot remnants (5.751719ms)
+✔ unchanged party XP helper operates on real same-world player records rather than assuming all other indices absent (11.704787ms)
+✔ unchanged death timer dispatches the original watcher respawn at its inclusive deadline (7.219051ms)
+✔ original timer overflow is a silent discarded schedule, not a script failure (3.200061ms)
+✔ timer dispatch includes other registered players and leaves owner timers separate (7.395299ms)
+✔ the timer frame shares one execution budget and rolls back every callback on exhaustion (6.452131ms)
+✔ the sixteenth pending timer warns actual same-world staff, not normal players (2.37213ms)
+✔ original monster announcements deliver to actual world/map recipients without treating remote maps as unsupported (2.300042ms)
+✔ invalid original five-argument SpawnMonster calls fail unchanged and preserve pending timer state (3.716934ms)
+✔ unchanged delayed flag cleanup mutates its actual target player and preserves owner/unrelated flags (1.373753ms)
+✔ explicit inactive flag records remain readable without becoming playing users (0.857189ms)
+✔ monster hooks cannot silently fall back to experimental legacy native bodies (1.438012ms)
+✔ script random choices and spawn facing share the same authoritative RNG stream (7.571267ms)
+✔ real melee kill executes unchanged MONSTERDIE1 and RareDrop through the generic runtime (9.652822ms)
+✔ natural spawning uses source placement retries and allows overlapping actors (5.013999ms)
+✔ player movement uses VB Long-rounded sight and emits original notice parameters (4.528465ms)
+✔ natural scheduler visits only first five definition pairs and uses strict shared 500ms timers (3.812173ms)
+✔ idle AI updates explicit slot20 and preserves strict normal/runner cadence (4.404936ms)
+✔ pursuit accepts player or monster targets including monster slot0 and invalid targets clear without same-tick wandering (2.802016ms)
+✔ moving monster activates different-species MvM hunters and preserves original moved-species hook routing (4.675803ms)
+✔ MvM hits use armor without miss/loot RNG; lethal hook observes pre-hit HP and no player XP is granted (5.069518ms)
+✔ pursuing monster also alerts an idle MvM hunter (5.112918ms)
+✔ map part clears only departing player targets and sets the vacancy timer on the last departure (3.951312ms)
+✔ joining preserves actors before two minutes, resets exactly at boundary, and honors Flags2 no-reset (3.147551ms)
+✔ monster player attack uses source hit chance, mitigation and MONSTERKILL veto before death (4.277408ms)
+✔ melee executes species then generic hooks; kill awards XP before death hook and keeps actor populated until hook returns (5.781729ms)
+✔ despawn and reset retain source empty-slot coordinates and HP without loot, hooks or respawn timer changes (2.318921ms)
+✔ explicit spawning admits every original definition into all 21 instance slots without curated map/type gates (25.048133ms)
+✔ magic ring wears only on magic defense and preserves the native Inv0 rather than Inv5 destruction bug (5.357965ms)
+✔ source defensive ring breaks before mitigation and preserves unrelated Inv5 corruption (2.629218ms)
+✔ source facade melee uses real monster death source instead of the old encounter translation (35.253029ms)
+✔ authoritative source facade initializes a general world runtime and consumes original mixed spawn data (18.226976ms)
+✔ the80-slot object capacity applies per map, not across the entire world (27.116778ms)
+✔ source-created drops support every object category on arbitrary original maps including remote maps (2.36333ms)
+✔ Troll kill performs one hatchet loot roll plus RareDrop roll, exact50 durability, pickup and equip stats (17.634013ms)
+✔ RareDrop exact one in20000 roll and facing/attribute fallback, full ground no reroll; party context rejects before XP/wear (12.519097ms)
+✔ rare roll respects source80-slot ground capacity with no replacement, and drifted present hooks deny encounter (32.372014ms)
+✔ monster world configuration exports actual resurrection starts, guild dataset and hall locations (73.878516ms)
+✔ durable death resurrection and supported affix stats survive restart; source gear and private data remain authoritative (1077.167733ms)
+Error: EISDIR: illegal operation on a directory, rename '/home/james/.hermes/cache/scratch/batch02-zEhdFI/.sessions-80aabe90-3dd0-431b-9eb9-d406b9606581.tmp' -> '/home/james/.hermes/cache/scratch/batch02-zEhdFI/save.json'
+    at renameSync (node:fs:1357:11)
+    at SessionStore.save (file:///home/james/odyssey-web/game/session-store.mjs:37:7)
+    at commit (file:///home/james/odyssey-web/server.mjs:147:13)
+    at Server.<anonymous> (file:///home/james/odyssey-web/server.mjs:297:24)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5) {
+  errno: -21,
+  code: 'EISDIR',
+  syscall: 'rename',
+  path: '/home/james/.hermes/cache/scratch/batch02-zEhdFI/.sessions-80aabe90-3dd0-431b-9eb9-d406b9606581.tmp',
+  dest: '/home/james/.hermes/cache/scratch/batch02-zEhdFI/save.json'
+}
+✔ forced durable failure rolls back resurrection, affix equipment and protected death state (341.579719ms)
+Error: EISDIR: illegal operation on a directory, rename '/home/james/.hermes/cache/scratch/batch02-hev9oC/.sessions-ce9f5df0-9a89-4ef2-838c-e192fb508be8.tmp' -> '/home/james/.hermes/cache/scratch/batch02-hev9oC/save.json'
+    at renameSync (node:fs:1357:11)
+    at SessionStore.save (file:///home/james/odyssey-web/game/session-store.mjs:37:7)
+    at commit (file:///home/james/odyssey-web/server.mjs:147:13)
+    at Server.<anonymous> (file:///home/james/odyssey-web/server.mjs:312:22)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5) {
+  errno: -21,
+  code: 'EISDIR',
+  syscall: 'rename',
+  path: '/home/james/.hermes/cache/scratch/batch02-hev9oC/.sessions-ce9f5df0-9a89-4ef2-838c-e192fb508be8.tmp',
+  dest: '/home/james/.hermes/cache/scratch/batch02-hev9oC/save.json'
+}
+✔ real source map90 lethal tile uses protected durable policy, rejects high-level branch and rolls back forced save failure (800.815307ms)
+✔ malformed present new state refuses startup without overwriting private bytes (961.101875ms)
+Error: EISDIR: illegal operation on a directory, rename '/home/james/.hermes/cache/scratch/batch04-drop-DGplhe/.sessions-10ed1383-1980-4aab-9c2d-a18946354df3.tmp' -> '/home/james/.hermes/cache/scratch/batch04-drop-DGplhe/save.json'
+    at renameSync (node:fs:1357:11)
+    at SessionStore.save (file:///home/james/odyssey-web/game/session-store.mjs:37:7)
+    at commit (file:///home/james/odyssey-web/server.mjs:147:13)
+    at Server.<anonymous> (file:///home/james/odyssey-web/server.mjs:251:24)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5) {
+  errno: -21,
+  code: 'EISDIR',
+  syscall: 'rename',
+  path: '/home/james/.hermes/cache/scratch/batch04-drop-DGplhe/.sessions-10ed1383-1980-4aab-9c2d-a18946354df3.tmp',
+  dest: '/home/james/.hermes/cache/scratch/batch04-drop-DGplhe/save.json'
+}
+✔ drop recovery HTTP actual dagger drop/recover restart isolation/forgery and forced durable rollback (1375.827738ms)
+Error: EISDIR: illegal operation on a directory, rename '/home/james/.hermes/cache/scratch/batch04-atomic-hg6I89/.sessions-03dac830-e33c-4dbe-914d-ca9600131fef.tmp' -> '/home/james/.hermes/cache/scratch/batch04-atomic-hg6I89/save.json'
+    at renameSync (node:fs:1357:11)
+    at SessionStore.save (file:///home/james/odyssey-web/game/session-store.mjs:37:7)
+    at commit (file:///home/james/odyssey-web/server.mjs:147:13)
+    at Server.<anonymous> (file:///home/james/odyssey-web/server.mjs:201:24)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5) {
+  errno: -21,
+  code: 'EISDIR',
+  syscall: 'rename',
+  path: '/home/james/.hermes/cache/scratch/batch04-atomic-hg6I89/.sessions-03dac830-e33c-4dbe-914d-ca9600131fef.tmp',
+  dest: '/home/james/.hermes/cache/scratch/batch04-atomic-hg6I89/save.json'
+}
+Error: EISDIR: illegal operation on a directory, rename '/home/james/.hermes/cache/scratch/batch04-atomic-hg6I89/.sessions-f2e9358e-88b1-448f-bf77-5364dc55196f.tmp' -> '/home/james/.hermes/cache/scratch/batch04-atomic-hg6I89/save.json'
+    at renameSync (node:fs:1357:11)
+    at SessionStore.save (file:///home/james/odyssey-web/game/session-store.mjs:37:7)
+    at commit (file:///home/james/odyssey-web/server.mjs:147:13)
+    at Server.<anonymous> (file:///home/james/odyssey-web/server.mjs:207:24)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5) {
+  errno: -21,
+  code: 'EISDIR',
+  syscall: 'rename',
+  path: '/home/james/.hermes/cache/scratch/batch04-atomic-hg6I89/.sessions-f2e9358e-88b1-448f-bf77-5364dc55196f.tmp',
+  dest: '/home/james/.hermes/cache/scratch/batch04-atomic-hg6I89/save.json'
+}
+✔ labelled test-only old-save fixture: repair and Vanish durable rollback, optional ability malformed startup rejection, runtime effect forbidden (1245.301325ms)
+Error: EISDIR: illegal operation on a directory, rename '/home/james/.hermes/cache/scratch/batch03-atomic-ljyUah/.sessions-0d74e7c8-1a22-41c5-92be-5da3d8a540ec.tmp' -> '/home/james/.hermes/cache/scratch/batch03-atomic-ljyUah/save.json'
+    at renameSync (node:fs:1357:11)
+    at SessionStore.save (file:///home/james/odyssey-web/game/session-store.mjs:37:7)
+    at commit (file:///home/james/odyssey-web/server.mjs:147:13)
+    at Server.<anonymous> (file:///home/james/odyssey-web/server.mjs:207:24)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5) {
+  errno: -21,
+  code: 'EISDIR',
+  syscall: 'rename',
+  path: '/home/james/.hermes/cache/scratch/batch03-atomic-ljyUah/.sessions-0d74e7c8-1a22-41c5-92be-5da3d8a540ec.tmp',
+  dest: '/home/james/.hermes/cache/scratch/batch03-atomic-ljyUah/save.json'
+}
+Error: EISDIR: illegal operation on a directory, rename '/home/james/.hermes/cache/scratch/batch03-atomic-ljyUah/.sessions-75c507ff-488f-4abd-82b8-ee192110c976.tmp' -> '/home/james/.hermes/cache/scratch/batch03-atomic-ljyUah/save.json'
+    at renameSync (node:fs:1357:11)
+    at SessionStore.save (file:///home/james/odyssey-web/game/session-store.mjs:37:7)
+    at commit (file:///home/james/odyssey-web/server.mjs:147:13)
+    at Server.<anonymous> (file:///home/james/odyssey-web/server.mjs:251:24)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5) {
+  errno: -21,
+  code: 'EISDIR',
+  syscall: 'rename',
+  path: '/home/james/.hermes/cache/scratch/batch03-atomic-ljyUah/.sessions-75c507ff-488f-4abd-82b8-ee192110c976.tmp',
+  dest: '/home/james/.hermes/cache/scratch/batch03-atomic-ljyUah/save.json'
+}
+Error: EISDIR: illegal operation on a directory, rename '/home/james/.hermes/cache/scratch/batch03-atomic-ljyUah/.sessions-d1086845-a0e4-4fe5-ac7e-87701aee5c9b.tmp' -> '/home/james/.hermes/cache/scratch/batch03-atomic-ljyUah/save.json'
+    at renameSync (node:fs:1357:11)
+    at SessionStore.save (file:///home/james/odyssey-web/game/session-store.mjs:37:7)
+    at commit (file:///home/james/odyssey-web/server.mjs:147:13)
+    at Server.<anonymous> (file:///home/james/odyssey-web/server.mjs:207:24)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5) {
+  errno: -21,
+  code: 'EISDIR',
+  syscall: 'rename',
+  path: '/home/james/.hermes/cache/scratch/batch03-atomic-ljyUah/.sessions-d1086845-a0e4-4fe5-ac7e-87701aee5c9b.tmp',
+  dest: '/home/james/.hermes/cache/scratch/batch03-atomic-ljyUah/save.json'
+}
+Error: EISDIR: illegal operation on a directory, rename '/home/james/.hermes/cache/scratch/batch03-atomic-ljyUah/.sessions-963a0e9a-8eab-4206-a0ce-c3a208ee6e6b.tmp' -> '/home/james/.hermes/cache/scratch/batch03-atomic-ljyUah/save.json'
+    at renameSync (node:fs:1357:11)
+    at SessionStore.save (file:///home/james/odyssey-web/game/session-store.mjs:37:7)
+    at commit (file:///home/james/odyssey-web/server.mjs:147:13)
+    at Server.<anonymous> (file:///home/james/odyssey-web/server.mjs:297:24)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5) {
+  errno: -21,
+  code: 'EISDIR',
+  syscall: 'rename',
+  path: '/home/james/.hermes/cache/scratch/batch03-atomic-ljyUah/.sessions-963a0e9a-8eab-4206-a0ce-c3a208ee6e6b.tmp',
+  dest: '/home/james/.hermes/cache/scratch/batch03-atomic-ljyUah/save.json'
+}
+✔ labelled old-save food/key fixture: forced casts/unlocks roll back costs possessions timing; actual successful state restarts, malformed doors stop startup (2255.929694ms)
+Error: EISDIR: illegal operation on a directory, rename '/home/james/.hermes/cache/scratch/batch08-CKTDi5/.sessions-a0558f90-6913-4591-9a0e-c50da0ae241a.tmp' -> '/home/james/.hermes/cache/scratch/batch08-CKTDi5/save.json'
+    at renameSync (node:fs:1357:11)
+    at SessionStore.save (file:///home/james/odyssey-web/game/session-store.mjs:37:7)
+    at commit (file:///home/james/odyssey-web/server.mjs:147:13)
+    at Server.<anonymous> (file:///home/james/odyssey-web/server.mjs:207:24)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5) {
+  errno: -21,
+  code: 'EISDIR',
+  syscall: 'rename',
+  path: '/home/james/.hermes/cache/scratch/batch08-CKTDi5/.sessions-a0558f90-6913-4591-9a0e-c50da0ae241a.tmp',
+  dest: '/home/james/.hermes/cache/scratch/batch08-CKTDi5/save.json'
+}
+✔ generic SPELL255 HTTP durable failure withholds effects/costs/cooldown, retry and restart preserve all sessions (1711.742255ms)
+✔ new loot seam: restart preserves ground identities, pickup is durable once, failures roll back and private policy stays private (1343.155287ms)
+✔ malformed present ground state fails startup without overwriting private bytes (1195.478486ms)
+Error: EISDIR: illegal operation on a directory, rename '/home/james/.hermes/cache/scratch/batch05-attack-wsCv8l/.sessions-f2158587-48fc-4b88-9de2-3e23bccce04c.tmp' -> '/home/james/.hermes/cache/scratch/batch05-attack-wsCv8l/save.json'
+    at renameSync (node:fs:1357:11)
+    at SessionStore.save (file:///home/james/odyssey-web/game/session-store.mjs:37:7)
+    at commit (file:///home/james/odyssey-web/server.mjs:147:13)
+    at Server.<anonymous> (file:///home/james/odyssey-web/server.mjs:297:24)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5) {
+  errno: -21,
+  code: 'EISDIR',
+  syscall: 'rename',
+  path: '/home/james/.hermes/cache/scratch/batch05-attack-wsCv8l/.sessions-f2158587-48fc-4b88-9de2-3e23bccce04c.tmp',
+  dest: '/home/james/.hermes/cache/scratch/batch05-attack-wsCv8l/save.json'
+}
+✔ labelled deterministic natural-spawn fixture: failed monster tick rolls back HP clocks event serial and RNG, retries one explicit event, runtime stays unsaved (762.303998ms)
+Error: EISDIR: illegal operation on a directory, rename '/home/james/.hermes/cache/scratch/batch05-shcjyZ/.sessions-ee4c7f7f-bea8-4c56-9dca-cc172ddbad41.tmp' -> '/home/james/.hermes/cache/scratch/batch05-shcjyZ/save.json'
+    at renameSync (node:fs:1357:11)
+    at SessionStore.save (file:///home/james/odyssey-web/game/session-store.mjs:37:7)
+    at commit (file:///home/james/odyssey-web/server.mjs:147:13)
+    at Server.<anonymous> (file:///home/james/odyssey-web/server.mjs:312:22)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5) {
+  errno: -21,
+  code: 'EISDIR',
+  syscall: 'rename',
+  path: '/home/james/.hermes/cache/scratch/batch05-shcjyZ/.sessions-ee4c7f7f-bea8-4c56-9dca-cc172ddbad41.tmp',
+  dest: '/home/james/.hermes/cache/scratch/batch05-shcjyZ/save.json'
+}
+Error: EISDIR: illegal operation on a directory, rename '/home/james/.hermes/cache/scratch/batch05-shcjyZ/.sessions-b98b6361-c4d2-4e82-9438-f469859182cd.tmp' -> '/home/james/.hermes/cache/scratch/batch05-shcjyZ/save.json'
+    at renameSync (node:fs:1357:11)
+    at SessionStore.save (file:///home/james/odyssey-web/game/session-store.mjs:37:7)
+    at commit (file:///home/james/odyssey-web/server.mjs:147:13)
+    at Server.<anonymous> (file:///home/james/odyssey-web/server.mjs:239:24)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5) {
+  errno: -21,
+  code: 'EISDIR',
+  syscall: 'rename',
+  path: '/home/james/.hermes/cache/scratch/batch05-shcjyZ/.sessions-b98b6361-c4d2-4e82-9438-f469859182cd.tmp',
+  dest: '/home/james/.hermes/cache/scratch/batch05-shcjyZ/save.json'
+}
+✔ labelled fixture: old-save door/trade durable rollback, unchanged-input loading, restart and strict malformed extensions (1891.778792ms)
+✔ real HTTP progress survives server recreation: position, equipment and removed ground objects (1270.949962ms)
+✔ save failure rejects mutation and rolls it back in memory (330.835729ms)
+Error: EISDIR: illegal operation on a directory, rename '/home/james/.hermes/cache/scratch/batch04-ring-fkLAyQ/.sessions-1ebb2e5b-6198-42be-8c51-690a94f17882.tmp' -> '/home/james/.hermes/cache/scratch/batch04-ring-fkLAyQ/save.json'
+    at renameSync (node:fs:1357:11)
+    at SessionStore.save (file:///home/james/odyssey-web/game/session-store.mjs:37:7)
+    at commit (file:///home/james/odyssey-web/server.mjs:147:13)
+    at Server.<anonymous> (file:///home/james/odyssey-web/server.mjs:251:24)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5) {
+  errno: -21,
+  code: 'EISDIR',
+  syscall: 'rename',
+  path: '/home/james/.hermes/cache/scratch/batch04-ring-fkLAyQ/.sessions-1ebb2e5b-6198-42be-8c51-690a94f17882.tmp',
+  dest: '/home/james/.hermes/cache/scratch/batch04-ring-fkLAyQ/save.json'
+}
+✔ known mutative ring hook and equip roll back together on durable failure; prefix, charges, XP, bank and normalized suffix survive restart (1458.563904ms)
+✔ private atomic saves survive a new store instance without losing equipped items or collected objects (43.713035ms)
+✔ corrupt or incompatible saves fail closed and preserve the original bytes (15.697398ms)
+✔ in-memory mode performs no disk operations and load validation is enforced (19.182375ms)
+✔ source loop is 26ms; player walk/run and monster runner use source pixel steps (3.28485ms)
+✔ walk is timed pixel travel with a frame toggle at 16px and 32px, not per request (1.096167ms)
+✔ runner takes 208ms and preserves an initial walk phase (0.210657ms)
+✔ all cardinal directions interpolate correctly without touching source snapshots (0.400155ms)
+✔ blocked moves, turns, map changes, respawn jumps and missing predecessors do not invent travel (0.250607ms)
+✔ motion requires stable identity when caller supplies it (0.253477ms)
+✔ player monster-hit pose lasts 6 source frames; monster pose lasts 5 (0.469184ms)
+✔ no unsupported response is converted to a source attack pose (0.180927ms)
+✔ attack overrides walk sprite, but travel continues and underlying phase returns afterward (0.345686ms)
+✔ atlas has four directions times three frames and uses sprite row minus one, feet minus 16 (0.266377ms)
+✔ idle phase is stable, invalid atlas entries reject rather than sampling spare row (0.220528ms)
+✔ time and motion settings fail closed; samples are deterministic and do not mutate (0.493654ms)
+✔ server-approved class appearance selects the original atlas row in every facing direction (1.840717ms)
+✔ appearance controls submit only original gender and disappear after one-time selection (2.944714ms)
+✔ opcode112 client length quirk, QB colors, position, rising38 frames, map clear and20 slots (2.428619ms)
+✔ float text draws actual colored text with shadow through canvas API (0.580823ms)
+✔ a single held key starts consecutive full tile walks without any OS repeat event (4.634164ms)
+✔ OS repeats do not issue extra immediate moves; physical aliases release independently (0.503034ms)
+✔ simultaneous keys retain source up/down/left/right priority and released direction falls back (0.382956ms)
+✔ keyup while a mutation is in flight leaves no invisible movement backlog (1.249554ms)
+✔ blur, hidden tab, editing focus and shortcuts clear held input instead of sticking (0.507084ms)
+✔ map animation alternates every ten source26ms draws on one shared continuous clock (1.403043ms)
+✔ BG2 and FG2 are alternate frames, never extra simultaneously composited layers (0.916249ms)
+✔ empty second frames fall back to first; second-only frames appear on phase1 only (2.194513ms)
+✔ release/repress cannot replace an unfinished tile walk after the short HTTP cooldown (3.163621ms)
+✔ movement gate follows motion speed and acknowledgement time, not key state or attack pose (0.661411ms)
+✔ source type10 uses effects row7/frame0 in flight, 8px/26ms in all four directions, directional edge clamp (2.155804ms)
+✔ explicit authoritative stop animates exactly frames0..7 then cleans up; rendering uses original crop and feet offset (0.431784ms)
+✔ Shift held before direction is carried through each polled movement request (1.580281ms)
+✔ pressing and releasing Shift while direction stays held changes subsequent steps only (0.567723ms)
+✔ Shift state survives releasing an alias and is cleared on blur (3.923882ms)
+✔ private hook metadata deterministically regenerates; audited source pin is checked (244.000693ms)
+✔ real unchanged USEOBJ1 source continues and messages only on original tutorial map; equipment integrates (20.655637ms)
+✔ absent continues; present unknown denies; hostile names, context, opcode, bounds and budgets fail closed (11.431391ms)
+✔ exact USEOBJ56 resets suffix of every owned Fenrir ring, then equips eligible Rogue; known source120 stays denied (14.242826ms)
+✔ Fenrir generic source pin/budget/context drift remains fail closed (13.609503ms)
+✔ old save with absent flag fields remains byte-identical after server load and read (695.645253ms)
+✔ malformed present flags reject server startup without overwriting save (1563.978275ms)
+Error: EISDIR: illegal operation on a directory, rename '/home/james/.hermes/cache/scratch/native-flags-QQP1uA/.sessions-3388410c-3cd2-4500-b0e1-6039471fea72.tmp' -> '/home/james/.hermes/cache/scratch/native-flags-QQP1uA/save.json'
+    at renameSync (node:fs:1357:11)
+    at SessionStore.save (file:///home/james/odyssey-web/game/session-store.mjs:37:7)
+    at commit (file:///home/james/odyssey-web/server.mjs:147:13)
+    at Server.<anonymous> (file:///home/james/odyssey-web/server.mjs:207:24)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5) {
+  errno: -21,
+  code: 'EISDIR',
+  syscall: 'rename',
+  path: '/home/james/.hermes/cache/scratch/native-flags-QQP1uA/.sessions-3388410c-3cd2-4500-b0e1-6039471fea72.tmp',
+  dest: '/home/james/.hermes/cache/scratch/native-flags-QQP1uA/save.json'
+}
+✔ native flags survive HTTP failed save, successful retry and actual server replacement without leaking to other sessions (462.558897ms)
+✔ unchanged SPELL255 executes all9 food priorities and no-food Exit Sub with actual text/effects (13.548634ms)
+✔ SPELL255 gameplay adapter preserves all nine source priorities with HP clamping (18.158138ms)
+✔ SPELL255 consumes at full HP and rejects through the inclusive cooldown deadline (10.482292ms)
+✔ SPELL255 adapter uses generic source, preserves denial/error aliases and enforces cooldown only on success (6.495091ms)
+✔ lexer preserves strings/comments and positions; parser builds generic AST (2.793116ms)
+✔ test-only symbolic operators, quoted operator text and nested inline If (0.350656ms)
+✔ unchanged verified tutorial and helper sources parse as ordinary procedures (3.521807ms)
+✔ entire unchanged corpus has exact parse/diagnostic counts; no malformed-token repairs (406.03362ms)
+✔ enabled generic hook/helper closure uses only reviewed native behavior and all other stored hooks deny without mutation (14.908928ms)
+✔ MBSC zero-initializes LONG locals and LONG function result (5.126818ms)
+✔ SELECT preamble preserves emitted EAX clobber by Random, not a moved assignment or frozen selector (5.053818ms)
+✔ unimplemented SELECT preamble effects reject instead of silently skipping statements (4.08808ms)
+✔ comparison aliases execute as signed comparisons with MBSC true=-1 (1.686419ms)
+✔ Abs native slot58 returns exact LONG magnitude including signed boundaries (6.294092ms)
+✔ Abs LONG_MIN overflow rolls back a preceding real inventory mutation (2.048156ms)
+✔ GetObjectName returns exact original catalog text via STRING native result (9.466444ms)
+✔ GetObjectType reads exact catalog type including zero and denies unknown catalog entries atomically (154.304661ms)
+✔ GetPlayerAgility preserves original constant30 instead of inferring stats from progression (1.144967ms)
+✔ GetPlayerStrength uses a frozen server world Byte config, never session stats (6.113405ms)
+✔ gameplay interpreter receives verified world config for unchanged MONSTERDIE130 low and high level branches (6.50835ms)
+✔ SetPlayerDirection mutates only facing and preserves original invalid-direction no-change branch (3.441728ms)
+✔ SetPlayerDirection and preceding consumption roll back aliases on later native failure (0.763721ms)
+✔ unchanged map177_8_5 sets original Up without moving or consuming items (7.870353ms)
+✔ DestroyObject erases only the chosen static ground slot, returns zero and leaves original maps/inventory untouched (19.208705ms)
+✔ GetPlayerSprite returns raw signed Integer appearance without deriving from class or enforcing setter bounds (26.698473ms)
+✔ DestroyObject removes dynamic loot without loot/XP rewards and permits slot reuse with a fresh identity (16.134343ms)
+✔ DestroyObject shares strict owned-ground validation and never mutates ambiguous or remote snapshots (5.799799ms)
+✔ configured registry deletes actual original-map ground and reads owner appearance (2.049295ms)
+✔ unchanged PARTMAP305 clears its world flag and resets only status9/sprite255, with atomic metadata failure (7.238182ms)
+✔ Divide native uses signed nearest-even LONG conversion, not truncating operator division (9.619073ms)
+✔ Divide returns default zero for zero divisor, including LONG boundaries (0.849129ms)
+✔ Divide LONG overflow atomically rolls back prior inventory removal (1.588351ms)
+✔ GetMaxUsers exposes source capacity80 with parenthesized and bare zero-argument syntax (10.809398ms)
+✔ IsPlaying reports actual isolated-world owner and genuinely unoccupied slots, including dead playing owner (13.557854ms)
+✔ GetMapPlayerCount counts the owning isolated-world player rather than inventing a server-wide roster (5.042958ms)
+✔ GetPlayerIsDead reads canonical protected death, not guessed HP alone (15.863566ms)
+✔ OpenDoor opens real timed primary doors with shared capacity, no raw map mutation and atomic denial (24.309322ms)
+✔ GetPlayerFlag reads sparse original0..1000 and never initializes old saves (10.400313ms)
+✔ SetPlayerFlag writes actual durable player flags, clamps negatives and rolls back aliases (22.295867ms)
+✔ GetFlag reads original world0..255 without leaking across isolated worlds (17.575594ms)
+✔ SetFlag mutates world flags, ignores negatives instead of player-style clearing, and rolls back (12.124052ms)
+✔ GetItemPrefix reads supported raw bag Byte and excludes equipment (22.476454ms)
+✔ GetItemSuffix reads bag Byte and excludes equipped and nonmodifier object types (11.388961ms)
+✔ SetInvObjectVal mutates genuine raw bag value and synchronizes quantity or durability without granting items (8.831421ms)
+✔ SetPlayerBank updates real balance and preserves bank items, validates old-save initialization and rollback (15.224264ms)
+✔ SetPlayerMaxHP preserves source Byte clamp without silently changing current vitals (6.710448ms)
+✔ SetPlayerMaxEnergy preserves source Byte clamp without silently changing current vitals (5.401923ms)
+✔ SetPlayerMaxMana preserves source Byte clamp without silently changing current vitals (6.497021ms)
+✔ GetPlayerStamina reads frozen world Byte, including zero, not player stats (6.025447ms)
+✔ GetBootLocationMap returns raw decoded boot field without inventing a reachable warp destination (5.084238ms)
+✔ GetBootLocationX returns raw decoded boot field without inventing a reachable warp destination (4.634014ms)
+✔ GetBootLocationY returns raw decoded boot field without inventing a reachable warp destination (4.882391ms)
+✔ unchanged cooldown, stakereset and debuff4 perform actual flag mutations and recalculation (15.000907ms)
+✔ native OpenDoor genuinely enables authoritative movement until inclusive deadline without consuming a key (12.754033ms)
+✔ GetObjNum reads original row-major slots, collected holes and empty owned slots without mutation (19.853957ms)
+✔ SetPlayerClass replaces class, recalculates real stats and clamps vitals, preserving XP, level and inventory (20.43699ms)
+✔ GetObjNum sees native spawned loot and expiry in its own session without touching shared clock (3.795863ms)
+✔ GetObjNum refuses missing, malformed or ambiguous ground snapshots without fabricated zeroes (5.068348ms)
+✔ SetPlayerClass does not use one-time selection, preserves worn compatible gear and rejects unrepresentable equipment (9.180268ms)
+✔ configured registry executes GetObjNum and SetPlayerClass with real injected engine capabilities (2.028796ms)
+✔ unchanged getobj443 heals and stops, removing only a matching object at the owner tile (17.10996ms)
+✔ unchanged getobj443 rolls back earlier healing when an injected ground capability fails (5.717889ms)
+✔ unchanged MAPSAY3 class-changing chat hook remains explicitly blocked on STRING entry arguments (2.674987ms)
+✔ GetObjX returns original static X for slots0..5 and dynamic X for spawned loot; 0 for empty/uncollected (20.095004ms)
+✔ GetObjY returns original static Y for slots0..5 and dynamic Y for spawned loot; 0 for empty/uncollected (13.410026ms)
+✔ GetObjVal returns original static Value for slots0..5 and dynamic value for spawned loot; 0 for empty/uncollected (27.105028ms)
+✔ GetPlayerGender returns supplied owner gender Byte; rejects missing/malformed context (9.989398ms)
+✔ AttackMonster runs ATTACKMONSTER hook, applies armor reduction and emits hit packet (5.74022ms)
+✔ BootPlayer uses the source signature and fails closed without disconnect lifecycle (4.278347ms)
+✔ SetPlayerName stores name on owner and returns zero; fails on missing context (2.800795ms)
+✔ CreatePlayerFloatText emits real map/tile/color/text output; foreign/malformed/ANSI context is atomic (7.31676ms)
+✔ CreatePlayerFloatText accepts twenty outputs but rolls back item consumption on the twenty-first (2.412531ms)
+✔ CreatePlayerFloatText text-length boundary is enforced atomically (2.338931ms)
+✔ TakeObj source first unequipped slot, physical one regardless positive amount; no item returns0 (0.86546ms)
+✔ TakeObj stack insufficiency is unchanged, partial updates value/quantity and exact removes slot (1.006598ms)
+✔ TakeObj never combines stacks or skips an insufficient lowest slot (0.389985ms)
+✔ TakeObj partial stack removal preserves modifiers and other slots (0.434354ms)
+✔ TakeObj malformed, foreign and later execution failures preserve external aliases (2.417181ms)
+✔ labelled synthetic nested driver shares parameters with unchanged resetpots and later errors roll back helper mutations (6.024796ms)
+✔ SetPlayerStatus stores only source 0..100 status on playing owner and rolls back aliases (18.00896ms)
+✔ GetPlayerGuildRank returns the raw Byte rank, independent of membership, with strict owner metadata (11.46557ms)
+✔ GetPlayerStatus reads signed Integer storage, distinct from setter bounds, and observes preceding setters (43.593626ms)
+✔ GetGuildHall reads the supplied guild Hall Byte rather than a map ID or fabricated empty guild (20.209203ms)
+✔ GetPlayerIP returns only supplied owner string metadata without address lookup or normalization (6.301752ms)
+✔ unchanged carndie and MAP1_8_1 set real status and appearance through configured runtime (1.952496ms)
+✔ unchanged JOINMAP1 status branch targets the actual actor rather than assuming invisibility semantics (1.374393ms)
+✔ unchanged map135_6_5 guild hall/rank gates emit the original denial or open a real timed door (7.141233ms)
+✔ configured metadata bindings use supplied owner values and fail without a trusted guild capability (2.566148ms)
+✔ GetPlayerClass returns the authoritative selected class1..4 unchanged (6.721668ms)
+✔ GetPlayerClass denies missing/invalid/foreign context and rolls back prior removal (2.48435ms)
+✔ unchanged getobj411 permits only class4 with original denial text (2.707447ms)
+✔ unchanged getobj411 does not enforce commented-out carry cap (0.388715ms)
+✔ GetPlayerLevel reads authoritative saved level across supported bounds (12.360929ms)
+✔ GetPlayerLevel rejects foreign players and invalid/missing context without mutation (5.337355ms)
+✔ unchanged useobj259 preserves level74 gate despite level75 warning text (1.886687ms)
+✔ unchanged ATTACKMONSTER34 stops below50 and continues at50 without mutating inventory (0.910419ms)
+✔ StrCat concatenates strings with MBSC semantics (9.993188ms)
+✔ GetPlayerX reads authoritative X from session state (2.369241ms)
+✔ GetPlayerY reads authoritative Y from session state (2.181354ms)
+✔ Timer schedules script with bounded seconds and returns zero (2.989003ms)
+✔ Str converts number to string with VB semantics (1.692279ms)
+✔ CreatePlayerFloatText emits real map/tile/color/text output (2.39721ms)
+✔ SetPlayerHP mutates HP with clamp and rolls back on failure (8.691334ms)
+✔ ResetMap clears map combat and ground state (1.451342ms)
+✔ SetPlayerMana mutates mana with clamp (1.337184ms)
+✔ GetPlayerMana reads mana from session state (3.26402ms)
+✔ GetPlayerInvObject reads objectId from bag slot (9.150018ms)
+✔ CreateCharacterEffect emits visual effect on player (4.502155ms)
+✔ GetPlayerLevel reads level from session state (2.687977ms)
+✔ Divide performs MBSC signed integer division (2.608067ms)
+✔ SetItemSuffix mutates suffix on bag item (3.221401ms)
+✔ Abs returns absolute value with LONG_MIN overflow check (8.643354ms)
+✔ GetPlayerEnergy reads energy from session state (1.230445ms)
+✔ GetPlayerEquipped reads equipped item objectId from slot (3.202881ms)
+✔ SetPlayerEnergy mutates energy with clamp (8.822222ms)
+✔ GetPlayerMaxEnergy reads max energy from session state (4.10892ms)
+✔ GetPlayerMaxMana reads max mana from session state (1.302114ms)
+✔ MagicAttackPlayer applies magic damage with defense (4.97374ms)
+✔ GetPlayerEndurance reads endurance from session state (1.513992ms)
+✔ GetPlayerStrength reads strength from session state (1.221365ms)
+✔ GiveObj grants actual source-valued items/stacks, returns original zero and fails atomically (29.077244ms)
+✔ CanAttackMonster preserves source existence/map-bit predicate rather than adding cooldown or range rules (20.120443ms)
+✔ DespawnMonster retires the actual native slot without loot, XP or unrelated changes (27.364195ms)
+✔ SetMonsterHP mutates real HP, clamps to definition and preserves native invalid/no-actor branches (7.145742ms)
+✔ GivePlayerExp mutates XP, levels at most once with discarded carry and emits original floating amount (33.682908ms)
+✔ unchanged cellar and CTF helpers make real rewards without invoking pickup hooks or duplicating held weapon (10.930126ms)
+✔ unchanged LEVEL target3 uses one-level grants and restores vitals; Stop may still commit key reward (25.27347ms)
+✔ GetPlayerName returns the session character name via the source NewString reader and empty for absent/unset (29.319451ms)
+✔ GetPlayerUser returns the session account name via the source NewString reader and empty for absent/unset (15.50559ms)
+✔ GetPlayerGuild returns the session guild index (0 for none) and zero for absent/out-of-range players (15.463131ms)
+✔ CreateTileEffect validates the source map bounds and clamps X/Y as a client-visual no-op with no state change (9.897479ms)
+✔ PlayerWarp performs the source same-map reposition, no-ops on source bounds and fails closed on undecoded targets (7.299611ms)
+✔ PlayerWarp cross-map resets per-map state and preserves character/inventory (6.043556ms)
+✔ declared native arity is exact, including Random and BootPlayer (10.022197ms)
+✔ BootPlayer uses its declared STRING reason and cannot report a successful disconnect without lifecycle support (1.459792ms)
+✔ SpawnMonster allocates first live slot with source HP, direction and timers; rolls back on later failure (78.542668ms)
+✔ SpawnObject creates real ground loot in a free slot with source return minus one and rollback (40.276527ms)
+✔ SetPlayerSprite supports explicit and class/gender/guild reset sprites with atomic rollback (81.885337ms)
+✔ SetPlayerGuild changes membership and guild appearance, preserving source leave/no-sprite quirks (96.569897ms)
+✔ GetPlayerAccess reads trusted Byte access and rejects missing or malformed owner context (64.895145ms)
+✔ configured registry executes unchanged useobj599 spawn and MAP65_5_1 access gate (20.899234ms)
+✔ spawn bounds, missing capabilities, RNG exhaustion and actor capacity fail closed without leaking state (38.854504ms)
+✔ GetPlayerExperience reads saved LONG experience with authority and atomic invalid-state rejection (20.965922ms)
+✔ GetPlayerBank reads balance and treats only absent old-save bank as zero without initialization (7.644646ms)
+✔ GetPlayerInvValue reads raw bag value not quantity and excludes equipped entries (7.343831ms)
+✔ GetPlayerEquipped maps original slots independently of bag slots and rejects ambiguous equipment (6.697788ms)
+✔ StrLen counts supported ANSI characters and rejects unevidenced encoding atomically (11.474259ms)
+✔ unchanged CTF rejection reads actual experience without entering unsupported warp/flag branch (7.355391ms)
+✔ unchanged staff and armour checks execute with valid or absent equipment, and the punitive branch rolls back at the map-dependent global message (3.717534ms)
+✔ source string natives: ASCII case-insensitive VB Boolean, order, signed decimal and 1-based InStr (10.314904ms)
+✔ position natives read authoritative state, validate missing context and deny foreign players (2.301493ms)
+✔ inventory slots read bag only, including empty/invalid slot default0 and equipped exclusion (6.259233ms)
+✔ SetItemSuffix mutates real supported bag item, preserves equipment, and denies unsupported affix effects transactionally (9.495504ms)
+✔ unchanged GETOBJ407 over-cap warns but continues; USEOBJ56 scans20 bag slots (2.888475ms)
+✔ GetMonsterTarget returns actual target player index, never Boolean True=-1 (14.822239ms)
+✔ SetMonsterTarget assigns actual owner, preserves native zero no-change and rolls back later errors (7.472888ms)
+✔ StrFormat replaces every star literally, without recursive substitution or host formatting (11.098054ms)
+✔ Sqr returns VB LONG-rounded root, not truncation, and negative domain rolls back (9.513523ms)
+✔ Val native floors decimal prefix, strips source whitespace and returns zero on LONG overflow (7.033154ms)
+✔ MapMessage emits actual transactional message only to the owning single-player map (3.030383ms)
+✔ GlobalMessage delivers in the isolated world, bounds output and leaks nothing after rollback (9.691131ms)
+✔ CreateMapFloatText emits real supported renderer output at explicit map tile and is atomic (7.113353ms)
+✔ GetEquippedItemSuffix reads raw Byte from equipment slot, not inventory position, without initializing absent fields (11.224682ms)
+✔ GetSuffixName returns original literal catalog name and blank unconfigured slots, not invented labels (4.739912ms)
+✔ three unchanged callers emit genuine isolated-world map/global/float outputs (8.13156ms)
+✔ map float output shares player-float consumer quirk and combined transaction budget (5.809538ms)
+✔ StrCmp case-insensitive equality with MBSC true=-1, false=0 (9.515044ms)
+✔ PlayerMessage emits to owner session only with color bounds (8.994011ms)
+✔ GetPlayerMap reads authoritative mapId from session state (2.220862ms)
+✔ GetPlayerDirection reads facing 0..3 from session state (3.715065ms)
+✔ GetPlayerHP reads current HP and rejects foreign/missing context (5.312475ms)
+✔ GetPlayerMaxHP reads max HP from session state with bounds (1.914607ms)
+✔ HasObj scans bag for exact objectId and returns count (1.887647ms)
+✔ TakeObj consumes from first unequipped slot, returns amount taken (1.560781ms)
+✔ Random returns 0..2147483647 and seeds deterministically via injected RNG (0.991368ms)
+✔ RunScript1 executes named script with parameter, isolates errors (11.610959ms)
+✔ GetMapName reads actual map metadata and rejects unavailable maps atomically (12.952251ms)
+✔ GetTileAtt reads primary layer with timed-door view and rollback on unavailable maps (5.80134ms)
+✔ GetTileAtt2 reads independent secondary layer and refuses malformed tiles (6.285673ms)
+✔ GetMapIsFriendly preserves source Byte255 comparison against Boolean True=-1 (4.90594ms)
+✔ GetMapIsPK preserves source Byte255 comparison rather than repairing its flag bug (7.783575ms)
+✔ GetTileNoDirectionalWalls honors all eight primary bits, edges and ignores secondary directional walls (24.178634ms)
+✔ GetTileIsVacant uses both blocking layers, primary lights and actual actors with VB booleans (10.102687ms)
+✔ GetMonsterType maps original runtime slot not definition ID or array position (3.082043ms)
+✔ GetMonsterX reads current live actor field and refuses unretained empty-slot state (2.838846ms)
+✔ GetMonsterY reads current live actor field and refuses unretained empty-slot state (5.059069ms)
+✔ GetMonsterHP reads current live actor field and refuses unretained empty-slot state (2.985423ms)
+✔ GetMonsterDirection reads real facing and rejects stale or missing actors (2.264942ms)
+✔ GetObjectData reads the four raw Byte columns without using item values (4.450116ms)
+✔ GetPrefixName returns literal catalog name and known unconfigured slot empty string (2.565399ms)
+✔ GetEquippedItemPrefix maps equipment type, returns raw Byte and never reads bag position (2.572818ms)
+✔ SetItemPrefix mutates actual bag modifiers, preserves stats and rolls back later errors (7.172312ms)
+✔ SetEquippedItemPrefix changes real equipment and recalculates actual stats atomically (3.888372ms)
+✔ SetEquippedItemSuffix changes maxima and clamps vitals through real recalculation (3.142582ms)
+✔ CalculateStats recomputes authoritative derived state, clamps HP and rejects missing engine capability (7.290021ms)
+✔ GetPlayerDamage performs native wear, destruction and actual attack recalculation with rollback (4.354636ms)
+✔ configured gameplay registry supplies real map, actor and character capabilities (4.12005ms)
+✔ unchanged useobj608 applies real prefix100 to bag armour only and nested errors roll it back (7.128553ms)
+✔ GetPlayerEndurance reads frozen world Byte with authority, bounds and alias-safe rollback (17.651524ms)
+✔ GetPlayerIntelligence reads frozen world Byte with authority, bounds and alias-safe rollback (17.258279ms)
+✔ GetPlayerConcentration reads frozen world Byte with authority, bounds and alias-safe rollback (12.961361ms)
+✔ GetPlayerWisdom reads frozen world Byte with authority, bounds and alias-safe rollback (22.08416ms)
+✔ GetPlayerConstitution reads frozen world Byte with authority, bounds and alias-safe rollback (19.861667ms)
+✔ unchanged crevice source performs a real cross-map miss warp and a same-map success warp, then stops (3.958042ms)
+✔ MBSC operator tiers: registration order with rightmost split (Definitions.cpp:1922-1996) (13.864641ms)
+✔ MBSC unary tiers: NOT/! tighter than every binary; unary - tightest (Definitions.cpp:1991-1996) (3.145321ms)
+✔ MBSC bitwise operators are 32-bit (AND/OR/XOR/NOT, Definitions.cpp:15-35,287-295) (3.418678ms)
+✔ MBSC signed division: CDQ+IDIV, trunc toward zero, #DE on 0 and INT_MIN/-1 (Definitions.cpp:211-243) (5.573212ms)
+✔ MBSC modulus: compile-time C fold is dividend-sign; runtime XOR-EDX+IDIV gives 0..|div|-1 (Definitions.cpp:256-283) (10.254625ms)
+✔ MBSC LONG arithmetic wraps in 32-bit two's complement, no traps (ADD/SUB/IMUL, Definitions.cpp:168-208) (2.357471ms)
+✔ MBSC exponent: only constant^constant folds ((int)pow); non-constant operand is a compile error (Definitions.cpp:245-260) (2.743807ms)
+✔ MBSC string ops: STRCAT concat and case-insensitive STRCMP equality, only + = <> (Definitions.cpp:56-87,171-183; modScript.bas:616-623) (4.896871ms)
+✔ MBSC STRING locals are NULL BSTRs at entry and read as "" in natives (Token.cpp:367-374; VB6 marshals NULL BSTR as empty) (1.497311ms)
+✔ MBSC GOTO/labels are function-local plain jumps with no unwinding (Definitions.cpp:1787-1819) (2.46936ms)
+✔ MBSC IF/ELSE and SELECT CASE bodies never fall through into siblings (Definitions.cpp:285-314,1439-1520) (5.180106ms)
+✔ MBSC CONST: numeric literal only, script-scoped, first duplicate wins (Definitions.cpp:878-890; Compiler.cpp:222-236,125-154) (3.014843ms)
+✔ MBSC FOR: body runs before first NEXT; END re-evaluated each NEXT; +1 INC wrap; continue while counter<=end (Definitions.cpp:963-1120) (4.671473ms)
+✔ MBSC FOR rejects the commented-out STEP template (Definitions.cpp:2020) (0.443205ms)
+✔ MBSC evaluation order: binary right operand first, call args right-to-left (Compiler.cpp:1845,2487) (3.563276ms)
+✔ MBSC LET: RHS first, strict type match, LHS must be a variable (Definitions.cpp:1523-1622) (2.236433ms)
+✔ MBSC lexer: $ and ! are operators; backslash and unary + are not (Definitions.cpp:1933,1991; no \ template) (1.59539ms)
+✔ corpus lines exercising new operators keep parsing and executing unchanged (2.217863ms)
+✔ both migrated adapters invoke unchanged original runtime with owned bag and GET Value (12.24336ms)
+✔ generic ring denial before mutation, runtime failure atomicity and foreign/malformed context remain closed (7.969973ms)
+Error: EISDIR: illegal operation on a directory, rename '/home/james/.hermes/cache/scratch/batch07-hooks-ypl1wL/.sessions-102e8db0-e317-4244-b38d-4e882a0832e9.tmp' -> '/home/james/.hermes/cache/scratch/batch07-hooks-ypl1wL/save.json'
+    at renameSync (node:fs:1357:11)
+    at SessionStore.save (file:///home/james/odyssey-web/game/session-store.mjs:37:7)
+    at commit (file:///home/james/odyssey-web/server.mjs:147:13)
+    at Server.<anonymous> (file:///home/james/odyssey-web/server.mjs:251:24)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5) {
+  errno: -21,
+  code: 'EISDIR',
+  syscall: 'rename',
+  path: '/home/james/.hermes/cache/scratch/batch07-hooks-ypl1wL/.sessions-102e8db0-e317-4244-b38d-4e882a0832e9.tmp',
+  dest: '/home/james/.hermes/cache/scratch/batch07-hooks-ypl1wL/save.json'
+}
+Error: EISDIR: illegal operation on a directory, rename '/home/james/.hermes/cache/scratch/batch07-hooks-ypl1wL/.sessions-eb2bb981-adc2-4797-aa26-7f3e5d164442.tmp' -> '/home/james/.hermes/cache/scratch/batch07-hooks-ypl1wL/save.json'
+    at renameSync (node:fs:1357:11)
+    at SessionStore.save (file:///home/james/odyssey-web/game/session-store.mjs:37:7)
+    at commit (file:///home/james/odyssey-web/server.mjs:147:13)
+    at Server.<anonymous> (file:///home/james/odyssey-web/server.mjs:244:24)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5) {
+  errno: -21,
+  code: 'EISDIR',
+  syscall: 'rename',
+  path: '/home/james/.hermes/cache/scratch/batch07-hooks-ypl1wL/.sessions-eb2bb981-adc2-4797-aa26-7f3e5d164442.tmp',
+  dest: '/home/james/.hermes/cache/scratch/batch07-hooks-ypl1wL/save.json'
+}
+✔ real HTTP migrated ring/powder durable failure rolls back bag, equipment and removed ground keys then persists on restart (1007.836122ms)
+✔ unchanged tutorial executes conditional native message and original Continue (7.603217ms)
+✔ unchanged nested ration helpers count real physical items and retain contradictory original denial text (6.040256ms)
+✔ unchanged restore script mutates actual vitals using real native clamps, no persisted stats (1.535061ms)
+✔ test-only Long/type validation, local case/scoping, calls and true=-1 comparisons (2.874455ms)
+✔ test-only real native byte clamps, signatures and foreign-player authority reject without fabricated state (4.85115ms)
+✔ test-only unsupported binding, recursion, loop and memory budgets roll back actual state (2.153443ms)
+✔ test-only finite For/While/Select/Exit and Stop assignment does not skip following statements (1.863387ms)
+✔ test-only staged transaction does not leak mutation through caller aliases on failure (0.535604ms)
+✔ test-only native authority, physical vs currency counts, parameter sharing and absent/present unsupported (2.086174ms)
+✔ test-only bare zero-argument native syntax resolves original source capacity (1.010137ms)
+✔ test-only injected RNG and bounded timer scheduling executes unchanged source at inclusive deadline, isolated and transactional (2.627878ms)
+✔ every pinned source rejects drift through schema-aligned exporter without touching originals or executing scripts (524.676117ms)
+✔ MBSC source permits all six former syntax blockers unchanged (24.126715ms)
+✔ MBSC comparison templates include reversed aliases and expression whitespace (0.888019ms)
+Error: EISDIR: illegal operation on a directory, rename '/home/james/.hermes/cache/scratch/batch06-ZAcleG/.sessions-d3fe43f4-f912-4f64-b13e-9739674f5508.tmp' -> '/home/james/.hermes/cache/scratch/batch06-ZAcleG/save.json'
+    at renameSync (node:fs:1357:11)
+    at SessionStore.save (file:///home/james/odyssey-web/game/session-store.mjs:37:7)
+    at commit (file:///home/james/odyssey-web/server.mjs:147:13)
+    at Server.<anonymous> (file:///home/james/odyssey-web/server.mjs:251:24)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5) {
+  errno: -21,
+  code: 'EISDIR',
+  syscall: 'rename',
+  path: '/home/james/.hermes/cache/scratch/batch06-ZAcleG/.sessions-d3fe43f4-f912-4f64-b13e-9739674f5508.tmp',
+  dest: '/home/james/.hermes/cache/scratch/batch06-ZAcleG/save.json'
+}
+✔ migrated tutorial equip: HTTP source forgery ignored, replay isolated, durable failure rollback and restart (1134.431213ms)
+Error: EISDIR: illegal operation on a directory, rename '/home/james/.hermes/cache/scratch/batch06-2fLcn4/.sessions-c89fa8b1-00b3-4f0f-b761-0a2f99aef5fa.tmp' -> '/home/james/.hermes/cache/scratch/batch06-2fLcn4/save.json'
+    at renameSync (node:fs:1357:11)
+    at SessionStore.save (file:///home/james/odyssey-web/game/session-store.mjs:37:7)
+    at commit (file:///home/james/odyssey-web/server.mjs:147:13)
+    at Server.<anonymous> (file:///home/james/odyssey-web/server.mjs:244:24)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5) {
+  errno: -21,
+  code: 'EISDIR',
+  syscall: 'rename',
+  path: '/home/james/.hermes/cache/scratch/batch06-2fLcn4/.sessions-c89fa8b1-00b3-4f0f-b761-0a2f99aef5fa.tmp',
+  dest: '/home/james/.hermes/cache/scratch/batch06-2fLcn4/save.json'
+}
+✔ migrated real Wine pickup/helper gate: rollback before collected marker, replay, original five limit and restart (571.152988ms)
+✔ migrated hook adapter executes unchanged generic source/helper chain and no manual program remains (11.777156ms)
+✔ literal bank command uses current NPC authorization, no remote override or reward; isolated and replay safe (631.285742ms)
+✔ HTTP mixed map61 consumes original spawn definitions and rejects forged attack identifiers (727.386265ms)
+Error: EISDIR: illegal operation on a directory, rename '/home/james/.hermes/cache/scratch/odyssey-forest-api-vN3x44/.sessions-65288fd7-b40a-470d-897d-920194168822.tmp' -> '/home/james/.hermes/cache/scratch/odyssey-forest-api-vN3x44/save.json'
+    at renameSync (node:fs:1357:11)
+    at SessionStore.save (file:///home/james/odyssey-web/game/session-store.mjs:37:7)
+    at commit (file:///home/james/odyssey-web/server.mjs:147:13)
+    at Server.<anonymous> (file:///home/james/odyssey-web/server.mjs:288:24)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5) {
+  errno: -21,
+  code: 'EISDIR',
+  syscall: 'rename',
+  path: '/home/james/.hermes/cache/scratch/odyssey-forest-api-vN3x44/.sessions-65288fd7-b40a-470d-897d-920194168822.tmp',
+  dest: '/home/james/.hermes/cache/scratch/odyssey-forest-api-vN3x44/save.json'
+}
+Error: EISDIR: illegal operation on a directory, rename '/home/james/.hermes/cache/scratch/odyssey-forest-api-vN3x44/.sessions-6ed643d7-2c1c-41f8-870e-126294debcfe.tmp' -> '/home/james/.hermes/cache/scratch/odyssey-forest-api-vN3x44/save.json'
+    at renameSync (node:fs:1357:11)
+    at SessionStore.save (file:///home/james/odyssey-web/game/session-store.mjs:37:7)
+    at commit (file:///home/james/odyssey-web/server.mjs:147:13)
+    at Server.<anonymous> (file:///home/james/odyssey-web/server.mjs:244:24)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5) {
+  errno: -21,
+  code: 'EISDIR',
+  syscall: 'rename',
+  path: '/home/james/.hermes/cache/scratch/odyssey-forest-api-vN3x44/.sessions-6ed643d7-2c1c-41f8-870e-126294debcfe.tmp',
+  dest: '/home/james/.hermes/cache/scratch/odyssey-forest-api-vN3x44/save.json'
+}
+✔ new-area kill and pickup replay RNG and roll back durably; XP/loot survive an actual reload (2459.895717ms)
+✔ running request returns authoritative fast step and spends one energy; absent flag walks (809.461901ms)
+✔ invalid run flags and blocked running never spend energy or change position (282.281924ms)
+✔ spending every original energy point falls back to walk even with Shift still requested (4424.641045ms)
+Error: EISDIR: illegal operation on a directory, rename '/home/james/.hermes/cache/scratch/odyssey-running-W65fyD/.sessions-73c30c14-6255-420e-aebc-dec9d57febd1.tmp' -> '/home/james/.hermes/cache/scratch/odyssey-running-W65fyD/save.json'
+    at renameSync (node:fs:1357:11)
+    at SessionStore.save (file:///home/james/odyssey-web/game/session-store.mjs:37:7)
+    at commit (file:///home/james/odyssey-web/server.mjs:147:13)
+    at Server.<anonymous> (file:///home/james/odyssey-web/server.mjs:312:22)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5) {
+  errno: -21,
+  code: 'EISDIR',
+  syscall: 'rename',
+  path: '/home/james/.hermes/cache/scratch/odyssey-running-W65fyD/.sessions-73c30c14-6255-420e-aebc-dec9d57febd1.tmp',
+  dest: '/home/james/.hermes/cache/scratch/odyssey-running-W65fyD/save.json'
+}
+✔ durable run failure restores position, energy and movement deadline; retry and reload preserve paid energy (443.778018ms)
+✔ web server implementation exists (1.014358ms)
+✔ real HTTP API serves maps and isolated sessions without exposing private exports (803.985798ms)
+✔ running build keeps its public bundle stable while candidate files change; restart loads changes (982.336655ms)
+✔ original Wine NPC offer now runs pinned EnergyRation before payment; exact five physical cap and replay consumes real coins (17.381558ms)
+✔ Wine transaction gates count Wine Beer and Endurance Draft; unknown scripts, budget, inventory/payment, remote and full slots deny atomically (14.964737ms)
+✔ HTTP real pickup → Garad sale → bank purchase persists without spoofed grants (1473.814078ms)
+✔ describe uses actual map NPC and returns detached offers with explicit unsupported reasons (8.394767ms)
+✔ real Banker Tyler exchange costs 100 coins, works map-wide and initializes a single physical item (6.56536ms)
+✔ rejections are atomic for forged index, remote/dead player and unsupported source semantics (42.883955ms)
+✔ source durability is not payment quantity: real Quarterstaff pickup sells for 800 then bank sells a ring (9.378115ms)
+✔ physical reward ignores GiveValue and initializes weapon durability, full bag stays full before payment (2.939993ms)
+✔ invalid inventory values, equipped payment, overflow and same-object offers never mutate (7.072394ms)
+✔ type 8 uses data[1] durability, ammo uses quantities, existing reward stack permits a full bag (6.751308ms)
+✔ NPC export maps real headerless CSV with sanitized source-defined quantities (119.620416ms)
+Error: EISDIR: illegal operation on a directory, rename '/home/james/.hermes/cache/scratch/batch03-Q8V0CV/.sessions-062d1557-7ec4-4802-b229-4ded8de83cc3.tmp' -> '/home/james/.hermes/cache/scratch/batch03-Q8V0CV/save.json'
+    at renameSync (node:fs:1357:11)
+    at SessionStore.save (file:///home/james/odyssey-web/game/session-store.mjs:37:7)
+    at commit (file:///home/james/odyssey-web/server.mjs:147:13)
+    at Server.<anonymous> (file:///home/james/odyssey-web/server.mjs:265:11)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5) {
+  errno: -21,
+  code: 'EISDIR',
+  syscall: 'rename',
+  path: '/home/james/.hermes/cache/scratch/batch03-Q8V0CV/.sessions-062d1557-7ec4-4802-b229-4ded8de83cc3.tmp',
+  dest: '/home/james/.hermes/cache/scratch/batch03-Q8V0CV/save.json'
+}
+✔ actual HTTP class eligibility and restorative/control API, offensive cost/replay/forgery isolation, strict saves and durable rollback (1391.504356ms)
+✔ labelled deterministic monster fixture permits facing directional spell without stepping into occupied tile (656.045939ms)
+✔ source eligibility is automatic class/level filtering, mask0 never grants and descriptions are detached (6.150475ms)
+✔ SPELL255 uses script priority and six HP Sushi distinct from ordinary use, consumption at max, cooldown and replay (11.157963ms)
+✔ forged spell/class/level/dead/budget/drift/malformed resources reject without changes (20.947103ms)
+✔ Static Tear uses real strength/Divide and mana3, wears a source weapon once; no-resource conservative rejection is atomic (2.313782ms)
+✔ authoritative stable effect event survives impact long enough for snapshot; never reused as HP inference (2.651148ms)
+✔ authoritative projectile steps8px/26ms, VB ties-even stays tile4 at pixel16, magic kill XP once without melee miss/armor roll (9.642362ms)
+✔ projectile wall, range edge, death/map changes and unsupported hooks never damage arbitrary targets; no client stats (30.066422ms)
+✔ spell policy independently regenerates from all normalized private names and every source pin fails closed on drift (250.410964ms)
+✔ native Rogue1 Vanish consumes one powder/mana3, clears target not monsters, 15s ability gate distinct cast gate (4.508025ms)
+✔ powder hook preserves native over-cap warning fallthrough, hostile/drift/dependency and forged spell fail closed (14.836128ms)
+✔ labelled legacy duplicate-ammo fixture follows native lowest bag-slot HasObj/TakeObj, not insertion order or sum (3.830494ms)
+✔ test entry points discover nested JavaScript and Python feature suites (1.522262ms)
+✔ project root and active test names describe features rather than work batches (5.136266ms)
+✔ real Carved Key44 opens original1022 door facing up, consumes once, traverses only session and expires strict10 seconds (7.259481ms)
+✔ key wrong target, edge, unknown present hook, dead, malformed state and full door slots reject atomically; absent legacy accepted (3.499097ms)
+✔ native nonzero Data0 retains real Raft61; open primary lock never clears secondary blocking, and sessions remain isolated (1.570501ms)
+✔ ordinary primary door strict boundary, no extension on walkthrough, reopens and isolates immutable map (8.107551ms)
+✔ ordinary slots share key capacity; full native slots allow passage but cannot open; secondary attributes stay authoritative (1.220815ms)
+✔ strict ordinary optional schema validates actual primary tiles and combined capacity, legacy permanent keys ignored (0.704131ms)
+✔ key locks cannot bypass ten ordinary slots (5.805379ms)
+✔ a valid running tile consumes exactly one source energy point (1.479712ms)
+✔ last energy point allows one full run then depleted energy falls back to walking (2.802555ms)
+✔ blocked movement and map-edge exits do not spend running energy (0.417685ms)
+✔ valid warp tile spends energy before landing; invalid warp does not (1.040997ms)
+✔ lethal callback sees paid running energy; rejected lethal transition restores it (0.354166ms)
+✔ both attribute layers block walls/key doors and primary lights use the exact blocking bit (4.931539ms)
+✔ safe starts reject hazards, missing maps, coordinates, and sealed maps (2.50786ms)
+✔ directional walls honor all eight independent enter/leave bits (2.634127ms)
+✔ exits preserve the parallel coordinate, wrap edges, and never teleport to missing targets (0.635943ms)
+✔ warps decode a big-endian map ID and reject unavailable or invalid targets atomically (0.506794ms)
+✔ ordinary primary doors allow passage with serializable timed openings, never map mutation (0.471664ms)
+✔ damage subtracts AttData(0) only on entry and lethal hits immediately respawn (approximation) (0.377455ms)
+✔ respawn safely falls back from missing death map to boot then map 1 (0.277477ms)
+✔ no safe respawn leaves zero HP rather than inventing a destination (1.754468ms)
+✔ original Crendale wall, house warp, high-byte armoury warp and east exit regressions (315.504528ms)
+✔ every original map has a safe start and dangling original exits cannot teleport (480.512587ms)
+✔ creates the specified initial state and moves with VB direction numbers (0.946078ms)
+ℹ tests 518
+ℹ suites 0
+ℹ pass 518
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6762.531955

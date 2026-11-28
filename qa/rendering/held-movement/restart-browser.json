@@ -1,0 +1,73 @@
+{
+  "retap": {
+    "before": {
+      "mapId": 1,
+      "x": 5,
+      "y": 7,
+      "direction": 0,
+      "hp": 100,
+      "maxHp": 100
+    },
+    "retap": {
+      "mapId": 1,
+      "x": 5,
+      "y": 6,
+      "direction": 0,
+      "hp": 100,
+      "maxHp": 100
+    },
+    "dpad": {
+      "mapId": 1,
+      "x": 5,
+      "y": 5,
+      "direction": 0,
+      "hp": 100,
+      "maxHp": 100
+    },
+    "errors": []
+  },
+  "blocked": {
+    "mapId": 1,
+    "x": 5,
+    "y": 5,
+    "direction": 3,
+    "hp": 100,
+    "maxHp": 100
+  },
+  "heldExit": {
+    "state": {
+      "mapId": 2,
+      "x": 0,
+      "y": 6,
+      "direction": 3,
+      "hp": 100,
+      "maxHp": 100
+    },
+    "errors": []
+  },
+  "restart": {
+    "oldPid": 387329,
+    "newPid": 387877,
+    "sameToken": true,
+    "sameCheckpoint": true,
+    "checkpoint": {
+      "state": {
+        "mapId": 2,
+        "x": 0,
+        "y": 6,
+        "direction": 3,
+        "hp": 100,
+        "maxHp": 100
+      },
+      "inventory": {
+        "items": [],
+        "capacity": 20,
+        "level": 1
+      },
+      "bank": null,
+      "character": null,
+      "appearance": null
+    },
+    "errors": []
+  }
+}

@@ -1,0 +1,40 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {MapChat} from '../../game/map-chat.mjs';
+import {PrivateTells} from '../../game/private-tells.mjs';
+import {LiveServer} from '../../game/live-server.mjs';
+const actor=()=>({name:'Red Fox',character:{classId:1},flags:{},state:{mapId:1,hp:20,mana:0}});
+const map={id:1,exits:{up:2,down:1,left:2,right:0}};
+
+test('source duplicate and self-referential yell exits remain separate deliveries',()=>{
+ const a=actor(),b={...actor(),name:'Blue Fox',state:{mapId:2}},records={a,b},packets={a:[],b:[]};
+ const view=id=>({worldEpoch:'test',state:records[id].state,players:[],combat:{monsters:[]}});
+ const live=new LiveServer({session:id=>records[id],view,onError:error=>{throw error;}});
+ for(const [i,id] of ['a','b'].entries())live.clients.set(id,{slot:i+1,streams:new Set([{sequence:0,last:structuredClone(view(id)),res:{write:value=>packets[id].push(JSON.parse(value.split('data: ')[1]))}}])});
+ const result=new MapChat().send(a,{channel:'yell',text:'Hello'},live.players(),map,10000);live.publish('a',result);
+ const own=packets.a.flatMap(p=>p.events).filter(e=>e.type==='chat.public'),peer=packets.b.flatMap(p=>p.events).filter(e=>e.type==='chat.public');
+ assert.equal(own.length,2,'outbound local echo plus source self-exit delivery');assert.equal(peer.length,2,'one packet for each matching exit');
+ assert.deepEqual(own.map(e=>e.message.direction),['outgoing','incoming']);assert.equal(new Set(peer.map(e=>e.message.id)).size,2,'do not history-deduplicate legitimate source duplicates');
+});
+
+test('emote/yell/tell share the original strict flood threshold and staff bypass',()=>{
+ const chat=new MapChat(),s=actor(),peer={...actor(),name:'Blue Fox'},players={1:s,2:peer},request={channel:'yell',text:'Hello'};
+ for(let i=0;i<5;i++)assert.equal(chat.send(s,request,players,map,10000).ok,true);
+ assert.equal(s.tellFloodAt,16000);assert.equal(chat.send(s,{...request,channel:'emote'},players,map,10000).event,'cooldown');
+ assert.equal(new PrivateTells().send(s,{target:'Blue Fox',text:'hello'},players,10000).event,'cooldown');
+ assert.equal(chat.send(s,{...request,channel:'emote'},players,map,11000).ok,true,'5000 ms is accepted, only >5000 rejects');
+ assert.equal(s.state.mana,0);s.access=1;const debt=s.tellFloodAt;assert.equal(chat.send(s,request,players,map,10000).ok,true);assert.equal(s.tellFloodAt,debt);
+});
+
+test('public chat honors source mute/death/name/connection checks without charging mana',()=>{
+ const chat=new MapChat();for(const key of [40,41]){const s=actor();s.flags[key]=1;assert.equal(chat.send(s,{channel:'emote',text:'Hi'},{1:s},map).ok,false);assert.equal(s.tellFloodAt,undefined);}
+ const s=actor();for(const field of ['death','name','character']){const value=s[field];s[field]=field==='death'?{}:null;assert.equal(chat.send(s,{channel:'emote',text:'Hi'},{1:s},map).ok,false);s[field]=value;}
+ assert.equal(chat.send(s,{channel:'emote',text:'Hi'},{},map).ok,false);assert.equal(s.state.mana,0);
+});
+
+test('bounded public chat input preserves accepted bytes and rejects unsupported channels/encoding',()=>{
+ const chat=new MapChat(),s=actor();for(const channel of ['emote','yell']){
+ for(const text of ['','x'.repeat(513),'tab\t','line\n','\0','é'])assert.equal(chat.valid({channel,text}),false);
+ for(const text of [' ',' x ','x'.repeat(512),'<script>alert(1)</script>']){const r=chat.send(s,{channel,text},{1:s},map,10000);assert.equal(chat.valid({channel,text}),true);if(r.ok)assert.equal(r.chat.text,text);}
+ }for(const channel of ['say','broadcast','guild','',null])assert.equal(chat.valid({channel,text:'Hi'}),false);
+});

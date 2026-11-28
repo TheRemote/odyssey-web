@@ -1,0 +1,31 @@
+{
+  "servedAssetsMatchDisk": {
+    "/": true,
+    "/app.mjs": true,
+    "/private-tells.mjs": true,
+    "/world-protocol.mjs": true,
+    "/style.css": true
+  },
+  "privateRouteStatuses": {
+    "/server.mjs": 404,
+    "/game/shared-accounts.mjs": 404,
+    "/game/private-tells.mjs": 404,
+    "/.saves/sessions.json": 404,
+    "/data/Accounts.csv": 404,
+    "/.private/batch06/corpus.json": 404
+  },
+  "noTestMessageTextInSave": true,
+  "noFloodTimestampInSave": true,
+  "candidateHealth": {
+    "ok": true,
+    "maps": 1520,
+    "mode": "multiplayer",
+    "engine": "source",
+    "clock": "server",
+    "transport": "sse",
+    "persistence": "local"
+  },
+  "candidatePid": 603374,
+  "candidateSave": "/home/james/.hermes/cache/scratch/odyssey-release-candidate-v7p9_av1/save.json",
+  "mainRestarted": false
+}

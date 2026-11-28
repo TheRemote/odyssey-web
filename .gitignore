@@ -1,0 +1,11 @@
+# Live saves, backups and local archives (player accounts and sessions).
+.saves/
+
+# Your original VB6 source (public separately: github.com/TheRemote/OdysseyClassic);
+# export tools read it from originalsource/OdysseyClassic-master when regenerating data.
+originalsource/
+
+node_modules/
+__pycache__/
+*.pyc
+tools/extract_maps

@@ -1,0 +1,7 @@
+# Divide native implementation — foreground task
+
+Native Divide LONG,LONG ->LONG (DirectXClient/mbsc.inc:12), FunctionTable175 (Server/modScript.bas:2119), original handler :1717-1721 uses / assigned to LONG, zero divisor skips assignment and returns default0. Separate from MBSC language / semantics. Port implements floating quotient with nearest-even LONG conversion, explicit overflow, zero divisor0. Conversion reference https://learn.microsoft.com/en-us/office/vba/Language/Concepts/Getting-Started/type-conversion-functions (CLng fractions round; half ties nearest even; out-of-range errors). No bundled native code executed, no claim of original binary differential execution.
+
+tests/scripting/natives/divide.test.mjs:3 groups initially fail Unsupported native Divide (scratch/divide-native-red.log); implemented minimal real binding;3 GREEN.20 signed/boundary expected vectors independently generated via Python round(Fraction(a,b)), zero-divisor cases, LONG_MIN/-1 overflow after staged TakeObj proving context/external bag alias rollback. Synthetic fixtures excluded from real corpus execution totals.
+
+Fresh full248/248 Node;2/2 maps. Audit2826 parsed0 diagnostics32/145 bindings113 unsupported. Divide used by39 original sources; no claim those entire scripts execute, other dependencies remain. Existing behavior25 scenarios12 unchanged sources2814 not verified. Regenerated audit/exercise artifacts. Logs scratch/divide-native-full.log and divide-native-maps.log. Main deployment and saves untouched; foreground only, no background agents or rollout.

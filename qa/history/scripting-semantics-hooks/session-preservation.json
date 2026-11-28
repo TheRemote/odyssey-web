@@ -1,0 +1,12 @@
+{
+  "originalCandidateSessions": 11,
+  "finalCandidateSessions": 13,
+  "allOriginalCandidateSessionIdsPreserved": true,
+  "unrelatedOriginalCandidateStatesPreserved": 10,
+  "mainPid": 41897,
+  "mainSaveSessions": 19,
+  "mainSaveHashChangedFromPreCandidate": true,
+  "mainSaveStableSincePostRestartCheck": false,
+  "mainNeverWrittenOrSignaledByThisRecovery": true,
+  "candidateStopped": true
+}

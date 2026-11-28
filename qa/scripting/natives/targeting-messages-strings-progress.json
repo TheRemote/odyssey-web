@@ -1,0 +1,15 @@
+{
+  "requested": 10,
+  "completed": [
+    "GetMonsterTarget",
+    "SetMonsterTarget",
+    "StrFormat",
+    "Sqr",
+    "Val",
+    "MapMessage",
+    "GlobalMessage",
+    "CreateMapFloatText",
+    "GetEquippedItemSuffix",
+    "GetSuffixName"
+  ]
+}

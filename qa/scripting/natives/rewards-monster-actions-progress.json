@@ -1,0 +1,10 @@
+{
+  "requested": 5,
+  "completed": [
+    "GiveObj",
+    "CanAttackMonster",
+    "DespawnMonster",
+    "SetMonsterHP",
+    "GivePlayerExp"
+  ]
+}

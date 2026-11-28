@@ -1,0 +1,25 @@
+{
+  "completed": [
+    "GetMapName",
+    "GetTileAtt",
+    "GetTileAtt2",
+    "GetMapIsFriendly",
+    "GetMapIsPK",
+    "GetTileNoDirectionalWalls",
+    "GetTileIsVacant",
+    "GetMonsterType",
+    "GetMonsterX",
+    "GetMonsterY",
+    "GetMonsterHP",
+    "GetMonsterDirection",
+    "GetObjectData",
+    "GetPrefixName",
+    "GetEquippedItemPrefix",
+    "SetItemPrefix",
+    "SetEquippedItemPrefix",
+    "SetEquippedItemSuffix",
+    "CalculateStats",
+    "GetPlayerDamage"
+  ],
+  "requested": 20
+}

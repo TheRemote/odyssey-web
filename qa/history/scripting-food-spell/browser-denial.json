@@ -1,0 +1,5 @@
+{
+  "origin": "http://127.0.0.1:8092",
+  "recovery": "earned candidate token initially recovered privately; not automatic resume",
+  "noFoodItemsRemain": 16
+}

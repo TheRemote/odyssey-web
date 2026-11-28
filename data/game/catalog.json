@@ -1,0 +1,9281 @@
+{
+  "objects": [
+    {
+      "id": 1,
+      "name": "Rusty Dagger",
+      "description": "",
+      "sprite": 243,
+      "type": 1,
+      "data": [
+        10,
+        8,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 10,
+      "flags": 6
+    },
+    {
+      "id": 2,
+      "name": "Battle Axe",
+      "description": "",
+      "sprite": 8,
+      "type": 1,
+      "data": [
+        180,
+        24,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 40,
+      "sellPrice": 28000,
+      "flags": 1
+    },
+    {
+      "id": 3,
+      "name": "War Mace",
+      "description": "",
+      "sprite": 248,
+      "type": 1,
+      "data": [
+        160,
+        20,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 25,
+      "sellPrice": 14000,
+      "flags": 1
+    },
+    {
+      "id": 4,
+      "name": "Chainmail",
+      "description": "",
+      "sprite": 44,
+      "type": 3,
+      "data": [
+        150,
+        3,
+        2,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 3,
+      "sellPrice": 30,
+      "flags": 0
+    },
+    {
+      "id": 5,
+      "name": "Mail Coif",
+      "description": "",
+      "sprite": 27,
+      "type": 4,
+      "data": [
+        150,
+        2,
+        2,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 3,
+      "sellPrice": 30,
+      "flags": 0
+    },
+    {
+      "id": 6,
+      "name": "Gold Coins",
+      "description": "",
+      "sprite": 89,
+      "type": 6,
+      "data": [
+        100,
+        1,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 7,
+      "name": "Wine",
+      "description": "",
+      "sprite": 19,
+      "type": 5,
+      "data": [
+        4,
+        5,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 4,
+      "flags": 0
+    },
+    {
+      "id": 8,
+      "name": "Morning Star",
+      "description": "",
+      "sprite": 242,
+      "type": 1,
+      "data": [
+        175,
+        23,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 35,
+      "sellPrice": 24500,
+      "flags": 1
+    },
+    {
+      "id": 9,
+      "name": "Quarterstaff",
+      "description": "",
+      "sprite": 238,
+      "type": 1,
+      "data": [
+        140,
+        14,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 10,
+      "sellPrice": 700,
+      "flags": 1
+    },
+    {
+      "id": 10,
+      "name": "Coolie hat",
+      "description": "",
+      "sprite": 16,
+      "type": 4,
+      "data": [
+        90,
+        1,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 10,
+      "flags": 22
+    },
+    {
+      "id": 11,
+      "name": "Buckler",
+      "description": "",
+      "sprite": 17,
+      "type": 2,
+      "data": [
+        65,
+        1,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 10,
+      "flags": 6
+    },
+    {
+      "id": 12,
+      "name": "Iron Helm",
+      "description": "",
+      "sprite": 26,
+      "type": 4,
+      "data": [
+        170,
+        6,
+        5,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 20,
+      "sellPrice": 5600,
+      "flags": 1
+    },
+    {
+      "id": 13,
+      "name": "Brimmed helm",
+      "description": "",
+      "sprite": 28,
+      "type": 4,
+      "data": [
+        150,
+        5,
+        3,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 10,
+      "sellPrice": 1000,
+      "flags": 0
+    },
+    {
+      "id": 14,
+      "name": "Kitchen Knife",
+      "description": "",
+      "sprite": 36,
+      "type": 1,
+      "data": [
+        78,
+        1,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 10,
+      "flags": 0
+    },
+    {
+      "id": 15,
+      "name": "Broadsword",
+      "description": "",
+      "sprite": 237,
+      "type": 1,
+      "data": [
+        81,
+        7,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 16,
+      "name": "Wooden shield",
+      "description": "",
+      "sprite": 43,
+      "type": 2,
+      "data": [
+        140,
+        3,
+        3,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 10,
+      "sellPrice": 30,
+      "flags": 1
+    },
+    {
+      "id": 17,
+      "name": "Scimitar",
+      "description": "",
+      "sprite": 50,
+      "type": 1,
+      "data": [
+        155,
+        19,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 22,
+      "sellPrice": 8400,
+      "flags": 1
+    },
+    {
+      "id": 18,
+      "name": "Heater",
+      "description": "",
+      "sprite": 215,
+      "type": 2,
+      "data": [
+        140,
+        4,
+        4,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 750,
+      "flags": 0
+    },
+    {
+      "id": 19,
+      "name": "Kite shield",
+      "description": "",
+      "sprite": 52,
+      "type": 2,
+      "data": [
+        180,
+        6,
+        6,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 30,
+      "sellPrice": 8400,
+      "flags": 1
+    },
+    {
+      "id": 20,
+      "name": "Katana",
+      "description": "",
+      "sprite": 54,
+      "type": 1,
+      "data": [
+        185,
+        25,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 45,
+      "sellPrice": 25000,
+      "flags": 1
+    },
+    {
+      "id": 21,
+      "name": "Wakizashi",
+      "description": "",
+      "sprite": 55,
+      "type": 1,
+      "data": [
+        170,
+        22,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 30,
+      "sellPrice": 21000,
+      "flags": 1
+    },
+    {
+      "id": 22,
+      "name": "Rapier",
+      "description": "",
+      "sprite": 56,
+      "type": 1,
+      "data": [
+        165,
+        21,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 28,
+      "sellPrice": 17500,
+      "flags": 1
+    },
+    {
+      "id": 23,
+      "name": "Longsword",
+      "description": "",
+      "sprite": 57,
+      "type": 1,
+      "data": [
+        150,
+        11,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 30,
+      "flags": 0
+    },
+    {
+      "id": 24,
+      "name": "Halberd",
+      "description": "",
+      "sprite": 58,
+      "type": 1,
+      "data": [
+        140,
+        18,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 1000,
+      "flags": 0
+    },
+    {
+      "id": 25,
+      "name": "Pole arm",
+      "description": "",
+      "sprite": 188,
+      "type": 1,
+      "data": [
+        145,
+        18,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 18,
+      "sellPrice": 3500,
+      "flags": 1
+    },
+    {
+      "id": 26,
+      "name": "Spear",
+      "description": "",
+      "sprite": 82,
+      "type": 1,
+      "data": [
+        140,
+        15,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 15,
+      "sellPrice": 2100,
+      "flags": 1
+    },
+    {
+      "id": 27,
+      "name": "Hatchet",
+      "description": "",
+      "sprite": 99,
+      "type": 1,
+      "data": [
+        5,
+        2,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 20,
+      "flags": 0
+    },
+    {
+      "id": 28,
+      "name": "Claymore",
+      "description": "",
+      "sprite": 42,
+      "type": 1,
+      "data": [
+        97,
+        26,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 50,
+      "sellPrice": 30000,
+      "flags": 1
+    },
+    {
+      "id": 29,
+      "name": "Mace",
+      "description": "",
+      "sprite": 241,
+      "type": 1,
+      "data": [
+        111,
+        9,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 30,
+      "name": "Longbow",
+      "description": "",
+      "sprite": 10,
+      "type": 10,
+      "data": [
+        7,
+        71,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 2
+    },
+    {
+      "id": 31,
+      "name": "Crossbow",
+      "description": "",
+      "sprite": 102,
+      "type": 10,
+      "data": [
+        7,
+        233,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 2
+    },
+    {
+      "id": 32,
+      "name": "Robes",
+      "description": "",
+      "sprite": 208,
+      "type": 3,
+      "data": [
+        115,
+        4,
+        3,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 400,
+      "flags": 0
+    },
+    {
+      "id": 33,
+      "name": "Sledge Hammer",
+      "description": "",
+      "sprite": 9,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 34,
+      "name": "A Good Book",
+      "description": "",
+      "sprite": 68,
+      "type": 0,
+      "data": [
+        2,
+        30,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 35,
+      "name": "Cloth armor",
+      "description": "",
+      "sprite": 79,
+      "type": 3,
+      "data": [
+        35,
+        1,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 10,
+      "flags": 6
+    },
+    {
+      "id": 36,
+      "name": "Leather",
+      "description": "",
+      "sprite": 201,
+      "type": 3,
+      "data": [
+        45,
+        2,
+        1,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 37,
+      "name": "Bronze plate",
+      "description": "",
+      "sprite": 49,
+      "type": 3,
+      "data": [
+        150,
+        7,
+        7,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 10,
+      "sellPrice": 1000,
+      "flags": 0
+    },
+    {
+      "id": 38,
+      "name": "Platemail",
+      "description": "",
+      "sprite": 48,
+      "type": 3,
+      "data": [
+        160,
+        8,
+        8,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 20,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 39,
+      "name": "Healing Potion",
+      "description": "",
+      "sprite": 6,
+      "type": 5,
+      "data": [
+        0,
+        5,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 40,
+      "name": "Endurance Draft",
+      "description": "",
+      "sprite": 3,
+      "type": 5,
+      "data": [
+        4,
+        10,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 64
+    },
+    {
+      "id": 41,
+      "name": "Candy Apple",
+      "description": "",
+      "sprite": 255,
+      "type": 5,
+      "data": [
+        0,
+        20,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 4
+    },
+    {
+      "id": 42,
+      "name": "Ogre Rock",
+      "description": "",
+      "sprite": 65,
+      "type": 11,
+      "data": [
+        4,
+        20,
+        4,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 55,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 43,
+      "name": "Short Sword",
+      "description": "",
+      "sprite": 1,
+      "type": 1,
+      "data": [
+        22,
+        3,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 44,
+      "name": "Carved Key",
+      "description": "",
+      "sprite": 87,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 45,
+      "name": "Molded Key",
+      "description": "",
+      "sprite": 84,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 46,
+      "name": "Chiseled Key",
+      "description": "",
+      "sprite": 86,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 47,
+      "name": "Blessed Scarab",
+      "description": "",
+      "sprite": 18,
+      "type": 4,
+      "data": [
+        255,
+        3,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 48,
+      "name": "Sushi",
+      "description": "",
+      "sprite": 24,
+      "type": 5,
+      "data": [
+        0,
+        2,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 49,
+      "name": "Champagne",
+      "description": "",
+      "sprite": 19,
+      "type": 5,
+      "data": [
+        1,
+        4,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 50,
+      "name": "King's Boots",
+      "description": "",
+      "sprite": 112,
+      "type": 4,
+      "data": [
+        15,
+        10,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 1
+    },
+    {
+      "id": 51,
+      "name": "Skullblade",
+      "description": "",
+      "sprite": 179,
+      "type": 1,
+      "data": [
+        195,
+        23,
+        0,
+        0
+      ],
+      "classRestrictionMask": 9,
+      "levelRequired": 30,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 52,
+      "name": "Tyr's Scepter",
+      "description": "",
+      "sprite": 187,
+      "type": 1,
+      "data": [
+        190,
+        25,
+        0,
+        0
+      ],
+      "classRestrictionMask": 5,
+      "levelRequired": 28,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 53,
+      "name": "Gem of Valhalla",
+      "description": "",
+      "sprite": 117,
+      "type": 8,
+      "data": [
+        1,
+        255,
+        1,
+        0
+      ],
+      "classRestrictionMask": 7,
+      "levelRequired": 15,
+      "sellPrice": 10000,
+      "flags": 0
+    },
+    {
+      "id": 54,
+      "name": "Jester's Cap",
+      "description": "",
+      "sprite": 97,
+      "type": 4,
+      "data": [
+        12,
+        1,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 100,
+      "flags": 0
+    },
+    {
+      "id": 55,
+      "name": "Book",
+      "description": "",
+      "sprite": 68,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 56,
+      "name": "Jewel of Fenrir",
+      "description": "",
+      "sprite": 116,
+      "type": 8,
+      "data": [
+        0,
+        255,
+        3,
+        0
+      ],
+      "classRestrictionMask": 11,
+      "levelRequired": 15,
+      "sellPrice": 10000,
+      "flags": 0
+    },
+    {
+      "id": 57,
+      "name": "The Fire Rune",
+      "description": "",
+      "sprite": 66,
+      "type": 0,
+      "data": [
+        0,
+        255,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 58,
+      "name": "Spellbook",
+      "description": "",
+      "sprite": 67,
+      "type": 1,
+      "data": [
+        100,
+        16,
+        155,
+        155
+      ],
+      "classRestrictionMask": 9,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 1
+    },
+    {
+      "id": 59,
+      "name": "Odin's Shard",
+      "description": "",
+      "sprite": 115,
+      "type": 8,
+      "data": [
+        0,
+        255,
+        1,
+        0
+      ],
+      "classRestrictionMask": 14,
+      "levelRequired": 15,
+      "sellPrice": 10000,
+      "flags": 0
+    },
+    {
+      "id": 60,
+      "name": "Short sword",
+      "description": "",
+      "sprite": 1,
+      "type": 1,
+      "data": [
+        51,
+        3,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 61,
+      "name": "The Old Raft",
+      "description": "",
+      "sprite": 81,
+      "type": 7,
+      "data": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 62,
+      "name": "Blooding Blade",
+      "description": "",
+      "sprite": 78,
+      "type": 1,
+      "data": [
+        162,
+        15,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 500,
+      "flags": 0
+    },
+    {
+      "id": 63,
+      "name": "Cane",
+      "description": "",
+      "sprite": 59,
+      "type": 1,
+      "data": [
+        100,
+        22,
+        0,
+        0
+      ],
+      "classRestrictionMask": 13,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 64,
+      "name": "Shimmering Gown",
+      "description": "",
+      "sprite": 105,
+      "type": 3,
+      "data": [
+        147,
+        1,
+        2,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 65,
+      "name": "Rusted key",
+      "description": "",
+      "sprite": 85,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 66,
+      "name": "Sapphire ring",
+      "description": "",
+      "sprite": 15,
+      "type": 0,
+      "data": [
+        2,
+        2,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 100,
+      "flags": 0
+    },
+    {
+      "id": 67,
+      "name": "Flower",
+      "description": "",
+      "sprite": 101,
+      "type": 6,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 2,
+      "flags": 0
+    },
+    {
+      "id": 68,
+      "name": "Scaled Armor",
+      "description": "",
+      "sprite": 45,
+      "type": 3,
+      "data": [
+        120,
+        4,
+        2,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 500,
+      "flags": 0
+    },
+    {
+      "id": 69,
+      "name": "Marshroom",
+      "description": "",
+      "sprite": 253,
+      "type": 6,
+      "data": [
+        4,
+        13,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 100,
+      "flags": 0
+    },
+    {
+      "id": 70,
+      "name": "Passage Scepter",
+      "description": "",
+      "sprite": 118,
+      "type": 7,
+      "data": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 71,
+      "name": "Arrows",
+      "description": "",
+      "sprite": 82,
+      "type": 11,
+      "data": [
+        12,
+        255,
+        1,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 10,
+      "flags": 0
+    },
+    {
+      "id": 72,
+      "name": "Jeweled key",
+      "description": "",
+      "sprite": 84,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 73,
+      "name": "Blood Key",
+      "description": "",
+      "sprite": 87,
+      "type": 7,
+      "data": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 74,
+      "name": "Candle",
+      "description": "",
+      "sprite": 20,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 75,
+      "name": "Nightshade",
+      "description": "",
+      "sprite": 107,
+      "type": 1,
+      "data": [
+        150,
+        19,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 10,
+      "sellPrice": 1250,
+      "flags": 0
+    },
+    {
+      "id": 76,
+      "name": "Pelt",
+      "description": "",
+      "sprite": 124,
+      "type": 6,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 77,
+      "name": "Firerune",
+      "description": "",
+      "sprite": 70,
+      "type": 1,
+      "data": [
+        190,
+        22,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 30,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 78,
+      "name": "Scorpion Sting",
+      "description": "",
+      "sprite": 126,
+      "type": 6,
+      "data": [
+        1,
+        1,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 60,
+      "flags": 0
+    },
+    {
+      "id": 79,
+      "name": "Ice Key",
+      "description": "",
+      "sprite": 83,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 80,
+      "name": "Cigarettes",
+      "description": "",
+      "sprite": 96,
+      "type": 0,
+      "data": [
+        220,
+        255,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 81,
+      "name": "BetterThanCake",
+      "description": "",
+      "sprite": 149,
+      "type": 5,
+      "data": [
+        1,
+        90,
+        88,
+        89
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 82,
+      "name": "Amethyst",
+      "description": "",
+      "sprite": 113,
+      "type": 6,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 50,
+      "flags": 0
+    },
+    {
+      "id": 83,
+      "name": "Diamond",
+      "description": "",
+      "sprite": 114,
+      "type": 6,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 200,
+      "flags": 0
+    },
+    {
+      "id": 84,
+      "name": "Emerald",
+      "description": "",
+      "sprite": 115,
+      "type": 6,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 100,
+      "flags": 0
+    },
+    {
+      "id": 85,
+      "name": "Ruby",
+      "description": "",
+      "sprite": 116,
+      "type": 6,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 150,
+      "flags": 0
+    },
+    {
+      "id": 86,
+      "name": "Sapphire",
+      "description": "",
+      "sprite": 117,
+      "type": 6,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 170,
+      "flags": 0
+    },
+    {
+      "id": 87,
+      "name": "Climbing Rope",
+      "description": "",
+      "sprite": 109,
+      "type": 0,
+      "data": [
+        4,
+        255,
+        6,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 88,
+      "name": "Barrel of Fun",
+      "description": "",
+      "sprite": 34,
+      "type": 0,
+      "data": [
+        5,
+        255,
+        5,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 25000,
+      "flags": 0
+    },
+    {
+      "id": 89,
+      "name": "Hook",
+      "description": "",
+      "sprite": 74,
+      "type": 0,
+      "data": [
+        6,
+        255,
+        3,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 90,
+      "name": "Bottle of Beer",
+      "description": "",
+      "sprite": 19,
+      "type": 5,
+      "data": [
+        4,
+        5,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 8,
+      "flags": 0
+    },
+    {
+      "id": 91,
+      "name": "Kings Wrappings",
+      "description": "",
+      "sprite": 206,
+      "type": 3,
+      "data": [
+        170,
+        9,
+        9,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 30,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 92,
+      "name": "Horrid Mask",
+      "description": "",
+      "sprite": 90,
+      "type": 4,
+      "data": [
+        170,
+        7,
+        6,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 30,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 93,
+      "name": "Pickaxe",
+      "description": "",
+      "sprite": 38,
+      "type": 7,
+      "data": [
+        0,
+        30,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 2
+    },
+    {
+      "id": 94,
+      "name": "Aeternal",
+      "description": "",
+      "sprite": 207,
+      "type": 4,
+      "data": [
+        255,
+        11,
+        10,
+        0
+      ],
+      "classRestrictionMask": 25,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 18
+    },
+    {
+      "id": 95,
+      "name": "Assassin Dagger",
+      "description": "",
+      "sprite": 177,
+      "type": 1,
+      "data": [
+        2,
+        28,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 50,
+      "sellPrice": 0,
+      "flags": 1
+    },
+    {
+      "id": 96,
+      "name": "Axe of the Ruin",
+      "description": "",
+      "sprite": 41,
+      "type": 1,
+      "data": [
+        255,
+        27,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 60,
+      "sellPrice": 20000,
+      "flags": 1
+    },
+    {
+      "id": 97,
+      "name": "Brand of Norax",
+      "description": "",
+      "sprite": 183,
+      "type": 1,
+      "data": [
+        140,
+        17,
+        0,
+        0
+      ],
+      "classRestrictionMask": 5,
+      "levelRequired": 0,
+      "sellPrice": 400,
+      "flags": 0
+    },
+    {
+      "id": 98,
+      "name": "Mirror of Norax",
+      "description": "",
+      "sprite": 198,
+      "type": 3,
+      "data": [
+        140,
+        5,
+        5,
+        0
+      ],
+      "classRestrictionMask": 5,
+      "levelRequired": 0,
+      "sellPrice": 400,
+      "flags": 0
+    },
+    {
+      "id": 99,
+      "name": "Ancient Tome",
+      "description": "",
+      "sprite": 67,
+      "type": 5,
+      "data": [
+        0,
+        11,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 100,
+      "name": "Rite of Passage",
+      "description": "",
+      "sprite": 151,
+      "type": 7,
+      "data": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 101,
+      "name": "Elven Crossbow",
+      "description": "",
+      "sprite": 102,
+      "type": 10,
+      "data": [
+        9,
+        233,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 102,
+      "name": "Magic Raft",
+      "description": "",
+      "sprite": 81,
+      "type": 7,
+      "data": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 10000,
+      "flags": 0
+    },
+    {
+      "id": 103,
+      "name": "Carrot",
+      "description": "",
+      "sprite": 254,
+      "type": 6,
+      "data": [
+        4,
+        20,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 100,
+      "flags": 0
+    },
+    {
+      "id": 104,
+      "name": "Elvish Ring",
+      "description": "",
+      "sprite": 30,
+      "type": 8,
+      "data": [
+        0,
+        50,
+        1,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 1
+    },
+    {
+      "id": 105,
+      "name": "Water Elf Stone",
+      "description": "",
+      "sprite": 113,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 106,
+      "name": "Ice Elf Stone",
+      "description": "",
+      "sprite": 114,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 107,
+      "name": "Fire Elf Stone",
+      "description": "",
+      "sprite": 116,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 108,
+      "name": "Sky Elf Stone",
+      "description": "",
+      "sprite": 117,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 109,
+      "name": "Earth Elf Stone",
+      "description": "",
+      "sprite": 115,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 110,
+      "name": "Magic Rope",
+      "description": "",
+      "sprite": 109,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 111,
+      "name": "Day Flower",
+      "description": "",
+      "sprite": 101,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 112,
+      "name": "Mud Key",
+      "description": "",
+      "sprite": 85,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 113,
+      "name": "Fruit",
+      "description": "",
+      "sprite": 255,
+      "type": 5,
+      "data": [
+        0,
+        2,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 46,
+      "flags": 0
+    },
+    {
+      "id": 114,
+      "name": "Caremel Chew",
+      "description": "",
+      "sprite": 120,
+      "type": 5,
+      "data": [
+        0,
+        2,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 57,
+      "flags": 0
+    },
+    {
+      "id": 115,
+      "name": "Weird Rock",
+      "description": "",
+      "sprite": 66,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 116,
+      "name": "Big Rock",
+      "description": "",
+      "sprite": 65,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 117,
+      "name": "Soulbinders",
+      "description": "",
+      "sprite": 69,
+      "type": 2,
+      "data": [
+        220,
+        8,
+        8,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 50,
+      "sellPrice": 0,
+      "flags": 1
+    },
+    {
+      "id": 118,
+      "name": "Stone Key",
+      "description": "",
+      "sprite": 83,
+      "type": 7,
+      "data": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 119,
+      "name": "Gourmet Meal",
+      "description": "",
+      "sprite": 21,
+      "type": 0,
+      "data": [
+        0,
+        20,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 120,
+      "name": "Freya's Charm",
+      "description": "",
+      "sprite": 113,
+      "type": 8,
+      "data": [
+        0,
+        255,
+        3,
+        0
+      ],
+      "classRestrictionMask": 13,
+      "levelRequired": 15,
+      "sellPrice": 10000,
+      "flags": 0
+    },
+    {
+      "id": 121,
+      "name": "DragonTooth",
+      "description": "",
+      "sprite": 172,
+      "type": 1,
+      "data": [
+        255,
+        23,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 25,
+      "sellPrice": 0,
+      "flags": 2
+    },
+    {
+      "id": 122,
+      "name": "Crypt Key",
+      "description": "",
+      "sprite": 72,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 123,
+      "name": "Trizarhn's Pipe",
+      "description": "",
+      "sprite": 31,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 124,
+      "name": "Shadow Key",
+      "description": "",
+      "sprite": 167,
+      "type": 7,
+      "data": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 125,
+      "name": "Tower Key",
+      "description": "",
+      "sprite": 86,
+      "type": 7,
+      "data": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 5000,
+      "flags": 0
+    },
+    {
+      "id": 126,
+      "name": "Babylonian Ring",
+      "description": "",
+      "sprite": 30,
+      "type": 7,
+      "data": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 3000,
+      "flags": 0
+    },
+    {
+      "id": 127,
+      "name": "Snake skin",
+      "description": "",
+      "sprite": 119,
+      "type": 6,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 20,
+      "flags": 0
+    },
+    {
+      "id": 128,
+      "name": "M Portal Ticket",
+      "description": "",
+      "sprite": 73,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 129,
+      "name": "Grey Key",
+      "description": "",
+      "sprite": 85,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 130,
+      "name": "Small Pick",
+      "description": "",
+      "sprite": 38,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 131,
+      "name": "Magic Charm",
+      "description": "",
+      "sprite": 18,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 132,
+      "name": "Bail Ticket",
+      "description": "",
+      "sprite": 96,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 133,
+      "name": "Yeti Prison Key",
+      "description": "",
+      "sprite": 72,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 134,
+      "name": "Viking Sword",
+      "description": "",
+      "sprite": 140,
+      "type": 1,
+      "data": [
+        180,
+        20,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 20,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 135,
+      "name": "Excalibur",
+      "description": "",
+      "sprite": 144,
+      "type": 1,
+      "data": [
+        220,
+        26,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 50,
+      "sellPrice": 4000,
+      "flags": 0
+    },
+    {
+      "id": 136,
+      "name": "Winter Rose",
+      "description": "",
+      "sprite": 25,
+      "type": 5,
+      "data": [
+        0,
+        5,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 137,
+      "name": "Yeti Hoard Key",
+      "description": "",
+      "sprite": 83,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 138,
+      "name": "Kank's Cake",
+      "description": "",
+      "sprite": 127,
+      "type": 5,
+      "data": [
+        0,
+        15,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 139,
+      "name": "Requiem",
+      "description": "",
+      "sprite": 207,
+      "type": 3,
+      "data": [
+        150,
+        10,
+        8,
+        0
+      ],
+      "classRestrictionMask": 5,
+      "levelRequired": 28,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 140,
+      "name": "Book of Shadows",
+      "description": "",
+      "sprite": 68,
+      "type": 7,
+      "data": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 500,
+      "flags": 0
+    },
+    {
+      "id": 141,
+      "name": "Evol",
+      "description": "",
+      "sprite": 35,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 142,
+      "name": "Viking Helm",
+      "description": "",
+      "sprite": 136,
+      "type": 4,
+      "data": [
+        160,
+        6,
+        4,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 20,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 143,
+      "name": "Naginata",
+      "description": "",
+      "sprite": 139,
+      "type": 1,
+      "data": [
+        150,
+        18,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 20,
+      "sellPrice": 5600,
+      "flags": 1
+    },
+    {
+      "id": 144,
+      "name": "Wings of Zeus",
+      "description": "",
+      "sprite": 138,
+      "type": 4,
+      "data": [
+        190,
+        8,
+        9,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 45,
+      "sellPrice": 3000,
+      "flags": 0
+    },
+    {
+      "id": 145,
+      "name": "Portal Ticket",
+      "description": "",
+      "sprite": 96,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 146,
+      "name": "Enchanted Vest",
+      "description": "",
+      "sprite": 201,
+      "type": 3,
+      "data": [
+        255,
+        6,
+        6,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 1200,
+      "flags": 2
+    },
+    {
+      "id": 147,
+      "name": "Zigzag",
+      "description": "",
+      "sprite": 29,
+      "type": 4,
+      "data": [
+        110,
+        6,
+        0,
+        0
+      ],
+      "classRestrictionMask": 11,
+      "levelRequired": 25,
+      "sellPrice": 0,
+      "flags": 1
+    },
+    {
+      "id": 148,
+      "name": "Big Fish",
+      "description": "",
+      "sprite": 252,
+      "type": 6,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 500,
+      "flags": 0
+    },
+    {
+      "id": 149,
+      "name": "Witch's Brew",
+      "description": "",
+      "sprite": 5,
+      "type": 5,
+      "data": [
+        0,
+        15,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 150,
+      "name": "Cloth vest",
+      "description": "",
+      "sprite": 79,
+      "type": 3,
+      "data": [
+        10,
+        1,
+        1,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 151,
+      "name": "G'Loritch Skull",
+      "description": "",
+      "sprite": 141,
+      "type": 6,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 150,
+      "flags": 0
+    },
+    {
+      "id": 152,
+      "name": "Medium Fish",
+      "description": "",
+      "sprite": 252,
+      "type": 6,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 200,
+      "flags": 0
+    },
+    {
+      "id": 153,
+      "name": "Small Fish",
+      "description": "",
+      "sprite": 252,
+      "type": 6,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 100,
+      "flags": 0
+    },
+    {
+      "id": 154,
+      "name": "Fire Heart",
+      "description": "",
+      "sprite": 116,
+      "type": 0,
+      "data": [
+        0,
+        20,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 155,
+      "name": "Soul Elixir",
+      "description": "",
+      "sprite": 156,
+      "type": 5,
+      "data": [
+        0,
+        25,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 156,
+      "name": "Bread Crumbs",
+      "description": "",
+      "sprite": 129,
+      "type": 6,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 500,
+      "flags": 0
+    },
+    {
+      "id": 157,
+      "name": "Fuzzy Bunny Key",
+      "description": "",
+      "sprite": 87,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 158,
+      "name": "Savage's Head",
+      "description": "",
+      "sprite": 90,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 159,
+      "name": "Sun Blade",
+      "description": "",
+      "sprite": 77,
+      "type": 1,
+      "data": [
+        210,
+        25,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 45,
+      "sellPrice": 5000,
+      "flags": 0
+    },
+    {
+      "id": 160,
+      "name": "Teddy Bear",
+      "description": "",
+      "sprite": 251,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 161,
+      "name": "Vault Key",
+      "description": "",
+      "sprite": 108,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 162,
+      "name": "Gorgon Shield",
+      "description": "",
+      "sprite": 131,
+      "type": 2,
+      "data": [
+        160,
+        5,
+        5,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 20,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 163,
+      "name": "Bronze Key",
+      "description": "",
+      "sprite": 87,
+      "type": 7,
+      "data": [
+        0,
+        255,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 164,
+      "name": "Wish",
+      "description": "",
+      "sprite": 229,
+      "type": 6,
+      "data": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 165,
+      "name": "Wedding Gown",
+      "description": "",
+      "sprite": 128,
+      "type": 3,
+      "data": [
+        5,
+        1,
+        20,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 1
+    },
+    {
+      "id": 166,
+      "name": "Glass Stiletto",
+      "description": "",
+      "sprite": 157,
+      "type": 1,
+      "data": [
+        6,
+        27,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 70,
+      "sellPrice": 0,
+      "flags": 1
+    },
+    {
+      "id": 167,
+      "name": "Vorpal Pelt",
+      "description": "",
+      "sprite": 122,
+      "type": 6,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 168,
+      "name": "Vorpal Jacket",
+      "description": "",
+      "sprite": 79,
+      "type": 3,
+      "data": [
+        190,
+        12,
+        12,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 50,
+      "sellPrice": 4000,
+      "flags": 0
+    },
+    {
+      "id": 169,
+      "name": "Death's Key",
+      "description": "",
+      "sprite": 108,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 170,
+      "name": "Key of Freedom",
+      "description": "",
+      "sprite": 84,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 171,
+      "name": "Abyss Key",
+      "description": "",
+      "sprite": 85,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 172,
+      "name": "Mana Blast Gem",
+      "description": "",
+      "sprite": 117,
+      "type": 11,
+      "data": [
+        15,
+        250,
+        9,
+        0
+      ],
+      "classRestrictionMask": 61,
+      "levelRequired": 60,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 173,
+      "name": "Omega Flare Gem",
+      "description": "",
+      "sprite": 116,
+      "type": 11,
+      "data": [
+        22,
+        150,
+        7,
+        0
+      ],
+      "classRestrictionMask": 13,
+      "levelRequired": 65,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 174,
+      "name": "Snowball",
+      "description": "",
+      "sprite": 114,
+      "type": 11,
+      "data": [
+        0,
+        255,
+        4,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 175,
+      "name": "Big Rock",
+      "description": "",
+      "sprite": 65,
+      "type": 1,
+      "data": [
+        1,
+        12,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 176,
+      "name": "Iron Rich Soil",
+      "description": "",
+      "sprite": 225,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 177,
+      "name": "Aitertcul root",
+      "description": "",
+      "sprite": 176,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 178,
+      "name": "Arena Key",
+      "description": "",
+      "sprite": 87,
+      "type": 7,
+      "data": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 179,
+      "name": "Skull Key",
+      "description": "",
+      "sprite": 141,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 180,
+      "name": "Earth Key",
+      "description": "",
+      "sprite": 83,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 181,
+      "name": "Fire Key",
+      "description": "",
+      "sprite": 84,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 182,
+      "name": "Ice Key",
+      "description": "",
+      "sprite": 85,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 183,
+      "name": "Water Key",
+      "description": "",
+      "sprite": 86,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 184,
+      "name": "Sky Key",
+      "description": "",
+      "sprite": 87,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 185,
+      "name": "Wild Rose",
+      "description": "",
+      "sprite": 162,
+      "type": 6,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 186,
+      "name": "Gold Nuggets",
+      "description": "",
+      "sprite": 161,
+      "type": 6,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 1000,
+      "flags": 0
+    },
+    {
+      "id": 187,
+      "name": "Knight's Helmet",
+      "description": "",
+      "sprite": 158,
+      "type": 4,
+      "data": [
+        255,
+        8,
+        7,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 45,
+      "sellPrice": 6000,
+      "flags": 1
+    },
+    {
+      "id": 188,
+      "name": "Ink",
+      "description": "",
+      "sprite": 225,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 189,
+      "name": "G'Loritch Helm",
+      "description": "",
+      "sprite": 141,
+      "type": 4,
+      "data": [
+        215,
+        6,
+        5,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 25,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 190,
+      "name": "Cave Key",
+      "description": "",
+      "sprite": 85,
+      "type": 7,
+      "data": [
+        0,
+        35,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 191,
+      "name": "Ephemeral Key",
+      "description": "",
+      "sprite": 84,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 192,
+      "name": "The Golden Orb",
+      "description": "",
+      "sprite": 155,
+      "type": 7,
+      "data": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 193,
+      "name": "Elven Passage",
+      "description": "",
+      "sprite": 84,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 194,
+      "name": "Tormengus Orb",
+      "description": "",
+      "sprite": 165,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 195,
+      "name": "Shield of Krogg",
+      "description": "",
+      "sprite": 249,
+      "type": 2,
+      "data": [
+        210,
+        7,
+        7,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 45,
+      "sellPrice": 4000,
+      "flags": 0
+    },
+    {
+      "id": 196,
+      "name": "Staff of Wardos",
+      "description": "",
+      "sprite": 153,
+      "type": 1,
+      "data": [
+        1,
+        34,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 40,
+      "sellPrice": 0,
+      "flags": 1
+    },
+    {
+      "id": 197,
+      "name": "Crown of Zeugg",
+      "description": "",
+      "sprite": 159,
+      "type": 4,
+      "data": [
+        220,
+        9,
+        9,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 50,
+      "sellPrice": 4000,
+      "flags": 0
+    },
+    {
+      "id": 198,
+      "name": "Cookie",
+      "description": "",
+      "sprite": 166,
+      "type": 5,
+      "data": [
+        0,
+        15,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 199,
+      "name": "Grain of sand",
+      "description": "",
+      "sprite": 223,
+      "type": 6,
+      "data": [
+        4,
+        60,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 200,
+      "name": "Cup of Water",
+      "description": "",
+      "sprite": 22,
+      "type": 7,
+      "data": [
+        0,
+        16,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 201,
+      "name": "Falcon Shield",
+      "description": "",
+      "sprite": 132,
+      "type": 2,
+      "data": [
+        180,
+        6,
+        6,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 45,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 202,
+      "name": "Sword of Norax",
+      "description": "",
+      "sprite": 185,
+      "type": 1,
+      "data": [
+        140,
+        16,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 400,
+      "flags": 0
+    },
+    {
+      "id": 203,
+      "name": "Armor of Norax",
+      "description": "",
+      "sprite": 196,
+      "type": 3,
+      "data": [
+        140,
+        5,
+        5,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 400,
+      "flags": 0
+    },
+    {
+      "id": 204,
+      "name": "Helm of Norax",
+      "description": "",
+      "sprite": 217,
+      "type": 4,
+      "data": [
+        140,
+        3,
+        1,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 400,
+      "flags": 0
+    },
+    {
+      "id": 205,
+      "name": "Shield of Norax",
+      "description": "",
+      "sprite": 130,
+      "type": 2,
+      "data": [
+        140,
+        3,
+        3,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 400,
+      "flags": 0
+    },
+    {
+      "id": 206,
+      "name": "Key of Norax",
+      "description": "",
+      "sprite": 72,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 100,
+      "flags": 0
+    },
+    {
+      "id": 207,
+      "name": "Obsidian Helm",
+      "description": "",
+      "sprite": 137,
+      "type": 4,
+      "data": [
+        180,
+        7,
+        7,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 40,
+      "sellPrice": 3000,
+      "flags": 0
+    },
+    {
+      "id": 208,
+      "name": "Raven Shroud",
+      "description": "",
+      "sprite": 192,
+      "type": 3,
+      "data": [
+        180,
+        10,
+        10,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 40,
+      "sellPrice": 3000,
+      "flags": 0
+    },
+    {
+      "id": 209,
+      "name": "Malediction",
+      "description": "",
+      "sprite": 151,
+      "type": 1,
+      "data": [
+        200,
+        24,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 40,
+      "sellPrice": 3000,
+      "flags": 0
+    },
+    {
+      "id": 210,
+      "name": "Eclipse Orb",
+      "description": "",
+      "sprite": 230,
+      "type": 2,
+      "data": [
+        180,
+        6,
+        6,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 40,
+      "sellPrice": 3000,
+      "flags": 0
+    },
+    {
+      "id": 211,
+      "name": "Snow Key",
+      "description": "",
+      "sprite": 83,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 212,
+      "name": "Protect Ring",
+      "description": "",
+      "sprite": 13,
+      "type": 8,
+      "data": [
+        1,
+        190,
+        1,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 213,
+      "name": "Fury Bracelet",
+      "description": "",
+      "sprite": 71,
+      "type": 8,
+      "data": [
+        0,
+        190,
+        1,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 1
+    },
+    {
+      "id": 214,
+      "name": "Protection Ring",
+      "description": "",
+      "sprite": 235,
+      "type": 8,
+      "data": [
+        1,
+        255,
+        1,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 30,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 215,
+      "name": "Lumber",
+      "description": "",
+      "sprite": 170,
+      "type": 6,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 100,
+      "flags": 0
+    },
+    {
+      "id": 216,
+      "name": "Coarse Ore",
+      "description": "",
+      "sprite": 93,
+      "type": 6,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 100,
+      "flags": 0
+    },
+    {
+      "id": 217,
+      "name": "Flawed Ore",
+      "description": "",
+      "sprite": 94,
+      "type": 6,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 200,
+      "flags": 0
+    },
+    {
+      "id": 218,
+      "name": "Pure Ore",
+      "description": "",
+      "sprite": 142,
+      "type": 6,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 500,
+      "flags": 0
+    },
+    {
+      "id": 219,
+      "name": "Power Necklace",
+      "description": "",
+      "sprite": 233,
+      "type": 8,
+      "data": [
+        0,
+        140,
+        1,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 30,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 220,
+      "name": "Faith",
+      "description": "",
+      "sprite": 233,
+      "type": 8,
+      "data": [
+        1,
+        25,
+        1,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 1
+    },
+    {
+      "id": 221,
+      "name": "Smelted Metal",
+      "description": "",
+      "sprite": 12,
+      "type": 6,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 222,
+      "name": "Water of Life",
+      "description": "",
+      "sprite": 4,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 223,
+      "name": "Key to Babylon",
+      "description": "",
+      "sprite": 72,
+      "type": 7,
+      "data": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 224,
+      "name": "Tomb Key",
+      "description": "",
+      "sprite": 118,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 225,
+      "name": "Devil's Key",
+      "description": "",
+      "sprite": 120,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 226,
+      "name": "Elder Key",
+      "description": "",
+      "sprite": 167,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 227,
+      "name": "Elder Key 2",
+      "description": "",
+      "sprite": 167,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 228,
+      "name": "Elder Key 2",
+      "description": "",
+      "sprite": 167,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 229,
+      "name": "Captains Seal",
+      "description": "",
+      "sprite": 30,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 230,
+      "name": "Guardian Plate",
+      "description": "",
+      "sprite": 47,
+      "type": 3,
+      "data": [
+        255,
+        14,
+        14,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 60,
+      "sellPrice": 30000,
+      "flags": 1
+    },
+    {
+      "id": 231,
+      "name": "Snowballs",
+      "description": "",
+      "sprite": 114,
+      "type": 11,
+      "data": [
+        1,
+        255,
+        5,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 6
+    },
+    {
+      "id": 232,
+      "name": "Gryphn's Claw",
+      "description": "",
+      "sprite": 190,
+      "type": 10,
+      "data": [
+        15,
+        231,
+        71,
+        0
+      ],
+      "classRestrictionMask": 10,
+      "levelRequired": 50,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 233,
+      "name": "Bolts",
+      "description": "",
+      "sprite": 53,
+      "type": 11,
+      "data": [
+        12,
+        255,
+        1,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 15,
+      "flags": 2
+    },
+    {
+      "id": 234,
+      "name": "Glacial Key",
+      "description": "",
+      "sprite": 83,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 235,
+      "name": "Bolt Scroll",
+      "description": "",
+      "sprite": 246,
+      "type": 11,
+      "data": [
+        12,
+        250,
+        10,
+        1
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 236,
+      "name": "Fire Scroll",
+      "description": "",
+      "sprite": 246,
+      "type": 11,
+      "data": [
+        15,
+        210,
+        2,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 237,
+      "name": "Hammer of Frost",
+      "description": "",
+      "sprite": 189,
+      "type": 1,
+      "data": [
+        255,
+        28,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 70,
+      "sellPrice": 30000,
+      "flags": 0
+    },
+    {
+      "id": 238,
+      "name": "Arcane Coins",
+      "description": "",
+      "sprite": 175,
+      "type": 6,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 239,
+      "name": "Chess Key",
+      "description": "",
+      "sprite": 233,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 240,
+      "name": "Guardian Helm",
+      "description": "",
+      "sprite": 160,
+      "type": 4,
+      "data": [
+        255,
+        10,
+        10,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 60,
+      "sellPrice": 30000,
+      "flags": 1
+    },
+    {
+      "id": 241,
+      "name": "Flare Scroll",
+      "description": "",
+      "sprite": 246,
+      "type": 11,
+      "data": [
+        18,
+        75,
+        7,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 242,
+      "name": "Flame Sabre",
+      "description": "",
+      "sprite": 183,
+      "type": 7,
+      "data": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 243,
+      "name": "Water Sabre",
+      "description": "",
+      "sprite": 185,
+      "type": 7,
+      "data": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 244,
+      "name": "Earth Sabre",
+      "description": "",
+      "sprite": 184,
+      "type": 7,
+      "data": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 245,
+      "name": "Air Sabre",
+      "description": "",
+      "sprite": 172,
+      "type": 7,
+      "data": [
+        255,
+        255,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 1
+    },
+    {
+      "id": 246,
+      "name": "Guardian Key",
+      "description": "",
+      "sprite": 108,
+      "type": 7,
+      "data": [
+        255,
+        80,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 2500,
+      "flags": 0
+    },
+    {
+      "id": 247,
+      "name": "Aegis",
+      "description": "",
+      "sprite": 219,
+      "type": 2,
+      "data": [
+        255,
+        9,
+        9,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 60,
+      "sellPrice": 30000,
+      "flags": 1
+    },
+    {
+      "id": 248,
+      "name": "Hero's Guard",
+      "description": "",
+      "sprite": 203,
+      "type": 3,
+      "data": [
+        255,
+        13,
+        13,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 60,
+      "sellPrice": 15000,
+      "flags": 1
+    },
+    {
+      "id": 249,
+      "name": "Summoner Key",
+      "description": "",
+      "sprite": 72,
+      "type": 7,
+      "data": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 250,
+      "name": "Ztiwhsborflail",
+      "description": "",
+      "sprite": 186,
+      "type": 1,
+      "data": [
+        230,
+        27,
+        254,
+        251
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 55,
+      "sellPrice": 15000,
+      "flags": 1
+    },
+    {
+      "id": 251,
+      "name": "Map",
+      "description": "",
+      "sprite": 146,
+      "type": 0,
+      "data": [
+        211,
+        50,
+        10,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 252,
+      "name": "Specialty Raft",
+      "description": "",
+      "sprite": 81,
+      "type": 7,
+      "data": [
+        1,
+        1,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 253,
+      "name": "Elitist Pass",
+      "description": "",
+      "sprite": 96,
+      "type": 7,
+      "data": [
+        1,
+        1,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 254,
+      "name": "Book of Paper",
+      "description": "",
+      "sprite": 68,
+      "type": 0,
+      "data": [
+        255,
+        255,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 255,
+      "name": "Magic Map",
+      "description": "",
+      "sprite": 154,
+      "type": 0,
+      "data": [
+        255,
+        255,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 256,
+      "name": "Holy Guard",
+      "description": "",
+      "sprite": 204,
+      "type": 3,
+      "data": [
+        255,
+        12,
+        16,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 70,
+      "sellPrice": 0,
+      "flags": 1
+    },
+    {
+      "id": 257,
+      "name": "Pac Food",
+      "description": "",
+      "sprite": 230,
+      "type": 7,
+      "data": [
+        1,
+        1,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 258,
+      "name": "Spiced Rum",
+      "description": "",
+      "sprite": 19,
+      "type": 5,
+      "data": [
+        4,
+        25,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 259,
+      "name": "Frostburn Tome",
+      "description": "",
+      "sprite": 151,
+      "type": 10,
+      "data": [
+        0,
+        235,
+        236,
+        241
+      ],
+      "classRestrictionMask": 13,
+      "levelRequired": 75,
+      "sellPrice": 0,
+      "flags": 2
+    },
+    {
+      "id": 260,
+      "name": "Elemental Tome",
+      "description": "",
+      "sprite": 151,
+      "type": 0,
+      "data": [
+        12,
+        235,
+        236,
+        241
+      ],
+      "classRestrictionMask": 13,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 261,
+      "name": "Bolt Scroll",
+      "description": "",
+      "sprite": 73,
+      "type": 11,
+      "data": [
+        0,
+        255,
+        10,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 262,
+      "name": "Fire Scroll",
+      "description": "",
+      "sprite": 73,
+      "type": 11,
+      "data": [
+        0,
+        0,
+        2,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 263,
+      "name": "Flare Scroll",
+      "description": "",
+      "sprite": 73,
+      "type": 11,
+      "data": [
+        0,
+        0,
+        7,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 264,
+      "name": "Amazon Key",
+      "description": "",
+      "sprite": 85,
+      "type": 7,
+      "data": [
+        0,
+        172,
+        173,
+        174
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 265,
+      "name": "Maloch's Scroll",
+      "description": "",
+      "sprite": 73,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        8,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 266,
+      "name": "Dead Kings Robe",
+      "description": "",
+      "sprite": 98,
+      "type": 3,
+      "data": [
+        180,
+        12,
+        7,
+        0
+      ],
+      "classRestrictionMask": 2,
+      "levelRequired": 65,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 267,
+      "name": "Old Skulls Rope",
+      "description": "",
+      "sprite": 176,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        11,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 268,
+      "name": "Old Mans Key",
+      "description": "",
+      "sprite": 108,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 269,
+      "name": "Glacial Shard 1",
+      "description": "",
+      "sprite": 117,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 4
+    },
+    {
+      "id": 270,
+      "name": "Glacial Shard 2",
+      "description": "",
+      "sprite": 117,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 4
+    },
+    {
+      "id": 271,
+      "name": "Glacial Shard 3",
+      "description": "",
+      "sprite": 117,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 4
+    },
+    {
+      "id": 272,
+      "name": "Silver Pick",
+      "description": "",
+      "sprite": 38,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 273,
+      "name": "King's Scroll",
+      "description": "",
+      "sprite": 73,
+      "type": 7,
+      "data": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 274,
+      "name": "River Raft",
+      "description": "",
+      "sprite": 81,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 275,
+      "name": "Calindori Plate",
+      "description": "",
+      "sprite": 195,
+      "type": 3,
+      "data": [
+        185,
+        11,
+        11,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 40,
+      "sellPrice": 28000,
+      "flags": 1
+    },
+    {
+      "id": 276,
+      "name": "Calindori Band",
+      "description": "",
+      "sprite": 209,
+      "type": 8,
+      "data": [
+        0,
+        0,
+        10,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 65,
+      "sellPrice": 0,
+      "flags": 1
+    },
+    {
+      "id": 277,
+      "name": "Warp Ticket",
+      "description": "",
+      "sprite": 96,
+      "type": 7,
+      "data": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 278,
+      "name": "Jimmy's Rope",
+      "description": "",
+      "sprite": 109,
+      "type": 7,
+      "data": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 279,
+      "name": "Rocktossers",
+      "description": "",
+      "sprite": 133,
+      "type": 10,
+      "data": [
+        0,
+        42,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 55,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 280,
+      "name": "Gibberish",
+      "description": "",
+      "sprite": 67,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 281,
+      "name": "Translated Text",
+      "description": "",
+      "sprite": 67,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 282,
+      "name": "Football",
+      "description": "",
+      "sprite": 230,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 283,
+      "name": "Arcanic Wand",
+      "description": "",
+      "sprite": 187,
+      "type": 10,
+      "data": [
+        10,
+        172,
+        173,
+        174
+      ],
+      "classRestrictionMask": 13,
+      "levelRequired": 60,
+      "sellPrice": 0,
+      "flags": 1
+    },
+    {
+      "id": 284,
+      "name": "Joe's Jacket",
+      "description": "",
+      "sprite": 80,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 285,
+      "name": "Demon Heart",
+      "description": "",
+      "sprite": 60,
+      "type": 6,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 286,
+      "name": "Hell Shard",
+      "description": "",
+      "sprite": 116,
+      "type": 6,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 287,
+      "name": "Enchanted Helm",
+      "description": "",
+      "sprite": 155,
+      "type": 4,
+      "data": [
+        140,
+        4,
+        2,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 800,
+      "flags": 0
+    },
+    {
+      "id": 288,
+      "name": "Farmers Chicken",
+      "description": "",
+      "sprite": 21,
+      "type": 5,
+      "data": [
+        0,
+        15,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 289,
+      "name": "Book of Flowers",
+      "description": "",
+      "sprite": 68,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 290,
+      "name": "Giant Bear Pelt",
+      "description": "",
+      "sprite": 123,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 2000,
+      "flags": 0
+    },
+    {
+      "id": 291,
+      "name": "Old Ruined Pelt",
+      "description": "",
+      "sprite": 121,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 292,
+      "name": "Throw Rug",
+      "description": "",
+      "sprite": 125,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 293,
+      "name": "Childhood Lute",
+      "description": "",
+      "sprite": 64,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 294,
+      "name": "Replica Lute",
+      "description": "",
+      "sprite": 64,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 295,
+      "name": "String",
+      "description": "",
+      "sprite": 109,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 296,
+      "name": "Papa's Journal",
+      "description": "",
+      "sprite": 68,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 297,
+      "name": "Shaman's Amulet",
+      "description": "",
+      "sprite": 7,
+      "type": 8,
+      "data": [
+        2,
+        1,
+        3,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 298,
+      "name": "Stabbin' Dagger",
+      "description": "",
+      "sprite": 95,
+      "type": 1,
+      "data": [
+        140,
+        19,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 12,
+      "sellPrice": 1400,
+      "flags": 1
+    },
+    {
+      "id": 299,
+      "name": "Cloth Robe",
+      "description": "",
+      "sprite": 191,
+      "type": 3,
+      "data": [
+        115,
+        4,
+        3,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 10,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 300,
+      "name": "Leather Armour",
+      "description": "",
+      "sprite": 200,
+      "type": 3,
+      "data": [
+        140,
+        4,
+        2,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 10,
+      "sellPrice": 700,
+      "flags": 1
+    },
+    {
+      "id": 301,
+      "name": "Hauberk",
+      "description": "",
+      "sprite": 250,
+      "type": 3,
+      "data": [
+        150,
+        7,
+        7,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 22,
+      "sellPrice": 8400,
+      "flags": 1
+    },
+    {
+      "id": 302,
+      "name": "Chain Mail",
+      "description": "",
+      "sprite": 44,
+      "type": 3,
+      "data": [
+        170,
+        6,
+        5,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 20,
+      "sellPrice": 2000,
+      "flags": 1
+    },
+    {
+      "id": 303,
+      "name": "Scale Mail",
+      "description": "",
+      "sprite": 45,
+      "type": 3,
+      "data": [
+        140,
+        6,
+        6,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 20,
+      "sellPrice": 5600,
+      "flags": 1
+    },
+    {
+      "id": 304,
+      "name": "Curiass",
+      "description": "",
+      "sprite": 204,
+      "type": 3,
+      "data": [
+        160,
+        8,
+        8,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 25,
+      "sellPrice": 14000,
+      "flags": 1
+    },
+    {
+      "id": 305,
+      "name": "Full Plate",
+      "description": "",
+      "sprite": 48,
+      "type": 3,
+      "data": [
+        90,
+        10,
+        10,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 30,
+      "sellPrice": 21000,
+      "flags": 1
+    },
+    {
+      "id": 306,
+      "name": "Glass Shield",
+      "description": "",
+      "sprite": 218,
+      "type": 2,
+      "data": [
+        15,
+        8,
+        8,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 55,
+      "sellPrice": 0,
+      "flags": 1
+    },
+    {
+      "id": 307,
+      "name": "Bubrie Beak",
+      "description": "",
+      "sprite": 120,
+      "type": 6,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 308,
+      "name": "Elven Plate",
+      "description": "",
+      "sprite": 197,
+      "type": 3,
+      "data": [
+        89,
+        12,
+        12,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 50,
+      "sellPrice": 30000,
+      "flags": 1
+    },
+    {
+      "id": 309,
+      "name": "Jimmy's Charm",
+      "description": "",
+      "sprite": 214,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 310,
+      "name": "Defrosted Book",
+      "description": "",
+      "sprite": 67,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 311,
+      "name": "Steel Dagger",
+      "description": "",
+      "sprite": 95,
+      "type": 1,
+      "data": [
+        110,
+        12,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 10,
+      "sellPrice": 0,
+      "flags": 1
+    },
+    {
+      "id": 312,
+      "name": "Longsword",
+      "description": "",
+      "sprite": 110,
+      "type": 1,
+      "data": [
+        120,
+        16,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 20,
+      "sellPrice": 30,
+      "flags": 1
+    },
+    {
+      "id": 313,
+      "name": "Twohanded Mace",
+      "description": "",
+      "sprite": 111,
+      "type": 1,
+      "data": [
+        120,
+        19,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 30,
+      "sellPrice": 0,
+      "flags": 1
+    },
+    {
+      "id": 314,
+      "name": "War Mace",
+      "description": "",
+      "sprite": 241,
+      "type": 1,
+      "data": [
+        125,
+        23,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 40,
+      "sellPrice": 0,
+      "flags": 1
+    },
+    {
+      "id": 315,
+      "name": "Great Axe",
+      "description": "",
+      "sprite": 8,
+      "type": 1,
+      "data": [
+        125,
+        23,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 50,
+      "sellPrice": 0,
+      "flags": 1
+    },
+    {
+      "id": 316,
+      "name": "Daikatana",
+      "description": "",
+      "sprite": 54,
+      "type": 1,
+      "data": [
+        130,
+        24,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 60,
+      "sellPrice": 0,
+      "flags": 1
+    },
+    {
+      "id": 317,
+      "name": "Flail",
+      "description": "",
+      "sprite": 248,
+      "type": 1,
+      "data": [
+        130,
+        25,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 55,
+      "sellPrice": 0,
+      "flags": 1
+    },
+    {
+      "id": 318,
+      "name": "Brigandine",
+      "description": "",
+      "sprite": 169,
+      "type": 3,
+      "data": [
+        140,
+        5,
+        4,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 15,
+      "sellPrice": 2100,
+      "flags": 1
+    },
+    {
+      "id": 319,
+      "name": "Joe's Jacket",
+      "description": "",
+      "sprite": 80,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 4
+    },
+    {
+      "id": 320,
+      "name": "Bastard Sword",
+      "description": "",
+      "sprite": 42,
+      "type": 1,
+      "data": [
+        200,
+        29,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 55,
+      "sellPrice": 0,
+      "flags": 1
+    },
+    {
+      "id": 321,
+      "name": "Dead Kings Helm",
+      "description": "",
+      "sprite": 135,
+      "type": 4,
+      "data": [
+        150,
+        9,
+        6,
+        0
+      ],
+      "classRestrictionMask": 2,
+      "levelRequired": 65,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 322,
+      "name": "Amazon's Pick",
+      "description": "",
+      "sprite": 38,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 323,
+      "name": "Iron Buckler",
+      "description": "",
+      "sprite": 17,
+      "type": 2,
+      "data": [
+        140,
+        4,
+        4,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 15,
+      "sellPrice": 2100,
+      "flags": 1
+    },
+    {
+      "id": 324,
+      "name": "Hardwood Shield",
+      "description": "",
+      "sprite": 43,
+      "type": 2,
+      "data": [
+        160,
+        5,
+        5,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 20,
+      "sellPrice": 5600,
+      "flags": 1
+    },
+    {
+      "id": 325,
+      "name": "Iron Shield",
+      "description": "",
+      "sprite": 134,
+      "type": 2,
+      "data": [
+        185,
+        7,
+        7,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 40,
+      "sellPrice": 14000,
+      "flags": 1
+    },
+    {
+      "id": 326,
+      "name": "Heavy Shield",
+      "description": "",
+      "sprite": 52,
+      "type": 2,
+      "data": [
+        110,
+        7,
+        7,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 55,
+      "sellPrice": 0,
+      "flags": 1
+    },
+    {
+      "id": 327,
+      "name": "Banner Shield",
+      "description": "",
+      "sprite": 51,
+      "type": 2,
+      "data": [
+        190,
+        8,
+        8,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 50,
+      "sellPrice": 21000,
+      "flags": 1
+    },
+    {
+      "id": 328,
+      "name": "Arcane Shield",
+      "description": "",
+      "sprite": 218,
+      "type": 2,
+      "data": [
+        145,
+        8,
+        8,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 70,
+      "sellPrice": 0,
+      "flags": 5
+    },
+    {
+      "id": 329,
+      "name": "Fish Cakes",
+      "description": "",
+      "sprite": 148,
+      "type": 5,
+      "data": [
+        0,
+        12,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 330,
+      "name": "Fish Stew",
+      "description": "",
+      "sprite": 149,
+      "type": 5,
+      "data": [
+        0,
+        18,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 4
+    },
+    {
+      "id": 331,
+      "name": "Chain Coif",
+      "description": "",
+      "sprite": 27,
+      "type": 4,
+      "data": [
+        160,
+        4,
+        2,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 10,
+      "sellPrice": 700,
+      "flags": 1
+    },
+    {
+      "id": 332,
+      "name": "Scale Coif",
+      "description": "",
+      "sprite": 26,
+      "type": 4,
+      "data": [
+        170,
+        5,
+        3,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 15,
+      "sellPrice": 2100,
+      "flags": 1
+    },
+    {
+      "id": 333,
+      "name": "War Helmet",
+      "description": "",
+      "sprite": 28,
+      "type": 4,
+      "data": [
+        190,
+        7,
+        6,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 30,
+      "sellPrice": 8400,
+      "flags": 1
+    },
+    {
+      "id": 334,
+      "name": "Bascinet",
+      "description": "",
+      "sprite": 135,
+      "type": 4,
+      "data": [
+        80,
+        8,
+        9,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 50,
+      "sellPrice": 21000,
+      "flags": 1
+    },
+    {
+      "id": 335,
+      "name": "Plate Helm",
+      "description": "",
+      "sprite": 217,
+      "type": 4,
+      "data": [
+        190,
+        8,
+        8,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 40,
+      "sellPrice": 14000,
+      "flags": 1
+    },
+    {
+      "id": 336,
+      "name": "Golden Horns",
+      "description": "",
+      "sprite": 137,
+      "type": 4,
+      "data": [
+        115,
+        9,
+        9,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 70,
+      "sellPrice": 0,
+      "flags": 5
+    },
+    {
+      "id": 337,
+      "name": "Dead King's Key",
+      "description": "",
+      "sprite": 83,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 338,
+      "name": "Diamond Pick",
+      "description": "",
+      "sprite": 38,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 339,
+      "name": "Outer Gate Key",
+      "description": "",
+      "sprite": 85,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 340,
+      "name": "Willy's Key",
+      "description": "",
+      "sprite": 84,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 341,
+      "name": "Tower Scepter",
+      "description": "",
+      "sprite": 59,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 342,
+      "name": "Criszarn Boots",
+      "description": "",
+      "sprite": 231,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 68
+    },
+    {
+      "id": 343,
+      "name": "Spears",
+      "description": "",
+      "sprite": 82,
+      "type": 1,
+      "data": [
+        5,
+        2,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 344,
+      "name": "Scroll of Doom",
+      "description": "",
+      "sprite": 246,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 68
+    },
+    {
+      "id": 345,
+      "name": "Antimagic Armor",
+      "description": "",
+      "sprite": 195,
+      "type": 3,
+      "data": [
+        75,
+        8,
+        19,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 70,
+      "sellPrice": 0,
+      "flags": 1
+    },
+    {
+      "id": 346,
+      "name": "Lastblade",
+      "description": "",
+      "sprite": 184,
+      "type": 1,
+      "data": [
+        220,
+        29,
+        0,
+        0
+      ],
+      "classRestrictionMask": 30,
+      "levelRequired": 75,
+      "sellPrice": 0,
+      "flags": 1
+    },
+    {
+      "id": 347,
+      "name": "Frost Reaver",
+      "description": "",
+      "sprite": 180,
+      "type": 1,
+      "data": [
+        255,
+        29,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 80,
+      "sellPrice": 0,
+      "flags": 1
+    },
+    {
+      "id": 349,
+      "name": "Last Stand",
+      "description": "",
+      "sprite": 221,
+      "type": 2,
+      "data": [
+        255,
+        10,
+        10,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 80,
+      "sellPrice": 30000,
+      "flags": 1
+    },
+    {
+      "id": 350,
+      "name": "Gold Snakeskin",
+      "description": "",
+      "sprite": 119,
+      "type": 0,
+      "data": [
+        0,
+        255,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 351,
+      "name": "Explosives",
+      "description": "",
+      "sprite": 34,
+      "type": 6,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 352,
+      "name": "Hold Key",
+      "description": "",
+      "sprite": 85,
+      "type": 7,
+      "data": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 353,
+      "name": "Dirty Key",
+      "description": "",
+      "sprite": 85,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 354,
+      "name": "Beautiful Pelt",
+      "description": "",
+      "sprite": 125,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 355,
+      "name": "Gorgeous Pelt",
+      "description": "",
+      "sprite": 122,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 356,
+      "name": "Troll Vest",
+      "description": "",
+      "sprite": 80,
+      "type": 3,
+      "data": [
+        50,
+        11,
+        11,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 10,
+      "sellPrice": 0,
+      "flags": 1
+    },
+    {
+      "id": 357,
+      "name": "Storage Key",
+      "description": "",
+      "sprite": 83,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 358,
+      "name": "The Demonblade",
+      "description": "",
+      "sprite": 150,
+      "type": 1,
+      "data": [
+        255,
+        37,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 95,
+      "sellPrice": 0,
+      "flags": 2
+    },
+    {
+      "id": 359,
+      "name": "The Dead's Skin",
+      "description": "",
+      "sprite": 194,
+      "type": 3,
+      "data": [
+        255,
+        15,
+        15,
+        0
+      ],
+      "classRestrictionMask": 30,
+      "levelRequired": 90,
+      "sellPrice": 0,
+      "flags": 1
+    },
+    {
+      "id": 360,
+      "name": "Liberation",
+      "description": "",
+      "sprite": 184,
+      "type": 1,
+      "data": [
+        255,
+        32,
+        0,
+        0
+      ],
+      "classRestrictionMask": 5,
+      "levelRequired": 88,
+      "sellPrice": 0,
+      "flags": 1
+    },
+    {
+      "id": 361,
+      "name": "Rubyburn Amulet",
+      "description": "",
+      "sprite": 213,
+      "type": 8,
+      "data": [
+        0,
+        215,
+        3,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 90,
+      "sellPrice": 0,
+      "flags": 1
+    },
+    {
+      "id": 362,
+      "name": "Dodgeball",
+      "description": "",
+      "sprite": 230,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 363,
+      "name": "The Sunrazor",
+      "description": "",
+      "sprite": 174,
+      "type": 1,
+      "data": [
+        12,
+        39,
+        0,
+        0
+      ],
+      "classRestrictionMask": 26,
+      "levelRequired": 94,
+      "sellPrice": 0,
+      "flags": 1
+    },
+    {
+      "id": 364,
+      "name": "Hatchet",
+      "description": "",
+      "sprite": 99,
+      "type": 1,
+      "data": [
+        127,
+        2,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 365,
+      "name": "Braykt's Staff",
+      "description": "",
+      "sprite": 118,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 366,
+      "name": "Bloodsap Potion",
+      "description": "",
+      "sprite": 6,
+      "type": 5,
+      "data": [
+        0,
+        80,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 4
+    },
+    {
+      "id": 367,
+      "name": "Pixielord Helm",
+      "description": "",
+      "sprite": 155,
+      "type": 4,
+      "data": [
+        205,
+        12,
+        0,
+        0
+      ],
+      "classRestrictionMask": 24,
+      "levelRequired": 90,
+      "sellPrice": 0,
+      "flags": 1
+    },
+    {
+      "id": 368,
+      "name": "The Archangel",
+      "description": "",
+      "sprite": 202,
+      "type": 3,
+      "data": [
+        255,
+        14,
+        19,
+        0
+      ],
+      "classRestrictionMask": 26,
+      "levelRequired": 100,
+      "sellPrice": 0,
+      "flags": 1
+    },
+    {
+      "id": 369,
+      "name": "The Demonblade",
+      "description": "",
+      "sprite": 150,
+      "type": 1,
+      "data": [
+        255,
+        41,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 95,
+      "sellPrice": 0,
+      "flags": 2
+    },
+    {
+      "id": 370,
+      "name": "The Demonblade",
+      "description": "",
+      "sprite": 150,
+      "type": 1,
+      "data": [
+        255,
+        45,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 95,
+      "sellPrice": 0,
+      "flags": 2
+    },
+    {
+      "id": 371,
+      "name": "The Demonblade",
+      "description": "",
+      "sprite": 150,
+      "type": 1,
+      "data": [
+        255,
+        50,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 95,
+      "sellPrice": 0,
+      "flags": 2
+    },
+    {
+      "id": 372,
+      "name": "Demongod's Bane",
+      "description": "",
+      "sprite": 150,
+      "type": 1,
+      "data": [
+        255,
+        60,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 95,
+      "sellPrice": 0,
+      "flags": 2
+    },
+    {
+      "id": 373,
+      "name": "Warlord's Tunic",
+      "description": "",
+      "sprite": 169,
+      "type": 3,
+      "data": [
+        255,
+        5,
+        5,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 20,
+      "sellPrice": 0,
+      "flags": 1
+    },
+    {
+      "id": 374,
+      "name": "Ragnarok Jewel",
+      "description": "",
+      "sprite": 116,
+      "type": 8,
+      "data": [
+        0,
+        135,
+        6,
+        0
+      ],
+      "classRestrictionMask": 35,
+      "levelRequired": 92,
+      "sellPrice": 0,
+      "flags": 1
+    },
+    {
+      "id": 375,
+      "name": "Sanctuary Gem",
+      "description": "",
+      "sprite": 189,
+      "type": 8,
+      "data": [
+        1,
+        34,
+        6,
+        0
+      ],
+      "classRestrictionMask": 31,
+      "levelRequired": 92,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 376,
+      "name": "Boat Ticket",
+      "description": "",
+      "sprite": 96,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 500,
+      "flags": 0
+    },
+    {
+      "id": 377,
+      "name": "Brimstone Blade",
+      "description": "",
+      "sprite": 181,
+      "type": 1,
+      "data": [
+        255,
+        32,
+        0,
+        0
+      ],
+      "classRestrictionMask": 30,
+      "levelRequired": 90,
+      "sellPrice": 0,
+      "flags": 1
+    },
+    {
+      "id": 378,
+      "name": "Manadime Potion",
+      "description": "",
+      "sprite": 4,
+      "type": 5,
+      "data": [
+        2,
+        100,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 4
+    },
+    {
+      "id": 379,
+      "name": "Overseer Staff",
+      "description": "",
+      "sprite": 163,
+      "type": 1,
+      "data": [
+        230,
+        30,
+        0,
+        0
+      ],
+      "classRestrictionMask": 5,
+      "levelRequired": 95,
+      "sellPrice": 0,
+      "flags": 2
+    },
+    {
+      "id": 380,
+      "name": "Unforged Blade",
+      "description": "",
+      "sprite": 104,
+      "type": 1,
+      "data": [
+        2,
+        2,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 4
+    },
+    {
+      "id": 381,
+      "name": "Ancient Armor",
+      "description": "",
+      "sprite": 40,
+      "type": 3,
+      "data": [
+        3,
+        5,
+        5,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 4
+    },
+    {
+      "id": 382,
+      "name": "Shattered Cane",
+      "description": "",
+      "sprite": 11,
+      "type": 1,
+      "data": [
+        3,
+        2,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 4
+    },
+    {
+      "id": 383,
+      "name": "Snowtossers",
+      "description": "",
+      "sprite": 133,
+      "type": 0,
+      "data": [
+        0,
+        174,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 384,
+      "name": "Dreadtear Pike",
+      "description": "",
+      "sprite": 188,
+      "type": 1,
+      "data": [
+        255,
+        33,
+        0,
+        0
+      ],
+      "classRestrictionMask": 26,
+      "levelRequired": 95,
+      "sellPrice": 0,
+      "flags": 1
+    },
+    {
+      "id": 385,
+      "name": "Moonskin Cloak",
+      "description": "",
+      "sprite": 192,
+      "type": 3,
+      "data": [
+        255,
+        12,
+        12,
+        0
+      ],
+      "classRestrictionMask": 5,
+      "levelRequired": 95,
+      "sellPrice": 0,
+      "flags": 1
+    },
+    {
+      "id": 386,
+      "name": "Spellstorm Robe",
+      "description": "",
+      "sprite": 207,
+      "type": 3,
+      "data": [
+        253,
+        12,
+        15,
+        0
+      ],
+      "classRestrictionMask": 5,
+      "levelRequired": 95,
+      "sellPrice": 0,
+      "flags": 1
+    },
+    {
+      "id": 387,
+      "name": "Violetburn Silk",
+      "description": "",
+      "sprite": 128,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 388,
+      "name": "Primeval Helm",
+      "description": "",
+      "sprite": 135,
+      "type": 4,
+      "data": [
+        5,
+        2,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 4
+    },
+    {
+      "id": 389,
+      "name": "Dragonia Candle",
+      "description": "",
+      "sprite": 20,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 390,
+      "name": "Desert Raft",
+      "description": "",
+      "sprite": 81,
+      "type": 7,
+      "data": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 391,
+      "name": "Treasure Key",
+      "description": "",
+      "sprite": 72,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 392,
+      "name": "Game Token",
+      "description": "",
+      "sprite": 96,
+      "type": 6,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 4
+    },
+    {
+      "id": 393,
+      "name": "Babylon Torch",
+      "description": "",
+      "sprite": 61,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 394,
+      "name": "Hatchet",
+      "description": "",
+      "sprite": 99,
+      "type": 1,
+      "data": [
+        22,
+        2,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 395,
+      "name": "A Teddy Bear?",
+      "description": "",
+      "sprite": 251,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 68
+    },
+    {
+      "id": 396,
+      "name": "Ancient Map",
+      "description": "",
+      "sprite": 146,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 397,
+      "name": "Voidpocket Bag",
+      "description": "",
+      "sprite": 62,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 398,
+      "name": "Elderfire",
+      "description": "",
+      "sprite": 13,
+      "type": 8,
+      "data": [
+        2,
+        200,
+        1,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 90,
+      "sellPrice": 0,
+      "flags": 1
+    },
+    {
+      "id": 399,
+      "name": "Demonic Rune",
+      "description": "",
+      "sprite": 147,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 68
+    },
+    {
+      "id": 400,
+      "name": "SPACE WASTER",
+      "description": "",
+      "sprite": 12,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        17,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 401,
+      "name": "Forge Fire",
+      "description": "",
+      "sprite": 227,
+      "type": 6,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 68
+    },
+    {
+      "id": 402,
+      "name": "Repair Token",
+      "description": "",
+      "sprite": 75,
+      "type": 6,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 64
+    },
+    {
+      "id": 403,
+      "name": "Vial of Water",
+      "description": "",
+      "sprite": 225,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 404,
+      "name": "Runestone",
+      "description": "",
+      "sprite": 114,
+      "type": 11,
+      "data": [
+        0,
+        1,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 68
+    },
+    {
+      "id": 406,
+      "name": "Moonstone",
+      "description": "",
+      "sprite": 65,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 407,
+      "name": "Blinding Powder",
+      "description": "",
+      "sprite": 224,
+      "type": 11,
+      "data": [
+        0,
+        5,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 100,
+      "flags": 4
+    },
+    {
+      "id": 408,
+      "name": "Nightfall Dust",
+      "description": "",
+      "sprite": 225,
+      "type": 11,
+      "data": [
+        0,
+        3,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 1000,
+      "flags": 4
+    },
+    {
+      "id": 409,
+      "name": "Antidote",
+      "description": "",
+      "sprite": 5,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 410,
+      "name": "BOMB",
+      "description": "",
+      "sprite": 62,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 411,
+      "name": "Living Essence",
+      "description": "",
+      "sprite": 233,
+      "type": 0,
+      "data": [
+        0,
+        2,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 4
+    },
+    {
+      "id": 412,
+      "name": "Poison Mix",
+      "description": "",
+      "sprite": 5,
+      "type": 6,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 4
+    },
+    {
+      "id": 413,
+      "name": "Holy Water",
+      "description": "",
+      "sprite": 35,
+      "type": 11,
+      "data": [
+        0,
+        5,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 200,
+      "flags": 4
+    },
+    {
+      "id": 414,
+      "name": "Enchanted Idol",
+      "description": "",
+      "sprite": 7,
+      "type": 6,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 4
+    },
+    {
+      "id": 415,
+      "name": "Light Mana Sip",
+      "description": "",
+      "sprite": 226,
+      "type": 5,
+      "data": [
+        2,
+        10,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 10,
+      "sellPrice": 0,
+      "flags": 68
+    },
+    {
+      "id": 416,
+      "name": "Fair Mana Sip",
+      "description": "",
+      "sprite": 226,
+      "type": 5,
+      "data": [
+        2,
+        20,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 55,
+      "sellPrice": 0,
+      "flags": 68
+    },
+    {
+      "id": 417,
+      "name": "Dark Mana Sip",
+      "description": "",
+      "sprite": 226,
+      "type": 5,
+      "data": [
+        2,
+        30,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 68
+    },
+    {
+      "id": 419,
+      "name": "Cup of Magma",
+      "description": "",
+      "sprite": 6,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 420,
+      "name": "Soulmend Potion",
+      "description": "",
+      "sprite": 4,
+      "type": 5,
+      "data": [
+        2,
+        150,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 4
+    },
+    {
+      "id": 421,
+      "name": "Balt's Oil",
+      "description": "",
+      "sprite": 4,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 68
+    },
+    {
+      "id": 422,
+      "name": "Sanctuary Key",
+      "description": "",
+      "sprite": 108,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 423,
+      "name": "Viexese' Key",
+      "description": "",
+      "sprite": 88,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 424,
+      "name": "Rahve's Key",
+      "description": "",
+      "sprite": 167,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 425,
+      "name": "Aeaml's Key",
+      "description": "",
+      "sprite": 167,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 426,
+      "name": "Demon Torch",
+      "description": "",
+      "sprite": 61,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 427,
+      "name": "Breaker's Key",
+      "description": "",
+      "sprite": 167,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 428,
+      "name": "Arena Key",
+      "description": "",
+      "sprite": 167,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 429,
+      "name": "Ring of Fire",
+      "description": "",
+      "sprite": 234,
+      "type": 8,
+      "data": [
+        2,
+        255,
+        9,
+        0
+      ],
+      "classRestrictionMask": 29,
+      "levelRequired": 100,
+      "sellPrice": 0,
+      "flags": 5
+    },
+    {
+      "id": 430,
+      "name": "Magmaborn Key",
+      "description": "",
+      "sprite": 86,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 431,
+      "name": "Witchbone Key",
+      "description": "",
+      "sprite": 85,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 432,
+      "name": "Shardformed Key",
+      "description": "",
+      "sprite": 87,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 433,
+      "name": "Witchbones Key",
+      "description": "",
+      "sprite": 85,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 434,
+      "name": "Perfect Diamond",
+      "description": "",
+      "sprite": 114,
+      "type": 6,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 2300,
+      "flags": 0
+    },
+    {
+      "id": 435,
+      "name": "Shining Ruby",
+      "description": "",
+      "sprite": 116,
+      "type": 6,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 1250,
+      "flags": 0
+    },
+    {
+      "id": 436,
+      "name": "V'Drazzigs Tome",
+      "description": "",
+      "sprite": 67,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 68
+    },
+    {
+      "id": 437,
+      "name": "Thief",
+      "description": "",
+      "sprite": 7,
+      "type": 8,
+      "data": [
+        0,
+        111,
+        2,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 438,
+      "name": "Bright Sapphire",
+      "description": "",
+      "sprite": 117,
+      "type": 6,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 1250,
+      "flags": 0
+    },
+    {
+      "id": 439,
+      "name": "Runed Scroll",
+      "description": "",
+      "sprite": 228,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 440,
+      "name": "ChampsFlame",
+      "description": "",
+      "sprite": 61,
+      "type": 8,
+      "data": [
+        1,
+        255,
+        7,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 5
+    },
+    {
+      "id": 441,
+      "name": "Clear Emerald",
+      "description": "",
+      "sprite": 115,
+      "type": 6,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 1250,
+      "flags": 0
+    },
+    {
+      "id": 442,
+      "name": "Mirror Shield",
+      "description": "",
+      "sprite": 51,
+      "type": 2,
+      "data": [
+        220,
+        8,
+        10,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 50,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 443,
+      "name": "First Aid Kit",
+      "description": "",
+      "sprite": 62,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 444,
+      "name": "Fireworks!",
+      "description": "",
+      "sprite": 33,
+      "type": 0,
+      "data": [
+        2,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 445,
+      "name": "Strength Potion",
+      "description": "",
+      "sprite": 223,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 4
+    },
+    {
+      "id": 446,
+      "name": "Vigorous Potion",
+      "description": "",
+      "sprite": 227,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 4
+    },
+    {
+      "id": 447,
+      "name": "Stout Potion",
+      "description": "",
+      "sprite": 224,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 4
+    },
+    {
+      "id": 448,
+      "name": "Devilkin Metal",
+      "description": "",
+      "sprite": 12,
+      "type": 6,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 449,
+      "name": "Sharp Potion",
+      "description": "",
+      "sprite": 226,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 450,
+      "name": "Flamewave Sabre",
+      "description": "",
+      "sprite": 181,
+      "type": 1,
+      "data": [
+        220,
+        26,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 50,
+      "sellPrice": 0,
+      "flags": 1
+    },
+    {
+      "id": 451,
+      "name": "Retired Wardos",
+      "description": "",
+      "sprite": 153,
+      "type": 1,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 6
+    },
+    {
+      "id": 452,
+      "name": "Retired Arodeth",
+      "description": "",
+      "sprite": 171,
+      "type": 1,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 6
+    },
+    {
+      "id": 453,
+      "name": "All Show No Go",
+      "description": "",
+      "sprite": 154,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 4
+    },
+    {
+      "id": 454,
+      "name": "Recipe Book",
+      "description": "",
+      "sprite": 151,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 455,
+      "name": "Deaths Advocate",
+      "description": "",
+      "sprite": 175,
+      "type": 7,
+      "data": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 36
+    },
+    {
+      "id": 456,
+      "name": "Recipe Scroll",
+      "description": "",
+      "sprite": 73,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 457,
+      "name": "Recipe Scroll",
+      "description": "",
+      "sprite": 73,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 458,
+      "name": "Cut Amethyst",
+      "description": "",
+      "sprite": 113,
+      "type": 6,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 1250,
+      "flags": 0
+    },
+    {
+      "id": 459,
+      "name": "Elder Gem",
+      "description": "",
+      "sprite": 117,
+      "type": 8,
+      "data": [
+        0,
+        255,
+        5,
+        0
+      ],
+      "classRestrictionMask": 31,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 6
+    },
+    {
+      "id": 461,
+      "name": "Metal Bands",
+      "description": "",
+      "sprite": 71,
+      "type": 6,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 462,
+      "name": "Bremens Cape",
+      "description": "",
+      "sprite": 46,
+      "type": 3,
+      "data": [
+        255,
+        12,
+        12,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 70,
+      "sellPrice": 0,
+      "flags": 1
+    },
+    {
+      "id": 463,
+      "name": "Battle Staff",
+      "description": "",
+      "sprite": 178,
+      "type": 1,
+      "data": [
+        255,
+        24,
+        0,
+        0
+      ],
+      "classRestrictionMask": 5,
+      "levelRequired": 60,
+      "sellPrice": 0,
+      "flags": 1
+    },
+    {
+      "id": 464,
+      "name": "Bucket of Milk",
+      "description": "",
+      "sprite": 32,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 465,
+      "name": "Ruby Amulet",
+      "description": "",
+      "sprite": 213,
+      "type": 8,
+      "data": [
+        1,
+        255,
+        5,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 6
+    },
+    {
+      "id": 466,
+      "name": "Bucket",
+      "description": "",
+      "sprite": 32,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 467,
+      "name": "Flood Gate Key",
+      "description": "",
+      "sprite": 85,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 468,
+      "name": "Bridge Piece",
+      "description": "",
+      "sprite": 12,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 469,
+      "name": "Bridge Piece",
+      "description": "",
+      "sprite": 12,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 470,
+      "name": "Catacomb Key",
+      "description": "",
+      "sprite": 87,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 471,
+      "name": "Cezos' Essence",
+      "description": "",
+      "sprite": 1,
+      "type": 8,
+      "data": [
+        0,
+        15,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 25,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 472,
+      "name": "Soul of Cezos",
+      "description": "",
+      "sprite": 226,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 473,
+      "name": "Chipped Dagger",
+      "description": "",
+      "sprite": 157,
+      "type": 1,
+      "data": [
+        5,
+        1,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 474,
+      "name": "Flame of Cezos",
+      "description": "",
+      "sprite": 61,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 475,
+      "name": "Teddy Bear",
+      "description": "",
+      "sprite": 251,
+      "type": 6,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 476,
+      "name": "Landlords Key",
+      "description": "",
+      "sprite": 72,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 477,
+      "name": "Landlords Key",
+      "description": "",
+      "sprite": 72,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 478,
+      "name": "Kewl Award",
+      "description": "",
+      "sprite": 228,
+      "type": 6,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 4
+    },
+    {
+      "id": 479,
+      "name": "Puzzle Key",
+      "description": "",
+      "sprite": 108,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 480,
+      "name": "Minor God Plate",
+      "description": "",
+      "sprite": 194,
+      "type": 3,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 6
+    },
+    {
+      "id": 481,
+      "name": "Lottery Ticket",
+      "description": "",
+      "sprite": 96,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 482,
+      "name": "Teddy!",
+      "description": "",
+      "sprite": 251,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 4
+    },
+    {
+      "id": 483,
+      "name": "Present",
+      "description": "",
+      "sprite": 145,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 484,
+      "name": "Uber Present!!",
+      "description": "",
+      "sprite": 145,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 485,
+      "name": "Push",
+      "description": "",
+      "sprite": 145,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 4
+    },
+    {
+      "id": 487,
+      "name": "Halloween Trix",
+      "description": "",
+      "sprite": 205,
+      "type": 5,
+      "data": [
+        1,
+        2,
+        226,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 2
+    },
+    {
+      "id": 488,
+      "name": "Inner Barracks",
+      "description": "",
+      "sprite": 85,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 489,
+      "name": "Front Gate Key",
+      "description": "",
+      "sprite": 72,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 490,
+      "name": "Cracker",
+      "description": "",
+      "sprite": 73,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 491,
+      "name": "Norse Gem",
+      "description": "",
+      "sprite": 114,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 492,
+      "name": "Red Death Flag",
+      "description": "",
+      "sprite": 163,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 493,
+      "name": "Blue Death Flag",
+      "description": "",
+      "sprite": 164,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 495,
+      "name": "Ultra Hammer",
+      "description": "",
+      "sprite": 189,
+      "type": 1,
+      "data": [
+        255,
+        34,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 6
+    },
+    {
+      "id": 496,
+      "name": "Ultra Borf",
+      "description": "",
+      "sprite": 242,
+      "type": 1,
+      "data": [
+        255,
+        33,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 6
+    },
+    {
+      "id": 497,
+      "name": "Name Change",
+      "description": "",
+      "sprite": 228,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 14,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 4
+    },
+    {
+      "id": 498,
+      "name": "Vorp Helm",
+      "description": "",
+      "sprite": 138,
+      "type": 4,
+      "data": [
+        255,
+        8,
+        8,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 70,
+      "sellPrice": 0,
+      "flags": 1
+    },
+    {
+      "id": 499,
+      "name": "Champs Axe",
+      "description": "",
+      "sprite": 41,
+      "type": 1,
+      "data": [
+        255,
+        27,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 70,
+      "sellPrice": 0,
+      "flags": 1
+    },
+    {
+      "id": 500,
+      "name": "Witchs Book",
+      "description": "",
+      "sprite": 151,
+      "type": 2,
+      "data": [
+        100,
+        8,
+        8,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 70,
+      "sellPrice": 0,
+      "flags": 1
+    },
+    {
+      "id": 501,
+      "name": "Map Checker",
+      "description": "",
+      "sprite": 228,
+      "type": 7,
+      "data": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 4
+    },
+    {
+      "id": 502,
+      "name": "Spirit Idol",
+      "description": "",
+      "sprite": 98,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 4
+    },
+    {
+      "id": 503,
+      "name": "God Robe",
+      "description": "",
+      "sprite": 47,
+      "type": 3,
+      "data": [
+        0,
+        255,
+        255,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 22
+    },
+    {
+      "id": 504,
+      "name": "CTF Tokens",
+      "description": "",
+      "sprite": 147,
+      "type": 6,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 4
+    },
+    {
+      "id": 505,
+      "name": "Death Stick",
+      "description": "",
+      "sprite": 243,
+      "type": 1,
+      "data": [
+        255,
+        6,
+        0,
+        0
+      ],
+      "classRestrictionMask": 14,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 6
+    },
+    {
+      "id": 506,
+      "name": "God Weapon",
+      "description": "",
+      "sprite": 147,
+      "type": 1,
+      "data": [
+        255,
+        255,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 38
+    },
+    {
+      "id": 507,
+      "name": "Death Ball",
+      "description": "",
+      "sprite": 1,
+      "type": 11,
+      "data": [
+        5,
+        255,
+        9,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 508,
+      "name": "Red Flag",
+      "description": "",
+      "sprite": 163,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 509,
+      "name": "Blue Flag",
+      "description": "",
+      "sprite": 164,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 510,
+      "name": "Incognito",
+      "description": "",
+      "sprite": 156,
+      "type": 0,
+      "data": [
+        255,
+        255,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 38
+    },
+    {
+      "id": 511,
+      "name": "Test Buff",
+      "description": "",
+      "sprite": 1,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 512,
+      "name": "Duck Token",
+      "description": "",
+      "sprite": 289,
+      "type": 6,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 1000,
+      "flags": 0
+    },
+    {
+      "id": 513,
+      "name": "Duck Present",
+      "description": "",
+      "sprite": 717,
+      "type": 6,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 514,
+      "name": "Duck Prize",
+      "description": "",
+      "sprite": 272,
+      "type": 6,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 30000,
+      "flags": 0
+    },
+    {
+      "id": 515,
+      "name": "Duck Treasure",
+      "description": "",
+      "sprite": 585,
+      "type": 6,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 30000,
+      "flags": 0
+    },
+    {
+      "id": 516,
+      "name": "Duck Blade",
+      "description": "",
+      "sprite": 143,
+      "type": 1,
+      "data": [
+        255,
+        30,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 80,
+      "sellPrice": 30000,
+      "flags": 1
+    },
+    {
+      "id": 517,
+      "name": "Duck Armor",
+      "description": "",
+      "sprite": 542,
+      "type": 3,
+      "data": [
+        255,
+        15,
+        15,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 80,
+      "sellPrice": 30000,
+      "flags": 1
+    },
+    {
+      "id": 599,
+      "name": "Test Monster",
+      "description": "",
+      "sprite": 12,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 600,
+      "name": "Summoning Staff",
+      "description": "",
+      "sprite": 476,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 601,
+      "name": "Lavos' Necklace",
+      "description": "",
+      "sprite": 409,
+      "type": 8,
+      "data": [
+        1,
+        80,
+        5,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 1
+    },
+    {
+      "id": 602,
+      "name": "Lavos' Chest",
+      "description": "",
+      "sprite": 584,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 603,
+      "name": "Fort Ammo",
+      "description": "",
+      "sprite": 65,
+      "type": 6,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 50,
+      "flags": 0
+    },
+    {
+      "id": 604,
+      "name": "Challenge Sword",
+      "description": "",
+      "sprite": 475,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 605,
+      "name": "Guild Trust",
+      "description": "",
+      "sprite": 73,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 606,
+      "name": "Fort Warper",
+      "description": "",
+      "sprite": 377,
+      "type": 6,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 10,
+      "flags": 0
+    },
+    {
+      "id": 607,
+      "name": "Grappling Rope",
+      "description": "",
+      "sprite": 410,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 608,
+      "name": "Hero's Guard",
+      "description": "",
+      "sprite": 203,
+      "type": 3,
+      "data": [
+        200,
+        13,
+        13,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 20000,
+      "flags": 1
+    },
+    {
+      "id": 609,
+      "name": "Heroic Shard",
+      "description": "",
+      "sprite": 115,
+      "type": 8,
+      "data": [
+        1,
+        255,
+        2,
+        0
+      ],
+      "classRestrictionMask": 14,
+      "levelRequired": 60,
+      "sellPrice": 15000,
+      "flags": 1
+    },
+    {
+      "id": 610,
+      "name": "Last Stand",
+      "description": "",
+      "sprite": 221,
+      "type": 2,
+      "data": [
+        255,
+        10,
+        10,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 80,
+      "sellPrice": 30000,
+      "flags": 1
+    },
+    {
+      "id": 611,
+      "name": "Shield of Krogg",
+      "description": "",
+      "sprite": 249,
+      "type": 2,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 612,
+      "name": "Crown of Zuegg",
+      "description": "",
+      "sprite": 159,
+      "type": 4,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 613,
+      "name": "Ztiwhsborflail",
+      "description": "",
+      "sprite": 186,
+      "type": 1,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 1
+    },
+    {
+      "id": 614,
+      "name": "Heroic Charm",
+      "description": "",
+      "sprite": 113,
+      "type": 8,
+      "data": [
+        0,
+        255,
+        3,
+        0
+      ],
+      "classRestrictionMask": 13,
+      "levelRequired": 60,
+      "sellPrice": 15000,
+      "flags": 1
+    },
+    {
+      "id": 615,
+      "name": "Heroic Jewel",
+      "description": "",
+      "sprite": 116,
+      "type": 8,
+      "data": [
+        0,
+        255,
+        3,
+        0
+      ],
+      "classRestrictionMask": 11,
+      "levelRequired": 60,
+      "sellPrice": 15000,
+      "flags": 1
+    },
+    {
+      "id": 616,
+      "name": "Steel Arrows",
+      "description": "",
+      "sprite": 315,
+      "type": 11,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 617,
+      "name": "Heroic Gem",
+      "description": "",
+      "sprite": 117,
+      "type": 8,
+      "data": [
+        1,
+        255,
+        2,
+        0
+      ],
+      "classRestrictionMask": 7,
+      "levelRequired": 60,
+      "sellPrice": 15000,
+      "flags": 1
+    },
+    {
+      "id": 618,
+      "name": "Cleansing Juice",
+      "description": "",
+      "sprite": 261,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 619,
+      "name": "TestSpell",
+      "description": "",
+      "sprite": 793,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 620,
+      "name": "TestSpell2",
+      "description": "",
+      "sprite": 384,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 621,
+      "name": "MageSpell",
+      "description": "",
+      "sprite": 614,
+      "type": 7,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 622,
+      "name": "MageSpell2",
+      "description": "",
+      "sprite": 489,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 623,
+      "name": "Claws of Attack",
+      "description": "",
+      "sprite": 450,
+      "type": 2,
+      "data": [
+        100,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 624,
+      "name": "testspell3",
+      "description": "",
+      "sprite": 1,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 625,
+      "name": "testspell4",
+      "description": "",
+      "sprite": 1,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 626,
+      "name": "testspell5",
+      "description": "",
+      "sprite": 1,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 627,
+      "name": "testspell6",
+      "description": "",
+      "sprite": 1,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 628,
+      "name": "testspell7",
+      "description": "",
+      "sprite": 1,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    },
+    {
+      "id": 629,
+      "name": "testspell8",
+      "description": "",
+      "sprite": 1,
+      "type": 0,
+      "data": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "classRestrictionMask": 0,
+      "levelRequired": 0,
+      "sellPrice": 0,
+      "flags": 0
+    }
+  ],
+  "startingItems": [],
+  "startingConfig": [
+    {
+      "slot": 1,
+      "objectId": 0,
+      "value": 0
+    },
+    {
+      "slot": 2,
+      "objectId": 0,
+      "value": 0
+    },
+    {
+      "slot": 3,
+      "objectId": 0,
+      "value": 0
+    },
+    {
+      "slot": 4,
+      "objectId": 0,
+      "value": 0
+    },
+    {
+      "slot": 5,
+      "objectId": 0,
+      "value": 0
+    },
+    {
+      "slot": 6,
+      "objectId": 0,
+      "value": 0
+    },
+    {
+      "slot": 7,
+      "objectId": 0,
+      "value": 0
+    },
+    {
+      "slot": 8,
+      "objectId": 0,
+      "value": 0
+    }
+  ],
+  "spriteSheet": {
+    "asset": "objects_rsc.png",
+    "width": 32,
+    "cellSize": 32,
+    "columns": 1,
+    "indexBase": 1
+  },
+  "source": {
+    "objects": "Objects.csv mapped via data/source/schema.sql",
+    "starters": "Data.StartingObj1..8; Server/modProcess.bas:816-846; Server/modServer.bas:2254-2279",
+    "fields": "Server/modDatabase.bas:410-430; Data1..4 map to Object.Data(0..3)",
+    "sprites": "DirectXClient/modProcess.bas:1997: source x=0, y=(Picture-1)*32, size=32x32"
+  },
+  "limitations": [
+    "Actual configured starter inventory is empty; no equipment, coins or potions are invented.",
+    "Stable item slots and equipped booleans approximate separate original inventory/equipment arrays.",
+    "Equipment toggles only; no combat stats, wear, scripts, prefixes/suffixes, loot or persistence.",
+    "Restorative type5 use is supported by the consumables engine; harmful/scripted/class-restricted use, keys, ammo and projectile weapons remain unsupported.",
+    "Raw data[0..3] are original type-specific fields, not universal combat statistics."
+  ]
+}

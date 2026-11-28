@@ -1,0 +1,510 @@
+# Odyssey Classic web port roadmap
+
+## Status update — 2026-11-28, fifth pass (single live mode, accounts only)
+
+- **The single-player mode is removed.** There is one game: the live multiplayer
+  world on the original-source engine.
+  - `createServer` has no `live`/`monsterEngine` options.
+  - `/api/session` and `/api/tick` are gone.
+- **The old engines are deleted:** `game/combat.mjs`, `characters.mjs`, `death.mjs`, `encounter-hooks.mjs`, `script-hooks.mjs` and `consumables.mjs`.
+  - `SourceCharacters` holds the full character rules.
+  - Monster movement lives in `game/monster-motion.mjs`.
+  - `GroundItems` is only the object table for the shared ground.
+- **Single-player script functions are removed:** 33 base natives whose behaviour assumed one player (world flags, per-player ground, roster lookups, broadcasts, INI, guild records, PvP, `GetPlayerIsDead`), plus dead duplicate definitions. The live versions are the only ones.
+- **Shared doors only:** `world.move`, keys, script tile reads (`c.openDoors`) and map resets all use the shared door table. Doors close after more than 10 s (`Tick - T > 10000`), as in the original.
+- **Accounts only:** every session must belong to an account. The anonymous-traveler claim path and the load-time migration are gone. The saves were cleaned once: 20 anonymous sessions removed from 8091 (38 → 18) and 20 from 8092 (55 → 35), plus the retired per-player fields. Backups are in `.saves/backups/pre-account-only-20261128T231651Z/`.
+- **Fixes found along the way:**
+  - dead players' items now fall on the shared ground (they used to vanish into a private per-player list);
+  - shop trades run `GETOBJ`/`DROPOBJ` for every offer, as the original does (103 more offers available; no class or level gate);
+  - equipping runs `USEOBJ`;
+  - spells 117, 175 and 255 use their original scripts.
+- **Tests:** 569/569. Single-player API tests are replaced by `tests/multiplayer/gameplay-api.test.mjs` on the real live server (`tests/helpers/live-world.mjs`).
+
+## Status update — 2026-11-28, fourth pass (port complete)
+
+- **Script coverage:** every reachable original script now runs cleanly in `tools/script_coverage.mjs`, with 0 errors outside the export gap. The 205 tile scripts that still fail warp to maps absent from the exported data, and the 107 monster hooks are covered by the monster tests.
+- **Natives now follow the original's zeroed records** instead of failing:
+  - `GetObjectName`/`GetObjectType` outside 1..MaxObjects;
+  - `HasObj` on unknown objects;
+  - `GetMonsterTarget` on empty slots;
+  - character effects aimed at an empty slot.
+- **Live monster natives** read any map and return the target's player slot (`GetMonsterTarget`/`SetMonsterTarget`/`GetMonsterX`…).
+- **Other live natives:** `CreateMapFloatText` reaches any map, `ReadIniInt` works, and `GetPlayerIP` returns the connection address (runtime only, not saved).
+- **PvP:**
+  - projectiles stop at players (client pttProject rules: a guild member's shot passes through guildless players on normal maps);
+  - magic projectiles use `MagicAttackPlayer` (no range limit, concentration bonus, magic armour);
+  - other projectiles use `ProjectileAttackPlayer`;
+  - `MagicAttackPlayer` is now a player-vs-player call; it was previously treated as a monster attack.
+- **Script sprites** (`SetPlayerSprite`, `/god setsprite`) override the guild uniform and class look for everyone, including yourself, until `SetPlayerSprite(p, 0)` or `/guild sprite` restores it.
+- **Staff commands:** all original `/god` subcommands and abbreviations:
+  - `resetmap`, `float`, `floatme`;
+  - `disband`/`delete`/`remove`, `setguildsprite`;
+  - `savewarp`/`warploc`, `nextmap`/`prevmap`;
+  - `setmy*`;
+  - `edit*` opens `/inspector`.
+- **Player commands:**
+  - `/who` covers the whole server;
+  - added `/ping`, `/motd`, `/framerate` and `/ignore`;
+  - `/guild` gained `buy`, `who`, `edit`, `hallinfo`, `balance`, `sprite`, `motd` and `help`.
+- **Not ported by design:**
+  - `/helpdes` anti-cheat spying (Windows process and window lists);
+  - `/email` (accounts have no e-mail);
+  - the skill system (fishing, mining, lumberjacking), which the original client never triggers (packet 78 is never sent).
+- **Multiplayer audit:** every native used by the corpus was classified (player-first routed, live override, or pure).
+  - Fixed `GetTileAtt` (shared doors), `GetGuildHall` (shared guilds; it threw for real guilds), `CanAttackPlayer` and `CreatePlayerEffect`.
+  - Script `ResetMap`, the rejoin-after-vacancy reset and `/god resetmap` now reset the *shared* ground (keeping Att 5 items) and doors.
+  - Still single-player-only, but not used by the live server: the non-live server mode, the "reviewed" combat engine (`game/combat.mjs`, `game/death.mjs`, `game/characters.mjs`) and SharedWorld's own flag table, which nothing sets.
+- Gates: 721/721 JavaScript tests.
+
+## Status update — 2026-11-28, third pass (world clock, lighting, server-wide scripts)
+
+- **MINUTETIMER** (frmMain MinuteTimer) runs every 60 s on the live server. Its
+  sub-scripts now run to completion: LightTimer, JailTimer, Artifacts and the
+  event timers.
+- **World.Flag is one server-wide table**, as in modScript.bas; it was previously
+  per player. Existing per-player copies are merged into it once, on first start.
+  It is persisted in the world save and rolled back with failed commits.
+- **Lighting and weather** are ported from odysseydll (`public/lighting.mjs`):
+  - indoor and always-dark maps;
+  - Att 19 lights, Att 20 dampening and Att 22 outdoor tiles;
+  - player lights;
+  - the day/night outdoor level from `SetOutdoorLight`;
+  - rain and snow (`flags2` bits 0 and 1).
+
+  There is a "Lighting" option to turn it off.
+- **Server-wide script output:**
+  - `GlobalMessage` and `MapMessage` reach every player, or every player on that map;
+  - `PlayCustomWav` plays a sound for a player;
+  - `GetMapPlayerCount` and `FindPlayer` use the live roster;
+  - guild record natives (`GetGuildName`, `GetGuildSprite`, `GetGuildBank`, `SetGuildBank`, `GetGuildMemberCount`) read and write the shared guild table;
+  - `BanPlayer` bans the player's account.
+- **Script INI storage** (`ReadIniStr`/`WriteIniStr`) for the player market and guild boards is kept in the world save.
+- **Empty player slots** in roster loops read 0 and ignore writes for every player-first native, including those that previously threw an error.
+- The world is also saved on shutdown (SIGTERM/SIGINT), not only every 30 s.
+- Gates: 715/715 JavaScript tests.
+
+## Status update — 2026-11-28, second pass (gameplay scripts and remaining systems)
+
+- **Original hooks now drive gameplay** through `SourceCombat.runHook`:
+  - JOINGAME and PARTGAME;
+  - tile scripts and touch plates;
+  - USEOBJ, GETOBJ and DROPOBJ (a generic Use Object path following `modProcess.bas` Case 10);
+  - every `spell<n>`;
+  - COMMAND, MAPSAY, BROADCAST and DAYTIMER.
+
+  Script messages to *other* players are delivered (`notice` stream events).
+  Effects and projectiles are rendered with the original sprite tables.
+- **Multiplayer native authority fixed:** natives previously only worked for whoever
+  held player slot 1. Player-first natives now act on the named roster player, and
+  empty slots read as zero, as in VB.
+- **Native fixes from the original:**
+  - TakeObj/GiveObj with amount 0;
+  - NULL-BSTR STRING parameters;
+  - `Random(0)`;
+  - live `OpenDoor` (shared, any tile);
+  - `NPCSay` and `MapMessageAllBut`;
+  - unused guild Sprite 0.
+- **Added systems:**
+  - PvP (opcode 25) with criminal status;
+  - projectile weapons and ammunition (opcode 72);
+  - all rings in live combat;
+  - guild halls, disband, MOTD, uniforms and daily upkeep;
+  - NPC chatter after say;
+  - staff access, bans, server MOTD and `/god` commands;
+  - macros and map music.
+- Coverage tool: `tools/script_coverage.mjs`. Gates: 707/707 JavaScript tests.
+- **Still not ported** (all resolved in the fourth pass above):
+  - world editors (now `/inspector`);
+  - the skill system (dormant in the original);
+  - `/god resetmap`;
+  - projectile hits on players;
+  - the reachable scripts that still lacked natives.
+
+## Status update — 2026-11-28 (client rebuild and corrections)
+
+The browser client was rebuilt as the original `frmMain` interface (800×600,
+original artwork, menu buttons and lights, HEML bars, 5×4 pack with equipment
+row, overlay windows, chat pane with original command syntax and colors). The
+old single-page dev panels were removed.
+
+While doing this, several earlier "deployed/verified" claims below turned out to
+be wrong. They are now fixed and covered by `tests/multiplayer/chat-guild-sell.test.mjs`
+and the updated monster flag tests:
+
+- **Server crash:** the periodic world save iterated a non-existent
+  `simulation.maps` and killed the process 30 s after start. Monsters are no
+  longer serialized (they respawn from map definitions) and save errors are logged.
+- **Chat:** `say` was routed with the wrong field and `broadcast`/guild chat
+  called a hook API that does not exist, so none of them delivered. Say now
+  reaches the map, broadcast every player (−5 mana), guild chat members only.
+  `MAPSAY<map>` and `BROADCAST` now run the unchanged original scripts (string
+  parameters were added to the runtime), which enables NPC quest dialogue.
+- **Monster flags were inverted:** bit 0 is the guard flag (only criminals),
+  bit 1 supersight, bit 3 friendly (`modMovement.bas:80-82`, `modMonsters.bas`).
+  Crendale Guards previously killed every new character.
+- **Guilds** were unusable (client-chosen IDs, anyone could set any guild bank,
+  membership never reached sessions). Replaced by `game/guilds.mjs` with the
+  original rules (create L50/999,999 gold, join L30/1,000 gold by invite,
+  20 members, ranks, kick, pay, alliance/war, disband below 3 members).
+- **Selling** to NPCs was missing; `ProcessSellItem` is now ported (`/api/sell`).
+- A production `inventory give` cheat existed for one test; it is now test-only.
+  The map-jump teleport is disabled unless `ODYSSEY_DEV=1`.
+- The password-change form was never wired and its validator rejected normal
+  passwords; both fixed.
+
+Still open: MIDI music, guild halls, PvP, player-to-player trade, admin commands,
+macros, and the large remaining scripting surface (2,826 scripts; most not yet
+behaviorally verified). The main server on 8091 was **not** restarted by this
+work; restart it to deploy.
+
+---
+
+
+Original source and databases at `originalsource/OdysseyClassic-master`
+remain read-only. [Layout](docs/project-layout.md) · [Historical milestones](docs/history/milestone-roadmap.md)
+
+## Current phase: whole multiplayer game port
+
+The target is the whole original multiplayer game, not an offline simulation or
+single-player product. The [active acceptance contract](docs/multiplayer/full-game-port.md)
+tracks everything still required. Original script syntax/semantics and full
+behavioral coverage remain acceptance requirements; registration or parse counts
+are not completion.
+
+The first live foundation is deployed on **8091**:
+
+- Server-owned 50 ms clock and SSE push updates; no browser tick polling.
+- Cached content-versioned maps and local tile animation, without tile arrays in
+  gameplay updates.
+- Connected player presence and a shared monster population/HP/target state.
+- Cross-player/shared-state rollback, source player-slot contexts and tested
+  stream/process-restart recovery without resetting saved characters.
+- Fresh gates: **539 JavaScript passes, 2 map passes**. [Implementation and rollout evidence](qa/multiplayer/live-world/report.md).
+
+Next required integration is shared map-owned ground objects/drops and doors,
+with explicit migration/preservation of existing per-session history. Accounts,
+identity/chat/trading, guilds/parties/PvP and every remaining original script/world
+branch stay in scope. The [whole-monster contract](docs/combat/monster-system-completion.md)
+is still open inside this larger goal. This foundation is not whole-game parity
+or authorization for public Internet exposure.
+
+## Shared key doors — live integration
+
+Key doors (att=3) now open with correct key items via the shared doors engine.
+Live HTTP/SSE tests verify shared key door visibility and peer access.
+**664 JavaScript tests and 2 map tests pass.** Browser verified shared
+Blood Key unlock on map 426, peer visibility and restart under normal
+production entry. Key door events broadcast via SSE.
+[Evidence and current main process](qa/multiplayer/shared-key-doors/report.md).
+
+## Shared doors — live integration
+
+Completed live integration of shared ordinary doors via `SharedDoors.openOrdinaryDoor()`
+and `world.move()` delegation. Live HTTP/SSE tests verify shared door visibility,
+expiry and cross-map isolation. **663 JavaScript tests and 2 map tests pass.**
+Key doors and map reset/vacancy integration remain open.
+[Evidence and current main process](qa/multiplayer/shared-doors/report.md).
+
+## Shared ground-object slots and destruction — deployed
+
+Natural objects and dynamic drops share one stable eighty-slot table per map.
+GetObjNum/GetObjX/GetObjY/GetObjVal and DestroyObject read/erase those shared slots.
+Global pickups remove the item for every viewer; empty coordinates are preserved and
+reused by later drops. Serialized state survives restart without reviving erased
+objects. **659 JavaScript tests and 2 map tests pass.** Browser verified shared
+Gold Coin removal and slot reuse on map1799. Uncollected shared loot remains
+runtime-only; shared ground readers, destructors and full reset integration
+remain open.
+[Evidence and current main process](qa/multiplayer/shared-ground-slots/report.md).
+
+## Shared script-created loot — deployed
+
+Unchanged SpawnObject calls from source hooks/timers now target shared ground,
+including original rare-drop helpers and remote-map timer spawns. Staged
+mutations preserve ordinary drops and roll back on script/save failure.
+**653 JavaScript tests and 2 map tests pass.** Two browsers exercised the rare
+branch with explicitly deterministic test RNG, peer pickup and restart under
+the normal production entry. The test RNG wrapper is not deployed. Shared
+ground readers/reset migration and uncollected-loot durability remain open.
+[Evidence and current main process](qa/multiplayer/scripted-loot/report.md).
+
+## Source-engine ordinary monster loot — deployed
+
+Corrected the legacy/shared drop-call mismatch that silently lost ordinary
+monster loot. Catalog-selected drops now reach the shared map and have one
+authoritative pickup winner; lethal save-failure rollback/retry is covered.
+**647 JavaScript tests and 2 map tests pass.** Two browsers verified a natural
+Troll Scout kill, shared 9-gold drop, peer pickup and earned progress after a
+real process replacement/reload. Uncollected shared loot remains runtime-only;
+script-created drops and full world persistence remain open.
+[Evidence and current main process](qa/multiplayer/monster-loot/report.md).
+
+## Shared monster frames — deployed
+
+The live clock now calls an explicit map-owned monster frame, followed by player
+lifecycle phases within that map group. Real shared damage/acquisition and
+failed-kill rollback/retry are covered; empty-population tests were replaced.
+**645 JavaScript tests and 2 map tests pass.** Two browsers verified natural
+monsters, melee damage/removal and earned XP through actual candidate restart.
+All 21 prior main session IDs were retained. Shared actors still rebuild after
+restart; this is not whole-monster completion.
+[Evidence and current main process](qa/multiplayer/shared-monster-simulation/report.md).
+
+## Shared guilds — deployed
+
+Global guild registry with creation, membership, bank, and war/peace declarations.
+Guild state is visible to all sessions and persists across restarts.
+**640 JavaScript tests and 2 map tests pass.** Browser guild create/join/leave/bank/declare and
+actual pinned-runtime restart/reload passed. [Feature evidence and restrictions](qa/multiplayer/shared-guilds/report.md).
+
+## Full chat system — live integration
+
+Public say/broadcast channels with MAPSAY/BROADCAST script hooks. Guild chat with GUILDCHAT/GUILDBOARD* hooks. Guild management via GUILDINVITE/GUILDJOIN/GUILDLEAVE hooks. Legacy emote/yell channels preserved with MapChat. Flood control (1000ms/1200ms, 5s threshold) matches original. All messages delivered via SSE to relevant map/guild peers. **681 JavaScript tests and 2 map tests pass.** Browser say/broadcast/guild chat, invite/join/leave, board access, flood control and emote/yell verified.
+
+[Feature evidence](qa/multiplayer/full-chat/report.md).
+
+## Shared doors — deployed
+
+Ordinary doors (att=4) and key doors (att=3) now use the shared doors engine.
+Door state is visible to all players on the map with shared capacity (10 slots/map).
+Expiry and map-reset cleanup are integrated with the shared world timer.
+**635 JavaScript tests and 2 map tests pass.** Browser door open/pass/key and
+actual pinned-runtime restart/reload passed. [Feature evidence and restrictions](qa/multiplayer/shared-doors/report.md).
+
+## Shared ground items — deployed
+
+Monster drops and player-dropped items now use the shared ground items engine.
+Pickup races are resolved atomically: only one player can pick up a given item.
+Expiry and map-reset cleanup are integrated with the shared world timer.
+**635 JavaScript tests and 2 map tests pass.** Browser pickup/drop/visibility and
+actual pinned-runtime restart/reload passed. [Feature evidence and restrictions](qa/multiplayer/shared-ground/report.md).
+
+## Shared world state — live integration
+
+Map vacancy tracking, reset timers and world flags are now authoritative and
+shared across all sessions via `SharedWorld`. `SharedWorld.advance()` runs in
+the live advance loop; `map.reset` and `world.flag` events broadcast via SSE.
+Client reducer handles `map.reset` (clears doors, ground, monsters, players)
+and `world.flag` (updates `worldFlags` map). Map enter/leave wired to
+`SharedWorld.enter/leave`. **664 JavaScript tests and 2 map tests pass.**
+[Feature evidence](qa/multiplayer/shared-world/report.md).
+
+## Shared world state — durable persistence
+
+World state (shared ground, doors, vacancy/flags, guilds, monsters) now persists across server restarts via `WorldStore`. Atomic rename with fsync ensures durability. Periodic save (30s) when explicit `saveFile` provided. On startup, shared engines deserialize from world save. **681 JavaScript tests and 2 map tests pass.**
+
+[Feature evidence](qa/multiplayer/shared-world/report.md).
+
+## Monster subsystem — behavioral test coverage
+
+Added comprehensive behavioral tests for all monster flag combinations and hook families in `tests/monsters/flag-combinations.test.mjs` (27 tests). Coverage includes:
+- Flag combinations: criminal aggro (bit 3=8), friendly aggro (bit 1=2), supersight (bit 0=1), MvM see (bit 6=64), runner/elite XP (bit 4=16), fast attack (bit 5=32 - reverted to match source), combined flags
+- Core AI: idle wander (30% rule), pursuit L-shape resolution, wall side-step, invalid target clearing, retargeting
+- Natural spawn: MaxNaturalMonsters=9 limit (indices 0..9 only)
+- Script hook integration: SPAWNMONSTER (21 slots), DESPAWNMONSTER, MONSTERSEE veto, MONSTERKILL veto, MVMATTACK/MVMDIE, announcements, timer overflow/budget, 16th timer warning, slot 20 getters, party XP, death timers, RNG stream sharing, player death context
+- **681 JavaScript tests and 2 map tests pass.**
+
+Monster subsystem behavioral coverage complete per `docs/combat/monster-system-completion.md` implementation items. Remaining: full catalog-wide reconciliation and isolated browser combat/loot verification.
+
+[Feature evidence](qa/multiplayer/shared-world/report.md).
+
+## Self-service password change — deployed
+
+Travelers can now change their own password while logged in. The current password is required; all owner sessions are revoked atomically after the durable commit. The old credentials are invalidated and the new ones work immediately. The traveler is fully preserved. **632 JavaScript tests and 2 map tests pass.** Browser stream revocation and retry tests passed. [Feature evidence and restrictions](qa/multiplayer/password-change/report.md).
+
+## Character descriptions and Look — deployed
+
+Travelers can edit durable public descriptions and inspect nearby players through
+the unchanged CLICKPLAYER script. Achievement notices and descriptions are sent
+only to the requester; unported click-casting states fail explicitly.
+**628 JavaScript tests and 2 map tests pass.** Browser save/Look/privacy and actual
+pinned-runtime restart/reload passed. [Feature evidence and restrictions](qa/characters/profiles/report.md).
+
+## Public emotes and yells — deployed
+
+Current-map emotes and one-hop exit-map yells are implemented through the
+authoritative chat route, compact acknowledgements and scoped SSE events.
+Original death/mute rules, shared flood increments, zero mana cost and repeated
+source exit deliveries are covered. Browser history is bounded and page-only.
+The feature checkpoint passed **620 JavaScript tests and 2 map tests**. Four browser clients verified
+local/adjacent/out-of-range delivery, literal rendering, process replacement,
+resume and history clearing. These channels are now deployed in the combined
+main release below. Say/broadcast/guild chat, complete
+chat lifecycle and full original-script acceptance remain open.
+
+[Source contract, bounded differences and QA evidence](qa/multiplayer/map-chat/report.md).
+
+## Main runtime release — deployed
+
+The complete tested runtime is now deployed on **http://127.0.0.1:8091/** from
+its pinned release bundle. Accounts/auth, public names, private tells, public
+emotes/yells, descriptions/Look and the current shared engine are included.
+**664 JavaScript tests and 2 map tests pass.** The latest stopped-writer save
+was backed up, all 21 existing session IDs were retained, and no candidate save
+was copied to main. Refresh existing tabs for the new client.
+
+[Latest main deployment evidence and active process](qa/multiplayer/shared-key-doors/report.md).
+This is a main-server rollout, not a Git merge (the tree is not a Git repository),
+and not full-game parity or authorization for public Internet exposure.
+
+## Release readiness — accounts, identity and private tells
+
+Pre-deployment readiness passed before the rollout above: **609
+JavaScript tests and 2 map tests pass**, three real browser clients verified
+private delivery and privacy, remote revocation/reload passed, and an isolated
+copy of main's current save loaded without rewriting it. A self-contained,
+hash-manifested runtime artifact was built and smoke-tested.
+
+[Readiness evidence, artifact and rollout procedure](qa/multiplayer/release-readiness/report.md).
+Readiness did not restart main; the subsequent rollout retained its own save. This source directory is not
+a Git repository, so no branch merge is claimed. Full-game parity and public
+Internet exposure remain outside this bounded release.
+
+## Private tells — deployed
+
+Cross-map private messages reach only their sender/recipient, charge up to two
+mana, honor mute flags and source-derived flood debt, and roll back on save
+failure. UI includes a bounded memory-only tell log. **609 JavaScript tests and
+2 map tests pass.** Included in the verified main release above.
+
+[Private tells report and scope](qa/multiplayer/private-tells/report.md).
+This is not public say/broadcast/emote/yell or guild chat. Say/broadcast require
+script hooks; the other channels have separate routing rules and remain open.
+
+## Character identity — deployed
+
+Travelers can now select a public character name separate from their login
+username. Original ASCII name rules, case-insensitive uniqueness across online
+and offline account-owned characters, NPC/current-guild reservations, targeted
+peer updates and restart persistence are integrated. Existing unnamed travelers
+can be named without resetting progress. Both browser clients passed live
+name/conflict/reload/process-replacement checks. **597 JavaScript tests and 2
+map tests passed** at that feature checkpoint; the combined release now has 609 JavaScript passes and is deployed above.
+
+[Character identity report and scope](qa/characters/identity/report.md).
+This is one-time non-destructive naming, not original destructive character
+recreation, unrestricted renaming or complete account lifecycle parity.
+
+## Accounts/auth — deployed
+
+The recovered account path now supports durable registration/login/logout,
+salted password hashing, full-player restoration on re-login, token/stream
+revocation, and explicit opt-in attachment of an existing browser traveler.
+Existing legacy saves remain resumable. Login UI and candidate browser
+resume/movement/logout/process-restart checks passed; **589 JavaScript tests
+and 2 map tests passed** at that feature checkpoint. The combined release is now deployed above.
+
+[Account/auth report and remaining lifecycle/security limitations](qa/multiplayer/accounts/report.md).
+This is a working local authentication path, not full original identity/account
+lifecycle parity or permission for public exposure. The follow-on character
+identity feature above adds public names; password-change/deletion workflows,
+complete authorization/ban handling and public-deployment security remain open.
+
+## Historical single-player release baseline
+
+The earlier reviewed release had 468 JavaScript passes and 2 map passes;
+[its report](qa/maintenance/supported-release/report.md) and the feature reports
+below retain the evidence of those bounded releases, not current multiplayer
+coverage or an active single-player-only scope.
+
+## First new feature: original character appearance — implemented and deployed
+
+The web renderer no longer has to show everyone as sprite1. Selected characters
+can choose the original male/female class appearance once in **The traveler**.
+The server derives the source sprite from `Class*2+Gender-1`; clients cannot
+supply arbitrary sprites. Existing saves keep their current look until an
+explicit choice, with no class/stat/XP/item/bank reset. Choice persists across
+process replacement. Original artwork and directional/walk atlas rules are reused.
+
+This is a bounded bridge for existing web characters, not full account creation,
+guild/admin transformations or unrestricted appearance editing.
+
+[Appearance report](qa/characters/appearance/report.md)
+
+## Movement and map tile animation — fixed and deployed
+
+Rapid key release/repress and D-pad taps now respect unfinished pixel travel,
+instead of replacing an active walk. Original BG1/BG2 and FG1/FG2 alternate on
+one shared source-tick clock, with first-frame fallback; the yellow character
+circle is removed. Candidate keyboard/touch, blocked move, actual exit and
+process-restart resume checks passed before the main update; saves were retained.
+
+[Movement/map animation report](qa/rendering/movement-map-animation/report.md)
+
+Held-key movement now records keydown/keyup state and polls it every animation
+frame, rather than waiting for OS-repeat events. Single-key/no-repeat holds,
+release/focus clearing and continued anti-skip behavior were verified before
+main rollout. [Held-input correction](qa/rendering/held-movement/report.md)
+
+Shift running is restored through held modifier state, authoritative speed and
+one-energy-per-running-tile charging. Releasing Shift or exhausting energy
+returns to walking on the next tile; no mid-step retiming or skipping.
+[Shift running report](qa/rendering/shift-running/report.md)
+
+## Original forest / peaks encounters — implemented and deployed
+
+Maps **56 and 62** now run original Forest Spider encounters; map **61** runs
+mixed Forest Spider/Mercenary natural pairs. Each species keeps its source stats,
+XP, artwork and one-slot loot roll, including Mercenary Short sword drops.
+Existing Static Tear and source-checked Rogue Vanish integrate with these areas.
+Other unreviewed maps/types remain gated; this is not general monster parity.
+
+Fresh browser characters acquired actual equipment/powder, fought natural mobs,
+collected a real drop and retained earned progress through process replacement.
+All 19 copied preexisting sessions and the original main save were preserved.
+
+[Forest/peaks encounter report](qa/combat/forest-peaks/report.md)
+
+## Current milestone: finish the original monster subsystem
+
+The goal is the whole monster system, not further hand-picked encounter/map
+releases. The forest/peaks work above is a completed **partial encounter slice**,
+not monster-system completion. Do not move to unrelated statuses or another
+subsystem while the monster milestone remains incomplete unless the user changes
+priority.
+
+Replace the map/species allowlist with data-driven behavior only as the missing
+source mechanics are implemented: full spawning and map lifecycle, every AI/target
+mode, combat/rewards, and original monster hooks with their required native and
+world/player-context dependencies. Merely removing gates or adding more roster
+entries does not meet this goal. Required monster-related status/death/script work
+belongs inside this milestone.
+
+[Monster-system completion criteria](docs/combat/monster-system-completion.md)
+
+After monster-system completion, prioritize:
+
+1. **Character lifecycle and status:** original timed statuses, remaining death/
+   resurrection branches and progression, with validated durable state.
+2. **Combat/spells:** additional original abilities, defense/wear/loot interactions
+   and effects alongside their required script/lifecycle seams.
+3. **NPC parity:** quest/dialogue hooks, transactions and remaining commands.
+4. **Presentation:** lighting, weather and audio from original consumers and
+   assets. Lighting discovery found Byte/Boolean map-flag quirks and world-clock
+   dependencies; no guessed dark overlay or invented day/night cycle was shipped.
+5. **Multiplayer:** shared authoritative maps, presence, chat, transport and
+   disconnect cleanup.
+6. **Accounts/deployment:** modern authentication and explicit legacy migration,
+   authorization, backups and TLS. Never reuse plaintext legacy credentials.
+
+## Scripting debt retained, not hidden
+
+2,826 stored sources parse; 64 exercise scenarios cover 39 distinct unchanged
+sources, with 2,787 still lacking behavioral verification. Native registration
+counts are not behavior proof. Context restrictions, successful experimental
+no-ops and lifecycle gaps remain outside the reviewed live boundary.
+
+The [effective native audit](qa/scripting/native-support-audit.json) flags
+**26 confirmed unavailable/nonfunctional bindings plus 37 partial/provisional**
+out of 190 registered names. Of the 145 corpus-used names, 35 are flagged
+(17 confirmed and 18 partial/provisional). These are completion/review debts,
+not a claim that all other native/script branches are fully compatible.
+
+Keep [original compatibility requirements](docs/scripting/compatibility-requirements.md)
+as the final fidelity target. Add unchanged-source assertions as features unlock
+real branches; preserve original syntax and byte-for-byte provenance. Do not
+claim corpus-wide completion or multiplayer from this single-player release.
+
+Every feature still requires RED/GREEN regressions, full gates, isolated candidate
+browser verification, restart/rollback checks and a private backup before rollout.
+Historical cleanup and milestone reports remain available through [QA](qa/README.md).

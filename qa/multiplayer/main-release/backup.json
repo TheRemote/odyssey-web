@@ -1,0 +1,11 @@
+{
+  "oldMainPid": 496296,
+  "backup": "/home/james/odyssey-web/.saves/backups/pre-accounts-identity-tells-20261127T205625092690Z.json",
+  "backupSha256": "bea170d25857e1d50f1a96f208fdfefab2c2343f6c816aac3bb0d121aa89f732",
+  "stoppedSaveSessions": 20,
+  "mainSave": "/home/james/odyssey-web/.saves/sessions.json",
+  "backupMode": "0600",
+  "stoppedSaveLoadPassed": true,
+  "mainSaveUnchangedBeforeStart": true,
+  "bundle": "/home/james/odyssey-web/.private/releases/accounts-identity-tells-20261127T204239Z"
+}

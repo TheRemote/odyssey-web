@@ -1,0 +1,67 @@
+{
+  "scope": "Recovered directory cleanup only; no native implementation or deployment",
+  "movedEntries": 355,
+  "testSuitesMoved": 87,
+  "qaArtifactsMoved": 243,
+  "historicalNontextEvidenceByteIdentical": 167,
+  "runtimeFilesHashMatched": 49,
+  "fixturesPreserved": true,
+  "javascript": {
+    "total": 422,
+    "passed": 414,
+    "failed": 8,
+    "skipped": 0,
+    "exitCode": 1,
+    "exactPreCleanupFailuresMatched": true,
+    "failures": [
+      "SetPlayerClass replaces class, recalculates real stats and clamps vitals, preserving XP, level and inventory",
+      "SetPlayerGuild changes membership and guild appearance, preserving source leave/no-sprite quirks",
+      "SetPlayerSprite supports explicit and class/gender/guild reset sprites with atomic rollback",
+      "TakeObj malformed, foreign and later execution failures preserve external aliases",
+      "both migrated adapters invoke unchanged original runtime with owned bag and GET Value",
+      "test-only native authority, physical vs currency counts, parameter sharing and absent/present unsupported",
+      "test-only real native byte clamps, signatures and foreign-player authority reject without fabricated state",
+      "unchanged getobj443 no-match branch restores HP and stops after querying all original slots, matching branch fails atomically"
+    ]
+  },
+  "maps": {
+    "passed": 2,
+    "exitCode": 0
+  },
+  "scriptAudit": {
+    "parsed": 2826,
+    "diagnostics": 0,
+    "registeredUsedNames": 145,
+    "behavioralParityProven": false,
+    "exitCode": 0
+  },
+  "scriptExercise": {
+    "scenarios": 64,
+    "uniqueUnchangedSourcesExecuted": 39,
+    "corpusNotBehaviorVerified": 2787,
+    "exitCode": 0
+  },
+  "moduleSyntaxErrors": 0,
+  "missingRelativeModuleImports": 0,
+  "main": {
+    "health": {
+      "url": "http://127.0.0.1:8091/api/health",
+      "status": 200
+    },
+    "processes": [
+      {
+        "pid": 279794,
+        "cwd": "/home/james/odyssey-web"
+      }
+    ],
+    "restartedByCleanup": false,
+    "gameplayActionsByCleanup": false,
+    "liveSavesTouchedByCleanup": false
+  },
+  "logs": {
+    "javascript": "javascript.log",
+    "maps": "maps.log",
+    "script-audit": "script-audit.log",
+    "script-exercise": "script-exercise.log"
+  }
+}

@@ -1,0 +1,1070 @@
+import http from 'node:http';
+import { randomUUID,createHash } from 'node:crypto';
+import {LiveServer} from './game/live-server.mjs';
+import { readFile } from 'node:fs/promises';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+import {validateScriptFlags} from './game/script-flags.mjs';
+import {Appearance} from './game/appearance.mjs';
+import {CharacterIdentity} from './game/character-identity.mjs';
+import {PrivateTells} from './game/private-tells.mjs';
+import {MapChat} from './game/map-chat.mjs';
+import {ChatSystem} from './game/chat-system.mjs';
+import {GuildChatSystem} from './game/chat-system.mjs';
+import {GuildService} from './game/guilds.mjs';
+import {normalizeEquipment} from './game/inventory.mjs';
+import {ContentStore,KINDS,overlay,sameShape,validateMap,blankMap,blankLike} from './game/content-editor.mjs';
+import {checkScript,SCRIPT_NAME,MAX_SCRIPT_SOURCE} from './game/script-check.mjs';
+
+const ROOT = path.dirname(fileURLToPath(import.meta.url));
+const TTL = 30 * 24 * 60 * 60 * 1000;
+const MAX_SESSIONS = 2048;
+const DIRECTIONS = new Set(['up','down','left','right']);
+const PUBLIC = new Map([
+  ['/', ['public/index.html','text/html; charset=utf-8']],
+  ['/favicon.ico',['public/favicon.ico','image/x-icon']],
+  ['/inspector',['public/inspector.html','text/html; charset=utf-8']],
+  ['/inspector.mjs',['public/inspector.mjs','text/javascript; charset=utf-8']],
+  ['/inspector.css',['public/inspector.css','text/css; charset=utf-8']],
+  ['/style.css',['public/style.css','text/css; charset=utf-8']],
+  ['/hud.mjs',['public/hud.mjs','text/javascript; charset=utf-8']],
+  ['/visual-effects.mjs',['public/visual-effects.mjs','text/javascript; charset=utf-8']],
+  ['/music.mjs',['public/music.mjs','text/javascript; charset=utf-8']],
+  ['/lighting.mjs',['public/lighting.mjs','text/javascript; charset=utf-8']],
+  ['/windows.mjs',['public/windows.mjs','text/javascript; charset=utf-8']],
+  ['/character.mjs',['public/character.mjs','text/javascript; charset=utf-8']],
+  ['/combat.mjs',['public/combat.mjs','text/javascript; charset=utf-8']],
+  ['/app.mjs',['public/app.mjs','text/javascript; charset=utf-8']],
+  ['/world-connection.mjs',['public/world-connection.mjs','text/javascript; charset=utf-8']],
+  ['/world-protocol.mjs',['public/world-protocol.mjs','text/javascript; charset=utf-8']],
+  ['/private-tells.mjs',['public/private-tells.mjs','text/javascript; charset=utf-8']],
+  ['/map-chat.mjs',['public/map-chat.mjs','text/javascript; charset=utf-8']],
+  ['/password-change.mjs',['public/password-change.mjs','text/javascript; charset=utf-8']],
+  ['/animation.mjs',['public/animation.mjs','text/javascript; charset=utf-8']],
+  ['/map-animation.mjs',['public/map-animation.mjs','text/javascript; charset=utf-8']],
+  ['/movement-input.mjs',['public/movement-input.mjs','text/javascript; charset=utf-8']],
+  ['/projectile-effects.mjs',['public/projectile-effects.mjs','text/javascript; charset=utf-8']],
+  ['/float-text.mjs',['public/float-text.mjs','text/javascript; charset=utf-8']],
+]);
+const ASSETS = new Set(['tiles_rsc.png','sprites_rsc.png','objects_rsc.png','effects_rsc.png','interface_rsc.png','stats_rsc.png','inventory_rsc.png','InterfaceLights_rsc.png','menu_rsc.png','wait_rsc.png','hpbar_rsc.png','atts_rsc.png']);
+
+class HttpError extends Error {
+  constructor(status,message) { super(message); this.status=status; }
+}
+async function body(req,limit=4096) {
+  if (!(req.headers['content-type'] || '').startsWith('application/json')) throw new HttpError(415,'JSON body required.');
+  let text=''; let bytes=0;
+  for await (const chunk of req) {
+    bytes+=chunk.length;
+    if (bytes>limit) throw new HttpError(413,'Request too large.');
+    text+=chunk.toString('utf8');
+  }
+  let parsed;
+  try { parsed=JSON.parse(text); } catch { throw new HttpError(400,'Invalid JSON.'); }
+  if (!parsed || Array.isArray(parsed) || typeof parsed!=='object') throw new HttpError(400,'Expected JSON object.');
+  return parsed;
+}
+
+export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'public'),random=()=>Math.random(),testGrants=false,devJump=true,exposeInternals=false,joinGame=true,admins={}}={}) {
+  let liveRuntime=null,revision=0,commandSerial=0,worldDay=null,worldMotd='',lastMinute=Date.now();const worldEpoch=randomUUID();
+  let worldSaveInterval=null;
+  const randomReplay=[];
+  let randomDraws=null;
+  const rng=()=>{const value=randomReplay.length?randomReplay.shift():random();randomDraws?.push(value);return value;};
+  // Freeze the public bundle per process so candidate edits cannot mix new
+  // HTML/modules with the API of a still-running older build.
+  const publicBundle=new Map(await Promise.all([...PUBLIC].map(async([route,[file]])=>[route,await readFile(path.join(publicRoot,path.basename(file)))])));
+  const { World,playerMovementStep } = await import('./game/world.mjs');
+  const { SessionStore } = await import('./game/session-store.mjs');
+  const { Inventory } = await import('./game/inventory.mjs');
+  const { GroundItems } = await import('./game/ground-items.mjs');
+  const { SharedGuilds } = await import('./game/shared-guilds.mjs');
+  const { SharedAccounts } = await import('./game/shared-accounts.mjs');
+  const { Shops } = await import('./game/shops.mjs');
+  const { Bank } = await import('./game/bank.mjs');
+  // Staff edits from /inspector are an overlay on the exported data (see game/content-editor.mjs).
+  const contentStore=new ContentStore(saveFile?saveFile.replace(/\.json$/,'-content.json'):null);
+  const contentEdits=contentStore.load();
+  const catalog=JSON.parse(await readFile(path.join(ROOT,'data/game/catalog.json'),'utf8'));
+  overlay(catalog.objects,contentEdits.objects);
+  const extendedCatalog=JSON.parse(await readFile(path.join(ROOT,'data/game/extended-catalog.json'),'utf8'));
+  for(const [kind,table] of [['magic','Magic'],['prefix','Prefix'],['suffix','Suffix']])overlay(extendedCatalog.tables[table],contentEdits[kind],'Number');
+
+  const consumablePolicy=JSON.parse(await readFile(path.join(ROOT,'data/game/consumable-policy.json'),'utf8'));
+  const hookPolicy=JSON.parse(await readFile(path.join(ROOT,'data/game/hook-policy.json'),'utf8'));
+  // Original script hooks present in the private corpus (GETOBJ/DROPOBJ/USEOBJ/…).
+  const presentHooks=new Set(hookPolicy.present.map(n=>n.toUpperCase()));
+  // Hook adapter for the item engines (inventory, shops, ground): each hook runs
+  // as the acting player through runLiveHook, with the original Parameter() list.
+  const hooks={present:presentHooks,run(name,context={}){
+    name=String(name).toUpperCase();
+    if(!presentHooks.has(name)||!context.session)return {ok:true,message:''};
+    const r=runLiveHook(context.session,name,context.params??(name.startsWith('GETOBJ')?[context.value??0]:[]));
+    if(r.error)return {ok:false,message:'That object’s original script needs a feature that is not ported yet.'};
+    return {ok:r.value===0,message:r.notices.map(n=>n.text).join('\n'),notices:r.notices};
+  }};
+  const {Affixes}=await import('./game/affixes.mjs');
+  const affixes=new Affixes(structuredClone(extendedCatalog));
+  const inventoryEngine=new Inventory(catalog,consumablePolicy,hooks,affixes);
+  const groundItems=new GroundItems(catalog,{rng,hooks,affixes,resetTime:hookPolicy.objectResetTime});
+  const npcCatalog=JSON.parse(await readFile(path.join(ROOT,'data/game/npcs.json'),'utf8'));
+  overlay(npcCatalog.npcs,contentEdits.npcs);
+  const shops=new Shops(npcCatalog,catalog,{hooks});
+  const bankEngine=new Bank(npcCatalog,catalog,affixes);
+  const {Repairs}=await import('./game/repairs.mjs');
+  const repairs=new Repairs(npcCatalog,catalog,{bank:bankEngine});
+  const index=JSON.parse(await readFile(path.join(ROOT,'data/game/maps/index.json'),'utf8'));
+  const maps=new Map(await Promise.all(index.map(async entry=>[
+    entry.id, JSON.parse(await readFile(path.join(ROOT,`data/game/maps/map_${String(entry.id).padStart(4,'0')}.json`),'utf8')),
+  ])));
+  if (maps.size!==index.length) throw new Error('Duplicate map IDs.');
+  for(const [id,edited] of Object.entries(contentEdits.maps)){
+    const n=Number(id);maps.set(n,structuredClone(edited));
+    const entry={id:n,name:edited.name,exits:{...edited.exits},sha256:edited.sha256??null};
+    const at=index.findIndex(e=>e.id===n);if(at>=0)index[at]=entry;else{index.push(entry);index.sort((a,b)=>a.id-b.id);}
+  }
+  const mapVersions=new Map([...maps].map(([id,map])=>[id,createHash('sha256').update(JSON.stringify(map)).digest('hex')]));
+  const world=new World(maps);
+  const characterConfig=JSON.parse(await readFile(path.join(ROOT,'data/game/character-config.json'),'utf8'));
+  const monsterCatalog=JSON.parse(await readFile(path.join(ROOT,'data/game/monsters.json'),'utf8'));
+  overlay(monsterCatalog.monsters,contentEdits.monsters);
+  const {SourceCharacters}=await import('./game/source-characters.mjs');
+  const charactersEngine=new SourceCharacters(characterConfig,catalog,affixes);
+  const appearance=new Appearance();
+  const identity=new CharacterIdentity({npcs:npcCatalog.npcs});
+  const privateTells=new PrivateTells();
+  const mapChat=new MapChat();
+  // Original MAPSAY/BROADCAST scripts run in the live world.
+  const chatSystem=new ChatSystem({hooks:{run:(session,name,args)=>combatEngine.runHook(session,name,args)},now:Date.now});
+  // GuildChatSystem instantiated after combatEngine
+  const {Spells}=await import('./game/spells.mjs');
+  const spells=new Spells(structuredClone(extendedCatalog),JSON.parse(await readFile(path.join(ROOT,'data/game/spell-policy.json'),'utf8')));
+  spells.present=presentHooks; // includes scripts staff add in the inspector
+  const {Keys}=await import('./game/keys.mjs');
+  const keys=new Keys(catalog,hookPolicy);
+  const {Regeneration}=await import('./game/regeneration.mjs');
+  const regeneration=new Regeneration(characterConfig,hookPolicy);
+  const {SourceCombat}=await import('./game/source-combat.mjs');
+  const combatEngine=new SourceCombat(monsterCatalog,maps,{rng,bank:bankEngine,characters:charactersEngine,ground:groundItems,hooks,catalog});
+  const sharedAccounts=new SharedAccounts({now:Date.now});
+  combatEngine.shared.accounts=sharedAccounts;
+  world.doors=combatEngine.shared.doors;
+  const guildChat=new GuildChatSystem({now:Date.now});
+  // Guild halls (exported from the original Halls table by tools/export_halls.py).
+  const halls=overlay(JSON.parse(await readFile(path.join(ROOT,'data/game/halls.json'),'utf8')),contentEdits.halls);
+  const guildService=new GuildService(combatEngine.shared.guilds,{npcNames:npcCatalog.npcs.map(n=>n.name),halls,maps});
+  const store=new SessionStore(saveFile);
+  const worldStore=new (await import('./game/world-store.mjs')).WorldStore(saveFile?saveFile.replace(/\.json$/,'-world.json'):null);
+  // Load shared world state
+  const worldData=worldStore.load();
+  worldMotd=typeof worldData.motd==='string'?worldData.motd:'';
+  if(worldData.ground)combatEngine.shared.ground.deserialize(worldData.ground);
+  if(worldData.doors)combatEngine.shared.doors.deserialize(worldData.doors);
+  if(worldData.world)combatEngine.shared.world.deserialize(worldData.world);
+  if(worldData.guilds)combatEngine.shared.guilds.deserialize(worldData.guilds);
+  const {Projectiles}=await import('./game/projectiles.mjs');
+  const projectiles=new Projectiles({combat:combatEngine});
+
+
+  // ---- /inspector content helpers ------------------------------------------
+  const contentKey=kind=>['magic','prefix','suffix'].includes(kind)?'Number':'id';
+  function contentList(kind){
+    return {objects:catalog.objects,monsters:monsterCatalog.monsters,npcs:npcCatalog.npcs,magic:extendedCatalog.tables.Magic,prefix:extendedCatalog.tables.Prefix,suffix:extendedCatalog.tables.Suffix,halls}[kind];
+  }
+  // ---- Scripts (original EDITSCRIPT / opcode 59–60) -----------------------------
+  // The live runtime's rows are what runs; staff edits overlay the original corpus.
+  const scriptRuntime=combatEngine.scripts.runtime;
+  const originalScripts=new Map([...scriptRuntime.rows].filter(([,row])=>!row.host));
+  const scriptCheckOptions=()=>({natives:scriptRuntime.natives,constants:scriptRuntime.constants,available:new Set(scriptRuntime.registry.keys())});
+  function applyScript(key,edit){
+    scriptRuntime.asts.delete(key);
+    if(edit&&!edit.deleted){scriptRuntime.rows.set(key,{name:edit.name,source:edit.source,sourceSha256:createHash('sha256').update(edit.source).digest('hex'),edited:true});presentHooks.add(key);return;}
+    const original=edit?.deleted?null:originalScripts.get(key);
+    if(original){scriptRuntime.rows.set(key,original);presentHooks.add(key);}else{scriptRuntime.rows.delete(key);presentHooks.delete(key);}
+  }
+  for(const [key,edit] of Object.entries(contentEdits.scripts))applyScript(key,edit);
+  function scriptSource(name){return scriptRuntime.rows.get(name.toUpperCase())?.source??null;}
+  function inspectorContent(staff){
+    return {access:staff.access,objects:catalog.objects,monsters:monsterCatalog.monsters,npcs:npcCatalog.npcs,magic:extendedCatalog.tables.Magic,
+      prefix:extendedCatalog.tables.Prefix,suffix:extendedCatalog.tables.Suffix,halls,maps:index,classes:characterConfig.classes.map(c=>({id:c.id,name:c.name})),
+      edited:{...Object.fromEntries(KINDS.map(k=>[k,Object.keys(contentEdits[k]).map(Number)])),scripts:Object.keys(contentEdits.scripts)},scripts:[...presentHooks].sort(),scriptEditAccess:2,tileCount:tileCount()};
+  }
+  function tileCount(){return 31904/32*7;}
+  const originals=new Map();
+  function originalRecord(kind,id){
+    if(kind==='maps'){const file=path.join(ROOT,`data/game/maps/map_${String(id).padStart(4,'0')}.json`);try{return JSON.parse(readFileSync(file,'utf8'));}catch{return null;}}
+    if(!originals.has(kind)){
+      const load=f=>JSON.parse(readFileSync(path.join(ROOT,f),'utf8'));
+      originals.set(kind,{objects:()=>load('data/game/catalog.json').objects,monsters:()=>load('data/game/monsters.json').monsters,npcs:()=>load('data/game/npcs.json').npcs,
+        magic:()=>load('data/game/extended-catalog.json').tables.Magic,prefix:()=>load('data/game/extended-catalog.json').tables.Prefix,suffix:()=>load('data/game/extended-catalog.json').tables.Suffix,halls:()=>load('data/game/halls.json')}[kind]());
+    }
+    return structuredClone(originals.get(kind)?.find(r=>r[contentKey(kind)]===id)??null);
+  }
+  function validateRecord(kind,id,record){
+    if(kind==='maps')return validateMap(record,id,{tileCount:tileCount(),npcIds:new Set(npcCatalog.npcs.map(n=>n.id))});
+    const list=contentList(kind),key=contentKey(kind);
+    const template=list.find(r=>r[key]===id)??list[0];
+    sameShape(record,template,kind.replace(/s$/,''));
+    if(record[key]!==id)throw new Error('Record id mismatch.');
+    if(kind==='halls'&&!(record.name.length<=15))throw new Error('Hall names are up to 15 characters.');
+    return structuredClone(record);
+  }
+  // Apply a saved record to the running world where engines can take it safely.
+  function applyContent(kind,id,record){
+    const key=contentKey(kind),list=contentList(kind);
+    if(kind==='maps'){
+      const current=maps.get(id);
+      if(current){for(const k of Object.keys(current))delete current[k];Object.assign(current,structuredClone(record));}
+      else maps.set(id,structuredClone(record));
+      const entry={id,name:record.name,exits:{...record.exits},sha256:record.sha256??null};
+      const at=index.findIndex(e=>e.id===id);if(at>=0)index[at]=entry;else{index.push(entry);index.sort((a,b)=>a.id-b.id);}
+      mapVersions.set(id,createHash('sha256').update(JSON.stringify(maps.get(id))).digest('hex'));
+      if(liveRuntime){liveRuntime.revision++;liveRuntime.publish();}
+      return 'live';
+    }
+    const at=list.findIndex(r=>r[key]===id);if(at>=0)list[at]=structuredClone(record);else list.push(structuredClone(record));
+    const engines=new Set([inventoryEngine,bankEngine,shops,keys,repairs,charactersEngine,groundItems,combatEngine.characters,combatEngine.ground,combatEngine.sharedGround.ground]);
+    if(kind==='objects'){for(const e of engines)if(e.objects instanceof Map)e.objects.set(id,structuredClone(record));return 'live';}
+    if(kind==='npcs'){for(const e of engines)if(e.npcs instanceof Map)e.npcs.set(id,structuredClone(record));return 'live';}
+    if(kind==='monsters'){combatEngine.simulation?.definitions?.set(id,structuredClone(record));combatEngine.monsters?.set?.(id,structuredClone(record));return 'live';}
+    if(kind==='magic'){const i=spells.definitions.findIndex(d=>d.Number===id);if(i>=0)spells.definitions[i]=structuredClone(record);else spells.definitions.push(structuredClone(record));return 'live';}
+    if(kind==='halls'){if(guildService&&record.name)guildService.halls.set(id,structuredClone(record));return 'live';}
+    return 'restart';
+  }
+  // ---- Unchanged original script hooks in the live world ----------------------
+  // Each hook runs through SourceCombat.runHook with the parameters the original
+  // server passed (Server/modProcess.bas, modMovement.bas, modServer.bas). A hook
+  // that needs an unported native fails closed and is reported, never faked.
+  const NO_HOOK=Object.freeze({present:false,value:0,notices:[],deliveries:[],floatTexts:[],visualEffects:[],projectiles:[]});
+  function runLiveHook(session,name,params=[]){
+    if(!presentHooks.has(String(name).toUpperCase()))return NO_HOOK;
+    const r=combatEngine.runHook(session,name,params);
+    if(r.error)console.error(`Script ${name} needs an unported feature: ${r.error}`);
+    for(const request of r.projectiles??[]){
+      const caster=liveRuntime.players()[request.player];if(!caster)continue;
+      projectiles.launch(caster,maps.get(caster.state.mapId),{type:request.type,damage:request.damage,direction:request.direction,magic:request.magic});
+    }
+    return {...NO_HOOK,...r};
+  }
+  // Fold a hook's output into an action result for the event stream.
+  // Shared world (ground, doors, guilds, World.Flag, script INI…) on disk:
+  // every 30 seconds and once more on shutdown.
+  function saveWorldNow(){
+    if(!saveFile||!liveRuntime)return;
+    const worldData={
+      ground:combatEngine.shared.ground.serializeAll(),
+      doors:combatEngine.shared.doors.serializeAll(),
+      world:combatEngine.shared.world.serialize(),
+      guilds:combatEngine.shared.guilds.serialize(),
+      day:worldDay,motd:worldMotd,scriptFlags:combatEngine.scriptFlags??{},scriptIni:combatEngine.scriptIni??{},
+      // Monster actors respawn from original map definitions after restart.
+      monsters:{}
+    };
+    try{worldStore.save(worldData);}catch(error){console.error('World save failed:',error);}
+  }
+  function runMinuteTimer(){
+    const hostId=[...(liveRuntime?.clients.keys()??[])].find(id=>sessions.get(id)?.character&&sessions.get(id)?.name);
+    if(!hostId)return false;
+    try{commit(null,()=>new Map([[hostId,withHook({},runLiveHook(sessions.get(hostId),'MINUTETIMER',[]))]]));}catch(error){liveRuntime.fault(error);return false;}
+    return true;
+  }
+  function withHook(result,r){
+    if(!r?.present)return result;
+    return {...result,notices:[...(result.notices??[]),...r.notices],deliveries:[...(result.deliveries??[]),...r.deliveries],
+      floatTexts:[...(result.floatTexts??[]),...r.floatTexts],visualEffects:[...(result.visualEffects??[]),...r.visualEffects]};
+  }
+  const KEYWORDS=text=>{const words=[];let q=false,w='';for(const ch of text){if(ch==='"'){q=!q;continue;}if(ch===' '&&!q){if(w)words.push(w);w='';continue;}w+=ch;}if(w)words.push(w);return words;};
+  // Server/modProcess.bas Case 10 (Use Object): USEOBJ<id> first; a nonzero result
+  // means the script handled it. Otherwise the object type decides.
+  function useObject(session,slot){
+    const no=message=>({ok:false,event:'blocked',message});
+    if(session.state.hp<=0||session.death)return no('You are dead!');
+    let item=session.inventory.items.find(i=>i.slot===slot);if(!item)return no('No such object.');
+    const objectId=item.objectId,object=catalog.objects.find(o=>o.id===objectId);if(!object)return no('No such object.');
+    const r=runLiveHook(session,`USEOBJ${objectId}`,[]);
+    if(r.error)return withHook(no('That object’s original script needs a feature that is not ported yet.'),r);
+    if(r.present&&r.value!==0){if(session.character)charactersEngine.apply(session);return withHook({ok:true,event:'use'},r);}
+    item=session.inventory.items.find(i=>i.slot===slot&&i.objectId===objectId);
+    if(!item)return withHook({ok:true,event:'use'},r);
+    const classId=session.character?.classId;
+    if(object.classRestrictionMask&&(!classId||(object.classRestrictionMask&(1<<(classId-1)))))return withHook(no('Your class cannot use this object!'),r);
+    let result;
+    switch(object.type){
+      case 1:case 2:case 3:case 4:case 8:case 10:case 11:
+        result=inventoryEngine.action(session.inventory,{action:'equip',slot},session.character,session.state,{skipHook:true});break;
+      case 5:{
+        const amount=object.data[1]??0,kind=object.data[0],st=session.state;
+        const set=(key,max,delta)=>{st[key]=Math.max(0,Math.min(st[max],(st[key]??0)+delta));};
+        const effects={0:['hp','maxHp',amount,10],1:['hp','maxHp',-amount,null],2:['mana','maxMana',amount,9],3:['mana','maxMana',-amount,null],4:['energy','maxEnergy',amount,14],5:['energy','maxEnergy',-amount,null]}[kind];
+        if(!effects){result=no('You cannot use that.');break;}
+        set(effects[0],effects[1],effects[2]);
+        session.inventory.items=session.inventory.items.filter(i=>i!==item);
+        result={ok:true,event:'use',message:`You use the ${object.name}.`,...(effects[3]!==null?{floatTexts:[{mapId:st.mapId,x:st.x,y:st.y,color:effects[3],text:String(amount)}]}:{})};
+        break;
+      }
+      case 7:result=keys.use(session,maps.get(session.state.mapId),slot,combatEngine.shared.doors,{skipHook:true});break;
+      case 9:result={ok:true,event:'use',message:session.guild>0?'You are already in a guild.':'Open the Guilds window to found a guild with this deed.'};break;
+      default:result=no('You cannot use that.');
+    }
+    if(result.ok&&session.character)charactersEngine.apply(session);
+    return withHook(result,r);
+  }
+  const objects=new Set(catalog.objects.map(o=>o.id));
+  // Every player belongs to an account (login with a username and password).
+  const validatePlayer=s=>{
+    const p=s.state,bag=s.inventory;
+    return typeof s.accountUsername==='string' && s.accountUsername.length>0
+      && p && maps.has(p.mapId) && [p.x,p.y].every(n=>Number.isInteger(n)&&n>=0&&n<12)
+      && Number.isInteger(p.direction)&&p.direction>=0&&p.direction<4
+      && Number.isFinite(p.hp)&&Number.isFinite(p.maxHp)&&p.hp>=0&&p.hp<=p.maxHp&&p.maxHp>0
+      && bag && bag.capacity===20 && Number.isInteger(bag.level)&&bag.level>=1&&bag.level<=255
+      && Array.isArray(bag.items)&&bag.items.length<=25&&new Set(bag.items.map(i=>i?.slot)).size===bag.items.length
+      && bankEngine.validItems(bag.items,20)
+      && bag.items.every(i=>i&&Number.isInteger(i.slot)&&i.slot>=1&&i.slot<=25&&objects.has(i.objectId)
+        && Number.isSafeInteger(i.quantity)&&i.quantity>0&&typeof i.equipped==='boolean'
+        && Number.isSafeInteger(i.value)&&i.value>=0&&(i.durability==null||(Number.isSafeInteger(i.durability)&&i.durability>=0)))
+      && Number.isFinite(s.touched)&&s.touched>0
+      && (s.bank===undefined || bankEngine.validate(s.bank))
+      && (s.character===undefined || (charactersEngine.validate(s.character) && bag.level<=characterConfig.world.MaxLevel))
+      && spells.validate(s.spellState) && !Object.hasOwn(s,'projectile') && !Object.hasOwn(s,'effect')
+      && combatEngine.services.life.validate(s.death)
+      && (s.death===undefined || (p.hp===0 && s.character!==undefined))
+      && validateScriptFlags(s)
+      && appearance.validate(s) && identity.validStored(s)
+      && !Object.hasOwn(s,'stats') && !Object.hasOwn(s,'combat') && !Object.hasOwn(s,'regenAt') && !Object.hasOwn(s,'tellFloodAt');
+  };
+  const sessions=store.load(validatePlayer);
+  // One-time migration: equipped gear leaves the bag (original EquippedObject array).
+  for(const s of sessions.values())normalizeEquipment(s.inventory,inventoryEngine.objects);
+  // World.Flag used to be stored per session by mistake: seed the shared table once from them.
+  if(Object.hasOwn(store.metadata,'accounts')){sharedAccounts.deserialize(store.metadata.accounts);for(const acc of sharedAccounts.accounts.values())if(acc.player)normalizeEquipment(acc.player.inventory,inventoryEngine.objects);for(const [name,acc] of sharedAccounts.accounts)if(acc.player&&(!validatePlayer(acc.player)||acc.player.accountUsername!==name))throw new Error('Invalid saved account player.');}
+  combatEngine.scriptFlags=worldData.scriptFlags&&typeof worldData.scriptFlags==='object'?{...worldData.scriptFlags}:{};
+  combatEngine.scriptIni=worldData.scriptIni&&typeof worldData.scriptIni==='object'?structuredClone(worldData.scriptIni):{};
+  // LIGHTTIMER keeps the light level in flag 71; resume from it rather than full daylight.
+  combatEngine.outdoorLight=(combatEngine.scriptFlags[71]??0)&255;
+  for(const [id,s] of sessions)if((!sharedAccounts.accounts.has(s.accountUsername)||sharedAccounts.getSession(id)?.accountUsername!==s.accountUsername))throw new Error('Invalid saved account ownership.');
+  for(const s of sessions.values())s.user=sharedAccounts.getByUsername(s.accountUsername).username;
+  for(const [id,s] of sessions){if(Date.now()-s.touched>TTL)sessions.delete(id);else s.lastMove=0;}
+  // Derived stats are recomputed on load, never trusted from disk.
+  for(const s of sessions.values()) if(s.character!==undefined) charactersEngine.apply(s);
+  function stripRuntime(s){const{stats,combat,regenAt,projectile,effect,tellFloodAt,ip,...rest}=s;return rest;}
+  function commit(id,mutate,commandId=null){
+    const previous={
+      sessions:structuredClone([...sessions]),
+      shared:{
+        maps:structuredClone(combatEngine.shared.maps),
+        parameters:structuredClone(combatEngine.shared.parameters),
+        guilds:combatEngine.shared.guilds.serialize(),
+        mapTicks:structuredClone(combatEngine.shared.mapTicks),
+        ground:{
+          maps:structuredClone(combatEngine.shared.ground.maps),
+          now:combatEngine.shared.ground.now,
+          rng:combatEngine.shared.ground.rng,
+          resetTime:combatEngine.shared.ground.resetTime
+        },
+        doors:{
+          maps:structuredClone(combatEngine.shared.doors.maps),
+          now:combatEngine.shared.doors.now,
+          rng:combatEngine.shared.doors.rng,
+          listeners:[]
+        },
+        accounts:combatEngine.shared.accounts.serialize(),
+        scriptFlags:structuredClone(combatEngine.scriptFlags??{}),scriptIni:structuredClone(combatEngine.scriptIni??{}),outdoorLight:combatEngine.outdoorLight??0
+      }
+    };
+    const durableBefore=JSON.stringify({sessions:[...sessions].map(([sid,s])=>[sid,stripRuntime(s)]),accounts:sharedAccounts.serialize()});
+    let result;
+    randomDraws=[];
+    try{
+      result=mutate();combatEngine.rebind();
+      const durable=new Map([...sessions].map(([sid,s])=>[sid,stripRuntime(s)]));
+      for(const [sid,s] of durable){const acc=sharedAccounts.accounts.get(s.accountUsername);if(acc)acc.player=structuredClone(s);}
+      const accounts=sharedAccounts.serialize();
+      if(JSON.stringify({sessions:[...durable],accounts})!==durableBefore)store.save(durable,{...store.metadata,accounts});
+      randomDraws=null;
+    }catch(error){randomReplay.unshift(...randomDraws);randomDraws=null;{sessions.clear();for(const [sid,s] of previous.sessions)sessions.set(sid,s);combatEngine.shared.maps=previous.shared.maps;combatEngine.shared.parameters=previous.shared.parameters;combatEngine.scriptFlags=previous.shared.scriptFlags;combatEngine.scriptIni=previous.shared.scriptIni;combatEngine.outdoorLight=previous.shared.outdoorLight;const guilds=new SharedGuilds({now:combatEngine.now});guilds.deserialize(previous.shared.guilds);combatEngine.shared.guilds=guilds;sharedAccounts.deserialize(previous.shared.accounts);combatEngine.shared.accounts=sharedAccounts;combatEngine.shared.mapTicks=previous.shared.mapTicks;combatEngine.shared.ground.maps=previous.shared.ground.maps;combatEngine.shared.ground.now=previous.shared.ground.now;combatEngine.shared.ground.rng=previous.shared.ground.rng;combatEngine.shared.ground.resetTime=previous.shared.ground.resetTime;combatEngine.shared.doors.maps=previous.shared.doors.maps;combatEngine.shared.doors.now=previous.shared.doors.now;combatEngine.shared.doors.rng=previous.shared.doors.rng;combatEngine.rebind();}throw error;}
+    revision=Math.max(revision,liveRuntime?.revision??0)+1;if(liveRuntime){liveRuntime.revision=revision;liveRuntime.publish(id,id===null?{}:result,id===null&&result instanceof Map?result:null,commandId);}
+    return result;
+  }
+  function getSession(id) {
+    const session=sessions.get(id),tick=Date.now();
+    if(!session)throw new HttpError(404,'Session expired. Please log in again.');
+    const auth=sharedAccounts.getSession(id);
+    if(tick-session.touched>TTL||!auth||auth.accountUsername!==session.accountUsername||tick-auth.touched>TTL){
+      // Revoke under the same durable transaction as logout, before ending SSE.
+      commit(null,()=>{
+        const slot=liveRuntime.clients.get(id)?.slot;if(slot)combatEngine.disconnect(session,slot);
+        const account=sharedAccounts.accounts.get(session.accountUsername);if(account)account.player=structuredClone(stripRuntime(session));
+        sharedAccounts.logout(id);sessions.delete(id);
+      });
+      liveRuntime.evict(id);
+      throw new HttpError(404,'Session expired. Please log in again.');
+    }
+    auth.touched=tick;
+    session.touched=tick;
+    return session;
+  }
+  function snapshot(sessionId,session,extra={}) {
+    const map=maps.get(session.state.mapId);
+    let combat=combatEngine.describe(session,map);
+    combat={...combat,monsters:combat.monsters.map(({moveTimer,attackTimer,target,targetIsMonster,...actor})=>actor)};
+    const inventory={...session.inventory,items:session.inventory.items.map(i=>({...i,...(i.prefix || i.suffix ? {displayName:affixes.name(i,inventoryEngine.objects.get(i.objectId)),modifierEffects:affixes.effects(i)}:{})}))};
+    const ground=combatEngine.shared.ground.list(map);
+    const open=combatEngine.shared.doors.listOpen(session.state.mapId);
+    const ordinaryDoors=open.filter(d=>d.type==='ordinary').map(d=>d.key),unlockedDoors=open.filter(d=>d.type==='key').map(d=>d.key);
+    const worldState=combatEngine.shared.world.getState(session.state.mapId);
+    return {identity:identity.describe(session),...({account:session.accountUsername?{username:sharedAccounts.getByUsername(session.accountUsername)?.username}:null,ok:true,event:'state',inspection:null,tells:[],mapChat:[],floatTexts:[],visualEffects:[],monsterAttacks:[],actorEvent:null,moveStep:null}),sessionId,...({revision:Math.max(revision,liveRuntime?.revision??0),worldEpoch,self:liveRuntime?.slot(session),players:liveRuntime?.peers(session)??[],projectiles:liveRuntime?.effects(session,projectiles)??[],mapRef:{id:map.id,version:mapVersions.get(map.id)},worldState,guild:guildService.describe(session),outdoorLight:combatEngine.outdoorLight??0,spriteOverride:session.spriteOverride||0}),state:session.state,ordinaryDoors,projectileEffect:projectiles.describe(session),repair:repairs.describe(session,map),unlockedDoors,spells:spells.describe(session),death:session.death??null,inventory,groundItems:ground,shop:shops.describe(map),bank:bankEngine.describe(session,map),character:charactersEngine.describe(session),appearance:appearance.describe(session),combat,persistence:saveFile?'local':'memory',message:'',...extra};
+  }
+  function advanceSession(session,tick=Date.now(),frameCombat=null){
+    const shot=projectiles.advance(session,maps.get(session.state.mapId));
+    const combat=frameCombat??combatEngine.advance(session,maps.get(session.state.mapId),tick);
+    const regen=regeneration.advance(session);
+    if(shot?.ok&&session.character)charactersEngine.apply(session);
+    return {...(shot??(regen&&(!combat.ok||combat.event==='tick')?regen:combat)),monsterAttacks:combat.monsterAttacks??[]};
+  }
+  {
+      liveRuntime=new LiveServer({spriteFor:s=>{const g=guildService.lookup(s);return g?.guild.sprite>0?g.guild.sprite:null;},session:id=>sessions.get(id),view:(id,extra)=>snapshot(id,sessions.get(id),extra),onJoin:(id)=>{const s=sessions.get(id);if(worldMotd&&s)commit(id,()=>({ok:true,event:'join',notices:[{text:`MOTD: ${worldMotd}`,color:14}]}));if(joinGame&&s?.character&&s.name)commit(id,()=>withHook({ok:true,event:'join'},runLiveHook(s,'JOINGAME',[])));},onLeave:(id,slot)=>{try{commit(id,()=>{const s=sessions.get(id);if(joinGame&&s?.character&&s.name)runLiveHook(s,'PARTGAME',[]);return combatEngine.disconnect(s,slot);});}finally{combatEngine.release(slot);}},advance:()=>{
+        const tick=Date.now(),groups=new Map();
+        // frmMain.frm: once per calendar day, "A new day dawns…", DAYTIMER and guild upkeep.
+        const today=Math.floor((tick-new Date(tick).getTimezoneOffset()*60000)/86400000);
+        if(worldDay===null)worldDay=worldData.day??today;
+        if(today>worldDay&&liveRuntime.clients.size){
+          worldDay=today;
+          try{commit(null,()=>{
+            const online=[...liveRuntime.clients.keys()].map(id=>sessions.get(id)).filter(Boolean);
+            const guildNotes=guildService.newDay(today,online);
+            const daytimer=online.find(s=>s.character&&s.name);if(daytimer)runLiveHook(daytimer,'DAYTIMER',[]);
+            return new Map([...liveRuntime.clients.keys()].map(id=>{const s=sessions.get(id);return [id,{notices:[{text:'A new day dawns in the land of Odyssey!',color:7},...guildNotes.filter(n=>n.guild===s.guild).map(n=>({text:n.text,color:15}))]}];}));
+          });}catch(error){liveRuntime.fault(error);}
+        }
+        // frmMain.frm MinuteTimer: the MINUTETIMER world script every 60 seconds
+        // (day/night light, jail, lottery…). It needs a script context, so it is
+        // hosted by a connected player; nobody online means nothing observes it.
+        if(tick-lastMinute>=60000){lastMinute=tick;runMinuteTimer();}
+        for(const id of liveRuntime.clients.keys()){const mapId=sessions.get(id).state.mapId;if(!groups.has(mapId))groups.set(mapId,[]);groups.get(mapId).push(id);}
+        for(const ids of groups.values())try{commit(null,()=>{
+          const frame=combatEngine.advanceFrame(ids.map(id=>sessions.get(id)),tick);
+          combatEngine.shared.world.advance(tick);
+          const results=new Map(ids.map(id=>{const session=sessions.get(id),result=advanceSession(session,tick,frame.get(session));delete result.sourceEvents;if(['tick','blocked'].includes(result.event)){delete result.ok;result.event='state';result.message='';}return [id,result];}));
+          const attacks=[...results.values()].flatMap(r=>r.monsterAttacks??[]);
+          for(const r of results.values())r.monsterAttacks=attacks;
+          return results;
+        });}catch(error){liveRuntime.fault(error,ids);}
+      }, world: combatEngine.shared.world });
+      combatEngine.shareWorld(liveRuntime);combatEngine.shared.accounts=sharedAccounts;
+      // Periodic world state save (every 30s) - only when explicit saveFile provided
+      if(saveFile){
+        worldSaveInterval=setInterval(saveWorldNow,30000);
+      }
+      // Subscribe to shared doors events and broadcast to connected clients
+      if(combatEngine.shared?.doors){
+        combatEngine.shared.doors.onEvent((event)=>{
+          if(event.type==='door.open' || event.type==='door.close'){
+            const eventData={type:event.type,kind:event.kind,key:event.key,mapId:event.mapId,until:event.until};
+            // Broadcast to all clients on the affected map
+            for(const [id,client] of liveRuntime.clients){
+              const session=sessions.get(id);
+              if(session && session.state.mapId===event.mapId){
+                for(const stream of client.streams){
+                  liveRuntime.write(stream,event.type=== 'door.open' ? 'door.open' : 'door.close',eventData);
+                }
+              }
+            }
+          }
+        });
+      }
+    // Subscribe to shared world events and broadcast to connected clients
+    if(combatEngine.shared?.world){
+      combatEngine.shared.world.onEvent((event)=>{
+        if(event.type==='map.reset'){
+          const eventData={type:'map.reset',mapId:event.mapId,resetAt:event.resetAt};
+          for(const [id,client] of liveRuntime.clients){
+            const session=sessions.get(id);
+            if(session && session.state.mapId===event.mapId){
+              for(const stream of client.streams){
+                liveRuntime.write(stream,'map.reset',eventData);
+              }
+            }
+          }
+        }
+      });
+    }
+  }
+  const server=http.createServer(async (req,res)=> {
+    res.setHeader('X-Content-Type-Options','nosniff');
+    res.setHeader('Referrer-Policy','same-origin');
+    res.setHeader('Content-Security-Policy',"default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+    function json(status,value) {
+      res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});
+      res.end(JSON.stringify(value));
+    }
+    try {
+      const url=new URL(req.url,'http://localhost');
+      if (req.method==='GET' && url.pathname==='/api/catalog') return json(200,catalog);
+      if (req.method==='GET' && url.pathname==='/api/maps') return json(200,index);
+      if (req.method==='GET' && url.pathname==='/api/guilds') return json(200,{guilds:guildService.list()});
+      if (req.method==='GET' && url.pathname==='/api/health') return json(200,{ok:true,maps:maps.size,mode:'multiplayer',engine:'source',clock:'server',transport:'sse',persistence:saveFile?'local':'memory',devTools:!!devJump});
+      if(req.method==='GET'&&url.pathname==='/api/map'){
+        const id=Number(url.searchParams.get('id')),map=maps.get(id);if(!map)throw new HttpError(404,'Unknown map.');
+        const version=url.searchParams.get('version');if(version&&version!==mapVersions.get(id))throw new HttpError(409,'Map version changed. Reconnect.');
+        return json(200,map);
+      }
+      if(req.method==='GET'&&url.pathname==='/api/events'){
+        if(req.headers.origin){let origin;try{origin=new URL(req.headers.origin).host;}catch{throw new HttpError(403,'Invalid origin.');}if(origin!==req.headers.host)throw new HttpError(403,'Cross-origin connections are not permitted.');}
+        const id=url.searchParams.get('sessionId'),session=getSession(id);
+        // Player.IP for GetPlayerIP (staff MULECHECK); runtime only, never saved.
+        session.ip=String(req.socket.remoteAddress??'').replace(/^::ffff:/,'');
+        return liveRuntime.open(id,req,res);
+      }
+      if (req.method==='GET' && url.pathname==='/api/character-config') {
+        // Sanitized public subset: no source paths or private annotations.
+        return json(200,{classes:characterConfig.classes,world:characterConfig.world});
+      }
+      if (req.method==='GET' && ['/api/state','/api/shop','/api/bank'].includes(url.pathname)) {
+        const id=url.searchParams.get('sessionId');
+        const session=getSession(id);
+        const map=maps.get(session.state.mapId);
+        if(url.pathname==='/api/bank')return json(200,{bank:bankEngine.describe(session,map)});
+        if(url.pathname==='/api/shop')return json(200,{shop:shops.describe(map)});
+        return json(200,snapshot(id,session));
+      }
+      if (req.method==='POST' && url.pathname==='/api/account') {
+        if(req.headers.origin){let host;try{host=new URL(req.headers.origin).host;}catch{throw new HttpError(403,'Invalid origin.');}if(host!==req.headers.host)throw new HttpError(403,'Cross-origin requests are not permitted.');}
+        const data=await body(req);
+        const fields=data.action==='password'?['action','sessionId','currentPassword','newPassword']:data.action==='logout'?['action','sessionId']:data.action==='register'?['action','username','password','email']:['action','username','password'];
+        if(Object.keys(data).some(k=>!fields.includes(k)))throw new HttpError(400,'Unsupported account fields.');
+        if(data.action==='password'){
+          const s=getSession(data.sessionId);
+          if(!s.accountUsername)throw new HttpError(409,'Attach this traveler to an account before changing its password.');
+          if(sharedAccounts.validatePassword(data.currentPassword)||sharedAccounts.validatePassword(data.newPassword))throw new HttpError(400,'Passwords must contain 1–15 characters.');
+          const changed=commit(null,()=>{
+            const result=sharedAccounts.changePassword(data.sessionId,data.currentPassword,data.newPassword);if(!result.ok)throw new HttpError(401,result.message);
+            for(const id of result.revoked){
+              const player=sessions.get(id);if(player){const slot=liveRuntime.clients.get(id)?.slot;if(slot)combatEngine.disconnect(player,slot);sharedAccounts.accounts.get(player.accountUsername).player=structuredClone(stripRuntime(player));sessions.delete(id);}
+            }
+            return result;
+          });
+          for(const id of changed.revoked)liveRuntime.evict(id);
+          return json(200,{ok:true,message:'Password changed. Log in again with the new password.'});
+        }
+        if(data.action==='logout'){
+          const s=getSession(data.sessionId);
+          commit(null,()=>{const slot=liveRuntime.clients.get(data.sessionId)?.slot;if(slot)combatEngine.disconnect(s,slot);const acc=sharedAccounts.accounts.get(s.accountUsername);if(acc)acc.player=structuredClone(stripRuntime(s));sharedAccounts.logout(data.sessionId);sessions.delete(data.sessionId);});
+          liveRuntime.evict(data.sessionId);return json(200,{ok:true,message:'Logged out.'});
+        }
+        if(!['register','login'].includes(data.action))throw new HttpError(400,'Invalid account action.');
+        if(typeof data.username!=='string'||typeof data.password!=='string')throw new HttpError(400,'Username and password required.');
+        if(data.action==='register'){
+          const result=commit(null,()=>{
+            const created=sharedAccounts.create(data.username,data.password,data.email??'');if(!created.ok)throw new HttpError(400,created.message);
+            return {username:created.account.username};
+          });
+          return json(201,{ok:true,...result,message:'Account created. You may now log in.'});
+        }
+        const revoked=[...(sharedAccounts.getByUsername(data.username)?.activeSessions??[])];
+        const result=commit(null,()=>{
+          const login=sharedAccounts.login(data.username,data.password);if(!login.ok)throw new HttpError(401,login.message);
+          // Disconnect hooks run only after credentials are verified, inside rollback.
+          for(const sid of revoked){const s=sessions.get(sid);if(s){const slot=liveRuntime.clients.get(sid)?.slot;if(slot)combatEngine.disconnect(s,slot);sharedAccounts.accounts.get(s.accountUsername).player=structuredClone(stripRuntime(s));}}
+          if(sessions.size-revoked.length>=MAX_SESSIONS)throw new HttpError(503,'Session limit reached.');
+          const saved=sharedAccounts.getByUsername(data.username).player;
+          const session=saved?structuredClone(saved):{state:world.createState(),inventory:inventoryEngine.createState(),bank:bankEngine.createState()};
+          const account=sharedAccounts.accounts.get(data.username.toLowerCase());
+          // ODYSSEY_ADMINS bootstraps staff access (Accounts.Access in the original database).
+          const granted=admins[account.username.toLowerCase()];if(Number.isInteger(granted))account.access=granted;
+          if(account.ban&&account.ban.until>Date.now())throw new HttpError(403,`You are banned until ${new Date(account.ban.until).toUTCString()}${account.ban.reason?`: ${account.ban.reason}`:''}.`);
+          session.accountUsername=data.username.toLowerCase();session.user=account.username;session.touched=Date.now();session.lastMove=0;session.access=account.access??0;
+          if(session.character)charactersEngine.apply(session);
+          for(const sid of revoked)sessions.delete(sid);
+          sessions.set(login.sessionId,session);return {sessionId:login.sessionId};
+        });
+        for(const sid of revoked)liveRuntime.evict(sid);
+        return json(200,{ok:true,sessionId:result.sessionId,message:'Login successful.'});
+      }
+      // ---- /inspector staff editors (original map/object/monster/NPC/magic/affix/hall editors) ----
+      if(url.pathname.startsWith('/api/inspector/')){
+        const post=req.method==='POST';
+        if(post&&req.headers.origin){let host;try{host=new URL(req.headers.origin).host;}catch{throw new HttpError(403,'Invalid origin.');}if(host!==req.headers.host)throw new HttpError(403,'Cross-origin requests are not permitted.');}
+        const data=post?await body(req,524288):Object.fromEntries(url.searchParams);
+        const staff=getSession(data.sessionId);
+        if((staff.access??0)<1)throw new HttpError(403,'The inspector is for staff accounts (access level 1 or higher).');
+        const route=url.pathname.slice('/api/inspector/'.length);
+        if(route==='content'&&!post)return json(200,inspectorContent(staff));
+        if(route==='map'&&!post){const map=maps.get(Number(data.id));if(!map)throw new HttpError(404,'No such map.');return json(200,{map,edited:Object.hasOwn(contentEdits.maps,String(map.id))});}
+        if(route==='script'&&!post){
+          const name=String(data.name??'').toUpperCase(),source=scriptSource(name);if(source===null)throw new HttpError(404,'No such script.');
+          return json(200,{name,source,edited:Object.hasOwn(contentEdits.scripts,name),original:originalScripts.has(name)});
+        }
+        // Syntax and compile check (the original client compiled with MBSC before upload).
+        if(route==='script-check'&&post){
+          if(typeof data.source!=='string')throw new HttpError(400,'Script source required.');
+          return json(200,checkScript(data.source,{name:String(data.name??'script'),...scriptCheckOptions()}));
+        }
+        // modProcess.bas Case 60 Change Script: access 2+, an empty script deletes it.
+        if((route==='script-save'||route==='script-revert')&&post){
+          if((staff.access??0)<2)throw new HttpError(403,'Editing scripts needs access level 2 (God) or higher.');
+          const name=String(data.name??'');if(!SCRIPT_NAME.test(name))throw new HttpError(400,'Script names are 1–25 letters, digits or underscores.');
+          const key=name.toUpperCase(),before=contentEdits.scripts[key];
+          let edit;
+          if(route==='script-revert'){if(before===undefined)throw new HttpError(400,'That script has no edits to revert.');edit=undefined;}
+          else{
+            if(typeof data.source!=='string'||data.source.length>MAX_SCRIPT_SOURCE)throw new HttpError(400,'Script source required (up to 65536 characters).');
+            const source=data.source.replace(/\r\n?/g,'\r\n');
+            if(!source.trim())edit=originalScripts.has(key)?{name:key,deleted:true}:undefined;
+            else{
+              const check=checkScript(source,{name:key,...scriptCheckOptions()});
+              if(!check.ok)return json(400,{error:`${check.errors.length} error(s): the script was not saved.`,errors:check.errors});
+              edit=originalScripts.get(key)?.source===source?undefined:{name:key,source};
+            }
+          }
+          if(edit===undefined)delete contentEdits.scripts[key];else contentEdits.scripts[key]=edit;
+          try{contentStore.save();}catch(error){if(before===undefined)delete contentEdits.scripts[key];else contentEdits.scripts[key]=before;throw error;}
+          applyScript(key,edit);
+          console.log(`[god] ${staff.name??staff.user} (${route==='script-revert'?'Revert':'Change'} Script) ${key}`);
+          const exists=scriptRuntime.rows.has(key);
+          return json(200,{ok:true,name:key,exists,edited:edit!==undefined,original:originalScripts.has(key),source:exists?scriptSource(key):'',
+            message:route==='script-revert'?(exists?'Reverted to the original script.':'Script removed.'):!exists?'Script deleted.':'Script saved. It runs from now on.'});
+        }
+        if(route==='new'&&post){
+          if(!KINDS.includes(data.kind))throw new HttpError(400,'Unknown content kind.');
+          if(data.kind==='maps'){const id=Array.from({length:3000},(_,i)=>i+1).find(n=>!maps.has(n));return json(200,{record:blankMap(id)});}
+          const list=contentList(data.kind),key=data.kind==='magic'||data.kind==='prefix'||data.kind==='suffix'?'Number':'id';
+          const id=Math.max(0,...list.map(r=>r[key]))+1;
+          return json(200,{record:blankLike(list[0],{[key]:id})});
+        }
+        if(route==='save'&&post){
+          if(Object.keys(data).some(k=>!['sessionId','kind','id','record'].includes(k))||!KINDS.includes(data.kind)||!Number.isInteger(data.id)||data.id<1||data.id>65535)throw new HttpError(400,'Invalid save request.');
+          let record;
+          try{record=validateRecord(data.kind,data.id,data.record);}catch(error){throw new HttpError(400,error.message);}
+          const before=structuredClone(contentEdits[data.kind][data.id]);
+          contentEdits[data.kind][data.id]=record;
+          try{contentStore.save();}catch(error){if(before===undefined)delete contentEdits[data.kind][data.id];else contentEdits[data.kind][data.id]=before;throw error;}
+          const applied=applyContent(data.kind,data.id,record);
+          console.log(`Inspector: ${staff.name??staff.user} saved ${data.kind} ${data.id}`);
+          return json(200,{ok:true,record,applied,message:applied==='live'?'Saved and applied to the live world.':'Saved. Takes effect when the server restarts.'});
+        }
+        if(route==='revert'&&post){
+          if(!KINDS.includes(data.kind)||!Number.isInteger(data.id)||!Object.hasOwn(contentEdits[data.kind],String(data.id)))throw new HttpError(400,'That record has no edits to revert.');
+          const before=contentEdits[data.kind][data.id];delete contentEdits[data.kind][data.id];
+          try{contentStore.save();}catch(error){contentEdits[data.kind][data.id]=before;throw error;}
+          const original=originalRecord(data.kind,data.id);
+          const applied=original?applyContent(data.kind,data.id,original):'restart';
+          return json(200,{ok:true,record:original,applied,message:'Reverted to the original data.'+(applied==='live'?'':' Takes effect when the server restarts.')});
+        }
+        throw new HttpError(404,'Unknown inspector request.');
+      }
+      if (req.method==='POST' && ['/api/move','/api/jump','/api/inventory','/api/pickup','/api/trade','/api/bank','/api/character','/api/identity','/api/description','/api/look','/api/tell','/api/chat','/api/appearance','/api/combat','/api/command','/api/cast','/api/repair','/api/sell','/api/guild','/api/god','/api/info'].includes(url.pathname)) {
+        if (req.headers.origin) {
+          let host;
+          try { host=new URL(req.headers.origin).host; } catch { throw new HttpError(403,'Invalid origin.'); }
+          if (host!==req.headers.host) throw new HttpError(403,'Cross-origin requests are not permitted.');
+        }
+        const data=await body(req);
+        const session=getSession(data.sessionId);
+        const commandId=++commandSerial;let executed=false;
+        const execute=mutate=>{const result=commit(data.sessionId,mutate,commandId);executed=true;return result;};
+        function reply(result={}){
+          if(!executed)execute(()=>result);
+          return json(200,{type:'ack',ok:result?.ok!==false,event:result?.event??'ack',commandId,revision:Math.max(revision,liveRuntime.revision),worldEpoch});
+        }
+        if(!['/api/character','/api/identity','/api/appearance','/api/jump'].includes(url.pathname)&&!liveRuntime.clients.has(data.sessionId))throw new HttpError(409,'Refresh/reconnect to join the live world before gameplay.');
+        if(url.pathname==='/api/repair') {
+          if(Object.keys(data).some(k=>k!=='sessionId'))throw new HttpError(400,'Repair costs and owned items are server-selected.');
+          const result=execute(()=>repairs.repairAll(session,maps.get(session.state.mapId)));
+          return reply(result);
+        }
+        if(url.pathname==='/api/cast') {
+          if(Object.keys(data).some(k=>!['sessionId','spellId'].includes(k)) || !Number.isInteger(data.spellId))throw new HttpError(400,'Only spellId is accepted; effects, targets and costs are server-owned.');
+          // modProcess.bas Case 84: class bit + level, 450 ms cast timer, then spell<n>.
+          return reply(execute(()=>{
+            const d=spells.definitions.find(d=>d.Number===data.spellId),now=Date.now();
+            if(!d||!spells.eligible(session,d))return {ok:false,event:'blocked',message:'You cannot cast that spell.'};
+            if(session.state.hp<=0||session.death)return {ok:false,event:'blocked',message:'You are dead!'};
+            if(now<=(session.spellState?.readyAt??0))return {ok:false,event:'cooldown',message:''};
+            session.spellState={readyAt:now+450};
+            const r=runLiveHook(session,`SPELL${data.spellId}`,[]);
+            if(r.error)return withHook({ok:false,event:'blocked',message:`${d.Name} needs a feature that is not ported yet.`},r);
+            if(session.character)charactersEngine.apply(session);
+            return withHook({ok:true,event:'cast',spellId:data.spellId},r);
+          }));
+        }
+        if(url.pathname==='/api/command') {
+          if(typeof data.command!=='string'||data.command.length>255||/[^\x20-\x7e]/.test(data.command))throw new HttpError(400,'Commands are 1–255 printable ASCII characters.');
+          if(data.command.trim().toLowerCase()!=='/bank'){
+            // Client sends unknown /commands as opcode 62; the COMMAND script decides (modProcess.bas Case 62).
+            const words=KEYWORDS(data.command.trim().replace(/^\//,'')).slice(0,4);while(words.length<4)words.push('');
+            return reply(execute(()=>{
+              const r=runLiveHook(session,'COMMAND',words);
+              if(r.error)return withHook({ok:false,event:'blocked',message:'That command needs a feature that is not ported yet.'},r);
+              return withHook(r.value===0?{ok:false,event:'blocked',message:'Invalid command.'}:{ok:true,event:'command'},r);
+            }));
+          }
+          // Client frmMain.frm:3671-3679; server opcode56:2629-2640.
+          // This opens an authorized view, never transfers money or items.
+          const allowed=session.state.hp>0 && bankEngine.describe(session,maps.get(session.state.mapId))!==null;
+          return reply({ok:allowed,event:allowed?'openBank':'blocked',message:allowed?'Bank vault opened.':'This is not a bank!'});
+        }
+        if (url.pathname==='/api/bank') {
+          if(!['depositMoney','withdrawMoney','depositItem','withdrawItem'].includes(data.action)) throw new HttpError(400,'Invalid bank action.');
+          const item=data.action.endsWith('Item');
+          if(item && (!Number.isInteger(data.slot) || data.slot<1 || data.slot>(data.action==='depositItem'?20:30))) throw new HttpError(400,'Invalid bank item slot.');
+          if((!item || Object.hasOwn(data,'amount')) && (!Number.isInteger(data.amount) || data.amount<1 || data.amount>2147483647)) throw new HttpError(400,'Invalid bank amount.');
+          const request={action:data.action};
+          if(item)request.slot=data.slot;
+          if(Object.hasOwn(data,'amount'))request.amount=data.amount;
+          const result=execute(()=>bankEngine.action(session,maps.get(session.state.mapId),request));
+          return reply(result);
+        }
+        if (url.pathname==='/api/trade') {
+          if(!Number.isInteger(data.offerIndex) || data.offerIndex<0 || data.offerIndex>9) throw new HttpError(400,'Invalid NPC offer index.');
+          const result=execute(()=>shops.trade(session,maps.get(session.state.mapId),data.offerIndex));
+          return reply(result);
+        }
+        if(url.pathname==='/api/god'){
+          // Server/modProcess.bas ProcessGodCommand (opcode 18): staff only, per-command access.
+          if(Object.keys(data).some(k=>!['sessionId','text'].includes(k))||typeof data.text!=='string'||data.text.length>255||/[^\x20-\x7e]/.test(data.text))throw new HttpError(400,'Invalid staff command.');
+          const access=session.access??0;
+          if(access<1)return reply({ok:false,event:'blocked',message:'You do not have access to that command.'});
+          // frmMain.frm /god: the original's abbreviations and aliases.
+          const GOD_ALIASES={warpm:'warpme',warptom:'warptome',warpto:'warptome',warpt:'warptome',warplo:'warploc',warpl:'warploc',mot:'motd',mo:'motd',m:'motd',globa:'global',glob:'global',glo:'global',gl:'global',delete:'disband',remove:'disband'};
+          const words=KEYWORDS(data.text.trim());let sub=(w=>GOD_ALIASES[w]??w)((words.shift()??'').toLowerCase());const rest=data.text.trim().slice(data.text.trim().indexOf(' ')+1);
+          // SETMY<x> is SET<x> on yourself; SETMYNAME needs access 2 where SETNAME needs 3.
+          const onSelf=/^setmy(name|status|sprite|class)$/.test(sub);if(onSelf){words.unshift(session.name);sub=sub.replace('setmy','set');}
+          const online=Object.entries(liveRuntime.players()).map(([slot,s])=>({slot:Number(slot),s}));
+          const find=name=>online.find(o=>o.s.name&&o.s.name.toUpperCase()===String(name??'').toUpperCase())??online.find(o=>o.s.name&&o.s.name.toUpperCase().startsWith(String(name??'').toUpperCase())&&name);
+          const need=(level,run)=>access>=level?run():{ok:false,event:'blocked',message:'You do not have access to that command.'};
+          const toAll=(text,color)=>online.map(o=>({player:o.slot,text,color}));
+          const warp=(s,mapId,x,y)=>{if(!maps.has(mapId)||![x,y].every(n=>Number.isInteger(n)&&n>=0&&n<=11))return false;const old=s.state.mapId;Object.assign(s.state,{mapId,x,y});if(old!==mapId){combatEngine.shared.world.leave(s,old);combatEngine.shared.world.enter(s,mapId);}return true;};
+          const self=liveRuntime.slot(session);
+          return reply(execute(()=>{
+            const deliver=(list,own)=>({ok:true,event:'god',notices:own?[own]:[],deliveries:list.filter(d=>d.player!==self)});
+            switch(sub){
+              case 'g':case 'global':{if(!rest)return {ok:false,event:'blocked',message:'Usage: /god global <message>'};const note={text:`Server Message: [${session.name}] ${rest}`,color:9};return deliver(toAll(note.text,9),note);}
+              case 'chat':{const note={text:`${session.name} (god): ${rest}`,color:13};return deliver(online.filter(o=>(o.s.access??0)>0).map(o=>({player:o.slot,...note})),note);}
+              // FLOAT (access 3): /god float <color> <x> <y> <text>; FLOATME (2): at your own tile.
+              case 'float':return need(3,()=>{const [color,x,y]=words.map(Number),text=words.slice(3).join(' ');
+                if(!text||![color,x,y].every(Number.isInteger)||x<0||x>11||y<0||y>11)return {ok:false,event:'blocked',message:'Usage: /god float <color> <x> <y> <text>'};
+                return {ok:true,event:'god',floatTexts:[{mapId:session.state.mapId,x,y,text,color:((color%16)+16)%16}]};});
+              case 'floatme':return need(2,()=>{const color=Number(words[0]),text=words.slice(1).join(' ');
+                if(!text||!Number.isInteger(color))return {ok:false,event:'blocked',message:'Usage: /god floatme <color> <text>'};
+                return {ok:true,event:'god',floatTexts:[{mapId:session.state.mapId,x:session.state.x,y:session.state.y,text,color:((color%16)+16)%16}]};});
+              // DISBAND/DELETE/REMOVE (access 2): modServer.bas DeleteGuild.
+              case 'disband':return need(2,()=>{const name=words.join(' ').toUpperCase(),g=[...combatEngine.shared.guilds.guilds.values()].find(g=>g.name.toUpperCase()===name);
+                if(!g)return {ok:false,event:'blocked',message:'No such guild!'};
+                console.log(`[god] ${session.name} (Delete Guild) ${g.name}`);guildService.remove(g,online.map(o=>o.s));
+                return {ok:true,event:'god',message:`Guild ${g.name} disbanded!`};});
+              // SETGUILDSPRITE (access 2): the guild uniform; 0 restores class sprites.
+              case 'setguildsprite':return need(2,()=>{const n=Number(words.at(-1)),name=words.slice(0,-1).join(' ').toUpperCase(),g=[...combatEngine.shared.guilds.guilds.values()].find(g=>g.name.toUpperCase()===name);
+                if(!g||!Number.isInteger(n)||n<0||n>643)return {ok:false,event:'blocked',message:'Usage: /god setguildsprite <guild> <sprite>'};
+                g.sprite=n;return {ok:true,event:'god',message:`${g.name}'s sprite is now ${n}.`};});
+              // SAVEWARP / WARPLOC: named staff warp points (the original kept them in the client INI).
+              case 'savewarp':{const name=String(words[0]??'').toLowerCase();if(!name)return {ok:false,event:'blocked',message:'You must specify a name for this warp location.'};
+                (session.savedWarps??={})[name]={map:session.state.mapId,x:session.state.x,y:session.state.y};return {ok:true,event:'god',message:'Warp location saved.'};}
+              case 'warploc':{const name=String(words[0]??'').toLowerCase();if(!name)return {ok:false,event:'blocked',message:'You must specify a warp location.'};
+                const w=session.savedWarps?.[name];if(!w||!warp(session,w.map,w.x,w.y))return {ok:false,event:'blocked',message:'No such warp location.'};return {ok:true,event:'warp',message:'You have been warped.'};}
+              case 'nextmap':case 'prevmap':{const step=sub==='nextmap'?1:-1;let id=session.state.mapId+step;while(id>=1&&id<=3000&&!maps.has(id))id+=step;
+                if(!maps.has(id))return {ok:false,event:'blocked',message:'There is no map that way.'};warp(session,id,session.state.x,session.state.y);return {ok:true,event:'warp'};}
+              case 'resetmap':return need(2,()=>{
+                const map=maps.get(session.state.mapId);combatEngine.resetMap(session,map);
+                console.log(`[god] ${session.name} (ResetMap) Map: ${map.id} - ${online.filter(o=>o.s.state.mapId===map.id).map(o=>o.s.name).join(', ')}`);
+                return {ok:true,event:'god',message:`Map ${map.id} has been reset.`};});
+              case 'warp':{const [m,x,y]=words.map(Number);return warp(session,m,x??5,y??5)?{ok:true,event:'warp'}:{ok:false,event:'blocked',message:'Usage: /god warp <map> <x> <y>'};}
+              case 'warpme':{const t=find(words[0]);if(!t||t.s===session)return {ok:false,event:'blocked',message:'No such player.'};warp(session,t.s.state.mapId,t.s.state.x,t.s.state.y);return {ok:true,event:'warp'};}
+              case 'warptome':{const t=find(words[0]);if(!t||t.s===session)return {ok:false,event:'blocked',message:'No such player.'};warp(t.s,session.state.mapId,session.state.x,session.state.y);return {ok:true,event:'warp',message:`${t.s.name} has been warped to you.`};}
+              case 'boot':{const t=find(words[0]);if(!t)return {ok:false,event:'blocked',message:'No such player.'};if((t.s.access??0)>=4)return {ok:false,event:'blocked',message:'You cannot boot that player.'};
+                const reason=words.slice(1).join(' ');const id=[...sessions].find(([,s])=>s===t.s)?.[0];setImmediate(()=>{if(id)liveRuntime.evict(id);});
+                return deliver(toAll(`${t.s.name} has been booted by ${session.name}${reason?`: ${reason}`:''}`,15),{text:`You booted ${t.s.name}.`,color:15});}
+              case 'ban':{const t=find(words[0]),days=Number(words[1]);if(!t||!Number.isInteger(days)||days<1)return {ok:false,event:'blocked',message:'Usage: /god ban <player> <days> <reason>'};if((t.s.access??0)>=4)return {ok:false,event:'blocked',message:'You cannot ban that player.'};
+                const acc=sharedAccounts.accounts.get(t.s.accountUsername);if(!acc)return {ok:false,event:'blocked',message:'That player has no account.'};
+                const reason=words.slice(2).join(' ');acc.ban={until:Date.now()+days*86400000,reason,by:session.name};
+                const id=[...sessions].find(([,s])=>s===t.s)?.[0];setImmediate(()=>{if(id)liveRuntime.evict(id);});
+                return deliver(toAll(`${t.s.name} has been banned by ${session.name}${reason?`: ${reason}`:''}`,15),{text:`You banned ${t.s.name} for ${days} day(s).`,color:15});}
+              case 'unban':{const acc=sharedAccounts.accounts.get(String(words[0]??'').toLowerCase());if(!acc?.ban)return {ok:false,event:'blocked',message:'No such ban (use the account name).'};delete acc.ban;return {ok:true,event:'god',message:`${acc.username} has been unbanned.`};}
+              case 'bans':{const list=[...sharedAccounts.accounts.values()].filter(a=>a.ban&&a.ban.until>Date.now()).map(a=>`${a.username} until ${new Date(a.ban.until).toUTCString()} (${a.ban.by}: ${a.ban.reason||'no reason'})`);return {ok:true,event:'god',notices:(list.length?list:['There are no active bans.']).map(text=>({text,color:15}))};}
+              case 'motd':return need(3,()=>{worldMotd=rest==='motd'?'':rest;return {ok:true,event:'god',message:worldMotd?'Message of the day set.':'Message of the day cleared.'};});
+              case 'setname':return need(onSelf?2:3,()=>{const t=find(words[0]),name=words.slice(1).join(' ');if(!t||identity.normalize(name)===null)return {ok:false,event:'blocked',message:'Usage: /god setname <player> <new name>'};t.s.name=identity.normalize(name);return {ok:true,event:'god',message:`Renamed to ${t.s.name}.`};});
+              case 'setsprite':return need(2,()=>{const t=find(words[0]),n=Number(words[1]);if(!t||!Number.isInteger(n)||n<1||n>643)return {ok:false,event:'blocked',message:'Usage: /god setsprite <player> <sprite>'};t.s.spriteOverride=n;return {ok:true,event:'god',message:`${t.s.name}'s sprite is now ${n}.`};});
+              case 'setstatus':return need(2,()=>{const t=find(words[0]),n=Number(words[1]);if(!t||!Number.isInteger(n)||n<0||n>100)return {ok:false,event:'blocked',message:'Usage: /god setstatus <player> <status>'};t.s.status=n;return {ok:true,event:'god',message:`${t.s.name}'s status is now ${n}.`};});
+              case 'setclass':return need(2,()=>{const t=find(words[0]),n=Number(words[1]);if(!t?.s.character||!Number.isInteger(n)||n<1||n>4)return {ok:false,event:'blocked',message:'Usage: /god setclass <player> <1-4>'};t.s.character.classId=n;charactersEngine.apply(t.s);return {ok:true,event:'god',message:`${t.s.name} is now a ${characterConfig.classes[n-1].name}.`};});
+              default:return {ok:false,event:'blocked',message:'Staff commands: global, chat, warp, warpme, warptome, boot, ban, unban, bans, motd, setname, setsprite, setstatus, setclass.'};
+            }
+          }));
+        }
+        if(url.pathname==='/api/guild'){
+          const fields={create:['name'],invite:['target'],join:[],decline:[],leave:[],kick:['slot'],rank:['slot','rank'],pay:['amount'],declare:['targetGuildId','type'],undeclare:['targetGuildId'],buyHall:[],leaveHall:[],disband:[],motd:['text'],balance:[],hallInfo:[],viewMotd:[],restoreSprite:[],sprite:['sprite']}[data.action];
+          if(!fields)throw new HttpError(400,'Invalid guild action.');
+          if(Object.keys(data).some(k=>!['sessionId','action',...fields].includes(k)))throw new HttpError(400,'Unsupported guild fields.');
+          if(session.state.hp<=0||session.death)return reply({ok:false,event:'blocked',message:'You are dead!'});
+          const online=Object.values(liveRuntime.players());
+          return reply(execute(()=>{
+            switch(data.action){
+              case 'create':return guildService.create(session,data.name,{players:[...sessions.values()],accounts:[...sharedAccounts.accounts.values()]});
+              case 'invite':{
+                if(typeof data.target!=='string'||data.target.length>15)return {ok:false,event:'blocked',message:'Enter a character name.'};
+                const target=online.find(s=>s.name&&s.name.toUpperCase()===data.target.trim().toUpperCase());
+                const r=guildService.invite(session,target);delete r.notify;return r;
+              }
+              case 'join':return guildService.join(session);
+              case 'decline':return guildService.decline(session);
+              case 'leave':return guildService.leave(session,online);
+              case 'kick':return guildService.kick(session,data.slot,online);
+              case 'rank':return guildService.setRank(session,data.slot,data.rank,online);
+              case 'pay':return guildService.payBank(session,data.amount);
+              case 'declare':return guildService.declare(session,data.targetGuildId,data.type);
+              case 'undeclare':return guildService.undeclare(session,data.targetGuildId);
+              case 'buyHall':return guildService.buyHall(session);
+              case 'leaveHall':return guildService.leaveHall(session);
+              case 'disband':return guildService.disband(session,online);
+              case 'motd':return guildService.setMotd(session,data.text);
+              case 'sprite':return guildService.chooseSprite(session,data.sprite);
+              case 'balance':return guildService.balance(session);
+              case 'hallInfo':return guildService.hallReport(session);
+              case 'viewMotd':return guildService.viewMotd(session);
+              case 'restoreSprite':return guildService.restoreSprite(session);
+            }
+          }));
+        }
+        // Read-only lookups for /who, /guild who, /motd and /ping (frmMain.frm).
+        if(url.pathname==='/api/info'){
+          if(Object.keys(data).some(k=>!['sessionId','topic'].includes(k))||!['who','guildwho','motd','ping'].includes(data.topic))throw new HttpError(400,'Invalid info request.');
+          const others=Object.values(liveRuntime.players()).filter(s=>s!==session&&s.name);
+          if(data.topic==='who')return json(200,{ok:true,names:others.filter(s=>s.status!==25).map(s=>s.name)});
+          if(data.topic==='guildwho')return json(200,{ok:true,inGuild:session.guild>0,names:session.guild>0?others.filter(s=>s.guild===session.guild).map(s=>s.name):[]});
+          if(data.topic==='motd')return json(200,{ok:true,motd:worldMotd});
+          return json(200,{ok:true});
+        }
+        if (url.pathname==='/api/sell') {
+          if(Object.keys(data).some(k=>!['sessionId','slot','mode'].includes(k))||!Number.isInteger(data.slot)||data.slot<1||data.slot>20||!['one','all'].includes(data.mode??'one'))throw new HttpError(400,'Invalid sale request.');
+          return reply(execute(()=>shops.sell(session,maps.get(session.state.mapId),data.slot,data.mode??'one')));
+        }
+        if (url.pathname==='/api/pickup') {
+          if (typeof data.key!=='string' || data.key.length>64) throw new HttpError(400,'Invalid ground object key.');
+          const map=maps.get(session.state.mapId);
+          const ground=combatEngine.shared.ground;
+          const result=execute(()=>ground.pickup(session,map,data.key));
+          return reply(result);
+        }
+        if (url.pathname==='/api/inventory') {
+          if(session.state.hp<=0)throw new HttpError(400,'Await resurrection before using equipment or items.');
+          if (!['equip','unequip','use','drop',...(testGrants?['give']:[])].includes(data.action) || !Number.isInteger(data.slot) || data.slot<1 || data.slot>(data.action==='unequip'?25:20)) throw new HttpError(400,'Invalid inventory action or slot.');
+          if(data.action==='drop' && Object.keys(data).some(k=>!['sessionId','action','slot','amount'].includes(k)))throw new HttpError(400,'Unexpected drop authority.');
+          if(data.action==='give' && (!Number.isInteger(data.objectId) || data.objectId<1 || data.objectId>1000 || !Number.isInteger(data.quantity) || data.quantity<1 || data.quantity>255))throw new HttpError(400,'Invalid give parameters.');
+          const map=maps.get(session.state.mapId);
+          const ground=combatEngine.shared.ground;
+          const result=execute(()=>{
+            if(data.action==='drop')return ground.playerDrop(session,map,{slot:data.slot,...(Object.hasOwn(data,'amount')?{amount:data.amount}:{})});
+            if(data.action==='give'){
+              const obj=catalog.objects.find(o=>o.id===data.objectId);
+              if(!obj)throw new HttpError(400,'Unknown object.');
+              const slot=data.slot;
+              if(session.inventory.items.some(i=>i.slot===slot))throw new HttpError(400,'Slot occupied.');
+              session.inventory.items.push({slot,objectId:data.objectId,quantity:data.quantity,value:obj.sellPrice??0,durability:obj.type===1||obj.type===2||obj.type===3||obj.type===4||obj.type===8?obj.data[0]:null,equipped:false});
+              return {ok:true,event:'give',message:'Item added to inventory.'};
+            }
+            if(data.action==='use')return useObject(session,data.slot);
+            // Equipping is "Use Object" in the original (modProcess.bas Case 10): USEOBJ first.
+            const item=session.inventory.items.find(i=>i.slot===data.slot);
+            if(data.action==='equip'&&[1,2,3,4,8,10,11].includes(catalog.objects.find(o=>o.id===item?.objectId)?.type))return useObject(session,data.slot);
+            const result=inventoryEngine.action(session.inventory,{action:data.action,slot:data.slot},session.character,session.state);
+            if(result.ok && session.character) charactersEngine.apply(session);
+            return result;
+          });
+          return reply(result);
+        }
+        if (url.pathname==='/api/jump') {
+          if(!devJump)throw new HttpError(403,'Map jumping is a developer tool and is disabled on this server.');
+          if(session.death)throw new HttpError(400,'Await resurrection before exploration jump.');
+          if (!Number.isInteger(data.mapId) || !maps.has(data.mapId)) throw new HttpError(400,'Unknown map ID.');
+          const oldMapId=session.state.mapId;
+          execute(()=>{
+            session.state=world.createState(data.mapId);
+            delete session.projectile;
+            delete session.effect;
+            // Jumping re-derives vitals for classed characters instead of
+            // leaving exploration defaults behind.
+            if(session.character!==undefined)charactersEngine.apply(session,{initialize:true});
+            return {ok:true,event:'jump',message:'Exploration jump — not a gameplay ability.'};
+          });
+          if(combatEngine.shared?.world)combatEngine.shared.world.leave(session,oldMapId);
+          if(combatEngine.shared?.world)combatEngine.shared.world.enter(session,session.state.mapId);
+          return reply({ok:true,event:'jump',message:'Exploration jump — not a gameplay ability.'});
+        }
+        if(url.pathname==='/api/chat'){
+          const {channel,text}=data;
+          const map=maps.get(session.state.mapId);
+          // MapChat channels (emote, yell)
+          if(['emote','yell'].includes(channel)){
+            if(Object.keys(data).some(k=>!['sessionId','channel','text'].includes(k))||!mapChat.valid(data))throw new HttpError(400,'Use a supported channel and 1–512 printable ASCII characters.');
+            return reply(execute(()=>mapChat.send(session,data,liveRuntime.players(),map)));
+          }
+          // New ChatSystem channels (say, broadcast, guild)
+          if(['say','broadcast','guild'].includes(channel)){
+            if(!chatSystem.valid(text))throw new HttpError(400,'Use a supported channel and 1–512 printable ASCII characters.');
+            if(channel==='guild'){
+              const record=guildService.sync(session);
+              if(!record)return reply({ok:false,event:'blocked',message:'You are not in a guild.'});
+              const guildMembers=record.members;
+              return reply(execute(()=>guildChat.chat(session,{text},guildMembers)));
+            }
+            if(channel==='say'){
+              return reply(execute(()=>{
+                const said=chatSystem.say(session,{text},liveRuntime.players(),map);
+                // modProcess.bas Case 6: after an unhandled say, Int(Rnd*100)<=8 lets the
+                // map's NPC speak one of its five SayText lines to the map.
+                if(said.chat&&map.npc){
+                  const npc=npcCatalog.npcs.find(n=>n.id===map.npc),line=npc&&Math.floor(rng()*100)<=8?npc.sayings?.[Math.floor(rng()*5)]:'';
+                  if(line){const note={text:`${npc.name} says, "${line}"`,color:7},slot=liveRuntime.slot(session);
+                    said.notices=[...(said.notices??[]),note];
+                    said.deliveries=Object.entries(liveRuntime.players()).filter(([p,s])=>Number(p)!==slot&&s.state.mapId===map.id).map(([p])=>({player:Number(p),...note}));}
+                }
+                return said;
+              }));
+            }
+            if(channel==='broadcast'){
+              return reply(execute(()=>chatSystem.broadcast(session,{text},liveRuntime.players(),map)));
+            }
+          }
+          throw new HttpError(400,'Unsupported chat channel.');
+        }
+        if(url.pathname==='/api/tell'){
+          if(Object.keys(data).some(k=>!['sessionId','target','text'].includes(k))||!privateTells.valid(data))throw new HttpError(400,'Use a recipient character name and 1–512 printable ASCII characters.');
+          return reply(execute(()=>privateTells.send(session,data,liveRuntime.players())));
+        }
+        if(url.pathname==='/api/look'){
+          if(Object.keys(data).some(k=>!['sessionId','playerId'].includes(k))||!Number.isInteger(data.playerId)||data.playerId<1||data.playerId>80)throw new HttpError(400,'Select a connected public player slot (1–80).');
+          return reply(execute(()=>combatEngine.inspectPlayer(session,data.playerId)));
+        }
+        if(url.pathname==='/api/description'){
+          if(Object.keys(data).some(k=>!['sessionId','description'].includes(k))||!identity.validDescription(data.description))throw new HttpError(400,'Use 1–255 printable ASCII characters.');
+          return reply(execute(()=>identity.setDescription(session,data.description)));
+        }
+        if(url.pathname==='/api/identity'){
+          if(Object.keys(data).some(k=>!['sessionId','name'].includes(k))||identity.normalize(data.name)===null)throw new HttpError(400,'Invalid character name. Use 3–15 ASCII letters, numbers, spaces or underscores.');
+          return reply(execute(()=>identity.choose(session,data.name,{players:[...sessions.values()],accounts:[...sharedAccounts.accounts.values()],guilds:[...combatEngine.shared.guilds.guilds.values()]})));
+        }
+        if (url.pathname==='/api/appearance') {
+          if(Object.keys(data).some(k=>!['sessionId','gender'].includes(k)) || ![0,1].includes(data.gender))throw new HttpError(400,'Only original gender 0 or 1 is accepted; sprite and class are server-owned.');
+          const result=execute(()=>appearance.choose(session,data.gender));
+          return reply(result);
+        }
+        if (url.pathname==='/api/character') {
+          if (!Number.isInteger(data.classId) || data.classId<1 || data.classId>characterConfig.classes.length) throw new HttpError(400,'Invalid character class.');
+          const result=execute(()=>charactersEngine.select(session,data.classId));
+          return reply(result);
+        }
+        if (url.pathname==='/api/combat') {
+          if(data.action==='shoot'){
+            // modProcess.bas Case 72 + modCombat.bas ProjectileDamage.
+            if(Object.keys(data).some(k=>!['sessionId','action'].includes(k)))throw new HttpError(400,'Invalid combat request.');
+            return reply(execute(()=>{
+              const no=m=>({ok:false,event:'blocked',message:m}),now=Date.now(),items=session.inventory.items,object=i=>catalog.objects.find(o=>o.id===i?.objectId);
+              if(session.state.hp<=0||session.death)return no('You are dead!');
+              if(now<=(session.shootReadyAt??0))return {ok:false,event:'cooldown',message:''};
+              const weapon=items.find(i=>i.equipped&&object(i)?.type===10),ammo=items.find(i=>i.equipped&&object(i)?.type===11);
+              if(!weapon)return no('You need a projectile weapon.');
+              if(!ammo)return no('You have no ammunition equipped.');
+              const w=object(weapon),a=object(ammo),ring=items.find(i=>i.equipped&&object(i)?.type===8);
+              let damage=characterConfig.world.StatStrength+w.data[0]+a.data[0]+1;
+              if(ring&&object(ring).data[0]===0)damage+=object(ring).data[2];
+              const map=maps.get(session.state.mapId);
+              const launched=projectiles.launch(session,map,{type:a.data[2]||1,damage:Math.max(0,Math.min(255,damage)),magic:false});
+              if(!launched.ok)return no('');
+              session.shootReadyAt=now+850;
+              if(ammo.value<=1)session.inventory.items=items.filter(i=>i!==ammo);else{ammo.value--;ammo.quantity=ammo.value;}
+              return {ok:true,event:'shoot',actorEvent:null};
+            }));
+          }
+          if(data.action==='attackPlayer'){
+            if(Object.keys(data).some(k=>!['sessionId','action','playerId'].includes(k))||!Number.isInteger(data.playerId)||data.playerId<1||data.playerId>80)throw new HttpError(400,'Invalid combat request.');
+            return reply(execute(()=>combatEngine.attackPlayer(session,maps.get(session.state.mapId),data.playerId)));
+          }
+          if (Object.keys(data).some(k=>!['sessionId','action','instanceId'].includes(k)) || data.action!=='attack' || !Number.isInteger(data.instanceId) || data.instanceId<0) throw new HttpError(400,'Invalid combat request.');
+          const map=maps.get(session.state.mapId);
+          const result=execute(()=>{
+            const result=combatEngine.attack(session,map,`${map.id}:${data.instanceId}`);
+            if(result.ok && ['hit','kill'].includes(result.event))result.actorEvent='player-hit-monster';
+            if(result.ok && session.character)charactersEngine.apply(session);
+            return result;
+          });
+          return reply(result);
+        }
+        if (!DIRECTIONS.has(data.direction)) throw new HttpError(400,'Invalid direction.');
+        if(Object.hasOwn(data,'running')&&typeof data.running!=='boolean')throw new HttpError(400,'Running must be a boolean.');
+        if (Date.now()-session.lastMove<90) return reply({ok:false,event:'cooldown',message:''});
+        // IsVacant (modServer.bas) counts live monsters as occupied, and the
+        // aggro scan (modMovement.bas:76-104) runs only after a tile move.
+        const result=execute(()=>{
+          const map=maps.get(session.state.mapId);
+          const [dx,dy]={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]}[data.direction];
+          if (combatEngine.monsterAt(session,session.state.x+dx,session.state.y+dy)) {
+            session.state.direction={up:0,down:1,left:2,right:3}[data.direction];
+            return {ok:false,event:'blocked',message:'A monster is in the way.'};
+          }
+          session.lastMove=Date.now();
+          const moveStep=playerMovementStep(session.state,data.running);
+          const oldMapId=session.state.mapId;
+          const moved=world.move(session.state,data.direction,{running:data.running===true,onLethal:(map,position)=>combatEngine.killPlayer(session,map,position)});
+          if (moved.ok && moved.event==='move') combatEngine.playerMoved(session,map);
+          let stepped={...moved};
+          if(moved.ok&&['move','door'].includes(moved.event)&&session.state.mapId===oldMapId){
+            const tile=map.tiles.find(t=>t.x===session.state.x&&t.y===session.state.y);
+            // modMovement.bas Case 8: a touch plate opens the tile at AttData(0..1);
+            // AttData(2)>0 restricts it to rank>=1 members of the guild owning that hall.
+            if(tile?.att===8){
+              const [tx,ty,hall]=tile.attData,guild=guildService.lookup(session);
+              const allowed=!(hall>0)||(guild&&guild.rank>=1&&guild.guild.hall===hall);
+              const target=map.tiles.find(t=>t.x===tx&&t.y===ty);
+              if(allowed&&target&&target.att>0)combatEngine.shared.doors.openOrdinaryDoor(map.id,tx,ty,Date.now());
+            }
+            // modMovement.bas Case 11: script tiles run MAP<map>_<x>_<y>.
+            if(tile&&(tile.att===11||tile.att2===11))stepped=withHook(stepped,runLiveHook(session,`MAP${map.id}_${tile.x}_${tile.y}`,[]));
+          }
+          if(moved.ok && session.state.mapId!==oldMapId){
+            if(combatEngine.shared?.world)combatEngine.shared.world.leave(session,oldMapId);
+            if(combatEngine.shared?.world)combatEngine.shared.world.enter(session,session.state.mapId);
+          }
+          return {...stepped,moveStep};
+        });
+        return reply(result);
+      }
+      if (req.method==='GET' || req.method==='HEAD') {
+        let file=PUBLIC.get(url.pathname);
+        // Exact filename allowlist: never expose raw DB exports or traversal paths.
+        if (!file && url.pathname.startsWith('/assets/')) {
+          const name=url.pathname.slice(8);
+          if (ASSETS.has(name)) file=[`assets/${name}`,'image/png'];
+        }
+        // Original client WAVs (DirectXClient/sound1-9.wav, modSound.bas PlayWav).
+        if (!file && /^\/sounds\/sound[1-9]\.wav$/.test(url.pathname)) file=[`assets${url.pathname}`,'audio/wav'];
+        // Original map music (DirectXClient/mus<N>.mid, modMusic.bas PlayMidi).
+        if (!file && /^\/music\/mus[0-9]{1,2}\.mp3$/.test(url.pathname)) file=[`assets${url.pathname}`,'audio/mpeg'];
+        if (file) {
+          const bytes=publicBundle.get(url.pathname) || await readFile(path.join(ROOT,file[0]));
+          res.writeHead(200,{'Content-Type':file[1],'Content-Length':bytes.length,'Cache-Control':file[0].startsWith('assets/')?'public, max-age=3600':'no-cache'});
+          return res.end(req.method==='HEAD'?undefined:bytes);
+        }
+      }
+      return json(404,{error:'Not found.'});
+    } catch (error) {
+      if (!res.headersSent) json(error.status||500,{error:error.status?error.message:'Server error.'});
+      else res.end();
+      if (!error.status) console.error(error);
+    }
+  });
+  {const close=server.close.bind(server);server.close=(...args)=>{liveRuntime.stop();return close(...args);};server.on('listening',()=>liveRuntime.start());server.on('close',()=>liveRuntime.stop());if(worldSaveInterval){server.on('close',()=>{if(worldSaveInterval){clearInterval(worldSaveInterval);worldSaveInterval=null;saveWorldNow();}});}}
+  // Test/tooling only: never enabled by the production entry point.
+  if(exposeInternals)server.internals={combatEngine,sessions,get liveRuntime(){return liveRuntime;},maps,catalog,commit,guildService,sharedAccounts,runMinuteTimer,saveWorldNow};
+  return server;
+}
+
+if (process.argv[1] && path.resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
+  // Teleporting between maps is a developer tool; enable with ODYSSEY_DEV=1.
+  const server=await createServer({saveFile:process.env.SAVE_FILE||path.join(ROOT,'.saves/sessions.json'),devJump:process.env.ODYSSEY_DEV==='1',
+    // ODYSSEY_ADMINS="alice:4,bob:2" grants staff access levels (1–4) to those accounts.
+    admins:Object.fromEntries((process.env.ODYSSEY_ADMINS??'').split(',').map(e=>e.trim().split(':')).filter(([n,l])=>n&&Number.isInteger(Number(l))).map(([n,l])=>[n.toLowerCase(),Math.max(0,Math.min(4,Number(l)))]))});
+  const port=Number(process.env.PORT||8091), host=process.env.HOST||'127.0.0.1';
+  server.listen(port,host,()=>console.log(`Odyssey exploration: http://${host}:${server.address().port} (1520 maps)`));
+  // Save the shared world before exiting (restarts, Ctrl+C).
+  for(const signal of ['SIGTERM','SIGINT'])process.once(signal,()=>{server.closeAllConnections?.();server.close(()=>process.exit(0));setTimeout(()=>process.exit(0),3000).unref();});
+}

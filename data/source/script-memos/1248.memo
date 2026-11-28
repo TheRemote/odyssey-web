@@ -1,0 +1,6 @@
+ÿþSub Main(Player as Long)
+
+If strcmp(GetPlayerUser(Player), "Kythos") Then OpenDoor(1872, 6, 8)
+If strcmp(GetPlayerUser(Player), "aws") Then OpenDoor(1872, 6, 8)
+
+End Sub

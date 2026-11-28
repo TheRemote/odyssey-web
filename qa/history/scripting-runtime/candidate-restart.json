@@ -1,0 +1,10 @@
+{
+  "automaticSameOriginResume": true,
+  "matches": {
+    "state": true,
+    "inventory": true,
+    "character": true
+  },
+  "pidBefore": 49466,
+  "pidAfter": 50599
+}

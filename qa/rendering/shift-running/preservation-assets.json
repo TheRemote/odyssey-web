@@ -1,0 +1,36 @@
+{
+  "preexistingSessionsPreserved": 19,
+  "excludedRuntimeFields": [
+    "combat",
+    "effect",
+    "lastMove",
+    "projectile",
+    "regenAt",
+    "stats"
+  ],
+  "publicAssets": {
+    "/style.css": "4bdabd47b1775bd2dbc62197f5855fa3bb8fcd99399a12a2b68dd5b1f4f624fd",
+    "/inventory.css": "a445e012a6f9612a25d0c8de62784fb05256876e0bfea6e3d6e9497204bca9f2",
+    "/shops.css": "2e9b707daa948078cf703dfac2d07011085995b2d5e0d543415376772abe1709",
+    "/bank.css": "e6c16eddbd16a0731316e81853d86ac89c6dfd1987e2a364251b69a3b4e9f65b",
+    "/character.css": "db2ea8b7abc4f8b1297ada07e68266fc1d5764085c75c0bb2b92da4d19eb3c8d",
+    "/combat.css": "bb1b750d96caba4edce7fb6fc7a91799de347b9524ffa5c50b360336b7602c10",
+    "/bank.mjs": "e3e1158c6d46ad2950fdc3666bfbfe144a1b6bebc3bb1e4d273f79f2317435f1",
+    "/shops.mjs": "bcae23f641c3b5c8d866b7a64973da058b00c250ca94c29d09ef770febabd8a5",
+    "/character.mjs": "2f98877c96d188d48c8bfd77d30458329d7abce7d2fd2a324b874b4936fd88f7",
+    "/combat.mjs": "3b99d4c6cc11492b490d78c8350ef7ec8e30ab87e1c57fdeaeee08c236f8b542",
+    "/app.mjs": "f3a1e158a75edf113d9daba03647e2cfbc4f39790ba253a30de4c44b61d68704",
+    "/animation.mjs": "7aad46d70f1024cd05eb444b959cc4d94295bfe9217e406e33bb7d76424c34a2",
+    "/map-animation.mjs": "2e7117f478a5bb7eb9cf67bf656b33c7d65340955fb97e29fae3be94dbef42b4",
+    "/movement-input.mjs": "2e0ab9b7c233b3534aed210afc88e71ef9a997d1f704ea3dc07c18f601f43a54",
+    "/spells.mjs": "8794d171ac0bba31b251096be3a72861459a04507973a45805c618e4bbb2e379",
+    "/projectile-effects.mjs": "c703d7f7a53d0c60e2bcda438af2393787faa62e7fb29959ac7eefc945d3bb2d",
+    "/float-text.mjs": "7f4c7a90fc76868b325f7447689f8bbd9d4e43c452be8b3a7a0b15427c9b5f67",
+    "/inventory.mjs": "882fca36b2e8e81aaa9bb344a0cf933b3086bf13edb59f88ba7500c91e04544c"
+  },
+  "runtimeSourceSha256": {
+    "server.mjs": "19c63da297289bc35d209215f1b23e3e5c59c0c4c6fee2b7c612b8975742b2b4",
+    "game/world.mjs": "611efd9479321de89ba0c7fc34a4b943361476a4e5834d6ba2cf7c4d4f598c88"
+  },
+  "noMainGameplayQA": true
+}

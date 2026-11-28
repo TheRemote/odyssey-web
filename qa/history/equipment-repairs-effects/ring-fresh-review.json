@@ -1,0 +1,113 @@
+{
+  "done": true,
+  "error": null,
+  "before": {
+    "attack": 31,
+    "ring": {
+      "slot": 6,
+      "objectId": 56,
+      "quantity": 1,
+      "equipped": true,
+      "value": 2549,
+      "durability": 2549,
+      "suffix": 0
+    }
+  },
+  "without": 28,
+  "after": {
+    "attack": 31,
+    "ring": {
+      "slot": 6,
+      "objectId": 56,
+      "quantity": 1,
+      "equipped": true,
+      "value": 2548,
+      "durability": 2548,
+      "suffix": 0
+    },
+    "message": "You killed Troll Scout. Dropped 9 Gold Coins."
+  },
+  "checkpoint": {
+    "state": {
+      "mapId": 5,
+      "x": 5,
+      "y": 5,
+      "direction": 1,
+      "hp": 60,
+      "maxHp": 60,
+      "maxMana": 44,
+      "mana": 44,
+      "maxEnergy": 66,
+      "energy": 66
+    },
+    "character": {
+      "classId": 3,
+      "experience": 440,
+      "className": "Rogue",
+      "level": 15,
+      "stats": {
+        "physicalAttack": 31,
+        "totalDefense": 2,
+        "magicDefense": 1,
+        "maxHp": 60,
+        "maxMana": 44,
+        "maxEnergy": 66
+      }
+    },
+    "inventory": {
+      "items": [
+        {
+          "slot": 1,
+          "objectId": 407,
+          "quantity": 4,
+          "equipped": false,
+          "value": 4,
+          "durability": null
+        },
+        {
+          "slot": 3,
+          "objectId": 36,
+          "quantity": 1,
+          "equipped": true,
+          "value": 355,
+          "durability": 355
+        },
+        {
+          "slot": 4,
+          "objectId": 6,
+          "quantity": 799,
+          "value": 799,
+          "durability": null,
+          "equipped": false
+        },
+        {
+          "slot": 2,
+          "objectId": 27,
+          "quantity": 1,
+          "equipped": false,
+          "value": 50,
+          "durability": 50
+        },
+        {
+          "slot": 5,
+          "objectId": 24,
+          "quantity": 1,
+          "equipped": true,
+          "value": 467,
+          "durability": 467
+        },
+        {
+          "slot": 6,
+          "objectId": 56,
+          "quantity": 1,
+          "equipped": true,
+          "value": 2548,
+          "durability": 2548,
+          "suffix": 0
+        }
+      ],
+      "capacity": 20,
+      "level": 15
+    }
+  }
+}

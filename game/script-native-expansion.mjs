@@ -1,0 +1,564 @@
+// Source-backed bounded native expansion. No FS/network/process script powers.
+import {validFlags} from './script-flags.mjs';
+const KEYS={8:'maxHp',9:'maxEnergy',10:'maxMana',11:'physicalAttack',12:'totalDefense',13:'magicDefense'};
+export function registerExpansion(bindings,{maps=null,objects,affixes=null,characters=null,monsterCatalog=null,bank=null,ground=null,guilds=null}={}){
+ const add=(name,fn)=>{const k=name.toUpperCase();if(!bindings.has(k))bindings.set(k,fn);};
+ const authority=(c,p)=>{if(!Number.isInteger(p)||p<1||p!==c.playerId)throw new Error('Player authority/context unavailable');};
+ const readMap=id=>{
+  const map=maps?.get(id);
+  if(!map||map.id!==id||typeof map.name!=='string'||!Number.isInteger(map.flags)||map.flags<0||map.flags>255||!Array.isArray(map.tiles))throw new Error('Invalid/missing map capability context');
+  return map;
+ };
+ const validXY=(x,y)=>Number.isInteger(x)&&Number.isInteger(y)&&x>=0&&x<=11&&y>=0&&y<=11;
+ const tileAt=(id,x,y)=>{
+  const tile=readMap(id).tiles.find(t=>t.x===x&&t.y===y);
+  if(!tile||![tile.att,tile.att2].every(v=>Number.isInteger(v)&&v>=0&&v<=255)||!Array.isArray(tile.attData)||tile.attData.length!==4||tile.attData.some(v=>!Number.isInteger(v)||v<0||v>255))throw new Error('Invalid tile context');
+  return tile;
+ };
+ // An open door slot (Map.Door, shared by every player) clears the tile's primary
+ // attribute; c.openDoors lists the "map:x:y" keys open right now.
+ const effectiveTile=(id,x,y,c)=>{
+  const tile=tileAt(id,x,y);
+  return tile.att>0&&c.openDoors?.includes(`${id}:${x}:${y}`)?{...tile,att:0}:tile;
+ };
+ const monsterDefs=new Map((monsterCatalog?.monsters??[]).map(m=>[m.id,m]));
+ const liveActors=(c,id)=>{
+  readMap(id);const combat=c.session?.combat;
+  if(!monsterCatalog||c.mapId!==id||combat?.mapId!==id||!Array.isArray(combat.monsters)||combat.monsters.length>10)throw new Error('Missing live actor map context');
+  const seen=new Set(),instances=new Set();
+  for(const m of combat.monsters){
+   const def=monsterDefs.get(m?.monsterId);
+   if(!def||!Number.isInteger(m.index)||m.index<0||m.index>9||seen.has(m.index)||typeof m.instanceId!=='string'||!m.instanceId||instances.has(m.instanceId)||!validXY(m.x,m.y)||!Number.isInteger(m.direction)||m.direction<0||m.direction>3||!Number.isInteger(m.hp)||m.hp<1||m.hp>def.hp)throw new Error('Invalid live actor context');
+   seen.add(m.index);instances.add(m.instanceId);
+  }
+  return combat.monsters;
+ };
+ const monsterAt=(c,id,index)=>liveActors(c,id).find(m=>m.index===index);
+ const bag=c=>{
+  const items=c.session?.inventory?.items;
+  if(!Array.isArray(items)||items.length>25||new Set(items.map(i=>i?.slot)).size!==items.length||items.some(i=>!Number.isInteger(i?.slot)||i.slot<1||i.slot>25||typeof i.equipped!=='boolean'||!objects.has(i.objectId)))throw new Error('Invalid inventory context');
+  return items;
+ };
+ const equippedAt=(c,slot)=>{
+  if(slot<1||slot>5)return undefined;
+  const equipment=new Map();
+  for(const item of bag(c).filter(i=>i.equipped)){
+   const type=objects.get(item.objectId).type,index=type===8?5:type;
+   if(![1,2,3,4,8].includes(type)||equipment.has(index))throw new Error('Unsupported/ambiguous equipment context');equipment.set(index,item);
+  }
+  return equipment.get(slot);
+ };
+ const characterEngine=c=>{
+  const s=c.session,state=s?.state;
+  if(!characters||!s?.character||!characters.validate(s.character)||!state||state.mapId!==c.mapId||!validXY(state.x,state.y)||!Number.isInteger(state.direction)||state.direction<0||state.direction>3)throw new Error('Missing/invalid character capability context');
+  bag(c);
+  if(['hp','mana','energy'].some(k=>!Number.isInteger(state[k])||state[k]<0||state[k]>255)||['maxHp','maxMana','maxEnergy'].some(k=>!Number.isInteger(state[k])||state[k]<1||state[k]>255)||!characters.combatEquipmentSupported(s))throw new Error('Unsupported character stats/equipment context');
+  return characters;
+ };
+ const ansiText=(text,limit=4096)=>{
+  if(typeof text!=='string'||text.length>limit||/[^\x01-\x7f]/.test(text))throw new Error('Unsupported ANSI context or text bounds');
+  return text;
+ };
+ const messageRecipient=(c,id=c.mapId)=>{
+  authority(c,c.playerId);
+  if(c.session?.state?.mapId!==id||c.mapId!==id)throw new Error('Unsupported remote/missing map message context');
+  readMap(id);return c.playerId;
+ };
+
+ const playingOwner=c=>{
+  if(!Number.isInteger(c.playerId)||c.playerId<1||!c.session?.state||c.session.state.mapId!==c.mapId||!validXY(c.session.state.x,c.session.state.y))throw new Error('Missing playing owner context');
+  readMap(c.mapId);return c.playerId;
+ };
+ const flagTable=(c,field,max)=>{
+  if(!c.session||!validFlags(c.session[field],max))throw new Error('Invalid/missing '+field+' flag context');
+  return c.session[field];
+ };
+ const writeFlag=(c,field,max,index,value)=>{
+  const table=flagTable(c,field,max);
+  if(value===0){if(table){delete table[index];if(Object.keys(table).length===0)delete c.session[field];}}
+  else (table??(c.session[field]={}))[index]=value;
+ };
+
+ // HELPERS
+ // modScript.bas:1723-1729 / include slot173.
+ add('GetMapName',([id])=>readMap(id).name);
+ // modScript.bas:52-62, slots95/170. Never mutate shared decoded maps.
+ add('GetTileAtt',([id,x,y],c)=>validXY(x,y)?effectiveTile(id,x,y,c).att:0);
+ add('GetTileAtt2',([id,x,y])=>validXY(x,y)?tileAt(id,x,y).att2:0);
+ // modScript.bas:1755-1777 compare ExamineBit(Byte) = True numerically.
+ // modServer.bas:1690-1692 returns Byte255, not Boolean-1. Preserve the bug.
+ add('GetMapIsFriendly',([id])=>{const bit=(readMap(id).flags&1)?255:0;return bit===-1?-1:0;});
+ add('GetMapIsPK',([id])=>{const bit=(readMap(id).flags&64)?255:0;return bit===-1?-1:0;});
+ // modScript.bas:170-174 -> modServer.bas:3388-3465 (PRIMARY layer only).
+ add('GetTileNoDirectionalWalls',([id,x,y,d])=>{
+  if(!validXY(x,y)||d<0||d>3)return 0;
+  const [dx,dy,enter,leave]=[[0,-1,3,1],[0,1,0,2],[-1,0,6,4],[1,0,5,7]][d],from=tileAt(id,x,y);
+  if(from.att===17&&(from.attData[0]&(1<<leave)))return 0;
+  if(validXY(x+dx,y+dy)){const to=tileAt(id,x+dx,y+dy);if(to.att===17&&(to.attData[0]&(1<<enter)))return 0;}
+  return -1;
+ });
+ // modScript.bas:64-68 -> modServer.bas:353-416, nonguild single-player slice.
+ add('GetTileIsVacant',([id,x,y],c)=>{
+  if(!validXY(x,y))return 0;
+  const monsters=liveActors(c,id),state=c.session?.state;
+  if(!state)throw new Error('Unsupported player occupancy context');
+  const t=effectiveTile(id,x,y,c),walls=[1,2,3,13,14,15,16];
+  if(walls.includes(t.att)||walls.includes(t.att2)||(t.att===19&&(t.attData[2]&1))||(t.att===20&&(t.attData[3]&1)))return 0;
+  // Every living player on that map occupies their tile (multiplayer roster when present).
+  const players=c.players?Object.values(c.players):[c.session];
+  return players.some(p=>p?.state?.mapId===id&&p.state.hp>0&&p.state.x===x&&p.state.y===y)||monsters.some(m=>m.x===x&&m.y===y)?0:-1;
+ });
+ // modScript.bas actor getter: original slot, no invented empty-slot remnants.
+ add('GetMonsterType',([id,index],c)=>index<0||index>20?0:monsterAt(c,id,index)?.monsterId??0);
+ // modScript.bas actor getter: original slot, no invented empty-slot remnants.
+ add('GetMonsterX',([id,index],c)=>{
+  if(index<0||index>20)return 0;
+  const monster=monsterAt(c,id,index);if(!monster)throw new Error('Unavailable empty monster x context');return monster.x;
+ });
+ // modScript.bas actor getter: original slot, no invented empty-slot remnants.
+ add('GetMonsterY',([id,index],c)=>{
+  if(index<0||index>20)return 0;
+  const monster=monsterAt(c,id,index);if(!monster)throw new Error('Unavailable empty monster y context');return monster.y;
+ });
+ // modScript.bas actor getter: original slot, no invented empty-slot remnants.
+ add('GetMonsterHP',([id,index],c)=>{
+  if(index<0||index>20)return 0;
+  const monster=monsterAt(c,id,index);if(!monster)throw new Error('Unavailable empty monster hp context');return monster.hp;
+ });
+ // modScript.bas:313-317 / slot125.
+ add('GetMonsterDirection',([id,index],c)=>{
+  if(index<0||index>20)return 0;const monster=monsterAt(c,id,index);
+  if(!monster)throw new Error('Unavailable empty monster direction context');return monster.direction;
+ });
+ // modScript.bas:1039-1045 / slot100 -> modServer.bas:239-262.
+ add('GetObjectData',([id,col])=>{
+  if(col<0||col>3)return 0;const object=objects.get(id),value=object?.data?.[col];
+  if(!object||!Number.isInteger(value)||value<0||value>255)throw new Error('Invalid object data capability context');return value;
+ });
+ // modScript.bas:1441-1445 / slot135. Complete exported table, blank unconfigured slots.
+ add('GetPrefixName',([id])=>{
+  if(!affixes?.tables?.prefix||id<1||id>255)throw new Error('Missing/invalid prefix catalog context');
+  const row=affixes.tables.prefix.get(id);if(!row)return '';if(typeof row.Name!=='string')throw new Error('Invalid prefix name context');return row.Name;
+ });
+ // modScript.bas:1427-1439 / slot134, equipment indices1..5.
+ add('GetEquippedItemPrefix',([p,slot],c)=>{
+  authority(c,p);const item=equippedAt(c,slot);if(!item)return 0;const value=item.prefix??0;
+  if(!Number.isInteger(value)||value<0||value>255)throw new Error('Invalid equipped prefix context');return value;
+ });
+ // modScript.bas:1384-1396 / slot131: bag-only, no stat recalculation.
+ add('SetItemPrefix',([p,slot,prefix],c)=>{
+  authority(c,p);const item=bag(c).find(i=>i.slot===slot&&!i.equipped);if(!item)return 0;
+  const object=objects.get(item.objectId);if(![1,2,3,4,7,8,10].includes(object.type))return 0;
+  if(prefix<0||prefix>255)throw new Error('Item prefix Byte overflow');
+  if(prefix!==0&&(!affixes||!affixes.valid({...item,prefix},object)))throw new Error('Unsupported prefix modifier context');
+  item.prefix=prefix;return 0;
+ });
+ // modScript.bas:1412-1425 / slot133; real CalculateStats after assignment.
+ add('SetEquippedItemPrefix',([p,slot,prefix],c)=>{
+  authority(c,p);const item=equippedAt(c,slot);if(!item)return 0;
+  if(prefix<0||prefix>255)throw new Error('Equipped prefix Byte overflow');
+  const engine=characterEngine(c),object=objects.get(item.objectId);
+  if(!affixes||!affixes.valid({...item,prefix},object))throw new Error('Unsupported equipped prefix modifier context');
+  item.prefix=prefix;engine.apply(c.session);return 0;
+ });
+ // modScript.bas:1277-1290 / slot129; real modifiers and recalculation.
+ add('SetEquippedItemSuffix',([p,slot,suffix],c)=>{
+  authority(c,p);const item=equippedAt(c,slot);if(!item)return 0;
+  if(suffix<0||suffix>255)throw new Error('Equipped suffix Byte overflow');
+  const engine=characterEngine(c),object=objects.get(item.objectId);
+  if(!affixes||!affixes.valid({...item,suffix},object))throw new Error('Unsupported equipped suffix modifier context');
+  item.suffix=suffix;engine.apply(c.session);return 0;
+ });
+ // include slot160 -> native modServer.bas:2397-2875. The script hook at2840 is COMMENTED OUT.
+ add('CalculateStats',([p],c)=>{authority(c,p);characterEngine(c).apply(c.session);return 0;});
+ // modScript.bas:1099-1103 / slot126 -> audited modCombat.bas PlayerDamage.
+ add('GetPlayerDamage',([p],c)=>{
+  authority(c,p);const engine=characterEngine(c);if(c.session.state.hp<1)throw new Error('Dead player damage context unavailable');
+  return engine.playerDamage(c.session);
+ });
+ // include3 -> modScript.bas:631-647: '*' replacement, not printf/Format.
+ add('StrFormat',([format,replacement])=>{
+  ansiText(format);ansiText(replacement);
+  const stars=format.split('*').length-1,length=format.length-stars+stars*replacement.length;
+  if(length>65536)throw new Error('StrFormat output budget exceeded');
+  return format.split('*').join(replacement);
+ });
+ // include59 -> modScript.bas:319-321 GetSqr; nonnegative LONG roots have no exact .5 ties.
+ add('Sqr',([value])=>{if(value<0)throw new Error('Sqr domain error');return Math.round(Math.sqrt(value));});
+ // include94 -> modScript.bas:1014-1018 StrVal = Int(Val(...)), On Error Resume Next.
+ // Decimal/E notation bounded subset; radix/type suffix forms stay explicit errors.
+ add('Val',([text])=>{
+  ansiText(text);const s=text.replace(/[ \t\r\n]/g,'');
+  if(/^[+-]?&[hHoO]/.test(s))throw new Error('Val radix context unsupported');
+  const match=s.match(/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?/);
+  if(!match)return 0;
+  if(/^[dDeE%!@#$&^]/.test(s.slice(match[0].length)))throw new Error('Val suffix/exponent context unsupported');
+  const value=Math.floor(Number(match[0]));return !Number.isFinite(value)||value < -2147483648||value>2147483647?0:value===0?0:value;
+ });
+ // include130 -> modScript.bas:1292-1304, original equipped slots1..5.
+ add('GetEquippedItemSuffix',([p,slot],c)=>{
+  authority(c,p);const item=equippedAt(c,slot);if(!item)return 0;const value=item.suffix===undefined?0:item.suffix;
+  if(!Number.isInteger(value)||value<0||value>255)throw new Error('Invalid equipped suffix context');return value;
+ });
+ // include136 -> modScript.bas:1447-1451. Complete exported table includes implicit empty slots.
+ add('GetSuffixName',([id])=>{
+  if(!affixes?.tables?.suffix||id<1||id>255)throw new Error('Missing/invalid suffix catalog context');
+  const row=affixes.tables.suffix.get(id);if(!row)return '';if(typeof row.Name!=='string')throw new Error('Invalid suffix name context');return row.Name;
+ });
+ // modScript.bas:202-204 -> modServer.bas:6, capacity not online count.
+ add('GetMaxUsers',()=>80);
+ // modScript.bas:478-482, slot61. One authenticated owner per isolated port world.
+ add('IsPlaying',([p],c)=>{if(p<1||p>80)return 0;playingOwner(c);return p===c.playerId?-1:0;});
+ // modScript.bas:787-791, slot77, world per isolated session, not process globals.
+ add('GetPlayerFlag',([p,index],c)=>{authority(c,p);if(index<0||index>1000)return 0;return flagTable(c,'flags',1000)?.[index]??0;});
+ // modScript.bas:792-800 slot80: negative VALUE clears rather than wraps.
+ add('SetPlayerFlag',([p,index,value],c)=>{authority(c,p);if(index>=0&&index<=1000)writeFlag(c,'flags',1000,index,Math.max(0,value));return 0;});
+ // modScript.bas:1398-1410 slot132, Inv not EquippedObject.
+ add('GetItemPrefix',([p,slot],c)=>{
+  authority(c,p);const item=bag(c).find(i=>i.slot===slot&&!i.equipped);if(!item||![1,2,3,4,7,8,10].includes(objects.get(item.objectId).type))return 0;
+  const value=item.prefix===undefined?0:item.prefix;if(!Number.isInteger(value)||value<0||value>255)throw new Error('Invalid bag prefix context');return value;
+ });
+ // modScript.bas:1263-1275 slot128.
+ add('GetItemSuffix',([p,slot],c)=>{
+  authority(c,p);const item=bag(c).find(i=>i.slot===slot&&!i.equipped);if(!item||![1,2,3,4,7,8,10].includes(objects.get(item.objectId).type))return 0;
+  const value=item.suffix===undefined?0:item.suffix;if(!Number.isInteger(value)||value<0||value>255)throw new Error('Invalid bag suffix context');return value;
+ });
+ // modScript.bas:1081-1085 slot107. Port duplicated fields must remain consistent.
+ add('SetInvObjectVal',([p,slot,value],c)=>{
+  authority(c,p);const item=bag(c).find(i=>i.slot===slot&&!i.equipped);if(!item)return 0;
+  if(value<0)throw new Error('Negative inventory value context unsupported');
+  const type=objects.get(item.objectId).type;
+  if([6,11].includes(type)){if(value===0)throw new Error('Zero live stack value context unsupported');item.quantity=value;}
+  else if([1,2,3,4,8].includes(type))item.durability=value;
+  item.value=value;return 0;
+ });
+ // modScript.bas:928-936 slot91. Native trusted script mutation, not a client banking route.
+ add('SetPlayerBank',([p,value],c)=>{
+  authority(c,p);if(!bank||value<0)throw new Error('Unsupported bank value/capability context');
+  if(!c.session)throw new Error('Missing bank session context');
+  const state=c.session.bank===undefined?bank.createState():c.session.bank;
+  if(!bank.validate(state))throw new Error('Invalid bank state context');state.balance=value;c.session.bank=state;return 0;
+ });
+ // modScript.bas:1453-1487 slots137/138/139: maximum only, not current vital.
+ add('SetPlayerMaxHP',([p,value],c)=>{authority(c,p);const state=c.session?.state;if(!state||!Number.isInteger(state.maxHp)||state.maxHp<1||state.maxHp>255)throw new Error('Invalid maximum vital context');state.maxHp=Math.min(255,Math.max(1,value));return 0;});
+ // modScript.bas:1453-1487 slots137/138/139: maximum only, not current vital.
+ add('SetPlayerMaxEnergy',([p,value],c)=>{authority(c,p);const state=c.session?.state;if(!state||!Number.isInteger(state.maxEnergy)||state.maxEnergy<1||state.maxEnergy>255)throw new Error('Invalid maximum vital context');state.maxEnergy=Math.min(255,Math.max(1,value));return 0;});
+ // modScript.bas:1453-1487 slots137/138/139: maximum only, not current vital.
+ add('SetPlayerMaxMana',([p,value],c)=>{authority(c,p);const state=c.session?.state;if(!state||!Number.isInteger(state.maxMana)||state.maxMana<1||state.maxMana>255)throw new Error('Invalid maximum vital context');state.maxMana=Math.min(255,Math.max(1,value));return 0;});
+ // GetPlayerStamina registered by the frozen world-stat binder in script-runtime.mjs.
+ // modScript.bas:1731-1753 / slots189-191. Raw stored fields, no warp performed.
+ add('GetBootLocationMap',([id])=>{const value=readMap(id).boot?.map;if(!Number.isInteger(value)||value<0||value>65535)throw new Error('Invalid boot location context');return value;});
+ // modScript.bas:1731-1753 / slots189-191. Raw stored fields, no warp performed.
+ add('GetBootLocationX',([id])=>{const value=readMap(id).boot?.x;if(!Number.isInteger(value)||value<0||value>255)throw new Error('Invalid boot location context');return value;});
+ // modScript.bas:1731-1753 / slots189-191. Raw stored fields, no warp performed.
+ add('GetBootLocationY',([id])=>{const value=readMap(id).boot?.y;if(!Number.isInteger(value)||value<0||value>255)throw new Error('Invalid boot location context');return value;});
+ // include48 -> modScript.bas:387-434. Original FUNCTION never assigns GiveObj: return0 even on grant.
+ add('GiveObj',([p,id,amount],c)=>{
+  authority(c,p);const object=objects.get(id),items=bag(c);
+  if(!object||!Number.isInteger(object.type)||object.type<0||object.type>255)throw new Error('Invalid GiveObj object context');
+  if(amount<0)throw new Error('GiveObj requires a non-negative amount');
+  if(!bank||c.session.inventory.capacity!==20||!bank.validItems(items,20))throw new Error('Invalid GiveObj inventory capability context');
+  // modScript.bas:410-420: a zero currency/ammo grant creates nothing.
+  if([6,11].includes(object.type)&&amount===0)return 0;
+  const stack=[6,11].includes(object.type),existing=stack?items.filter(i=>i.objectId===id&&!i.equipped).sort((a,b)=>a.slot-b.slot)[0]:undefined;
+  if(existing){if(existing.value+amount>2147483647)throw new Error('GiveObj stack LONG overflow');existing.value+=amount;existing.quantity=existing.value;return 0;}
+  const slot=Array.from({length:20},(_,i)=>i+1).find(slot=>!items.some(i=>i.slot===slot));if(!slot)return 0;
+  let value=0,durability=null;
+  if([1,2,3,4,8].includes(object.type)){
+   const data=object.data?.[object.type===8?1:0];if(!Number.isInteger(data)||data<0||data>255)throw new Error('Invalid GiveObj object data context');
+   value=data*10;durability=value;
+  }else if(stack)value=amount;
+  items.push({slot,objectId:id,value,quantity:stack?value:1,durability,equipped:false,prefix:0,suffix:0});return 0;
+ });
+ // modScript.bas:167-177 / slot64. Predicate only; full attack handler has other gates.
+ add('CanAttackMonster',([p,index],c)=>{
+  authority(c,p);if(index<0||index>20)return 0;playingOwner(c);
+  const map=readMap(c.mapId),monster=monsterAt(c,c.mapId,index);return !(map.flags&32)&&monster?-1:0;
+ });
+ // modScript.bas:595-610 / slot194: no kill hooks, loot or XP.
+ add('DespawnMonster',([id,index],c)=>{
+  if(index<0||index>20)return 0;const actors=liveActors(c,id),monster=actors.find(m=>m.index===index);if(!monster)return 0;
+  actors.splice(actors.indexOf(monster),1);return 1;
+ });
+ // modScript.bas:290-300 / slot177. Header SUB, server FUNCTION default0.
+ add('SetMonsterHP',([id,index,hp],c)=>{
+  if(index<0||index>20||hp<1||hp>32000)return 0;
+  const monster=monsterAt(c,id,index);if(!monster)return 0;
+  monster.hp=Math.min(hp,monsterDefs.get(monster.monsterId).hp);return 0;
+ });
+ // modScript.bas:1020-1025 / slot100 -> modServer.bas:239-262 GainExp.
+ add('GivePlayerExp',([p,amount],c,vm)=>{
+  authority(c,p);if(amount>50000)return 0;if(amount<0)throw new Error('Negative experience grant context unsupported');
+  const engine=characterEngine(c),s=c.session,level=s.inventory?.level,maxLevel=engine.config.world.MaxLevel;
+  if(!Number.isInteger(level)||level<1||level>80||!Number.isInteger(maxLevel)||maxLevel<1||maxLevel>80)throw new Error('Invalid experience level context');
+  if(level>=80)return 0;messageRecipient(c);
+  if(vm.floatTexts.length>=20)throw new Error('Experience float text output budget exceeded');
+  s.character.experience=Math.min(2147483647,s.character.experience+amount);
+  vm.floatTexts.push({mapId:c.mapId,x:s.state.x,y:s.state.y,text:String(amount),color:13});
+  if(s.character.experience>=Math.floor(1000*level**1.3)&&level<maxLevel){s.inventory.level++;s.character.experience=0;engine.apply(s);}
+  return 0;
+ });
+ // modScript.bas:351-357 -> NewString(Player(Index).Name); empty for absent/out-of-range players.
+ add('GetPlayerName',([p],c)=>{
+  if(p<1||p>80||p!==c.playerId)return '';
+  const n=c.session?.name;return typeof n==='string'?n:'';
+ });
+ // modScript.bas:366-372 -> NewString(Player(Index).User); empty for absent/out-of-range players.
+ add('GetPlayerUser',([p],c)=>{
+  if(p<1||p>80||p!==c.playerId)return '';
+  const u=c.session?.user;return typeof u==='string'?u:'';
+ });
+ // modScript.bas:722-726 -> Player(Index).Guild (Byte index, 0 = none); 0 for absent/out-of-range.
+ add('GetPlayerGuild',([p],c)=>{
+  if(p<1||p>80||p!==c.playerId)return 0;
+  const g=c.session?.guild;return Number.isInteger(g)&&g>=0&&g<=255?g:0;
+ });
+ // modScript.bas:1104-1112 -> SendToMap tile-effect broadcast (client visual, out of scope in the
+ // single-player port). Source gates the map index (1..MaxMaps=3000) and clamps X/Y to 0..11.
+ // In the port, tile effects are recorded for client rendering via floatTexts.
+ add('CreateTileEffect',([id,x,y,sprite,speed,totalFrames,loopCount,endSound],c,vm)=>{
+   if(id<1||id>3000)return 0;
+   if(!Number.isInteger(x)||x<0||x>11||!Number.isInteger(y)||y<0||y>11)return 0;
+   if(!Number.isInteger(sprite)||!Number.isInteger(speed)||!Number.isInteger(totalFrames)||!Number.isInteger(loopCount)||!Number.isInteger(endSound))return 0;
+   if(vm.floatTexts.length>=20)throw new Error('Tile effect output budget exceeded');
+   vm.floatTexts.push({mapId:id,x,y,text:'',color:sprite,type:'tile-effect',speed,totalFrames,loopCount,endSound});
+   return 0;
+ });
+ // modScript.bas:989-1011 -> Partmap/JoinMap/MapWarp. Models the essential state transition
+ // (Map/X/Y) + per-map transient reset on cross-map; the network broadcast (MapWarp/SendToMap) and
+ // the JOINMAP/PARTMAP script hooks are out of scope (single-player, no recursion).
+ add('PlayerWarp',([p,map,x,y],c)=>{
+  if(p<1||p>80||map<1||map>3000||!validXY(x,y))return 0;
+  if(p!==c.playerId)return 0;
+  playingOwner(c);
+  readMap(map);
+  const s=c.session.state;
+  if(s.mapId!==map){
+   s.mapId=map;s.x=x;s.y=y;const se=c.session;
+   delete se.combat;delete se.projectile;delete se.effect;delete se.groundLoot;delete se.ordinaryDoors;delete se.keyDoors;
+  }else{s.x=x;s.y=y;}
+  return 0;
+ });
+ // include98 -> modScript.bas:575-593, modServer.bas:1552-1564.
+ add('SpawnMonster',([id,type,x,y],c)=>{
+  if(id<1||id>3000||type<1||type>1000||!validXY(x,y))return 0;
+  const actors=liveActors(c,id),def=monsterDefs.get(type);
+  if(!def)throw new Error('Missing monster definition context');
+  const index=Array.from({length:21},(_,i)=>i).find(i=>!actors.some(m=>m.index===i));
+  if(index===undefined)return 0;
+  if(index>9)throw new Error('Monster slots beyond bounded actor capacity unsupported');
+  const s=c.session.combat;
+  if(!Number.isSafeInteger(s.serial)||s.serial<0||s.serial>=Number.MAX_SAFE_INTEGER)throw new Error('Invalid actor serial context');
+  const at=c.randomIndex??0,r=c.randomValues?.[at];
+  if(!Number.isFinite(r)||r<0||r>=1)throw new Error('Deterministic RNG context required');
+  c.randomIndex=at+1;
+  actors.push({index,instanceId:`${id}:${++s.serial}`,monsterId:type,x,y,direction:Math.floor(r*4),hp:def.hp,target:false,moveTimer:0,attackTimer:0});return 1;
+ });
+ // include71 -> modScript.bas:612-616; source Boolean success is -1.
+ const guildSprite=id=>{
+  const g=guilds?.get(id);
+  // An unused guild record has Sprite 0 (minigame team guilds such as 30/31 rely on this).
+  if(!g)return 0;
+  if(!Number.isInteger(g.sprite)||g.sprite<0||g.sprite>643)throw new Error('Missing/invalid guild sprite context');
+  return g.sprite;
+ };
+ const baseSprite=c=>{
+  const id=c.session?.character?.classId,gender=c.session?.gender;
+  if(!Number.isInteger(id)||id<1||id>4||![0,1].includes(gender))throw new Error('Missing class/gender appearance context');
+  return id*2+gender-1;
+ };
+ add('SetPlayerSprite',([p,sprite],c)=>{
+  if(p<1||p>80||sprite<0||sprite>643)return 0;authority(c,p);
+  if(sprite===0){const guild=c.session?.guild??0;if(!Number.isInteger(guild)||guild<0||guild>255)throw new Error('Invalid guild membership context');sprite=guild>0?guildSprite(guild):0;if(sprite===0)sprite=baseSprite(c);}
+  c.session.sprite=sprite;return 0;
+ });
+ // include76 -> modScript.bas:948-974; rank/roster are not changed here.
+ add('SetPlayerGuild',([p,id],c)=>{
+  if(p<1||p>80||id<0||id>255)return 0;authority(c,p);
+  const s=c.session,old=s?.guild??0;
+  if(!Number.isInteger(old)||old<0||old>255)throw new Error('Invalid guild membership context');
+  if(old===id)return 0;
+  if(id>0){const sprite=guildSprite(id);s.guild=id;if(sprite>0)s.sprite=sprite;}
+  else {if(old>0&&guildSprite(old)>0)s.sprite=baseSprite(c);s.guild=0;}
+  return 0;
+ });
+ // include5 -> modScript.bas:675-679. Never infer privilege from client values.
+ add('GetPlayerAccess',([p],c)=>{
+  if(p<1||p>80)return 0;authority(c,p);const access=c.session?.access;
+  if(!Number.isInteger(access)||access<0||access>255)throw new Error('Missing/invalid access privilege context');
+  return access;
+ });
+ // include99 -> modScript.bas:938-947. Status is not a stat or sprite.
+ add('SetPlayerStatus',([p,status],c)=>{
+  if(p<1||p>80||status<0||status>100)return 0;
+  authority(c,p);playingOwner(c);c.session.status=status;return 0;
+ });
+ // include120 -> modScript.bas:1188-1192 / modArrays GuildRank As Byte.
+ add('GetPlayerGuildRank',([p],c)=>{
+  if(p<1||p>80)return 0;authority(c,p);const rank=c.session?.guildRank;
+  if(!Number.isInteger(rank)||rank<0||rank>255)throw new Error('Missing/invalid guild rank context');
+  return rank;
+ });
+ // include25 -> modScript.bas:802-806; Status As Integer, not Byte.
+ add('GetPlayerStatus',([p],c)=>{
+  if(p<1||p>80)return 0;authority(c,p);const status=c.session?.status;
+  if(!Number.isInteger(status)||status < -32768||status>32767)throw new Error('Missing/invalid status context');
+  return status;
+ });
+ // include167 -> modScript.bas:1642-1655: class, CalculateStats, sprite reset.
+ add('SetPlayerClass',([p,classId],c)=>{
+  if(p<1||p>80)return 0;authority(c,p);playingOwner(c);
+  if(!characters||!Array.isArray(characters.config?.classes))throw new Error('Missing class configuration capability context');
+  if(classId<1||classId>characters.config.classes.length)return 0;
+  if(!characters.classes.has(classId))throw new Error('Unrepresented source class context');
+  const engine=characterEngine(c),s=c.session;
+  s.character.classId=classId;
+  if(!engine.combatEquipmentSupported(s))throw new Error('Unsupported class-change equipment context');
+  engine.apply(s);bindings.get('SETPLAYERSPRITE')([p,0],c);return 0;
+ });
+ // include9 -> modScript.bas:782-786, Player.Sprite As Integer (modArrays123).
+ add('GetPlayerSprite',([p],c)=>{
+  if(p<1||p>80)return 0;authority(c,p);const sprite=c.session?.sprite;
+  if(!Number.isInteger(sprite)||sprite < -32768||sprite>32767)throw new Error('Missing/invalid sprite context');
+  return sprite;
+ });
+ add('GetPlayerGender',([p],c)=>{
+  if(p<1||p>80)return 0;authority(c,p);const g=c.session?.gender;
+  if(!Number.isInteger(g)||g<0||g>255)throw new Error('Missing/invalid gender context');
+  return g;
+ });
+ add('AttackMonster',([p,monsterIndex,damage],c)=>{
+    if(p<1||p>80||monsterIndex<0||monsterIndex>9||damage<0||damage>255)return 0;
+    authority(c,p);playingOwner(c);
+    const actors=liveActors(c,c.mapId);if(monsterIndex>=actors.length)return 0;
+    const def=monsterDefs.get(actors[monsterIndex].monsterId);
+    if(!def)return 0;
+    let dmg=damage-def.armor;if(dmg<0)dmg=0;if(dmg>255)dmg=255;
+    actors[monsterIndex].hp=Math.max(1,actors[monsterIndex].hp-dmg);
+    actors[monsterIndex].target=p;
+    const hookName='ATTACKMONSTER'+actors[monsterIndex].monsterId;const hook=bindings.get(hookName);if(hook)hook(c);
+    return 0;
+ });
+ add('BootPlayer',([p],c)=>{
+  authority(c,p);
+  throw new Error('Unsupported native BootPlayer: disconnect lifecycle unavailable');
+ });
+ add('SetPlayerName',([p,name],c)=>{if(p<1||p>80){authority(c,p);return 0;}if(typeof name!=='string')return 0;authority(c,p);c.session.name=name;return 0;
+ });
+ add('GetPlayerDirection',([p],c)=>{if(p<1||p>80)return 0;authority(c,p);const d=c.session?.state?.direction;if(d===undefined)throw new Error('Invalid position context');if(!Number.isInteger(d)||d<0||d>3)throw new Error('Missing/invalid direction context');return d;});
+ add('GetPlayerHP',([p],c)=>{if(p<1||p>80)return 0;authority(c,p);return c.session?.state?.hp??0;});
+ add('GetPlayerMaxHP',([p],c)=>{if(p<1||p>80)return 0;authority(c,p);return c.session?.state?.maxHp??20;});
+ add('GetPlayerX',([p],c)=>{if(p<1||p>80)return 0;authority(c,p);const x=c.session?.state?.x;if(x===undefined)throw new Error('Invalid position context');return x;});
+ add('GetPlayerY',([p],c)=>{if(p<1||p>80)return 0;authority(c,p);const y=c.session?.state?.y;if(y===undefined)throw new Error('Invalid position context');return y;});
+ add('SetPlayerHP',([p,value],c)=>{if(p<1||p>80)return 0;authority(c,p);if(!c.session?.state||!Number.isInteger(c.session.state.hp))throw new Error('Missing vital context');c.session.state.hp=Math.min(255,Math.max(1,value));return 0;});
+ add('ResetMap',([id],c)=>{if(id<1||id>3000)throw new Error('Invalid/missing map capability context');if(c.session.combat?.mapId===id)c.session.combat.monsters=[];if(c.session.groundLoot?.items)c.session.groundLoot.items=c.session.groundLoot.items.filter(i=>i.mapId!==id);return 0;});
+ add('SetPlayerMana',([p,value],c)=>{if(p<1||p>80)return 0;authority(c,p);if(!c.session?.state||!Number.isInteger(c.session.state.mana))throw new Error('Missing vital context');c.session.state.mana=Math.min(255,Math.max(0,value));return 0;});
+ add('GetPlayerMana',([p],c)=>{if(p<1||p>80)return 0;authority(c,p);return c.session?.state?.mana??0;});
+ add('CreateCharacterEffect',([mapId,p,sprite,speed,totalFrames,loopCount,endSound],c,vm)=>{if(p<1||p>80)return 0;authority(c,p);playingOwner(c);if(mapId!==c.mapId)throw new Error('Invalid/missing map capability context');if(!Number.isInteger(sprite)||!Number.isInteger(speed)||!Number.isInteger(totalFrames)||!Number.isInteger(loopCount)||!Number.isInteger(endSound))return 0;vm.floatTexts.push({mapId:c.mapId,x:c.session.state.x,y:c.session.state.y,text:'',color:sprite,type:'character',effect:totalFrames});return 0;});
+ add('GetPlayerEnergy',([p],c)=>{if(p<1||p>80)return 0;authority(c,p);return c.session?.state?.energy??0;});
+ add('SetPlayerEnergy',([p,value],c)=>{if(p<1||p>80)return 0;authority(c,p);if(!c.session?.state||!Number.isInteger(c.session.state.energy))throw new Error('Missing vital context');c.session.state.energy=Math.min(255,Math.max(0,value));return 0;});
+ add('GetPlayerMaxEnergy',([p],c)=>{if(p<1||p>80)return 0;authority(c,p);return c.session?.state?.maxEnergy??10;});
+ add('GetPlayerMaxMana',([p],c)=>{if(p<1||p>80)return 0;authority(c,p);return c.session?.state?.maxMana??10;});
+ add('GetPlayerEndurance',([p],c)=>{if(p<1||p>80)return 0;authority(c,p);return c.session?.state?.endurance??0;});
+ add('AttackPlayer',([attacker,attackee,damage],c)=>{if(attacker<0||attacker>9||attackee<1||attackee>80||damage<0||damage>255)throw new Error('Attack context');const actors=liveActors(c,c.mapId);if(attacker>=actors.length)throw new Error('Attack context');let dmg=damage;if(dmg<0)dmg=0;if(dmg>255)dmg=255;c.session.state.hp=Math.max(0,c.session.state.hp-dmg);actors[attacker].target=attackee;return 0;});
+ // Projectile requests are launched by the live host after the script commits
+ // (DirectXClient CreateProjectile; damage resolves server-side on impact).
+ add('CreatePlayerMagicProjectile',([index,direction,projectileType,damage],c)=>{if(index<1||index>80||direction<0||direction>3||projectileType<1||projectileType>255||damage<0||damage>255)throw new Error('Projectile context');(c.projectileRequests??=[]).push({player:index,direction,type:projectileType,damage,magic:true});return 0;});
+ add('MagicAttackMonster',([attacker,attackee,damage],c)=>{if(attacker<0||attacker>9||attackee<0||attackee>9||damage<0||damage>255)throw new Error('Magic attack context');const actors=liveActors(c,c.mapId);if(attacker>=actors.length||attackee>=actors.length)throw new Error('Magic attack context');const def=monsterDefs.get(actors[attackee].monsterId);if(!def)return 0;let dmg=damage-(def.magicDefense??0);if(dmg<0)dmg=0;if(dmg>255)dmg=255;actors[attackee].hp=Math.max(1,actors[attackee].hp-dmg);actors[attackee].target=c.playerId;return 0;});
+ add('GetPlayerIntelligence',([p],c)=>{if(p<1||p>80)return 0;authority(c,p);return c.session?.state?.intelligence??0;});
+ add('SetPlayerIsDead',([p,isDead],c)=>{if(p<1||p>80)return 0;authority(c,p);c.session.state.isDead=isDead!==0;return 0;});
+ add('GetGuildBank',([guild],c)=>{if(guild<1||guild>100)throw new Error('Guild context');return 0;});
+ add('MonsterMagicAttackPlayer',([map,monster,player,damage],c)=>{if(map<1||map>3000||monster<0||monster>9||player<1||player>80||damage<0||damage>255)throw new Error('Monster magic attack context');if(c.mapId!==map)throw new Error('Monster magic attack context');const actors=liveActors(c,c.mapId);if(monster>=actors.length)throw new Error('Monster magic attack context');let dmg=damage;if(dmg<0)dmg=0;if(dmg>255)dmg=255;c.session.state.hp=Math.max(0,c.session.state.hp-dmg);return 0;});
+ add('SetGuildBank',([p,bank],c)=>{if(p<1||p>80)return 0;authority(c,p);if(bank<0||bank>2147483647)return 0;return 0;});
+ add('GetPlayerConcentration',([p],c)=>{if(p<1||p>80)return 0;authority(c,p);return c.session?.state?.concentration??0;});
+ add('GetPlayerWisdom',([p],c)=>{if(p<1||p>80)return 0;authority(c,p);return c.session?.state?.wisdom??0;});
+ add('CreateMapStaticText',([map,x,y,message,color],c,vm)=>{if(map<1||map>3000)throw new Error('Map context');if(!Number.isInteger(x)||x<0||x>11||!Number.isInteger(y)||y<0||y>11)throw new Error('Map context');if(typeof message!=='string'||/[\x80-\xff]/.test(message))throw new Error('ANSI context');if(!Number.isInteger(color)||color<0||color>31)throw new Error('Float text color');vm.floatTexts.push({mapId:map,x,y,text:message,color,type:'static'});return 0;});
+ add('CreateMonsterEffect',([map,player,monster,sprite,speed,totalFrames,endSound],c,vm)=>{if(map<1||map>3000||player<1||player>80||monster<0||monster>9)throw new Error('Monster effect context');const actors=liveActors(c,c.mapId);if(monster>=actors.length)throw new Error('Monster effect context');if(!Number.isInteger(sprite)||!Number.isInteger(speed)||!Number.isInteger(totalFrames)||!Number.isInteger(endSound))return 0;vm.floatTexts.push({mapId:c.mapId,x:actors[monster].x,y:actors[monster].y,text:'',color:sprite,type:'monster-effect',target:monster});return 0;});
+ add('GetPlayerConstitution',([p],c)=>{if(p<1||p>80)return 0;authority(c,p);return c.session?.state?.constitution??0;});
+ add('GetPlayerDesc',([p],c)=>{if(p<1||p>80)return 0;authority(c,p);return c.session?.name??'';});
+ add('MonsterAttackPlayer',([map,monster,player,damage],c)=>{if(map<1||map>3000||monster<0||monster>9||player<1||player>80||damage<0||damage>255)throw new Error('Monster attack context');if(c.mapId!==map)throw new Error('Monster attack context');const actors=liveActors(c,c.mapId);if(monster>=actors.length)throw new Error('Monster attack context');let dmg=damage;if(dmg<0)dmg=0;if(dmg>255)dmg=255;c.session.state.hp=Math.max(0,c.session.state.hp-dmg);return 0;});
+ add('SetPlayerAgility',([p,value],c)=>{if(p<1||p>80)return 0;authority(c,p);if(!Number.isInteger(value)||value<0||value>255)return 0;c.session.state.agility=value;return 0;});
+ add('SetPlayerConcentration',([p,value],c)=>{if(p<1||p>80)return 0;authority(c,p);if(!Number.isInteger(value)||value<0||value>255)return 0;c.session.state.concentration=value;return 0;});
+ add('SetPlayerConstitution',([p,value],c)=>{if(p<1||p>80)return 0;authority(c,p);if(!Number.isInteger(value)||value<0||value>255)return 0;c.session.state.constitution=value;return 0;});
+ add('SetPlayerEndurance',([p,value],c)=>{if(p<1||p>80)return 0;authority(c,p);if(!Number.isInteger(value)||value<0||value>255)return 0;c.session.state.endurance=value;return 0;});
+ add('SetPlayerIntelligence',([p,value],c)=>{if(p<1||p>80)return 0;authority(c,p);if(!Number.isInteger(value)||value<0||value>255)return 0;c.session.state.intelligence=value;return 0;});
+ add('SetPlayerSkillLevel',([p,skill,level],c)=>{
+  if(p<1||p>80)return 0;
+  authority(c,p);
+  if(!Number.isInteger(skill)||skill<1||skill>10||!Number.isInteger(level)||level<0||level>255)throw new Error('SetPlayerSkillLevel context');
+  c.session.skills = c.session.skills ?? {};
+  c.session.skills[skill] = level;
+  return 0;
+});
+ add('SetPlayerStrength',([p,value],c)=>{if(p<1||p>80)return 0;authority(c,p);if(!Number.isInteger(value)||value<0||value>255)return 0;c.session.state.strength=value;return 0;});
+ add('CreatePlayerProjectile',([index,direction,projectileType,damage],c)=>{if(index<1||index>80||direction<0||direction>3||projectileType<1||projectileType>255||damage<0||damage>255)throw new Error('Projectile context');(c.projectileRequests??=[]).push({player:index,direction,type:projectileType,damage,magic:false});return 0;});
+ add('DisplayObjDur',([p,invSlot],c)=>{if(p<1||p>80)return 0;authority(c,p);if(invSlot<1||invSlot>20)return 0;const item=bag(c).find(i=>i.slot===invSlot);return item?.durability??0;});
+ add('GetMapIsArena',([map],c)=>{
+  if(map<1||map>3000)return 0;
+  const m = maps?.get(map);
+  if(!m)return 0;
+  // Arena flag is bit 32 (0x20) in map flags.
+  return (m.flags & 32) ? -1 : 0;
+});
+ add('GetMapObjVal',([map,object],c)=>{
+  if(map<1||map>3000||object<1||object>2000)return 0;
+  // Single-player port: map object values not persisted; return 0.
+  return 0;
+});
+ add('GetPlayerArmor',([p,damage],c)=>{
+  if(p<1||p>80)return 0;
+  authority(c,p);
+  const engine = characterEngine(c);
+  return engine.totalDefense(c.session);
+});
+ add('GetPlayerBaseAgility',([p],c)=>{if(p<1||p>80)return 0;authority(c,p);return c.session?.state?.baseAgility??0;});
+ add('GetPlayerBaseConcentration',([p],c)=>{if(p<1||p>80)return 0;authority(c,p);return c.session?.state?.baseConcentration??0;});
+ add('GetPlayerBaseConstitution',([p],c)=>{if(p<1||p>80)return 0;authority(c,p);return c.session?.state?.baseConstitution??0;});
+ add('GetPlayerBaseEndurance',([p],c)=>{if(p<1||p>80)return 0;authority(c,p);return c.session?.state?.baseEndurance??0;});
+ add('GetPlayerBaseIntelligence',([p],c)=>{if(p<1||p>80)return 0;authority(c,p);return c.session?.state?.baseIntelligence??0;});
+ add('GetPlayerBaseStamina',([p],c)=>{if(p<1||p>80)return 0;authority(c,p);return c.session?.state?.baseStamina??0;});
+ add('GetPlayerBaseStrength',([p],c)=>{if(p<1||p>80)return 0;authority(c,p);return c.session?.state?.baseStrength??0;});
+ add('GetPlayerBaseWisdom',([p],c)=>{if(p<1||p>80)return 0;authority(c,p);return c.session?.state?.baseWisdom??0;});
+ add('GetPlayerMagicArmor',([p,damage],c)=>{
+  if(p<1||p>80)return 0;
+  authority(c,p);
+  const engine = characterEngine(c);
+  return engine.magicDefense(c.session);
+});
+ add('GetPlayerMagicLevel',([p,magic],c)=>{
+  if(p<1||p>80)return 0;
+  authority(c,p);
+  if(!Number.isInteger(magic)||magic<1||magic>10)return 0;
+  return c.session.magicLevels?.[magic] ?? 0;
+});
+ add('GetPlayerSkillLevel',([p,skill],c)=>{if(p<1||p>80)return 0;authority(c,p);return c.session?.skills?.[skill]??0;});
+ add('GetPlayerStamina',([p],c)=>{if(p<1||p>80)return 0;authority(c,p);return c.session?.state?.stamina??0;});
+ add('GetTime',()=>Date.now());
+ add('GivePlayerEliteExp',([p,exp],c)=>{if(p<1||p>80)return 0;authority(c,p);c.session.state.eliteExp=(c.session.state.eliteExp??0)+exp;return 0;});
+ add('GivePlayerMagicExp',([p,magic,exp],c)=>{
+  if(p<1||p>80)return 0;
+  authority(c,p);
+  if(!Number.isInteger(magic)||magic<1||magic>10||!Number.isInteger(exp)||exp<0)return 0;
+  c.session.magicLevels = c.session.magicLevels ?? {};
+  c.session.magicLevels[magic] = (c.session.magicLevels[magic] ?? 0) + exp;
+  return 0;
+});
+ add('GivePlayerSkillExp',([p,skill,exp],c)=>{if(p<1||p>80)return 0;authority(c,p);c.session.skills=(c.session.skills??{});c.session.skills[skill]=(c.session.skills[skill]??0)+exp;return 0;});
+ add('NPCTell',([p,message],c)=>{if(p<1||p>80)return 0;authority(c,p);if(typeof message!=='string')throw new Error('ANSI context');c.messages.push({player:c.playerId,text:message,color:14});return 0;});
+ add('SetMapObjVal',([map,object,value],c)=>{
+  if(map<1||map>3000||object<1||object>2000)return 0;
+  // Single-player port: map object values not persisted; validated no-op.
+  return 0;
+});
+ add('SetPlayerMagicLevel',([p,magic,level],c)=>{
+  if(p<1||p>80)return 0;
+  authority(c,p);
+  if(!Number.isInteger(magic)||magic<1||magic>10||!Number.isInteger(level)||level<0||level>255)return 0;
+  c.session.magicLevels = c.session.magicLevels ?? {};
+  c.session.magicLevels[magic] = level;
+  return 0;
+});
+ add('SetPlayerStamina',([p,value],c)=>{if(p<1||p>80)return 0;authority(c,p);c.session.state.stamina=Math.min(255,Math.max(0,value));return 0;});
+ add('SetPlayerWisdom',([p,value],c)=>{if(p<1||p>80)return 0;authority(c,p);c.session.state.wisdom=Math.min(255,Math.max(0,value));return 0;});
+ // BINDINGS
+}

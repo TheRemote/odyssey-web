@@ -1,0 +1,396 @@
+import {SharedGroundItems} from './shared-ground.mjs';
+import {SharedDoors} from './shared-doors.mjs';
+import {SharedGuilds} from './shared-guilds.mjs';
+import {SharedAccounts} from './shared-accounts.mjs';
+import {SharedWorld} from './shared-world.mjs';
+// Source-wide authoritative monster/world facade. No map/species allowlists.
+import {randomUUID} from 'node:crypto';
+import {MonsterSimulation} from './monster-simulation.mjs';
+import {MonsterScripts} from './monster-scripts.mjs';
+import {MonsterServices} from './monster-services.mjs';
+import {createGameRegistry} from './script-runtime.mjs';
+// The live world's authoritative combat, monster, script and shared-state engine.
+export class SourceCombat {
+  constructor(catalog,maps,options={}) {
+    const {now=Date.now,rng=Math.random,characters,ground,hooks}=options;
+    this.monsters=new Map(catalog.monsters.map(m=>[m.id,structuredClone(m)]));
+    this.maps=maps;this.now=now;this.rng=rng;this.characters=characters;this.ground=ground;this.hooks=hooks;
+    this.simulation=new MonsterSimulation(catalog,{rng:this.rng,characters:this.characters,ground:this.ground,sharedGround:this.sharedGround});
+    this.sharedGround=new SharedGroundItems(options.catalog||catalog,{rng:this.rng,hooks:this.hooks,affixes:this.characters.affixes,resetTime:this.ground.resetTime});
+    this.services=new MonsterServices({simulation:this.simulation,characters:this.characters,ground:this.ground,sharedGround:this.sharedGround,maps});
+    this.sharedDoors=new SharedDoors({now:this.now,rng:this.rng});
+    this.sharedGuilds=new SharedGuilds({now:this.now});
+    this.sharedAccounts=new SharedAccounts({now:this.now});
+    this.sharedWorld=new SharedWorld({now:this.now,rng:this.rng,resetTime:this.ground.resetTime});
+    const objects={objects:[...this.characters.objects.values()]};
+    const registry=createGameRegistry(objects,{affixes:this.characters.affixes,world:this.characters.config.world,maps,characters:this.characters,monsterCatalog:catalog,ground:this.ground,bank:options.bank});
+    this.scripts=new MonsterScripts(registry,{rng:this.rng,simulation:this.simulation,maps,services:this.services});
+    this.shared={maps:{},parameters:[0,0,0,0,0,0],guilds:this.sharedGuilds,mapTicks:{},ground:this.sharedGround,doors:this.sharedDoors,accounts:this.sharedAccounts,world:this.sharedWorld};
+    this.simulation.sharedGround=this.sharedGround;
+    this.services.resetDoors=id=>this.shared.doors.maps.delete(id);
+    this.installLiveNatives();
+  }
+  // provider: the LiveServer roster (players(), slot(session), clients, evict()).
+  shareWorld(provider){this.live=provider;}
+  // Door slots open right now on any map ("map:x:y"), for tile natives.
+  openDoorKeys(tick=this.now()){const keys=[];for(const st of this.shared.doors.maps.values())for(const kind of ['ordinary','key'])for(const [k,d] of Object.entries(st?.[kind]??{}))if((d?.until??0)>=tick)keys.push(k);return keys;}
+  tile(map,x,y){return map.tiles.find(t=>t.x===x&&t.y===y);}
+  // Directional walls (Att 17) between a tile and its neighbour.
+  walls(map,x,y,direction){return this.simulation.motion.walls(map,x,y,direction);}
+  // Live actor occupancy for the player-move block (IsVacant includes monsters).
+  monsterAt(session,x,y){const s=session.combat;return !!s&&s.mapId===session.state.mapId&&s.monsters.some(m=>m.x===x&&m.y===y);}
+  rebind(){if(this.live)for(const session of Object.values(this.live.players()))if(session.combat){session.combat.maps=this.shared.maps;session.combat.parameters=this.shared.parameters;session.combat.monsters=this.shared.maps[session.state.mapId]?.monsters??[];}}
+  release(index){if(!this.shared)return;for(const [id,state] of Object.entries(this.shared.maps))if(state.occupants.includes(index))this.simulation.part(this.services.mapSlots.get(Number(id)),state,index,this.now());}
+  disconnect(session,index){if(!session?.combat)return;const c=this.context(session),position={mapId:session.state.mapId,x:session.state.x,y:session.state.y,direction:session.state.direction};if(c.session.combat.mapId!==null)this.services.part(c,index,this.capabilities(c));Object.assign(session.state,position);delete session.combat;}
+  createState(){return {kind:'source',runtimeId:randomUUID(),attackSerial:0,mapId:null,lastTick:null,playerTick:null,nextAttack:0,parameters:[0,0,0,0,0,0],runtimeTimers:Array(20).fill(null),maps:{},monsters:[]};}
+  validate(book){return book===undefined||!!book&&book.kind==='source'&&book.maps&&Object.entries(book.maps).every(([id,state])=>!!this.services.mapSlots.get(Number(id))&&this.simulation.validate(this.services.mapSlots.get(Number(id)),state));}
+  supported(session,map){return !!map&&this.maps.has(map.id)&&session.state.mapId===map.id;}
+  ready(session){return !session.character?'Select a character class.':![0,1].includes(session.gender)||!Number.isInteger(session.sprite)?'Choose an original appearance before source combat.':!this.characters.combatEquipmentSupported(session)?'Invalid source equipment.':'';}
+  context(session,tick=this.now()){
+    session.combat??=this.createState();if(!this.validate(session.combat))throw new Error('Invalid source monster world');
+    for(const field of ['access','guild','status'])if(session[field]===undefined)session[field]=0;
+    const book=session.combat;
+    {
+      const playerId=this.live?.slot?.(session);if(!playerId)throw new Error('Player is not connected to the live world');
+      const players=Object.fromEntries(Object.entries(this.live.players()).filter(([,s])=>!this.ready(s)));
+      for(const s of Object.values(players)){s.combat??=this.createState();s.combat.maps=this.shared.maps;s.combat.parameters=this.shared.parameters;}
+      return {playerId,mapId:session.state.mapId,session,players,monsterMaps:this.shared.maps,sharedGroundMaps:Object.fromEntries(this.shared.ground.maps),parameters:this.shared.parameters,runtimeTimers:book.runtimeTimers,playerTimers:Object.fromEntries(Object.entries(players).map(([id,s])=>[id,s.combat.runtimeTimers])),guilds:Object.fromEntries(this.shared.guilds.guilds),openDoors:this.openDoorKeys(tick),now:tick};
+    }
+  }
+  mapState(c,id){const map=this.services.mapSlots.get(id);if(!map)throw new Error(`Undecoded source map ${id}`);return {map,state:c.monsterMaps[id]??(c.monsterMaps[id]=this.simulation.create(map))};}
+  syncGround(c){this.shared.ground.maps=new Map(Object.entries(c.sharedGroundMaps).map(([id,state])=>[Number(id),state]));}
+  invoke(c,name,args,limits={}){
+    // Include ordinary drops created since this hook context was prepared.
+    c.sharedGroundMaps=Object.fromEntries(this.shared.ground.maps);
+    args.forEach((v,i)=>c.parameters[i]=v);const result=this.scripts.execute(name,c,limits);
+    const receipts=c.session.combat.sourceReceipts??=[];receipts.push(result.provenance);if(receipts.length>64)receipts.shift();
+    (c.messages??=[]).push(...result.messages);(c.floatTexts??=[]).push(...result.floatTexts);
+    if(c.messages.length>100||c.floatTexts.length>100)throw new Error('Source event output budget exceeded');this.syncGround(c);return result.value;
+  }
+  // Split script output into the host's own notices and deliveries for others.
+  fanout(c){
+    const own=[],others=[];
+    for(const m of c.messages??[])(m.player===c.playerId?own:others).push({player:m.player,text:m.text,color:m.color});
+    for(const b of c.broadcasts??[])for(const [slot,s] of Object.entries(c.players??{})){
+      const p=Number(slot);if(b.player&&b.player!==p)continue;if(b.map!==null&&s.state?.mapId!==b.map)continue;
+      (p===c.playerId?own:others).push(b.sound?{player:p,sound:b.sound}:{player:p,text:b.text,color:b.color});
+    }
+    return {own,others};
+  }
+  output(c,result){this.sync(c);const {own,others}=this.fanout(c);return {...result,message:own.filter(m=>m.text).map(m=>m.text).join('\n')||result.message||'',deliveries:[...(result.deliveries??[]),...others],floatTexts:c.floatTexts??[],visualEffects:c.visualEffects??[],monsterAttacks:c.monsterAttacks??[]};}
+  // Live-world natives that act on shared map state rather than one session.
+  installLiveNatives(){
+    const registry=this.scripts.runtime.registry;
+    // World.Flag(0–255) is one server-wide table (modScript.bas GetFlag/SetFlag), not per player.
+    this.scriptFlags??={};
+    registry.set('GETFLAG',Object.assign(([index])=>Number.isInteger(index)&&index>=0&&index<=255?this.scriptFlags[index]??0:0,{routesPlayers:true}));
+    registry.set('SETFLAG',Object.assign(([index,value])=>{
+      if(Number.isInteger(index)&&index>=0&&index<=255&&Number.isInteger(value)){if(value===0)delete this.scriptFlags[index];else this.scriptFlags[index]=value;}
+      return 0;
+    },{routesPlayers:true}));
+    // modScript.bas SetOutdoorLight: one server-wide light level sent to every client.
+    this.outdoorLight??=0;
+    // World-wide output: GlobalMessage/MapMessage (SendAll/SendToMap) and
+    // PlayCustomWav reach the whole live roster, not just the script's host.
+    const broadcast=(c,entry)=>{const list=c.broadcasts??=[];if(list.length>=100)throw new Error('Source event output budget exceeded');list.push(entry);};
+    const text=v=>{if(typeof v!=='string')throw new Error('ANSI context');return v;};
+    // CreateMapFloatText (SendToMap): any map, not only the host's.
+    registry.set('CREATEMAPFLOATTEXT',Object.assign(([id,x,y,message,color],c)=>{
+      if(!(x>=0&&y>=0&&x<=11&&y<=11)||!(id>=1&&id<=3000))return 0;const list=c.floatTexts??=[];
+      if(list.length>=100)throw new Error('Source event output budget exceeded');
+      list.push({mapId:id,x,y,text:text(message),color:((color%16)+16)%16});return 0;
+    },{routesPlayers:true}));
+    // Map(m).Monster(i) on any map, from the shared monster table (empty slot = zeros).
+    const liveMonster=(c,id,index)=>Number.isInteger(id)&&id>=1&&id<=3000&&Number.isInteger(index)?(c.monsterMaps?.[id]?.monsters??[]).find(m=>m.index===index)??null:null;
+    registry.set('GETMONSTERTARGET',Object.assign(([id,index],c)=>{const m=liveMonster(c,id,index);return Number.isInteger(m?.target)?m.target:0;},{routesPlayers:true}));
+    registry.set('SETMONSTERTARGET',Object.assign(([id,index,p],c)=>{
+      const m=liveMonster(c,id,index);if(m&&Number.isInteger(p)&&p>=1&&p<=80){m.target=p;m.targetIsMonster=false;}return 0;
+    },{routesPlayers:true}));
+    for(const [name,field] of [['GETMONSTERTYPE','monsterId'],['GETMONSTERX','x'],['GETMONSTERY','y'],['GETMONSTERHP','hp']]){
+      const own=registry.get(name);if(!own)continue;
+      registry.set(name,Object.assign((args,c,vm)=>{
+        const [id,index]=args;
+        if(id===c.mapId&&c.session?.combat?.mapId===id)return own(args,c,vm);
+        const m=liveMonster(c,id,index);return Number.isInteger(m?.[field])?m[field]:0;
+      },{routesPlayers:true}));
+    }
+    // SetPlayerSprite: a non-zero sprite (team colours, costumes) is shown in place
+    // of the guild uniform or class look until SetPlayerSprite(p, 0) restores it.
+    const setSprite=registry.get('SETPLAYERSPRITE');
+    if(setSprite)registry.set('SETPLAYERSPRITE',(args,c,vm)=>{
+      const r=setSprite(args,c,vm),[p,sprite]=args;
+      if(p===c.playerId&&c.session&&Number.isInteger(sprite)&&sprite>=0&&sprite<=643){if(sprite===0)delete c.session.spriteOverride;else c.session.spriteOverride=sprite;}
+      return r;
+    });
+    registry.set('GETGUILDHALL',Object.assign(([id])=>guild(id)?.hall??0,{routesPlayers:true}));
+    // modScript.bas CanAttackPlayer: same map, both alive, not a friendly map, guilds or a PK map.
+    registry.set('CANATTACKPLAYER',Object.assign(([p1,p2],c)=>{
+      const a=c.players?.[p1],b=c.players?.[p2];if(!a||!b)return 0;
+      const map=this.services.mapSlots.get(a.state.mapId);if(!map||(map.flags&1)||a.state.mapId!==b.state.mapId||a.death||b.death)return 0;
+      const pk=(map.flags&64)!==0;return (a.guild>0||pk)&&(b.guild>0||pk)?-1:0;
+    },{routesPlayers:true}));
+    // CreatePlayerEffect (opcode 99 subtype 4): an effect travelling from one player to another.
+    registry.set('CREATEPLAYEREFFECT',Object.assign(([id,from,to,sprite,speed,totalFrames,endSound],c)=>{
+      const source=c.players?.[from],target=c.players?.[to];if(!(id>=1&&id<=3000)||!source||!target)return 0;
+      if(![sprite,totalFrames,endSound].every(v=>Number.isInteger(v)&&v>=0&&v<=255)||!Number.isInteger(speed)||speed<0||speed>65535)return 0;
+      if(!Object.values(c.players).some(s=>s.state.mapId===id))return 0;
+      const list=c.visualEffects??=[];if(list.length>=100)throw new Error('Visual effect output budget exceeded');
+      list.push({id:randomUUID(),at:c.now,kind:'player',mapId:id,player:to,x:source.state.x,y:source.state.y,sprite,speed,totalFrames,loopCount:0,endSound});return 0;
+    },{routesPlayers:true}));
+    registry.set('GLOBALMESSAGE',Object.assign(([message,color],c)=>{broadcast(c,{map:null,text:text(message),color:((color%16)+16)%16});return 0;},{routesPlayers:true}));
+    registry.set('MAPMESSAGE',Object.assign(([id,message,color],c)=>{if(id>=1&&id<=3000)broadcast(c,{map:id,text:text(message),color:((color%16)+16)%16});return 0;},{routesPlayers:true}));
+    registry.set('PLAYCUSTOMWAV',Object.assign(([p,sound],c)=>{if(c.players?.[p]&&sound>=1&&sound<=255)broadcast(c,{map:null,player:p,sound});return 0;},{routesPlayers:true}));
+    // Map(Index).NumPlayers / FindPlayer over the live roster.
+    registry.set('GETMAPPLAYERCOUNT',Object.assign(([id],c)=>Object.values(c.players??{}).filter(s=>s.state?.mapId===id).length,{routesPlayers:true}));
+    registry.set('FINDPLAYER',Object.assign(([name],c)=>{const n=text(name).toUpperCase();const hit=Object.entries(c.players??{}).find(([,s])=>String(s.name??'').toUpperCase()===n);return hit?Number(hit[0]):0;},{routesPlayers:true}));
+    // Guild(1–255) record getters/setters on the shared guild table.
+    const guild=id=>Number.isInteger(id)&&id>=1&&id<=255?this.shared.guilds.guilds.get(id)??null:null;
+    registry.set('GETGUILDNAME',Object.assign(([id])=>guild(id)?.name??'',{routesPlayers:true}));
+    registry.set('GETGUILDSPRITE',Object.assign(([id])=>guild(id)?.sprite??0,{routesPlayers:true}));
+    registry.set('GETGUILDBANK',Object.assign(([id])=>guild(id)?.bank??0,{routesPlayers:true}));
+    registry.set('SETGUILDBANK',Object.assign(([id,bank])=>{const g=guild(id);if(g?.name&&Number.isInteger(bank))g.bank=bank|0;return 0;},{routesPlayers:true}));
+    registry.set('GETGUILDMEMBERCOUNT',Object.assign(([id])=>{const g=guild(id);return g?Object.keys(g.members??{}).length:0;},{routesPlayers:true}));
+    // modSecurity.bas BanPlayer via the script wrapper: banner "Script Ban"; gods are exempt.
+    registry.set('BANPLAYER',Object.assign(([p,days,reason],c)=>{
+      const target=c.players?.[p];if(!target||(target.access??0)>=4||!Number.isInteger(days)||days<0)return 0;
+      const acc=this.shared.accounts?.accounts?.get(target.accountUsername);if(!acc)return 0;
+      const today=new Date(c.now??this.now());today.setHours(0,0,0,0);
+      acc.ban={until:today.getTime()+Math.min(days,36500)*86400000,reason:text(reason),by:'Script Ban'};
+      broadcast(c,{map:null,text:`${target.name} has been banned${reason?`: ${reason}`:''}`,color:15});
+      const id=[...(this.live?.clients??[])].find(([,client])=>client.slot===p)?.[0];
+      if(id)setImmediate(()=>{try{if(acc.ban)this.live.evict(id);}catch{}});
+      return 0;
+    },{routesPlayers:true}));
+    // ReadIniStr/WriteIniStr (modScript.bas ReadStrScript/WriteStrScript): the
+    // original kept these in scriptini\<file>.ini. The player market (MARS*) and
+    // guild boards depend on them; here they live in the persisted world save.
+    this.scriptIni??={};
+    const iniKey=(file,heading,name)=>{file=text(file);if(file.length>=16)return null;return [file.toUpperCase(),text(heading).toUpperCase(),text(name).toUpperCase()];};
+    registry.set('READINISTR',Object.assign(([file,heading,name,fallback])=>{
+      const k=iniKey(file,heading,name);if(!k)return '';const v=this.scriptIni[k[0]]?.[k[1]]?.[k[2]];return typeof v==='string'?v:text(fallback);
+    },{routesPlayers:true}));
+    registry.set('WRITEINISTR',Object.assign(([file,heading,name,data])=>{
+      const k=iniKey(file,heading,name);if(!k)return 0;const value=text(data).slice(0,254);
+      const section=(this.scriptIni[k[0]]??={})[k[1]]??={};
+      if(value==='')delete section[k[2]];else section[k[2]]=value;
+      return 0;
+    },{routesPlayers:true}));
+    registry.set('READINIINT',Object.assign(([file,heading,name,fallback])=>{
+      // GetPrivateProfileInt: the value's leading integer; default when absent.
+      const k=iniKey(file,heading,name);if(!k)return 0;const v=this.scriptIni[k[0]]?.[k[1]]?.[k[2]];
+      if(typeof v!=='string')return fallback|0;const m=/^\s*[-+]?\d+/.exec(v);return m?Number(m[0])|0:0;
+    },{routesPlayers:true}));
+    registry.set('GETPLAYERIP',Object.assign(([p],c)=>{const ip=c.players?.[p]?.ip;return typeof ip==='string'&&/^[\x20-\x7e]*$/.test(ip)?ip:'';},{routesPlayers:true}));
+    registry.set('SETOUTDOORLIGHT',Object.assign(([light])=>{if(Number.isInteger(light))this.outdoorLight=light&255;return 0;},{routesPlayers:true}));
+    // modScript.bas OpenDoor: any tile becomes passable for ten seconds for everyone on the map.
+    registry.set('OPENDOOR',Object.assign(([id,x,y],c)=>{
+      if(!Number.isInteger(id)||id<1||id>3000||![x,y].every(n=>Number.isInteger(n)&&n>=0&&n<=11)||!this.services.mapSlots.get(id))return 0;
+      const r=this.shared.doors.openOrdinaryDoor(id,x,y,c.now??this.now());return r.ok?1:0;
+    },{routesPlayers:true}));
+  }
+  // Run one unchanged original hook (e.g. MAPSAY<map>, BROADCAST) for a live
+  // player. Returns the script's Main value (0 = continue, nonzero = Stop) and
+  // the PlayerMessage lines addressed to that player. A hook that needs an
+  // unported native fails closed to "continue" without committing anything.
+  runHook(session,name,args){
+    if(!this.scripts.runtime.rows.has(String(name).toUpperCase()))return {present:false,value:0,notices:[]};
+    if(this.ready(session))return {present:true,value:0,notices:[]};
+    const c=this.context(session);
+    let value;
+    // Player-triggered hooks loop over the whole roster (party lists etc.); allow
+    // a larger, still bounded, instruction budget than per-tick monster hooks.
+    try{value=this.invoke(c,name,[c.playerId,...args],{instructions:400000});}
+    catch(error){console.error(`Hook ${name} unavailable:`,error.message);return {present:true,value:0,notices:[],error:error.message};}
+    // String parameters are call-local; never leave them in the shared slots.
+    for(let i=0;i<c.parameters.length;i++)if(typeof c.parameters[i]==='string')c.parameters[i]=0;
+    this.sync(c);
+    const {own,others}=this.fanout(c);
+    const notices=own.map(({text,color,sound})=>sound?{sound}:{text,color}),deliveries=others;
+    return {present:true,value,notices,deliveries,floatTexts:(c.floatTexts??[]).filter(f=>f.text?.length>1),visualEffects:c.visualEffects??[],projectiles:c.projectileRequests??[]};
+  }
+  inspectPlayer(session,targetId){
+    const reject=message=>({ok:false,event:'blocked',message});
+    if(this.ready(session)||!session.name)return reject(this.ready(session)||'Choose a public name first.');
+    const target=this.live?.players()[targetId];
+    if(!target?.name||this.ready(target))return reject('That traveler is no longer available.');
+    // Do not silently ignore the original CLICKPLAYER spell branches. Their
+    // cross-player spell/lifecycle closure remains an explicit host restriction.
+    if([90,94,96,204,208,196].some(flag=>(session.flags?.[flag]??0)>0))return reject('Targeted click-spell interactions are not yet supported.');
+    const c=this.context(session);this.invoke(c,'CLICKPLAYER',[c.playerId,targetId]);
+    return this.output(c,{ok:true,event:'inspected',message:`${target.name}'s Description:  ${target.description??''}`,inspection:{id:targetId,name:target.name,description:target.description??'',notices:(c.messages??[]).filter(m=>m.player===c.playerId).map(({text,color})=>({text,color}))}});
+  }
+  attack(session,map,instanceId){
+    const reject=message=>({ok:false,event:'blocked',message});if(!this.supported(session,map)||this.ready(session)||session.death)return reject(this.ready(session)||'Invalid living combat context.');
+    const c=this.context(session);this.enter(c);if(session.state.mapId!==map.id)return this.output(c,reject('Map changed.'));
+    const {state}=this.mapState(c,map.id),m=state.monsters.find(m=>m.instanceId===instanceId||instanceId===`${map.id}:${m.instanceId.split(':').at(-1)}`);
+    if(!m)return this.output(c,reject('Unknown monster instance.'));
+    const player={index:c.playerId,session,nextAttack:session.combat.nextAttack},result=this.fork(c).playerMelee(map,state,player,m.index,c.now);
+    session.combat.nextAttack=player.nextAttack;return this.output(c,result);
+  }
+  // modProcess.bas Case 25: friendly maps refuse; 850 ms attack timer; the
+  // AttackPlayer native applies guild/PK-map/safe-tile rules, armour, hooks and death.
+  attackPlayer(session,map,targetSlot){
+    const reject=message=>({ok:false,event:'blocked',message});
+    if(!this.supported(session,map)||this.ready(session)||session.death||session.state.hp<=0)return reject(this.ready(session)||'You are dead!');
+    if(map.flags&1)return reject('This is a friendly zone.');
+    const now=this.now();if(now<=(session.combat.pvpReadyAt??0))return {ok:false,event:'cooldown',message:''};
+    const target=this.live.players()[targetSlot];if(!target||target===session||target.death||target.state.mapId!==map.id)return reject('That player is not here.');
+    if(!this.walls(map,session.state.x,session.state.y,session.state.direction))return reject('');
+    const c=this.context(session);this.enter(c);session.combat.pvpReadyAt=now+850;
+    const before=target.state.hp,damage=this.characters.playerDamage(session);
+    this.invoke(c,'__HOSTPVP',[c.playerId,targetSlot,Math.max(0,Math.min(255,damage))]);
+    const hit=(c.playerAttacks??[]).find(a=>a.attacker===c.playerId&&a.target===targetSlot);
+    if(!hit)return this.output(c,reject((map.flags&64)?'':'Both players must belong to guilds to fight here.'));
+    return this.output(c,{ok:true,event:'player-hit',actorEvent:'player-hit-monster',message:target.state.hp===0&&before>0?`You have killed ${target.name}!`:''});
+  }
+  // A projectile reaching another player (client pttProject → packet 79 kinds 3/4,
+  // ProcessScriptProjectile): magic uses MagicAttackPlayer, other projectiles
+  // ProjectileAttackPlayer (no melee range limit). Same guild/PK/safe-tile rules.
+  projectileHitPlayer(session,map,targetSlot,damage,magic){
+    const reject=()=>({ok:false,event:'blocked',message:''});
+    if(!Number.isInteger(damage)||damage<0||damage>255||this.ready(session)||session.death)return reject();
+    const target=this.live.players()[targetSlot];if(!target||target===session||target.death||target.state.mapId!==map.id)return reject();
+    const c=this.context(session);this.enter(c);const before=target.state.hp;
+    c.projectileAttack=!magic;
+    this.invoke(c,magic?'__HOSTMAGICPVP':'__HOSTPVP',[c.playerId,targetSlot,damage]);
+    const hit=(c.playerAttacks??[]).find(a=>a.attacker===c.playerId&&a.target===targetSlot);
+    if(!hit)return this.output(c,reject());
+    return this.output(c,{ok:true,event:'player-hit',message:target.state.hp===0&&before>0?`You have killed ${target.name}!`:''});
+  }
+  // Players a projectile collides with (client pttProject): living, on the map,
+  // not the shooter; a guild member's shot passes through guildless players
+  // except on friendly or PK maps.
+  projectileBlocker(session,map,x,y){
+    for(const [slot,p] of Object.entries(this.live.players())){
+      if(p===session||p.death||p.state.hp<=0||p.state.mapId!==map.id||p.state.x!==x||p.state.y!==y)continue;
+      if(session.guild>0&&!(p.guild>0)&&!(map.flags&1)&&!(map.flags&64))continue;
+      return Number(slot);
+    }
+    return null;
+  }
+  // /god resetmap (modProcess.bas opcode 18 Case 8 → modServer.bas ResetMap).
+  resetMap(session,map){
+    const c=this.context(session);this.enter(c);
+    const {state}=this.mapState(c,map.id);this.services.resetMap(c,map,state,this.rng);
+    this.sync(c);return true;
+  }
+  killPlayer(session,map,position){
+    if(!this.supported(session,map)||this.ready(session)||session.death||session.state.hp<=0)return {ok:false,event:'blocked',message:this.ready(session)||'Invalid source death context.'};
+    const c=this.context(session);this.enter(c);if(position)Object.assign(session.state,position);
+    this.services.life.kill(c,c.playerId,-1,this.capabilities(c));return this.output(c,{ok:true,event:'death',message:'Awaiting resurrection.'});
+  }
+  playerMoved(session,map){
+    if(!this.supported(session,map)||this.ready(session)||session.death)return false;
+    const c=this.context(session);this.enter(c);const current=this.mapState(c,session.state.mapId);
+    const acquired=this.fork(c).playerMoved(current.map,current.state,{index:c.playerId,session});this.sync(c);return acquired;
+  }
+  magicHit(session,map,monster,rawDamage){
+    const reject=()=>({ok:false,event:'blocked',message:'Invalid source magic impact.'});
+    if(!Number.isInteger(rawDamage)||rawDamage<0||rawDamage>255||!this.supported(session,map)||this.ready(session)||session.death||(map.flags&32))return reject();
+    const c=this.context(session);this.enter(c);if(session.state.mapId!==map.id)return this.output(c,reject());
+    const {state}=this.mapState(c,map.id),actor=state.monsters.find(m=>m===monster);if(!actor)return this.output(c,reject());
+    if(this.invoke(c,`ATTACKMONSTER${actor.monsterId}`,[c.playerId])!==0)return this.output(c,reject());
+    const def=this.monsters.get(actor.monsterId),damage=Math.max(0,Math.min(255,rawDamage+this.characters.config.world.StatConcentration-def.magicDefense));
+    return this.output(c,this.fork(c).playerHit(map,state,{index:c.playerId,session},actor,damage));
+  }
+  // Non-magic projectile impact (arrows, thrown weapons): armour, not magic defence.
+  physicalHit(session,map,monster,rawDamage){
+    const reject=()=>({ok:false,event:'blocked',message:'Invalid projectile impact.'});
+    if(!Number.isInteger(rawDamage)||rawDamage<0||rawDamage>255||!this.supported(session,map)||this.ready(session)||session.death||(map.flags&32))return reject();
+    const c=this.context(session);this.enter(c);if(session.state.mapId!==map.id)return this.output(c,reject());
+    const {state}=this.mapState(c,map.id),actor=state.monsters.find(m=>m===monster);if(!actor)return this.output(c,reject());
+    if(this.invoke(c,`ATTACKMONSTER${actor.monsterId}`,[c.playerId])!==0)return this.output(c,reject());
+    const def=this.monsters.get(actor.monsterId),damage=Math.max(0,Math.min(255,rawDamage)-def.armor);
+    return this.output(c,this.fork(c).playerHit(map,state,{index:c.playerId,session},actor,damage));
+  }
+  capabilities(c){return {stateAt:id=>this.mapState(c,id),playerAt:(_c,p)=>c.players[p],draw:this.rng,invoke:(name,args)=>this.invoke(c,name,args)};}
+  sync(c){
+    this.syncGround(c);
+    const s=c.session,b=s.combat,id=s.state.mapId;b.mapId=id;b.monsters=b.maps[id]?.monsters??[];b.parameters=c.parameters;b.runtimeTimers=c.runtimeTimers;{this.shared.maps=c.monsterMaps;this.shared.parameters=c.parameters;}
+    b.lastPlayer={mapId:id,x:s.state.x,y:s.state.y,direction:s.state.direction};
+  }
+  enter(c){
+    const b=c.session.combat,id=c.session.state.mapId;
+    if(b.mapId!==id){
+      const caps=this.capabilities(c);
+      // External movement already selected the destination. Part uses the
+      // actual previous map and coordinates before restoring the new state.
+      if(b.mapId!==null){
+        const p=c.session.state,destination={mapId:id,x:p.x,y:p.y,direction:p.direction};
+        Object.assign(p,b.lastPlayer,{mapId:b.mapId});c.mapId=b.mapId;this.services.part(c,c.playerId,caps);Object.assign(c.session.state,destination);c.mapId=id;
+      }
+      this.services.join(c,c.playerId,caps);b.lastTick=c.now;b.playerTick??=c.now;this.shared.mapTicks[c.session.state.mapId]??=c.now;
+    }
+    this.sync(c);
+  }
+  fork(c){
+    const sim=Object.assign(Object.create(this.simulation),{rng:this.rng,ground:this.shared.ground,hook:(name,args)=>this.invoke(c,name,args),playerDied:(player,killer)=>this.services.life.kill(c,player.index,killer,this.capabilities(c))});
+    sim.motion=Object.assign(Object.create(this.simulation.motion),{rng:this.rng});return sim;
+  }
+  // One map phase, followed by independent player lifecycle phases. MapTimer
+  // visits a map once per captured Tick (Server/frmMain.frm:745-783).
+  advanceFrame(sessions,tick=this.now()){
+    if(!this.live)throw new Error('Shared monster frame requires a live world');
+    const results=new Map(),groups=new Map();
+    for(const session of new Set(sessions)){
+      const map=this.maps.get(session.state.mapId);
+      if(!this.supported(session,map)||this.ready(session)){results.set(session,{ok:false,event:'blocked',message:this.ready(session)});continue;}
+      const c=this.context(session,tick);this.enter(c);
+      const id=session.state.mapId;if(!groups.has(id))groups.set(id,[]);groups.get(id).push(session);
+      results.set(session,{ok:true,event:'tick',message:''});
+    }
+    for(const group of groups.values()){
+      const session=group[0],c=this.context(session,tick);
+      const events=this.advanceMap(c,tick);
+      results.set(session,this.output(c,{ok:true,event:'tick',message:'',sourceEvents:events}));this.rebind();
+    }
+    for(const [session,previous] of results){
+      if(!previous.ok)continue;
+      const c=this.context(session,tick),lifecycle=this.advancePlayer(c,tick);
+      const result=this.output(c,{ok:true,event:'tick',message:'',...lifecycle});
+      results.set(session,{...previous,...result,message:[previous.message,result.message].filter(Boolean).join('\n'),
+        monsterAttacks:[...(previous.monsterAttacks??[]),...result.monsterAttacks],
+        floatTexts:[...(previous.floatTexts??[]),...result.floatTexts],visualEffects:[...(previous.visualEffects??[]),...result.visualEffects]});
+      this.rebind();
+    }
+    return results;
+  }
+  advanceMap(c,tick){
+    const session=c.session,book=session.combat,mapId=session.state.mapId;
+    const previousTick=this.shared.mapTicks[mapId]??tick;
+    const elapsed=Math.min(250,Math.max(0,tick-previousTick)),steps=Math.floor(elapsed/50),start=tick-elapsed,events=[];
+    for(let step=1;step<=steps;step++){
+      c.now=start+step*50;const current=this.mapState(c,session.state.mapId);
+      const frame=this.fork(c).step(current.map,current.state,Object.entries(c.players).map(([id,s])=>({index:Number(id),session:s,playing:true})),c.now);
+      for(const event of frame){
+        const target=event.targetPlayer?{kind:'player',player:event.targetPlayer,mapId:c.players[event.targetPlayer].state.mapId,x:c.players[event.targetPlayer].state.x,y:c.players[event.targetPlayer].state.y}:{kind:'monster',index:event.targetIndex,instanceId:event.targetInstanceId};
+        (c.monsterAttacks??=[]).push({...event,id:`${book.runtimeId}:${++book.attackSerial}`,mapId:current.map.id,target});
+      }
+      events.push(...frame);
+    }
+    if(steps){book.lastTick=start+steps*50;this.shared.mapTicks[session.state.mapId]=book.lastTick;}
+    c.now=tick;return events;
+  }
+  advancePlayer(c,tick){
+    const book=c.session.combat;let lifecycle=null;
+    if(tick-book.playerTick>=2000){
+      book.playerTick=tick;const caps=this.capabilities(c);
+      lifecycle=this.services.life.advance(c,c.playerId,{...caps,part:p=>this.services.part(c,p,caps),join:p=>this.services.join(c,p,caps)});
+      for(const result of this.scripts.runDueTimers(c)){
+        const receipts=book.sourceReceipts??=[];receipts.push(result.provenance);if(receipts.length>64)receipts.shift();
+        (c.messages??=[]).push(...result.messages);(c.floatTexts??=[]).push(...result.floatTexts);
+      }
+    }
+    return lifecycle;
+  }
+  advance(session,map,tick=this.now()){
+    if(!this.supported(session,map)||this.ready(session))return {ok:false,event:'blocked',message:this.ready(session)};
+    const c=this.context(session,tick);this.enter(c);
+    const events=this.advanceMap(c,tick),lifecycle=this.advancePlayer(c,tick);
+    return this.output(c,{ok:true,event:'tick',message:'',sourceEvents:events,...lifecycle});
+  }
+  describe(session,map){
+    const supported=this.supported(session,map),state=this.shared.maps[map.id];
+    return {supported,message:'Original data-driven monster spawning, AI and script contexts.',monsters:(state?.monsters??[]).map(m=>{const d=this.monsters.get(m.monsterId);return {...m,name:d.name,sprite:d.sprite,maxHp:d.hp,targeted:m.target===(this.live?this.live.slot(session):1)&&!m.targetIsMonster};})};
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "priorMainPid": 411665,
+  "mainPid": 430668,
+  "mainProcessHandle": "proc_8658210d3c19",
+  "port": 8091,
+  "saveRetained": true,
+  "noCandidateDataCopied": true,
+  "backupAfterOldWriterStopped": true,
+  "stoppedStartupSaveBytesUnchanged": true,
+  "publicAssetsVerified": 18,
+  "testedBackendHashesVerified": {
+    "server.mjs": "5ff524a78296b479076184620090d235a1074d7cfa5c93cf6b9e93a6d21b30c7",
+    "game/combat.mjs": "df0acfea612ec535ed85fc09cd573a37d5de7b2c726eadf88900c7267546829b",
+    "game/ground-items.mjs": "d2a7190ed247d3ef5ed67616fa3e5da9ad2bc92a11529ca2355723bc9af9ee9e",
+    "game/spells.mjs": "99ab34cadb78ae8d612fdecf04edb4beca21bc29af7898bccea6e44c577151e3"
+  },
+  "privateRoutes404": [
+    "/.saves/sessions.json",
+    "/.private/batch06/corpus.json",
+    "/game/combat.mjs",
+    "/qa/combat/forest-peaks/browser-both-restart.json",
+    "/qa/combat/forest-peaks/browser_driver.py"
+  ],
+  "mainGameplayQA": false
+}

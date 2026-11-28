@@ -1,0 +1,8 @@
+ÿþSub Main(Player as long)
+if hasobj(player,284) >=25 then
+TakeObj(Player,284,25)
+PlayerWarp(Player,632,1,3)
+Else
+PlayerWarp(Player,632,9,9)
+End If
+End Sub

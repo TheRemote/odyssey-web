@@ -1,0 +1,7 @@
+# GetPlayerLevel binding and unchanged level gates
+
+Include DirectXClient/mbsc.inc:26 slot24 -> Server/modScript.bas:1934 FunctionTable24 -> GetPlayerLevel :747-751 reads Player(Index).Level. Implemented from authoritative session.inventory.level, existing config MaxLevel80 (game/character-config.json). Foreign player or missing/noninteger/outside1..80 level explicit error instead of fabricated identity/default. Bounds reflect current port save context, not all possible original Byte values. No saved fields added.
+
+TDD tests/scripting/natives/player-level.test.mjs4 groups RED Unsupported native GetPlayerLevel (scratch/player-level-red.log), minimal binding,4 GREEN. Test values1/30/74/80; invalid values/missing session, foreign authority; invalid read after real TakeObj rolls back prior mutations and nested external alias. Exact original useobj259 tested1/73/74/75/80: literal threshold74 is preserved despite denial text75; original ATTACKMONSTER34 tested49/50 deny/continue with actual warning. No source rewritten or gameplay equipment/combat gate newly authorized.
+
+Extended tools/exercise_scripts.mjs with4 reference contexts and preserved private source hashes/test-only classification. Fresh audit33/145 native bindings112 unsupported;2826 parsed0 diagnostics. Exercise29 scenarios14 distinct unchanged sources2812 not behavior-verified. Full252/252 JS,2/2 maps. Logs scratch/player-level-full.log and player-level-maps.log. Foreground task only, main/client/saves untouched; no rollout, browser grant or claim all55 native callers are now fully supported.

@@ -1,0 +1,25 @@
+{
+  "requested": 20,
+  "completed": [
+    "GetMaxUsers",
+    "IsPlaying",
+    "GetMapPlayerCount",
+    "GetPlayerIsDead",
+    "OpenDoor",
+    "GetPlayerFlag",
+    "SetPlayerFlag",
+    "GetFlag",
+    "SetFlag",
+    "GetItemPrefix",
+    "GetItemSuffix",
+    "SetInvObjectVal",
+    "SetPlayerBank",
+    "SetPlayerMaxHP",
+    "SetPlayerMaxEnergy",
+    "SetPlayerMaxMana",
+    "GetPlayerStamina",
+    "GetBootLocationMap",
+    "GetBootLocationX",
+    "GetBootLocationY"
+  ]
+}

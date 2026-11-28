@@ -1,0 +1,752 @@
+// Odyssey Classic browser client: frmMain-style 800×600 interface.
+// The server owns all gameplay; this file renders snapshots and sends intents.
+import {playerSprite} from './character.mjs';
+import {createMotion,createAttack,sampleActor,monsterAttackPose,canStartMove} from './animation.mjs';
+import {sampleEffect,drawEffect} from './projectile-effects.mjs';
+import {FloatTexts} from './float-text.mjs';
+import {mapAnimationFrame,tileAnimationLayers} from './map-animation.mjs';
+import {bindMovementInput} from './movement-input.mjs';
+import {WorldConnection} from './world-connection.mjs';
+import {TellHistory,formatTell} from './private-tells.mjs';
+import {MapChatHistory,formatMapChat,CHANNEL_COLORS} from './map-chat.mjs';
+import {validatePasswordChange} from './password-change.mjs';
+import {drawStats,drawInventory,slotAt,itemAtSlot,describeItem,drawObject} from './hud.mjs';
+import {VisualEffects} from './visual-effects.mjs';
+import {Lighting,Weather} from './lighting.mjs';
+import {MapMusic} from './music.mjs';
+import {h,renderStats,renderTrade,renderSell,renderBank,renderRepair,renderPlayers,renderGuilds} from './windows.mjs';
+
+const $=id=>document.getElementById(id);
+const DIRS=['up','down','left','right'];
+const DELTA={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]};
+const SESSION_KEY='odyssey.exploration.sessionId';
+const PREFS_KEY='odyssey.preferences';
+let DEV=false; // set from /api/health (server started with ODYSSEY_DEV=1)
+
+const canvas=$('world'),ctx=canvas.getContext('2d');
+const statsCtx=$('stats').getContext('2d'),invCtx=$('inventory').getContext('2d'),curCtx=$('cur-object').getContext('2d');
+
+let sheets=null,catalog=new Map(),characterConfig=null,mapIndex=[],guildList=[];
+let sessionId=null,current=null,connection=null;
+let ready=false,busy=false,startupRunning=false;
+let nextMoveAt=0,lastDrawAt=0,selectedSlot=0,selectedSpell=null,openWindow=null,sidePanel='inventory';
+let creatorChoice={classId:null,gender:null};
+const animations=new Map(),seenMonsterAttacks=new Set(),floatTexts=new FloatTexts(),visualEffects=new VisualEffects();
+const tells=new TellHistory(),publicChat=new MapChatHistory();
+const prefs=loadPrefs();
+const lighting=new Lighting(),weather=new Weather();
+const music=new MapMusic();
+// ShowMap -> PlayMidi(Map.MIDI): music changes only when the number changes; 0 stops.
+function updateMusic(){const volume=prefs.musicVolume/100;music.setVolume(volume);const n=volume>0&&current?current.map.midi:0;if(n)music.play(n);else music.stop();}
+addEventListener('pointerdown',()=>updateMusic(),{passive:true});addEventListener('keydown',()=>updateMusic(),{passive:true});
+const movement=bindMovementInput(document,window,move);
+
+/* ------------------------------------------------------------------ utils */
+function storage(fn,fallback=null){try{return fn();}catch{return fallback;}}
+function loadPrefs(){
+  const saved=storage(()=>JSON.parse(localStorage.getItem(PREFS_KEY)||'{}'),{})??{};
+  const p={broadcasts:true,names:true,lighting:true,hotkeys:{},macros:Array.from({length:10},()=>({text:'',send:false})),...saved};
+  // Volumes are 0–100; the old on/off checkboxes become 0 (off) or the usual level.
+  const level=(v,fallback)=>Number.isFinite(v)?Math.max(0,Math.min(100,Math.round(v))):fallback;
+  p.soundVolume=level(saved.soundVolume,saved.sound===false?0:100);p.musicVolume=level(saved.musicVolume,saved.music===false?0:60);
+  delete p.sound;delete p.music;return p;
+}
+function savePrefs(){storage(()=>localStorage.setItem(PREFS_KEY,JSON.stringify(prefs)));}
+const saveSession=id=>storage(()=>localStorage.setItem(SESSION_KEY,id));
+const readSession=()=>storage(()=>localStorage.getItem(SESSION_KEY));
+const clearSession=()=>storage(()=>localStorage.removeItem(SESSION_KEY));
+
+async function api(path,body){
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
+  try{
+    const response=await fetch(path,{method:body===undefined?'GET':'POST',headers:body===undefined?{Accept:'application/json'}:{Accept:'application/json','Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body),cache:'no-store',signal:controller.signal});
+    const data=await response.json().catch(()=>null);
+    if(!response.ok){const error=new Error(data?.error||data?.message||`Server returned HTTP ${response.status}.`);error.status=response.status;throw error;}
+    if(!data||typeof data!=='object')throw new Error('The server returned an invalid response.');
+    return data;
+  }catch(error){if(error.name==='AbortError')throw new Error('The server took too long to respond.');throw error;}
+  finally{clearTimeout(timer);}
+}
+function loadImage(src){return new Promise((resolve,reject)=>{const i=new Image();i.onload=()=>resolve(i);i.onerror=()=>reject(new Error(`Could not load ${src}`));i.src=src;});}
+function blackKey(image){
+  const c=document.createElement('canvas');c.width=image.naturalWidth;c.height=image.naturalHeight;
+  const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(image,0,0);
+  const p=x.getImageData(0,0,c.width,c.height);
+  for(let i=0;i<p.data.length;i+=4)if(!p.data[i]&&!p.data[i+1]&&!p.data[i+2])p.data[i+3]=0;
+  x.putImageData(p,0,0);return c;
+}
+async function loadArtwork(){
+  const names=['tiles','sprites','objects','effects','inventory','stats'];
+  const [tiles,sprites,objects,effects,inventory,stats]=await Promise.all(names.map(n=>loadImage(`/assets/${n}_rsc.png`)));
+  return {tiles,overlays:blackKey(tiles),sprites:blackKey(sprites),objects:blackKey(objects),effects:blackKey(effects),inventory,stats};
+}
+
+/* ------------------------------------------------------------------ sound (original WAVs) */
+const sounds={};
+function playSound(n){
+  const volume=prefs.soundVolume/100;if(!(volume>0))return;
+  try{const a=(sounds[n]??=new Audio(`/sounds/sound${n}.wav`)).cloneNode();a.volume=Math.min(1,volume);a.play().catch(()=>{});}catch{}
+}
+
+/* ------------------------------------------------------------------ scaling */
+// Canvases get a backing store at the real on-screen resolution so text stays
+// sharp; pixel art is still drawn with smoothing off, as before.
+let pixelScale=1;
+const SHARP=[['world',384,384],['stats',150,45],['inventory',181,181],['cur-object',32,32]];
+function sharpen(scale){
+  const k=Math.max(1,Math.min(6,scale*(devicePixelRatio||1)));
+  if(Math.abs(k-pixelScale)<0.01&&$('world').width===Math.round(384*k))return;
+  pixelScale=k;
+  for(const [id,w,h] of SHARP){const c=$(id);c.width=Math.round(w*k);c.height=Math.round(h*k);}
+  if(current)refresh();
+}
+function prepare(context,w,h){context.setTransform(pixelScale,0,0,pixelScale,0,0);context.imageSmoothingEnabled=false;context.clearRect(0,0,w,h);}
+function fit(){
+  const stage=$('stage'),frame=$('frame'),w=frame.clientWidth||innerWidth,hgt=frame.clientHeight||innerHeight;
+  let scale=Math.min(w/800,hgt/600);
+  if(scale>=1)scale=Math.max(1,Math.floor(scale*4)/4); // crisp quarter steps when there is room
+  // Portrait phones: pin to the top so the touch pad has room underneath.
+  const top=matchMedia('(pointer: coarse)').matches&&hgt-600*scale>220;
+  stage.style.top=top?'0':'50%';stage.style.transformOrigin=top?'top center':'center center';
+  stage.style.transform=`translate(-50%,${top?'0':'-50%'}) scale(${scale})`;
+  sharpen(scale);
+}
+addEventListener('resize',fit);fit();
+
+/* ------------------------------------------------------------------ chat log */
+const MAX_LINES=300;
+function chat(text,color=14){
+  const log=$('chat-log'),atBottom=log.scrollHeight-log.scrollTop-log.clientHeight<30;
+  log.append(h('li',{class:`c${color}`},text));
+  while(log.children.length>MAX_LINES)log.firstChild.remove();
+  if(atBottom)log.scrollTop=log.scrollHeight;
+}
+// frmMain.frm /ignore: chat and tells from ignored players are not shown.
+const ignoring=name=>!!name&&(prefs.ignored??[]).some(n=>n.toUpperCase()===String(name).toUpperCase());
+function receiveChat(data){
+  for(const m of publicChat.receive(data.mapChat,data.sessionId)){
+    if(m.channel==='broadcast'&&m.direction==='incoming'&&!prefs.broadcasts)continue;
+    if(m.direction==='incoming'&&ignoring(m.sender?.name))continue;
+    chat(formatMapChat(m),CHANNEL_COLORS[m.channel]);
+  }
+  const before=tells.items.length;tells.receive(data.tells,data.sessionId);
+  for(const m of tells.items.slice(before)){if(m.direction==='incoming'&&ignoring(m.sender?.name))continue;chat(formatTell(m),10);}
+}
+
+/* ------------------------------------------------------------------ status line */
+let lastAnnounce={text:'',at:0};
+function announce(text,error=false){
+  if(!text)return;
+  const now=performance.now();if(text===lastAnnounce.text&&now-lastAnnounce.at<600)return;
+  lastAnnounce={text,at:now};chat(text,error?12:14);
+}
+function setConnection(text){
+  $('connection-banner').hidden=!text;$('connection-text').textContent=text||'';
+}
+
+/* ------------------------------------------------------------------ connection */
+function createConnection(){return new WorldConnection({
+  loadMap:ref=>api(`/api/map?id=${ref.id}&version=${encodeURIComponent(ref.version)}`),
+  recover:id=>api(`/api/state?sessionId=${encodeURIComponent(id)}`),
+  accept:data=>{accept(data);// Command results are announced by run(); only unsolicited server events here.
+  if(data.message&&['death','resurrect','damaged','message','levelup'].includes(data.event))announce(data.message,data.event==='death');},
+  status:(state,message)=>{
+    ready=state==='connected';
+    if(state==='logged-out'){endSession(message||'Your session has ended. Please log in again.');return;}
+    setConnection(ready?'':state==='error'?(message||'World update failed.'):'Reconnecting to the server…');
+    refresh();
+  },
+});}
+
+function accept(data){
+  const {state}=data;
+  if(!Number.isInteger(state?.x)||!Number.isInteger(state?.y)||!DIRS[state.direction])throw new Error('Invalid position from server.');
+  const now=performance.now(),previous=current,previousMap=previous?.state.mapId;
+  if(previous?.sessionId!==data.sessionId){floatTexts.items=[];floatTexts.mapId=null;}
+  floatTexts.accept(data.floatTexts,state.mapId,now);
+  visualEffects.accept(data.visualEffects,state.mapId,now);
+  // Script messages (PlayerMessage etc.) arrive once, in their original QBColor.
+  for(const n of data.notices??[]){if(typeof n?.text==='string')chat(n.text,Number.isInteger(n.color)?n.color%16:14);if(Number.isInteger(n?.sound))playSound(n.sound);}
+  if(previousMap!==state.mapId||previous?.sessionId!==data.sessionId||previous?.worldEpoch!==data.worldEpoch){animations.clear();seenMonsterAttacks.clear();}
+  const actors=[['player',previous?.state,state],
+    ...(data.combat?.monsters??[]).map(m=>[m.instanceId,previous?.combat?.monsters.find(o=>o.instanceId===m.instanceId),{...m,mapId:state.mapId}]),
+    ...(data.players??[]).map(p=>[`player:${p.id}`,previous?.players?.find(o=>o.id===p.id),p])];
+  for(const [id,before,next] of actors){
+    const old=animations.get(id)??{walkFrame:0};
+    if(before&&(before.x!==next.x||before.y!==next.y))animations.set(id,{...old,motion:createMotion({...before,mapId:previousMap},next,now,{walkFrame:old.walkFrame,step:id==='player'&&data.moveStep===4?4:2})});
+    else if(!animations.has(id))animations.set(id,old);
+  }
+  if(data.ok&&data.actorEvent==='player-hit-monster'){animations.set('player',{...animations.get('player'),attack:createAttack('player-hit-monster',now)});playSound(data.damage===0?3:2);}
+  if(data.projectileEffect?.id!==previous?.projectileEffect?.id&&data.projectileEffect?.phase==='travel')animations.set('player',{...animations.get('player'),attack:createAttack('player-projectile',now)});
+  for(const e of data.actorActions??[])if(e.id!==data.self&&['melee','cast'].includes(e.kind)){const k=`player:${e.id}`;animations.set(k,{...animations.get(k),attack:createAttack(e.kind==='cast'?'player-projectile':'player-hit-monster',now)});}
+  for(const e of data.monsterAttacks??[]){
+    const actor=data.combat?.monsters.find(m=>m.instanceId===e.instanceId);
+    const pose=monsterAttackPose(e,actor?{...actor,mapId:state.mapId}:null,now,seenMonsterAttacks);
+    if(pose){animations.set(actor.instanceId,{...animations.get(actor.instanceId),attack:pose});playSound(e.outcome==='miss'?3:2);}
+  }
+  if(previous&&previous.state.hp>0&&state.hp<=0)playSound(8);
+  if(previous?.character&&data.character&&(data.character.experience>previous.character.experience||data.character.level>previous.character.level))playSound(8);
+  if(previous?.character&&data.character&&data.character.level>previous.character.level)chat(`You have gained a level! You are now level ${data.character.level}.`,11);
+  if(previousMap!==undefined&&previousMap!==state.mapId)playSound(data.moveStep?1:6);
+  receiveChat(data);
+  sessionId=data.sessionId;saveSession(sessionId);
+  current=data;
+  if(previousMap!==state.mapId){
+    if(previousMap!==undefined)closeWindow();
+    const flags=data.map.flags??0;
+    $('location').textContent=`[${data.map.name||'Unnamed'}]`;
+    $('location').className=`location${flags&1?' safe':flags&64?' pk':''}`;
+    updateMusic();
+  }
+  refresh();
+}
+
+/* ------------------------------------------------------------------ rendering: viewport */
+function drawTile(tile,layer,opened){
+  if(layer==='bg1'&&opened.has(`${current.state.mapId}:${tile.x}:${tile.y}`))return;
+  const v=tile[layer];if(!Number.isInteger(v)||v<1)return;
+  const sx=((v-1)%7)*32,sy=Math.floor((v-1)/7)*32;if(sy+32>sheets.tiles.naturalHeight)return;
+  ctx.drawImage(layer==='ground'?sheets.tiles:sheets.overlays,sx,sy,32,32,tile.x*32,tile.y*32,32,32);
+}
+function drawActor(actor,id){
+  const p=animations.get(id)??{walkFrame:0},frame=sampleActor(actor,performance.now(),p);
+  if(!frame)return null;
+  if(!frame.active){p.walkFrame=frame.walkFrame;p.motion=null;}
+  const a=frame.source,b=frame.destination;
+  if(a.y+32<=sheets.sprites.height)ctx.drawImage(sheets.sprites,a.x,a.y,32,32,b.x,b.y,32,32);
+  return b;
+}
+// DirectXClient UpdatePlayerColor: guild relations decide the name colour.
+const QB=['#000000','#000080','#008000','#008080','#800000','#800080','#808000','#c0c0c0','#808080','#5c5cff','#00ff00','#00ffff','#ff4040','#ff00ff','#ffff00','#ffffff'];
+function nameColor(p){
+  const mine=current.guild?.guild;
+  if(!(p.guild>0))return QB[7];
+  if(mine&&p.guild===mine.id)return QB[11];
+  const d=mine?.declarations?.find(d=>d.guild===p.guild);
+  return QB[d?(d.type===0?10:12):15];
+}
+function label(text,x,y,color){
+  ctx.font='bold 10px Verdana,Tahoma,sans-serif';ctx.textAlign='center';ctx.textBaseline='bottom';
+  ctx.fillStyle='#000';ctx.fillText(text,x+1,y+1);ctx.fillStyle=color;ctx.fillText(text,x,y);
+}
+function render(){
+  if(!current||!sheets)return;
+  prepare(ctx,384,384);ctx.fillStyle='#000';ctx.fillRect(0,0,384,384);
+  const {state,map}=current,opened=new Set([...(current.ordinaryDoors??[]),...(current.unlockedDoors??[])]),frame=mapAnimationFrame(performance.now());
+  for(const layer of ['ground','ground2'])for(const t of map.tiles)drawTile(t,layer,opened);
+  for(const t of map.tiles)drawTile(t,tileAnimationLayers(t,frame).background,opened);
+  for(const item of current.groundItems??[])drawObject(ctx,sheets.objects,catalog.get(item.objectId)?.sprite,item.x*32,item.y*32);
+  for(const m of current.combat?.monsters??[]){
+    const b=drawActor(m,m.instanceId);
+    // modOdyssey.bas: 26×2 HP bar at (XO+3, YO-20) once the monster is hurt.
+    if(b&&m.maxHp>0&&m.hp<m.maxHp){const x=b.x+3,y=b.y-4;ctx.fillStyle='#400';ctx.fillRect(x,y,26,2);ctx.fillStyle='#e22';ctx.fillRect(x,y,Math.round(26*Math.max(0,m.hp)/m.maxHp),2);}
+  }
+  const names=[];
+  const drawn=new Map();
+  for(const p of current.players??[]){const b=drawActor(p,`player:${p.id}`);if(b)drawn.set(p.id,b);if(b&&p.name)names.push([p.name,b,p.dead?'#808080':nameColor(p)]);}
+  // A guild uniform (guild sprite) replaces the class look, as in the original.
+  const me=drawActor({...state,sprite:current.spriteOverride||current.guild?.guild?.sprite||playerSprite(current.character,current.appearance)},'player');
+  if(me&&current.identity?.name)names.push([current.identity.name,me,'#ffff80']);
+  for(const e of current.projectiles??[])if(e.owner!==current.self)drawEffect(ctx,sheets.effects,e,Date.now());
+  if(current.projectileEffect)drawEffect(ctx,sheets.effects,current.projectileEffect,Date.now());
+  visualEffects.draw(ctx,sheets.effects,performance.now(),(kind,id)=>{
+    if(kind==='player'){if(id===current.self)return {x:state.x*32,y:state.y*32};const p=current.players?.find(p=>p.id===id);return p?{x:p.x*32,y:p.y*32}:null;}
+    const m=current.combat?.monsters?.find(m=>m.index===id);return m?{x:m.x*32,y:m.y*32}:null;
+  },playSound);
+  for(const t of map.tiles)drawTile(t,tileAnimationLayers(t,frame).foreground,opened);
+  if(prefs.names)for(const [n,b,c] of names)label(n,b.x+16,b.y+2,c);
+  // modOdyssey.bas DrawNextFrame: weather then the light map shade the finished
+  // frame (names and float text included); chat text is drawn after, unshaded.
+  if(prefs.lighting){
+    weather.draw(ctx,map,performance.now());
+    // modLighting.bas UpdateLights: (XO+16, YO), the tile's top edge. Sprites are drawn
+    // 16 px above the tile (Draw CXO, CYO-16), so that is the middle of the sprite.
+    const lights=[];if(me)lights.push({x:me.x+16,y:me.y+16});
+    for(const p of current.players??[]){const b=drawn.get(p.id);if(b&&p.status!==9&&p.status!==25)lights.push({x:b.x+16,y:b.y+16});}
+    lighting.draw(ctx,map,current.outdoorLight??0,lights);
+  }
+  if(DEV&&$('overlay').checked)for(const t of map.tiles){if(!t.att&&!t.att2)continue;ctx.fillStyle='rgba(224,140,89,.3)';ctx.fillRect(t.x*32,t.y*32,32,32);ctx.fillStyle='#fff';ctx.font='9px monospace';ctx.textAlign='left';ctx.textBaseline='top';ctx.fillText(`${t.att}/${t.att2}`,t.x*32+2,t.y*32+2);}
+  floatTexts.draw(ctx,performance.now());
+}
+let frames=0,frameRate=0,frameWindow=0;
+function animate(now){
+  movement.poll();
+  if(ctrlHeld)attackFacing();
+  if(now-lastDrawAt>=26){lastDrawAt=now;if(current)render();frames++;}
+  if(now-frameWindow>=1000){frameRate=frames;frames=0;frameWindow=now;}
+  requestAnimationFrame(animate);
+}
+requestAnimationFrame(animate);
+
+/* ------------------------------------------------------------------ rendering: HUD + windows */
+function selectedItem(){return current?itemAtSlot(selectedSlot,current.inventory,catalog):null;}
+function renderHud(){
+  if(!current||!sheets)return;
+  prepare(statsCtx,150,45);drawStats(statsCtx,sheets.stats,current.state,current.character,current.inventory?.level);
+  prepare(invCtx,181,181);drawInventory(invCtx,{background:sheets.inventory,objects:sheets.objects},current.inventory,catalog,selectedSlot||null);
+  const item=selectedItem(),object=item&&catalog.get(item.objectId);
+  prepare(curCtx,32,32);if(object)drawObject(curCtx,sheets.objects,object.sprite,0,0);
+  $('cur-object-name').textContent=item?(item.displayName||object?.name||''):'';
+  const ground=current.groundItems?.find(i=>i.x===current.state.x&&i.y===current.state.y);
+  const info=item?describeItem(item,object):ground?`On the ground: ${catalog.get(ground.objectId)?.name??'an object'}${ground.quantity>1?` × ${ground.quantity}`:''}\nPress G to pick it up.`:helpText();
+  if($('object-info').textContent!==info)$('object-info').textContent=info;
+}
+function helpText(){
+  const gold=current?.inventory?.items?.find(i=>i.objectId===6);
+  return `Gold: ${gold?.value??0}\nArrows/WASD move · Shift runs · Ctrl attacks · G picks up\nEnter to chat · Click items to inspect, double-click to use, right-click to drop`;
+}
+function setLight(name,state){const el=document.querySelector(`[data-light="${name}"]`);if(el)el.dataset.state=state;}
+function renderLights(){
+  const npc=current?.shop?.npc,flags=npc?.flags??0;
+  setLight('stats',current&&!current.character?'on':'off');
+  setLight('trade',current?.shop?.offers?.length?'on':'off');
+  setLight('sell',flags&4?'on':'off');
+  setLight('bank',current?.bank?'on':'off');
+  setLight('repair',current?.repair?'on':'off');
+  setLight('guilds',current?.guild?.invite?'on':'off');
+  setLight('options','dim');
+  setLight('inventory',sidePanel==='inventory'?'active':'dim');
+  setLight('magic',sidePanel==='magic'?'active':'dim');
+  setLight('skills',sidePanel==='skills'?'active':'dim');
+  setLight('players',current?.players?.length?'on':'off');
+  for(const b of document.querySelectorAll('.menu-button'))b.setAttribute('aria-pressed',String(b.dataset.menu===openWindow||b.dataset.menu===sidePanel));
+}
+function renderSpells(){
+  const view=current?.spells,list=$('spell-items');
+  $('spell-list-title').textContent=sidePanel==='skills'?'Skills':'Magic';
+  const spells=view?.spells??[];
+  const key=Object.fromEntries(Object.entries(prefs.hotkeys).map(([k,v])=>[v,k]));
+  list.replaceChildren(...(spells.length?spells.map(s=>h('li',{class:s.supported?'':'unsupported','aria-selected':String(selectedSpell===s.id),title:`${s.description}${s.supported?'':' (not available yet)'}`,
+    onclick:()=>{selectedSpell=s.id;renderSpells();$('object-info').textContent=`${s.name} (level ${s.level})\n${s.description}${s.supported?'':'\nThis ability is not available in the web port yet.'}`;},
+    ondblclick:()=>cast(s.id)},h('span',{},s.name),key[s.id]?h('kbd',{},key[s.id]):null)):[h('li',{class:'unsupported'},current?.character?'No abilities yet.':'Choose a class first.')]));
+}
+function context(){return {current,catalog,objects:sheets?.objects,selected:selectedSlot,busy:!ready||busy,act:command,guildList,refreshList:refreshGuilds};}
+function renderWindow(){
+  if(!openWindow||!current)return;
+  const c=context();
+  ({stats:()=>renderStats($('window-stats'),{current,config:characterConfig}),
+    trade:()=>renderTrade($('trade-body'),c),sell:()=>renderSell($('sell-body'),c),bank:()=>renderBank($('bank-body'),c),
+    repair:()=>renderRepair($('repair-body'),c),guilds:()=>renderGuilds($('guilds-body'),c),
+    players:()=>renderPlayers($('nearby-players'),$('inspection-result'),c),options:renderOptions})[openWindow]?.();
+}
+function renderOptions(){
+  $('options-account').textContent=current?.account?`Logged in as ${current.account.username}.`:'';
+  $('opt-broadcasts').checked=prefs.broadcasts;$('opt-names').checked=prefs.names;
+  for(const [id,key] of [['opt-sound-volume','soundVolume'],['opt-music-volume','musicVolume']]){$(id).value=String(prefs[key]);$(`${id}-value`).textContent=`${prefs[key]}%`;}
+  $('dev-tools').hidden=!DEV;$('opt-lighting').checked=prefs.lighting;
+  const list=$('macro-list');
+  if(!list.children.length)list.replaceChildren(...prefs.macros.flatMap((m,i)=>{
+    const text=h('input',{maxlength:255,value:m.text,'aria-label':`Macro F${i+1}`,oninput:e=>{prefs.macros[i].text=e.target.value;savePrefs();}});
+    const send=h('input',{type:'checkbox',checked:m.send,'aria-label':`Send macro F${i+1} immediately`,onchange:e=>{prefs.macros[i].send=e.target.checked;savePrefs();}});
+    return [h('span',{},`F${i+1}`),text,h('label',{},send,'send')];
+  }));
+}
+function renderCreator(){
+  const need=current&&(!current.character||!current.appearance||!current.identity?.name);
+  $('creator').hidden=!need;if(!need)return;
+  const hasClass=!!current.character;
+  $('creator-class').hidden=hasClass;
+  $('creator-gender').hidden=!!current.appearance;
+  $('identity-form').hidden=!!current.identity?.name;
+  const classId=current.character?.classId??creatorChoice.classId;
+  if(!hasClass)$('class-grid').replaceChildren(...characterConfig.classes.map(c=>{
+    const cv=h('canvas',{width:32,height:32});
+    cv.getContext('2d').drawImage(sheets.sprites,96,(c.id*2-2)*32,32,32,0,0,32,32);
+    return h('button',{type:'button','aria-pressed':String(creatorChoice.classId===c.id),onclick:()=>{creatorChoice.classId=c.id;renderCreator();}},cv,c.name,h('small',{},`HP ${c.StartHP} · MP ${c.StartMana}`));
+  }));
+  if(!current.appearance)$('gender-grid').replaceChildren(...[[0,'Male'],[1,'Female']].map(([g,n])=>{
+    const cv=h('canvas',{width:32,height:32});
+    if(classId)cv.getContext('2d').drawImage(sheets.sprites,96,(classId*2+g-2)*32,32,32,0,0,32,32);
+    return h('button',{type:'button','aria-pressed':String(creatorChoice.gender===g),onclick:()=>{creatorChoice.gender=g;renderCreator();}},cv,n);
+  }));
+  const blocked=!ready||busy||(!hasClass&&!creatorChoice.classId)||(!current.appearance&&creatorChoice.gender===null);
+  $('identity-submit').disabled=blocked&&!current.identity?.name;
+  if(current.identity?.name&&(!hasClass||!current.appearance)){
+    // Name already chosen but class/appearance unfinished: offer a plain confirm button.
+    let go=$('creator-go');
+    if(!go){go=h('button',{id:'creator-go',type:'button',class:'primary',onclick:finishCreator},'Continue');$('creator-status').before(h('div',{class:'button-row'},go));}
+    go.disabled=blocked;
+  }
+}
+function refresh(){
+  if(!current)return;
+  renderHud();renderLights();renderCreator();
+  $('spell-list').hidden=sidePanel==='inventory';$('inventory').hidden=sidePanel!=='inventory';
+  if(sidePanel!=='inventory')renderSpells();
+  renderWindow();
+  $('death-banner').hidden=!(current.state.hp<=0||current.death);
+  $('touch-pad').hidden=!coarse||$('game-screen').hidden;
+}
+
+/* ------------------------------------------------------------------ windows */
+const NEEDS={trade:c=>c.shop?null:'There is not a store here!',sell:c=>c.shop?.npc?.flags&4?null:'You cannot sell items here!',bank:c=>c.bank?null:'This is not a bank!',repair:c=>c.repair?null:'You cannot repair items here!'};
+function showWindow(name){
+  if(!current)return;
+  const problem=NEEDS[name]?.(current);
+  if(problem){announce(problem);return;}
+  closeWindow(false);
+  openWindow=name;$(`window-${name}`).hidden=false;
+  if(name==='guilds')refreshGuilds();
+  if(name==='stats'&&document.activeElement!==$('description-text'))$('description-text').value=current.identity?.description??'';
+  refresh();
+}
+function closeWindow(redraw=true){
+  for(const w of document.querySelectorAll('.window[data-window]'))w.hidden=true;
+  openWindow=null;$('amount-prompt').hidden=true;if(redraw)refresh();
+}
+async function refreshGuilds(){try{guildList=(await api('/api/guilds')).guilds??[];renderWindow();}catch{}}
+for(const b of document.querySelectorAll('.menu-button'))b.addEventListener('click',()=>{
+  const m=b.dataset.menu;
+  if(['inventory','magic','skills'].includes(m)){sidePanel=m;refresh();return;}
+  if(openWindow===m)closeWindow();else showWindow(m);
+});
+for(const b of document.querySelectorAll('.window-close'))b.addEventListener('click',()=>closeWindow());
+
+/* ------------------------------------------------------------------ commands */
+// One mutation at a time. Results come back through the event stream.
+let queue=Promise.resolve();
+async function command(path,body={},fallback=''){
+  // Movement/attacks are dropped while busy (held keys resample next frame);
+  // everything else waits its turn so typed chat and clicks are never lost.
+  if(path==='/api/move'){if(!ready||busy||!sessionId)return null;return run(path,body,fallback);}
+  // Attacks run alongside movement (the original sends both from one CheckKeys tick).
+  if(path==='/api/combat'){if(!ready||attacking||!sessionId)return null;attacking=true;try{return await run(path,body,fallback,{exclusive:false});}finally{attacking=false;}}
+  const turn=queue.then(async()=>{
+    for(let i=0;i<100&&(busy||!ready);i++)await new Promise(r=>setTimeout(r,30));
+    if(!ready||!sessionId){announce('Not connected; that action was not sent.',true);return null;}
+    return run(path,body,fallback);
+  });
+  queue=turn.catch(()=>{});
+  return turn;
+}
+let attacking=false;
+async function run(path,body,fallback,{exclusive=true}={}){
+  if(exclusive){busy=true;refresh();}
+  try{
+    const receipt=await api(path,{sessionId,...body});
+    const data=await connection.ack(receipt);
+    // Blocked steps just turn the player, as in the original client.
+    const quiet=(data.ok!==false&&['/api/chat','/api/tell','/api/move'].includes(path))||(path==='/api/move'&&data.event==='blocked');
+    if(data.message&&!quiet&&!(data.ok===false&&data.event==='cooldown'))announce(data.message,data.ok===false);
+    else if(data.ok!==false&&fallback)announce(fallback);
+    if(path==='/api/guild')refreshGuilds();
+    return data;
+  }catch(error){
+    announce(error.message,true);
+    if(error.status===401||error.status===404||error.status===410)endSession('Your session has ended. Please log in again.');
+    return null;
+  }finally{if(exclusive)busy=false;refresh();}
+}
+function move(direction,{running=false}={}){
+  const now=performance.now();
+  if(!ready||busy||!current||now<nextMoveAt||!canStartMove(animations.get('player'),now)||!$('creator').hidden)return;
+  nextMoveAt=now+115;
+  return command('/api/move',{direction,running});
+}
+function facingMonster(){
+  const s=current.state,[dx,dy]=DELTA[DIRS[s.direction]];
+  const monsters=current.combat?.monsters??[];
+  for(let r=1;r<=2;r++){const m=monsters.find(m=>m.x===s.x+dx*r&&m.y===s.y+dy*r);if(m)return m;}
+  return null;
+}
+let ctrlHeld=false,lastAttackAt=0;
+function attack(monster){
+  if(!monster)return;
+  const id=Number(String(monster.instanceId).slice(String(monster.instanceId).indexOf(':')+1));
+  command('/api/combat',{action:'attack',instanceId:id});
+}
+function attackFacing(){
+  const now=performance.now();
+  // CheckKeys: AttackTimer = Tick + 1000 between Ctrl attacks.
+  if(!ready||!current||current.state.hp<=0||current.death||now-lastAttackAt<1000)return;
+  lastAttackAt=now;
+  // A projectile weapon in the weapon slot fires instead of a melee swing.
+  if(current.inventory?.items?.some(i=>i.equipped&&catalog.get(i.objectId)?.type===10)){command('/api/combat',{action:'shoot'});return;}
+  const m=facingMonster();if(m){attack(m);return;}
+  // Ctrl also attacks a player standing directly ahead (opcode 25).
+  const s=current.state,[dx,dy]=DELTA[DIRS[s.direction]],p=current.players?.find(p=>p.x===s.x+dx&&p.y===s.y+dy&&!p.dead);
+  if(p)command('/api/combat',{action:'attackPlayer',playerId:p.id});
+}
+function pickup(){
+  const item=current?.groundItems?.find(i=>i.x===current.state.x&&i.y===current.state.y);
+  if(item)command('/api/pickup',{key:item.key});else announce('There is nothing here to pick up.');
+}
+function cast(id){
+  const s=current?.spells?.spells?.find(x=>x.id===id);
+  if(!s)return;
+  if(!s.supported){announce(`${s.name} is not available in the web port yet.`);return;}
+  command('/api/cast',{spellId:id});
+}
+function inventoryUse(slot){
+  const item=itemAtSlot(slot,current.inventory,catalog);if(!item)return;
+  const object=catalog.get(item.objectId);
+  if(openWindow==='bank'&&slot<=20){
+    if(item.equipped){announce('Unequip that item before depositing it.');return;}
+    if([6,11].includes(object?.type))promptAmount(object.id===6?'Deposit how much?':'Deposit how many?',item.value,n=>command('/api/bank',{action:'depositItem',slot:item.slot,amount:n}));
+    else command('/api/bank',{action:'depositItem',slot:item.slot});
+    return;
+  }
+  if(openWindow==='sell')return;
+  if(item.equipped)command('/api/inventory',{action:'unequip',slot:item.slot});
+  else if([1,2,3,4,8,10,11].includes(object?.type))command('/api/inventory',{action:'equip',slot:item.slot});
+  else command('/api/inventory',{action:'use',slot:item.slot});
+}
+function inventoryDrop(slot){
+  if(slot>20)return;
+  const item=current.inventory.items.find(i=>i.slot===slot);if(!item)return;
+  if(item.equipped){announce('Unequip that item before dropping it.');return;}
+  const object=catalog.get(item.objectId);
+  if([6,11].includes(object?.type))promptAmount(object.id===6?'Drop how much?':'Drop how many?',item.value,n=>command('/api/inventory',{action:'drop',slot,amount:n}));
+  else command('/api/inventory',{action:'drop',slot});
+}
+let amountCallback=null;
+function promptAmount(title,max,callback){
+  $('amount-title').textContent=title;const input=$('amount-input');input.max=String(max);input.value=String(max);
+  amountCallback=callback;$('amount-prompt').hidden=false;input.focus();input.select();
+}
+$('amount-form').addEventListener('submit',e=>{e.preventDefault();const n=Number($('amount-input').value);$('amount-prompt').hidden=true;if(Number.isInteger(n)&&n>0)amountCallback?.(n);amountCallback=null;canvas.focus();});
+$('amount-cancel').addEventListener('click',()=>{$('amount-prompt').hidden=true;amountCallback=null;canvas.focus();});
+
+/* ------------------------------------------------------------------ chat commands (frmMain Form_KeyPress) */
+const HELP=[
+  'Talk: just type and press Enter (say).  /e emote · /y yell · /b or ; broadcast · /t name msg or \' tell',
+  '/guild chat msg · invite name · join · leave · pay amount · balance · motd [text] · who · hallinfo · buy · sprite · help',
+  '/trade /sell /bank /repair /stats /options · /desc text · /who · /where · /motd · /ping · /ignore [name] · /framerate · /help',
+];
+function startsWith(word,full,min=1){word=word.toUpperCase();return word.length>=min&&full.startsWith(word);}
+async function submitChat(raw){
+  const text=raw.trim();if(!text)return;
+  if(/[^\x20-\x7e]/.test(text)){announce('Only plain ASCII characters can be sent.',true);return;}
+  const say=(channel,body)=>body?command('/api/chat',{channel,text:body}):announce('You must specify a message!');
+  if(!text.startsWith('/'))return say('say',text);
+  const [cmdRaw,...rest]=text.slice(1).split(/\s+/);const cmd=cmdRaw.toUpperCase(),suffix=text.slice(1+cmdRaw.length).trim();
+  if(startsWith(cmd,'SAY'))return say('say',suffix);
+  if(startsWith(cmd,'BROADCAST'))return say('broadcast',suffix);
+  if(startsWith(cmd,'EMOTE'))return say('emote',suffix);
+  if(startsWith(cmd,'YELL',2)||cmd==='Y')return say('yell',suffix);
+  if(startsWith(cmd,'TELL')){const [target,...msg]=rest;if(!target||!msg.length)return announce('Usage: /tell name message');return command('/api/tell',{target,text:msg.join(' ')});}
+  if(['DESCRIBE','DESCRIB','DESCRI','DESCR','DESC','DES','DE','D'].includes(cmd)){if(!suffix)return announce('Usage: /desc your description');return command('/api/description',{description:suffix},'Your description has been changed.');}
+  if(['BUY','TRADE'].includes(cmd))return showWindow('trade');
+  if(cmd==='SELL')return showWindow('sell');
+  if(cmd==='BANK')return showWindow('bank');
+  if(['REPAIR','REP','REPAIROBJECT'].includes(cmd))return showWindow('repair');
+  if(['STATS','TRAIN'].includes(cmd))return showWindow('stats');
+  if(['OPTIONS','CHANGEPASSWORD'].includes(cmd))return showWindow('options');
+  if(cmd==='GUILDS')return showWindow('guilds');
+  // /god EDITMAP, EDITOBJECT, EDITNPC… opened the original's editors; here they live at /inspector.
+  if(cmd==='GOD'&&/^EDIT[A-Z]*$/i.test(suffix.split(/\s+/)[0]??'')){window.open('/inspector','odyssey-inspector');return;} // the inspector checks staff access itself
+  if(cmd==='GOD')return suffix?command('/api/god',{text:suffix}):announce('Usage: /god <command> … (staff only)');
+  if(cmd==='MACROS')return showWindow('options');
+  if(['WHO','WH','W'].includes(cmd)){const r=await api('/api/info',{sessionId,topic:'who'}).catch(()=>null);if(!r)return;
+    return chat(r.names.length?`There are ${r.names.length} other players online: ${r.names.join(', ')}`:'There are no other players online.',14);}
+  if(cmd==='PING'){const t=performance.now();if(await api('/api/info',{sessionId,topic:'ping'}).catch(()=>null))chat(`Ping: ${Math.round(performance.now()-t)} ms (milliseconds)`,14);return;}
+  if(cmd==='MOTD'){const r=await api('/api/info',{sessionId,topic:'motd'}).catch(()=>null);if(r)chat(r.motd||'There is no message of the day.',15);return;}
+  if(startsWith(cmd,'FRAMERATE',1))return chat(`Current Frame Rate: ${frameRate}`,14);
+  if(cmd==='IGNORE'){
+    const ignored=prefs.ignored??=[];
+    if(!suffix)return chat(ignored.length?`You are currently ignoring ${ignored.length} people: ${ignored.join(', ')}`:'You are not ignoring anybody!',14);
+    const p=(current.players??[]).find(p=>p.name&&p.name.toUpperCase()===suffix.toUpperCase());
+    const at=ignored.findIndex(n=>n.toUpperCase()===suffix.toUpperCase());
+    if(at>=0){const [name]=ignored.splice(at,1);savePrefs();return chat(`You are no longer ignoring ${name}.`,14);}
+    if(!p)return chat('No such player!',14);
+    ignored.push(p.name);savePrefs();return chat(`You are now ignoring ${p.name}.`,14);
+  }
+  if(startsWith(cmd,'WHERE',3))return chat(`You are at ${current.map.name} (${current.state.x}, ${current.state.y}).`,15);
+  if(cmd==='HELP'){for(const l of HELP)chat(l,15);return;}
+  if(cmd==='GUILD'){
+    const [sub='',...args]=rest,arg=args.join(' ');
+    switch(sub.toUpperCase()){
+      case 'CHAT':return say('guild',arg);
+      case 'INVITE':return arg?command('/api/guild',{action:'invite',target:arg}):announce('Usage: /guild invite name');
+      case 'JOIN':return command('/api/guild',{action:'join'});
+      case 'LEAVE':return command('/api/guild',{action:'leave'});
+      case 'NEW':return arg?command('/api/guild',{action:'create',name:arg}):announce('Usage: /guild new name');
+      case 'PAY':{const n=Number(arg);return n>0?command('/api/guild',{action:'pay',amount:n}):announce('Usage: /guild pay amount');}
+      case 'BUY':return command('/api/guild',{action:'buyHall'});
+      case 'EDIT':return showWindow('guilds');
+      case 'HALLINFO':return command('/api/guild',{action:'hallInfo'});
+      case 'BALANCE':return command('/api/guild',{action:'balance'});
+      case 'SPRITE':return command('/api/guild',{action:'restoreSprite'});
+      case 'MOTD':return command('/api/guild',arg?{action:'motd',text:arg}:{action:'viewMotd'});
+      case 'WHO':{const r=await api('/api/info',{sessionId,topic:'guildwho'}).catch(()=>null);if(!r)return;
+        if(!r.inGuild)return chat('You are not in a guild!',14);
+        return chat(r.names.length?`There are ${r.names.length} other guild members online: ${r.names.join(', ')}`:'There are no other guild members online.',14);}
+      case 'HELP':return chat('Available Guild Commands:  CHAT, EDIT, NEW, HALLINFO, MOTD, SPRITE, PAY, BALANCE, JOIN, LEAVE, INVITE, BUY, WHO',14);
+      case '':return showWindow('guilds');
+      default:return chat('Invalid guild command.',14);
+    }
+  }
+  // Everything else goes to the original COMMAND script (parties, quests, roll, …).
+  return command('/api/command',{command:text});
+}
+$('chat-form').addEventListener('submit',async e=>{
+  e.preventDefault();const input=$('chat-input'),value=input.value;
+  input.value='';input.blur();canvas.focus();
+  await submitChat(value);
+});
+
+/* ------------------------------------------------------------------ keyboard */
+document.addEventListener('keydown',e=>{
+  const typing=e.target.closest?.('input, textarea, select');
+  if(e.key==='Escape'){
+    if(typing){e.target.blur();if(e.target.id==='chat-input')e.target.value='';canvas.focus();return;}
+    if(!$('amount-prompt').hidden){$('amount-prompt').hidden=true;return;}
+    if(openWindow){closeWindow();return;}
+  }
+  if(typing||!current)return;
+  if(e.key==='Control'){ctrlHeld=true;attackFacing();return;}
+  if(e.key==='Enter'){e.preventDefault();$('chat-input').focus();return;}
+  if(e.key===';'){e.preventDefault();$('chat-input').value='/broadcast ';$('chat-input').focus();return;}
+  if(e.key==="'"){e.preventDefault();$('chat-input').value='/tell ';$('chat-input').focus();return;}
+  if((e.ctrlKey||e.metaKey||e.altKey)&&!/^F([1-9]|10)$/.test(e.key))return;
+  if(e.key.toLowerCase()==='g'){e.preventDefault();pickup();return;}
+  const fkey=/^F([1-9]|10)$/.exec(e.key);
+  // frmMain Form_KeyDown: Alt+F1–F10 types a macro, optionally pressing Enter.
+  if(fkey&&e.altKey){
+    e.preventDefault();const m=prefs.macros?.[Number(fkey[1])-1];
+    if(m?.text){if(m.send)submitChat(m.text);else{$('chat-input').value=m.text;$('chat-input').focus();}}
+    return;
+  }
+  if(fkey){
+    e.preventDefault();
+    if(sidePanel!=='inventory'&&selectedSpell!==null){
+      for(const [k,v] of Object.entries(prefs.hotkeys))if(v===selectedSpell)delete prefs.hotkeys[k];
+      prefs.hotkeys[e.key]=selectedSpell;savePrefs();renderSpells();announce(`Bound to ${e.key}.`);return;
+    }
+    if(prefs.hotkeys[e.key]!==undefined)cast(prefs.hotkeys[e.key]);
+  }
+});
+document.addEventListener('keyup',e=>{if(e.key==='Control')ctrlHeld=false;});
+addEventListener('blur',()=>{ctrlHeld=false;});
+
+/* ------------------------------------------------------------------ mouse */
+const inv=$('inventory');
+function invSlot(e){const r=inv.getBoundingClientRect();return slotAt((e.clientX-r.left)/r.width*181,(e.clientY-r.top)/r.height*181);}
+inv.addEventListener('mousedown',e=>{if(!current)return;selectedSlot=invSlot(e);refresh();if(e.button===2)inventoryDrop(selectedSlot);});
+inv.addEventListener('dblclick',e=>{if(current&&!(current.state.hp<=0))inventoryUse(invSlot(e));});
+inv.addEventListener('contextmenu',e=>e.preventDefault());
+canvas.addEventListener('click',e=>{
+  if(!current)return;
+  const r=canvas.getBoundingClientRect(),x=Math.floor((e.clientX-r.left)/r.width*12),y=Math.floor((e.clientY-r.top)/r.height*12);
+  const m=current.combat?.monsters?.find(m=>m.x===x&&m.y===y);if(m){attack(m);return;}
+  const p=current.players?.find(p=>p.x===x&&p.y===y&&p.name);if(p){command('/api/look',{playerId:p.id});return;}
+  if(x===current.state.x&&y===current.state.y)pickup();
+});
+for(const b of document.querySelectorAll('#touch-pad [data-direction]'))b.addEventListener('click',e=>move(b.dataset.direction,{running:e.shiftKey}));
+document.querySelector('#touch-pad [data-touch="attack"]').addEventListener('click',attackFacing);
+document.querySelector('#touch-pad [data-touch="pickup"]').addEventListener('click',pickup);
+const coarse=matchMedia('(pointer: coarse)').matches;
+$('fullscreen').addEventListener('click',()=>{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.().catch(()=>{});});
+
+/* ------------------------------------------------------------------ character creation */
+async function finishCreator(){
+  $('creator-status').textContent='';$('creator-status').classList.remove('error');
+  if(!current.character){if(!creatorChoice.classId)return;if(!(await command('/api/character',{classId:creatorChoice.classId}))?.ok)return;}
+  if(!current.appearance){if(creatorChoice.gender===null)return;if(!(await command('/api/appearance',{gender:creatorChoice.gender}))?.ok)return;}
+  if(!current.identity?.name){
+    const input=$('identity-name');if(!input.reportValidity())return;
+    const r=await command('/api/identity',{name:input.value.trim()});
+    if(!r?.ok){$('creator-status').textContent=r?.message??'That name could not be used.';$('creator-status').classList.add('error');return;}
+    chat(`Welcome to Odyssey, ${current.identity.name}! Type /help for commands.`,15);
+  }
+  canvas.focus();
+}
+$('identity-form').addEventListener('submit',e=>{e.preventDefault();finishCreator();});
+
+/* ------------------------------------------------------------------ stats / options forms */
+$('description-form').addEventListener('submit',e=>{
+  e.preventDefault();const v=$('description-text').value.replace(/\s+/g,' ').trim();
+  if(!v||/[^\x20-\x7e]/.test(v)){announce('Descriptions are 1–255 plain ASCII characters.',true);return;}
+  command('/api/description',{description:v},'Your description has been changed.');
+});
+for(const [id,key] of [['opt-broadcasts','broadcasts'],['opt-names','names'],['opt-lighting','lighting']])$(id).addEventListener('change',e=>{prefs[key]=e.target.checked;savePrefs();});
+// Volume sliders apply while dragging; releasing the sound slider plays a sample at the new level.
+for(const [id,key] of [['opt-sound-volume','soundVolume'],['opt-music-volume','musicVolume']]){
+  $(id).addEventListener('input',e=>{prefs[key]=Number(e.target.value);$(`${id}-value`).textContent=`${prefs[key]}%`;if(key==='musicVolume')updateMusic();});
+  $(id).addEventListener('change',()=>{savePrefs();if(key==='soundVolume')playSound(1);});
+}
+$('password-change-form').addEventListener('submit',async e=>{
+  e.preventDefault();const fb=$('password-feedback');
+  const values={currentPassword:$('password-current').value,newPassword:$('password-new').value,confirmPassword:$('password-confirm').value};
+  const check=validatePasswordChange(values);if(!check.ok){fb.textContent=check.errors.join(' ');return;}
+  try{
+    await api('/api/account',{action:'password',sessionId,currentPassword:values.currentPassword,newPassword:values.newPassword});
+    fb.textContent='';for(const id of ['password-current','password-new','password-confirm'])$(id).value='';
+    endSession('Password changed. Please log in with your new password.');
+  }catch(error){fb.textContent=error.message;}
+});
+$('jump').addEventListener('click',()=>{const id=Number($('map-jump').value);if(mapIndex.some(m=>m.id===id))command('/api/jump',{mapId:id});else announce('No such map.',true);});
+$('overlay').addEventListener('change',render);
+
+/* ------------------------------------------------------------------ session lifecycle */
+function showLogin(message='',error=false){
+  $('game-screen').hidden=true;$('login-screen').hidden=false;
+  $('account-status').textContent=message;$('account-status').classList.toggle('error',error);
+  setTimeout(()=>$('account-username').focus(),0);
+}
+function endSession(message){
+  connection?.close();connection=null;ready=false;current=null;sessionId=null;clearSession();animations.clear();closeWindow(false);music.stop();
+  publicChat.receive([],null);tells.receive([],null);$('chat-log').replaceChildren();
+  $('touch-pad').hidden=true;showLogin(message);
+}
+async function logout(){
+  if(!sessionId)return showLogin();
+  try{await api('/api/account',{action:'logout',sessionId});}catch{}
+  endSession('You have logged out. Your character is saved.');
+}
+$('account-logout').addEventListener('click',logout);
+$('options-logout').addEventListener('click',logout);
+$('retry').addEventListener('click',()=>start());
+
+$('account-form').addEventListener('submit',async e=>{
+  e.preventDefault();if(busy||startupRunning)return;
+  const username=$('account-username').value,password=$('account-password').value,register=e.submitter?.value==='register';
+  const status=$('account-status');status.classList.remove('error');status.textContent=register?'Creating account…':'Logging in…';
+  for(const id of ['account-login','account-register'])$(id).disabled=true;
+  try{
+    if(register)await api('/api/account',{action:'register',username,password});
+    const login=await api('/api/account',{action:'login',username,password});
+    sessionId=login.sessionId;saveSession(sessionId);$('account-password').value='';
+    await start();
+  }catch(error){status.textContent=error.message;status.classList.add('error');}
+  finally{for(const id of ['account-login','account-register'])$(id).disabled=false;}
+});
+
+async function loadStatic(){
+  if(sheets)return;
+  $('loading').hidden=false;$('loading-text').textContent='Loading original artwork…';
+  const [art,objects,config,maps,health]=await Promise.all([loadArtwork(),api('/api/catalog'),api('/api/character-config'),api('/api/maps'),api('/api/health')]);
+  DEV=!!health.devTools;
+  sheets=art;catalog=new Map(objects.objects.map(o=>[o.id,o]));characterConfig=config;mapIndex=maps;
+  $('loading').hidden=true;
+}
+async function start(){
+  if(startupRunning)return;startupRunning=true;
+  try{
+    await loadStatic();
+    sessionId=sessionId||readSession();
+    if(!sessionId){showLogin();return;}
+    let snapshot;
+    try{snapshot=await api(`/api/state?sessionId=${encodeURIComponent(sessionId)}`);}
+    catch(error){if([400,401,404,410].includes(error.status)){sessionId=null;clearSession();showLogin(error.status===404?'':error.message);return;}throw error;}
+    connection?.close();connection=createConnection();
+    $('login-screen').hidden=true;$('game-screen').hidden=false;
+    await connection.snapshot(snapshot);ready=false;connection.connect(snapshot.sessionId);
+    if(!$('chat-log').children.length&&snapshot.identity?.name)chat(`Welcome back, ${snapshot.identity.name}! Type /help for commands.`,15);
+    canvas.focus();
+  }catch(error){
+    showLogin(error.message||'Could not connect to the server.',true);
+  }finally{startupRunning=false;refresh();}
+}
+
+/* ------------------------------------------------------------------ QA snapshot (read-only) */
+Object.defineProperty(window,'__debug',{value:Object.freeze({state:()=>Object.freeze({
+  state:current?structuredClone(current.state):null,identity:current?.identity?structuredClone(current.identity):null,
+  inventory:current?.inventory?structuredClone(current.inventory):null,character:current?.character?structuredClone(current.character):null,
+  guild:current?.guild?structuredClone(current.guild):null,outdoorLight:current?.outdoorLight??0,players:structuredClone(current?.players??[]),groundItems:structuredClone(current?.groundItems??[]),
+  combat:current?.combat?structuredClone(current.combat):null,mapId:current?.state.mapId??null,openWindow,sidePanel,
+  effect:current?.projectileEffect?sampleEffect(current.projectileEffect,Date.now()):null,
+  chat:[...$('chat-log').children].map(li=>li.textContent).slice(-30),ready,busy,
+})})});
+
+start();

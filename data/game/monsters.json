@@ -1,0 +1,9204 @@
+{
+  "schemaVersion": 1,
+  "monsters": [
+    {
+      "id": 1,
+      "sprite": 33,
+      "strength": 4,
+      "armor": 1,
+      "speed": 1,
+      "sight": 5,
+      "agility": 10,
+      "flags": 0,
+      "experience": 220,
+      "magicDefense": 0,
+      "version": 7,
+      "hp": 14,
+      "name": "Troll Scout",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 6,
+          "value": 8
+        },
+        {
+          "slot": 1,
+          "objectId": 6,
+          "value": 9
+        },
+        {
+          "slot": 2,
+          "objectId": 27,
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "sprite": 57,
+      "strength": 1,
+      "armor": 0,
+      "speed": 1,
+      "sight": 7,
+      "agility": 17,
+      "flags": 0,
+      "experience": 60,
+      "magicDefense": 0,
+      "version": 2,
+      "hp": 24,
+      "name": "Wolf Rat",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 2
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 3
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "sprite": 75,
+      "strength": 8,
+      "armor": 1,
+      "speed": 1,
+      "sight": 4,
+      "agility": 20,
+      "flags": 0,
+      "experience": 170,
+      "magicDefense": 6,
+      "version": 3,
+      "hp": 35,
+      "name": "Gorilla",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 6,
+          "value": 30
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 6,
+          "value": 33
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "sprite": 76,
+      "strength": 6,
+      "armor": 0,
+      "speed": 1,
+      "sight": 255,
+      "agility": 30,
+      "flags": 0,
+      "experience": 300,
+      "magicDefense": 0,
+      "version": 6,
+      "hp": 25,
+      "name": "Wolf",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 4
+        },
+        {
+          "slot": 1,
+          "objectId": 76,
+          "value": 1
+        },
+        {
+          "slot": 2,
+          "objectId": 76,
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "sprite": 43,
+      "strength": 6,
+      "armor": 1,
+      "speed": 1,
+      "sight": 3,
+      "agility": 23,
+      "flags": 0,
+      "experience": 270,
+      "magicDefense": 0,
+      "version": 7,
+      "hp": 21,
+      "name": "Forest Spider",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 6,
+          "value": 6
+        },
+        {
+          "slot": 1,
+          "objectId": 6,
+          "value": 5
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "sprite": 62,
+      "strength": 11,
+      "armor": 2,
+      "speed": 212,
+      "sight": 167,
+      "agility": 25,
+      "flags": 1,
+      "experience": 280,
+      "magicDefense": 1,
+      "version": 7,
+      "hp": 44,
+      "name": "Elvish Ranger",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 71,
+          "value": 2
+        },
+        {
+          "slot": 1,
+          "objectId": 71,
+          "value": 2
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "sprite": 65,
+      "strength": 15,
+      "armor": 2,
+      "speed": 1,
+      "sight": 4,
+      "agility": 9,
+      "flags": 0,
+      "experience": 250,
+      "magicDefense": 7,
+      "version": 5,
+      "hp": 55,
+      "name": "Orcish Raider",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 6,
+          "value": 112
+        },
+        {
+          "slot": 1,
+          "objectId": 36,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 11,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "sprite": 32,
+      "strength": 1,
+      "armor": 0,
+      "speed": 1,
+      "sight": 1,
+      "agility": 0,
+      "flags": 8,
+      "experience": 0,
+      "magicDefense": 0,
+      "version": 3,
+      "hp": 30,
+      "name": "Cow",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "sprite": 73,
+      "strength": 4,
+      "armor": 0,
+      "speed": 2,
+      "sight": 3,
+      "agility": 20,
+      "flags": 0,
+      "experience": 130,
+      "magicDefense": 0,
+      "version": 1,
+      "hp": 15,
+      "name": "Forest serpent",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 127,
+          "value": 1
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "sprite": 39,
+      "strength": 30,
+      "armor": 9,
+      "speed": 1,
+      "sight": 1,
+      "agility": 0,
+      "flags": 0,
+      "experience": 0,
+      "magicDefense": 14,
+      "version": 3,
+      "hp": 116,
+      "name": "Walking Flame",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 154,
+          "value": 1
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 154,
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "sprite": 35,
+      "strength": 55,
+      "armor": 9,
+      "speed": 255,
+      "sight": 255,
+      "agility": 0,
+      "flags": 0,
+      "experience": 0,
+      "magicDefense": 0,
+      "version": 3,
+      "hp": 255,
+      "name": "Mutated Lizard",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 278,
+          "value": 1
+        },
+        {
+          "slot": 1,
+          "objectId": 278,
+          "value": 1
+        },
+        {
+          "slot": 2,
+          "objectId": 278,
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "sprite": 71,
+      "strength": 13,
+      "armor": 9,
+      "speed": 255,
+      "sight": 5,
+      "agility": 9,
+      "flags": 0,
+      "experience": 0,
+      "magicDefense": 14,
+      "version": 3,
+      "hp": 100,
+      "name": "Slush Beast",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "sprite": 35,
+      "strength": 2,
+      "armor": 0,
+      "speed": 1,
+      "sight": 2,
+      "agility": 20,
+      "flags": 1,
+      "experience": 80,
+      "magicDefense": 0,
+      "version": 2,
+      "hp": 5,
+      "name": "Fang lizard",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 2
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 1
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "sprite": 36,
+      "strength": 13,
+      "armor": 2,
+      "speed": 1,
+      "sight": 3,
+      "agility": 15,
+      "flags": 0,
+      "experience": 310,
+      "magicDefense": 2,
+      "version": 13,
+      "hp": 24,
+      "name": "Apparition",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 6,
+          "value": 8
+        },
+        {
+          "slot": 1,
+          "objectId": 6,
+          "value": 10
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "sprite": 37,
+      "strength": 8,
+      "armor": 1,
+      "speed": 1,
+      "sight": 5,
+      "agility": 3,
+      "flags": 0,
+      "experience": 100,
+      "magicDefense": 3,
+      "version": 9,
+      "hp": 34,
+      "name": "Knight of Norax",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 16,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 6,
+          "value": 7
+        }
+      ]
+    },
+    {
+      "id": 16,
+      "sprite": 38,
+      "strength": 14,
+      "armor": 1,
+      "speed": 2,
+      "sight": 4,
+      "agility": 20,
+      "flags": 0,
+      "experience": 170,
+      "magicDefense": 0,
+      "version": 7,
+      "hp": 20,
+      "name": "Skeleton",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 6,
+          "value": 4
+        },
+        {
+          "slot": 1,
+          "objectId": 6,
+          "value": 3
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 17,
+      "sprite": 39,
+      "strength": 21,
+      "armor": 0,
+      "speed": 1,
+      "sight": 7,
+      "agility": 25,
+      "flags": 0,
+      "experience": 400,
+      "magicDefense": 7,
+      "version": 6,
+      "hp": 115,
+      "name": "Ifreet",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 6,
+          "value": 30
+        },
+        {
+          "slot": 1,
+          "objectId": 6,
+          "value": 50
+        },
+        {
+          "slot": 2,
+          "objectId": 6,
+          "value": 75
+        }
+      ]
+    },
+    {
+      "id": 18,
+      "sprite": 40,
+      "strength": 10,
+      "armor": 0,
+      "speed": 2,
+      "sight": 12,
+      "agility": 20,
+      "flags": 0,
+      "experience": 280,
+      "magicDefense": 2,
+      "version": 4,
+      "hp": 64,
+      "name": "Ghoul",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 6,
+          "value": 20
+        },
+        {
+          "slot": 1,
+          "objectId": 6,
+          "value": 15
+        },
+        {
+          "slot": 2,
+          "objectId": 6,
+          "value": 3
+        }
+      ]
+    },
+    {
+      "id": 19,
+      "sprite": 119,
+      "strength": 16,
+      "armor": 11,
+      "speed": 3,
+      "sight": 6,
+      "agility": 10,
+      "flags": 4,
+      "experience": 260,
+      "magicDefense": 17,
+      "version": 5,
+      "hp": 90,
+      "name": "Death Ogre",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 29,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 6,
+          "value": 100
+        },
+        {
+          "slot": 2,
+          "objectId": 6,
+          "value": 50
+        }
+      ]
+    },
+    {
+      "id": 20,
+      "sprite": 42,
+      "strength": 6,
+      "armor": 3,
+      "speed": 2,
+      "sight": 5,
+      "agility": 20,
+      "flags": 0,
+      "experience": 210,
+      "magicDefense": 3,
+      "version": 3,
+      "hp": 42,
+      "name": "Rusalka",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 6,
+          "value": 25
+        },
+        {
+          "slot": 1,
+          "objectId": 6,
+          "value": 20
+        },
+        {
+          "slot": 2,
+          "objectId": 82,
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": 21,
+      "sprite": 44,
+      "strength": 23,
+      "armor": 0,
+      "speed": 1,
+      "sight": 9,
+      "agility": 0,
+      "flags": 0,
+      "experience": 200,
+      "magicDefense": 2,
+      "version": 6,
+      "hp": 98,
+      "name": "Barquest",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 6,
+          "value": 15
+        },
+        {
+          "slot": 1,
+          "objectId": 6,
+          "value": 30
+        },
+        {
+          "slot": 2,
+          "objectId": 6,
+          "value": 20
+        }
+      ]
+    },
+    {
+      "id": 22,
+      "sprite": 45,
+      "strength": 5,
+      "armor": 1,
+      "speed": 1,
+      "sight": 2,
+      "agility": 2,
+      "flags": 0,
+      "experience": 80,
+      "magicDefense": 4,
+      "version": 2,
+      "hp": 10,
+      "name": "Slime",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 6,
+          "value": 3
+        },
+        {
+          "slot": 1,
+          "objectId": 6,
+          "value": 4
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 23,
+      "sprite": 47,
+      "strength": 6,
+      "armor": 0,
+      "speed": 1,
+      "sight": 3,
+      "agility": 6,
+      "flags": 0,
+      "experience": 120,
+      "magicDefense": 0,
+      "version": 3,
+      "hp": 25,
+      "name": "Emerald Slime",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 6,
+          "value": 15
+        },
+        {
+          "slot": 1,
+          "objectId": 6,
+          "value": 10
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 24,
+      "sprite": 71,
+      "strength": 16,
+      "armor": 9,
+      "speed": 1,
+      "sight": 1,
+      "agility": 10,
+      "flags": 0,
+      "experience": 0,
+      "magicDefense": 12,
+      "version": 4,
+      "hp": 135,
+      "name": "Hail Beast",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 25,
+      "sprite": 49,
+      "strength": 30,
+      "armor": 0,
+      "speed": 1,
+      "sight": 5,
+      "agility": 20,
+      "flags": 0,
+      "experience": 900,
+      "magicDefense": 8,
+      "version": 13,
+      "hp": 70,
+      "name": "Succubus",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 40,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 39,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 64,
+          "value": 20
+        }
+      ]
+    },
+    {
+      "id": 26,
+      "sprite": 50,
+      "strength": 18,
+      "armor": 5,
+      "speed": 1,
+      "sight": 7,
+      "agility": 33,
+      "flags": 0,
+      "experience": 330,
+      "magicDefense": 5,
+      "version": 4,
+      "hp": 44,
+      "name": "Vampire",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 6,
+          "value": 40
+        },
+        {
+          "slot": 1,
+          "objectId": 55,
+          "value": 1
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 27,
+      "sprite": 122,
+      "strength": 7,
+      "armor": 1,
+      "speed": 1,
+      "sight": 12,
+      "agility": 40,
+      "flags": 1,
+      "experience": 0,
+      "magicDefense": 0,
+      "version": 4,
+      "hp": 17,
+      "name": "Castle Guard",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 28,
+      "sprite": 52,
+      "strength": 18,
+      "armor": 2,
+      "speed": 2,
+      "sight": 4,
+      "agility": 0,
+      "flags": 0,
+      "experience": 0,
+      "magicDefense": 0,
+      "version": 3,
+      "hp": 187,
+      "name": "Elder Demon",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 6,
+          "value": 100
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 29,
+      "sprite": 53,
+      "strength": 13,
+      "armor": 0,
+      "speed": 1,
+      "sight": 2,
+      "agility": 20,
+      "flags": 0,
+      "experience": 90,
+      "magicDefense": 5,
+      "version": 9,
+      "hp": 80,
+      "name": "Demon Sentinel",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 6,
+          "value": 7
+        },
+        {
+          "slot": 2,
+          "objectId": 6,
+          "value": 9
+        }
+      ]
+    },
+    {
+      "id": 30,
+      "sprite": 55,
+      "strength": 20,
+      "armor": 2,
+      "speed": 4,
+      "sight": 5,
+      "agility": 15,
+      "flags": 0,
+      "experience": 230,
+      "magicDefense": 5,
+      "version": 10,
+      "hp": 41,
+      "name": "Manticore",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 6,
+          "value": 25
+        },
+        {
+          "slot": 1,
+          "objectId": 6,
+          "value": 30
+        },
+        {
+          "slot": 2,
+          "objectId": 6,
+          "value": 35
+        }
+      ]
+    },
+    {
+      "id": 31,
+      "sprite": 54,
+      "strength": 30,
+      "armor": 0,
+      "speed": 2,
+      "sight": 9,
+      "agility": 55,
+      "flags": 0,
+      "experience": 160,
+      "magicDefense": 5,
+      "version": 7,
+      "hp": 225,
+      "name": "Elder Nightmare",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 12,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 32,
+      "sprite": 71,
+      "strength": 18,
+      "armor": 10,
+      "speed": 255,
+      "sight": 1,
+      "agility": 10,
+      "flags": 0,
+      "experience": 0,
+      "magicDefense": 13,
+      "version": 3,
+      "hp": 150,
+      "name": "Snow Beast",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 33,
+      "sprite": 58,
+      "strength": 10,
+      "armor": 1,
+      "speed": 1,
+      "sight": 8,
+      "agility": 25,
+      "flags": 0,
+      "experience": 190,
+      "magicDefense": 3,
+      "version": 4,
+      "hp": 30,
+      "name": "Imp",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 6,
+          "value": 43
+        },
+        {
+          "slot": 1,
+          "objectId": 6,
+          "value": 45
+        },
+        {
+          "slot": 2,
+          "objectId": 29,
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": 34,
+      "sprite": 59,
+      "strength": 1,
+      "armor": 0,
+      "speed": 1,
+      "sight": 1,
+      "agility": 20,
+      "flags": 8,
+      "experience": 0,
+      "magicDefense": 0,
+      "version": 6,
+      "hp": 46,
+      "name": "Peasant",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 10,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 14,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 35,
+      "sprite": 60,
+      "strength": 13,
+      "armor": 0,
+      "speed": 1,
+      "sight": 2,
+      "agility": 30,
+      "flags": 0,
+      "experience": 600,
+      "magicDefense": 0,
+      "version": 10,
+      "hp": 57,
+      "name": "Giant scorpion",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 78,
+          "value": 1
+        },
+        {
+          "slot": 1,
+          "objectId": 78,
+          "value": 2
+        },
+        {
+          "slot": 2,
+          "objectId": 78,
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": 36,
+      "sprite": 61,
+      "strength": 10,
+      "armor": 0,
+      "speed": 1,
+      "sight": 4,
+      "agility": 25,
+      "flags": 0,
+      "experience": 210,
+      "magicDefense": 2,
+      "version": 4,
+      "hp": 45,
+      "name": "Draconoid",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 6,
+          "value": 2
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 6,
+          "value": 45
+        }
+      ]
+    },
+    {
+      "id": 37,
+      "sprite": 63,
+      "strength": 18,
+      "armor": 7,
+      "speed": 15,
+      "sight": 5,
+      "agility": 15,
+      "flags": 0,
+      "experience": 110,
+      "magicDefense": 0,
+      "version": 11,
+      "hp": 80,
+      "name": "Shadow Wraith",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 6,
+          "value": 30
+        },
+        {
+          "slot": 1,
+          "objectId": 6,
+          "value": 45
+        },
+        {
+          "slot": 2,
+          "objectId": 6,
+          "value": 60
+        }
+      ]
+    },
+    {
+      "id": 38,
+      "sprite": 64,
+      "strength": 20,
+      "armor": 5,
+      "speed": 50,
+      "sight": 8,
+      "agility": 0,
+      "flags": 0,
+      "experience": 290,
+      "magicDefense": 0,
+      "version": 8,
+      "hp": 161,
+      "name": "Undead Crusader",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 6,
+          "value": 30
+        },
+        {
+          "slot": 2,
+          "objectId": 85,
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": 39,
+      "sprite": 71,
+      "strength": 18,
+      "armor": 3,
+      "speed": 3,
+      "sight": 6,
+      "agility": 16,
+      "flags": 0,
+      "experience": 310,
+      "magicDefense": 11,
+      "version": 3,
+      "hp": 68,
+      "name": "Yeti",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 76,
+          "value": 2
+        },
+        {
+          "slot": 1,
+          "objectId": 82,
+          "value": 1
+        },
+        {
+          "slot": 2,
+          "objectId": 6,
+          "value": 50
+        }
+      ]
+    },
+    {
+      "id": 40,
+      "sprite": 71,
+      "strength": 20,
+      "armor": 9,
+      "speed": 255,
+      "sight": 1,
+      "agility": 10,
+      "flags": 0,
+      "experience": 0,
+      "magicDefense": 0,
+      "version": 2,
+      "hp": 160,
+      "name": "Frost Beast",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 41,
+      "sprite": 80,
+      "strength": 24,
+      "armor": 0,
+      "speed": 1,
+      "sight": 174,
+      "agility": 0,
+      "flags": 0,
+      "experience": 100,
+      "magicDefense": 2,
+      "version": 6,
+      "hp": 120,
+      "name": "Dark Crusader",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 5,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 6,
+          "value": 11
+        }
+      ]
+    },
+    {
+      "id": 42,
+      "sprite": 82,
+      "strength": 28,
+      "armor": 1,
+      "speed": 56,
+      "sight": 6,
+      "agility": 30,
+      "flags": 0,
+      "experience": 0,
+      "magicDefense": 6,
+      "version": 6,
+      "hp": 124,
+      "name": "Dark General",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 18,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 12,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 43,
+      "sprite": 83,
+      "strength": 5,
+      "armor": 1,
+      "speed": 2,
+      "sight": 9,
+      "agility": 32,
+      "flags": 0,
+      "experience": 180,
+      "magicDefense": 2,
+      "version": 4,
+      "hp": 30,
+      "name": "Sorceress",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 6,
+          "value": 35
+        },
+        {
+          "slot": 1,
+          "objectId": 64,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 43,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 44,
+      "sprite": 86,
+      "strength": 12,
+      "armor": 0,
+      "speed": 2,
+      "sight": 10,
+      "agility": 11,
+      "flags": 0,
+      "experience": 280,
+      "magicDefense": 1,
+      "version": 4,
+      "hp": 81,
+      "name": "Bear",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 76,
+          "value": 2
+        },
+        {
+          "slot": 1,
+          "objectId": 76,
+          "value": 2
+        },
+        {
+          "slot": 2,
+          "objectId": 76,
+          "value": 2
+        }
+      ]
+    },
+    {
+      "id": 45,
+      "sprite": 71,
+      "strength": 33,
+      "armor": 12,
+      "speed": 1,
+      "sight": 1,
+      "agility": 10,
+      "flags": 0,
+      "experience": 0,
+      "magicDefense": 14,
+      "version": 3,
+      "hp": 180,
+      "name": "Blizzard King",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 211,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 211,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 46,
+      "sprite": 84,
+      "strength": 10,
+      "armor": 1,
+      "speed": 2,
+      "sight": 5,
+      "agility": 20,
+      "flags": 8,
+      "experience": 0,
+      "magicDefense": 0,
+      "version": 2,
+      "hp": 255,
+      "name": "King Dekkar III",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 32,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 47,
+      "sprite": 13,
+      "strength": 2,
+      "armor": 0,
+      "speed": 1,
+      "sight": 1,
+      "agility": 40,
+      "flags": 8,
+      "experience": 0,
+      "magicDefense": 0,
+      "version": 1,
+      "hp": 10,
+      "name": "Court Jester",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 54,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 54,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 48,
+      "sprite": 13,
+      "strength": 6,
+      "armor": 2,
+      "speed": 1,
+      "sight": 4,
+      "agility": 20,
+      "flags": 0,
+      "experience": 180,
+      "magicDefense": 1,
+      "version": 2,
+      "hp": 30,
+      "name": "Death Jester",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 54,
+          "value": 7
+        },
+        {
+          "slot": 2,
+          "objectId": 7,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 49,
+      "sprite": 29,
+      "strength": 4,
+      "armor": 2,
+      "speed": 1,
+      "sight": 5,
+      "agility": 20,
+      "flags": 0,
+      "experience": 160,
+      "magicDefense": 4,
+      "version": 2,
+      "hp": 35,
+      "name": "Dark Mage",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 9,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 6,
+          "value": 25
+        },
+        {
+          "slot": 2,
+          "objectId": 32,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 50,
+      "sprite": 12,
+      "strength": 15,
+      "armor": 0,
+      "speed": 1,
+      "sight": 6,
+      "agility": 15,
+      "flags": 0,
+      "experience": 350,
+      "magicDefense": 4,
+      "version": 7,
+      "hp": 70,
+      "name": "Necromancer",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 58,
+          "value": 1
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 6,
+          "value": 50
+        }
+      ]
+    },
+    {
+      "id": 51,
+      "sprite": 34,
+      "strength": 23,
+      "armor": 9,
+      "speed": 255,
+      "sight": 1,
+      "agility": 5,
+      "flags": 0,
+      "experience": 0,
+      "magicDefense": 11,
+      "version": 3,
+      "hp": 165,
+      "name": "Blizzard Beast",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 52,
+      "sprite": 95,
+      "strength": 6,
+      "armor": 0,
+      "speed": 1,
+      "sight": 4,
+      "agility": 15,
+      "flags": 0,
+      "experience": 190,
+      "magicDefense": 1,
+      "version": 4,
+      "hp": 30,
+      "name": "Brigand",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 1,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 6,
+          "value": 9
+        },
+        {
+          "slot": 2,
+          "objectId": 7,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 53,
+      "sprite": 43,
+      "strength": 14,
+      "armor": 5,
+      "speed": 2,
+      "sight": 5,
+      "agility": 11,
+      "flags": 0,
+      "experience": 240,
+      "magicDefense": 7,
+      "version": 5,
+      "hp": 83,
+      "name": "Dread Spider",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 54,
+      "sprite": 37,
+      "strength": 10,
+      "armor": 5,
+      "speed": 1,
+      "sight": 4,
+      "agility": 15,
+      "flags": 0,
+      "experience": 230,
+      "magicDefense": 1,
+      "version": 5,
+      "hp": 43,
+      "name": "Mercenary",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 60,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 6,
+          "value": 6
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 55,
+      "sprite": 84,
+      "strength": 1,
+      "armor": 0,
+      "speed": 1,
+      "sight": 2,
+      "agility": 0,
+      "flags": 8,
+      "experience": 0,
+      "magicDefense": 0,
+      "version": 3,
+      "hp": 13,
+      "name": "King George IV",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 7,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 54,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 56,
+      "sprite": 51,
+      "strength": 37,
+      "armor": 42,
+      "speed": 10,
+      "sight": 6,
+      "agility": 80,
+      "flags": 1,
+      "experience": 10,
+      "magicDefense": 40,
+      "version": 14,
+      "hp": 255,
+      "name": "Guard",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 6,
+          "value": 5
+        },
+        {
+          "slot": 1,
+          "objectId": 6,
+          "value": 10
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 57,
+      "sprite": 77,
+      "strength": 5,
+      "armor": 0,
+      "speed": 2,
+      "sight": 2,
+      "agility": 7,
+      "flags": 0,
+      "experience": 150,
+      "magicDefense": 0,
+      "version": 1,
+      "hp": 27,
+      "name": "Mutated Snake",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 127,
+          "value": 2
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 127,
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": 58,
+      "sprite": 73,
+      "strength": 5,
+      "armor": 0,
+      "speed": 5,
+      "sight": 1,
+      "agility": 4,
+      "flags": 0,
+      "experience": 130,
+      "magicDefense": 0,
+      "version": 1,
+      "hp": 25,
+      "name": "Sewer Snake",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 127,
+          "value": 1
+        },
+        {
+          "slot": 1,
+          "objectId": 127,
+          "value": 1
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 59,
+      "sprite": 56,
+      "strength": 15,
+      "armor": 8,
+      "speed": 1,
+      "sight": 30,
+      "agility": 0,
+      "flags": 0,
+      "experience": 360,
+      "magicDefense": 8,
+      "version": 5,
+      "hp": 90,
+      "name": "Medusa",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 6,
+          "value": 75
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 37,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 60,
+      "sprite": 91,
+      "strength": 12,
+      "armor": 4,
+      "speed": 7,
+      "sight": 9,
+      "agility": 3,
+      "flags": 0,
+      "experience": 240,
+      "magicDefense": 2,
+      "version": 3,
+      "hp": 50,
+      "name": "Undead Waiter",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 7,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 7,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 61,
+      "sprite": 56,
+      "strength": 5,
+      "armor": 5,
+      "speed": 1,
+      "sight": 25,
+      "agility": 0,
+      "flags": 1,
+      "experience": 70,
+      "magicDefense": 2,
+      "version": 2,
+      "hp": 30,
+      "name": "Librarian",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 55,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 62,
+      "sprite": 65,
+      "strength": 5,
+      "armor": 1,
+      "speed": 1,
+      "sight": 4,
+      "agility": 0,
+      "flags": 0,
+      "experience": 110,
+      "magicDefense": 0,
+      "version": 1,
+      "hp": 17,
+      "name": "Orcish Scout",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 27,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 36,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 11,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 63,
+      "sprite": 29,
+      "strength": 7,
+      "armor": 2,
+      "speed": 1,
+      "sight": 5,
+      "agility": 14,
+      "flags": 0,
+      "experience": 160,
+      "magicDefense": 2,
+      "version": 2,
+      "hp": 35,
+      "name": "Sewer Thief",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 60,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 36,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 6,
+          "value": 25
+        }
+      ]
+    },
+    {
+      "id": 64,
+      "sprite": 40,
+      "strength": 17,
+      "armor": 10,
+      "speed": 2,
+      "sight": 3,
+      "agility": 5,
+      "flags": 0,
+      "experience": 340,
+      "magicDefense": 7,
+      "version": 3,
+      "hp": 130,
+      "name": "Mummy",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 47,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 70,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 70,
+          "value": 12
+        }
+      ]
+    },
+    {
+      "id": 65,
+      "sprite": 73,
+      "strength": 21,
+      "armor": 1,
+      "speed": 1,
+      "sight": 4,
+      "agility": 40,
+      "flags": 0,
+      "experience": 150,
+      "magicDefense": 1,
+      "version": 5,
+      "hp": 20,
+      "name": "Death asp",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 127,
+          "value": 2
+        },
+        {
+          "slot": 1,
+          "objectId": 127,
+          "value": 1
+        },
+        {
+          "slot": 2,
+          "objectId": 127,
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": 66,
+      "sprite": 8,
+      "strength": 20,
+      "armor": 2,
+      "speed": 1,
+      "sight": 6,
+      "agility": 25,
+      "flags": 0,
+      "experience": 0,
+      "magicDefense": 5,
+      "version": 7,
+      "hp": 21,
+      "name": "Dark Priestess",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 6,
+          "value": 35
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 67,
+      "sprite": 198,
+      "strength": 11,
+      "armor": 5,
+      "speed": 180,
+      "sight": 173,
+      "agility": 0,
+      "flags": 0,
+      "experience": 150,
+      "magicDefense": 1,
+      "version": 38,
+      "hp": 144,
+      "name": "Blood Knight",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 6,
+          "value": 12
+        },
+        {
+          "slot": 1,
+          "objectId": 6,
+          "value": 7
+        },
+        {
+          "slot": 2,
+          "objectId": 6,
+          "value": 15
+        }
+      ]
+    },
+    {
+      "id": 68,
+      "sprite": 25,
+      "strength": 11,
+      "armor": 3,
+      "speed": 1,
+      "sight": 5,
+      "agility": 25,
+      "flags": 0,
+      "experience": 310,
+      "magicDefense": 3,
+      "version": 4,
+      "hp": 110,
+      "name": "Tomb Robber",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 6,
+          "value": 18
+        }
+      ]
+    },
+    {
+      "id": 69,
+      "sprite": 65,
+      "strength": 14,
+      "armor": 3,
+      "speed": 3,
+      "sight": 6,
+      "agility": 0,
+      "flags": 0,
+      "experience": 190,
+      "magicDefense": 1,
+      "version": 2,
+      "hp": 75,
+      "name": "GateKeeper",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 9,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 70,
+      "sprite": 79,
+      "strength": 20,
+      "armor": 6,
+      "speed": 20,
+      "sight": 15,
+      "agility": 25,
+      "flags": 8,
+      "experience": 500,
+      "magicDefense": 12,
+      "version": 5,
+      "hp": 160,
+      "name": "Golgotha",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 73,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 73,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 73,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 71,
+      "sprite": 76,
+      "strength": 4,
+      "armor": 0,
+      "speed": 10,
+      "sight": 5,
+      "agility": 8,
+      "flags": 0,
+      "experience": 90,
+      "magicDefense": 0,
+      "version": 1,
+      "hp": 16,
+      "name": "Dog",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 72,
+      "sprite": 40,
+      "strength": 24,
+      "armor": 10,
+      "speed": 2,
+      "sight": 4,
+      "agility": 0,
+      "flags": 0,
+      "experience": 410,
+      "magicDefense": 6,
+      "version": 4,
+      "hp": 90,
+      "name": "Cursed Mummy",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 73,
+      "sprite": 64,
+      "strength": 78,
+      "armor": 38,
+      "speed": 112,
+      "sight": 13,
+      "agility": 25,
+      "flags": 0,
+      "experience": 1000,
+      "magicDefense": 35,
+      "version": 14,
+      "hp": 250,
+      "name": "The Dead King",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 337,
+          "value": 1
+        },
+        {
+          "slot": 1,
+          "objectId": 337,
+          "value": 1
+        },
+        {
+          "slot": 2,
+          "objectId": 337,
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": 74,
+      "sprite": 85,
+      "strength": 9,
+      "armor": 5,
+      "speed": 1,
+      "sight": 1,
+      "agility": 0,
+      "flags": 0,
+      "experience": 280,
+      "magicDefense": 3,
+      "version": 3,
+      "hp": 50,
+      "name": "Bubrie",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 307,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 75,
+      "sprite": 79,
+      "strength": 1,
+      "armor": 0,
+      "speed": 1,
+      "sight": 1,
+      "agility": 0,
+      "flags": 8,
+      "experience": 0,
+      "magicDefense": 0,
+      "version": 3,
+      "hp": 1,
+      "name": "Golgatha",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 76,
+      "sprite": 33,
+      "strength": 1,
+      "armor": 0,
+      "speed": 1,
+      "sight": 1,
+      "agility": 0,
+      "flags": 8,
+      "experience": 0,
+      "magicDefense": 0,
+      "version": 4,
+      "hp": 1,
+      "name": "Trankor",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 77,
+      "sprite": 215,
+      "strength": 19,
+      "armor": 0,
+      "speed": 1,
+      "sight": 3,
+      "agility": 40,
+      "flags": 0,
+      "experience": 430,
+      "magicDefense": 0,
+      "version": 9,
+      "hp": 35,
+      "name": "Young Vampire",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 78,
+      "sprite": 25,
+      "strength": 1,
+      "armor": 0,
+      "speed": 1,
+      "sight": 1,
+      "agility": 0,
+      "flags": 8,
+      "experience": 0,
+      "magicDefense": 0,
+      "version": 3,
+      "hp": 1,
+      "name": "Nathan",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 79,
+      "sprite": 29,
+      "strength": 9,
+      "armor": 6,
+      "speed": 35,
+      "sight": 10,
+      "agility": 10,
+      "flags": 8,
+      "experience": 0,
+      "magicDefense": 4,
+      "version": 3,
+      "hp": 80,
+      "name": "Dark Druid",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 32,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 6,
+          "value": 15
+        },
+        {
+          "slot": 2,
+          "objectId": 9,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 80,
+      "sprite": 78,
+      "strength": 20,
+      "armor": 25,
+      "speed": 10,
+      "sight": 255,
+      "agility": 10,
+      "flags": 8,
+      "experience": 250,
+      "magicDefense": 21,
+      "version": 2,
+      "hp": 240,
+      "name": "Angel",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 99,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 99,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 99,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 81,
+      "sprite": 67,
+      "strength": 19,
+      "armor": 6,
+      "speed": 100,
+      "sight": 1,
+      "agility": 0,
+      "flags": 0,
+      "experience": 730,
+      "magicDefense": 7,
+      "version": 3,
+      "hp": 220,
+      "name": "Jelly Fish",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 82,
+      "sprite": 66,
+      "strength": 21,
+      "armor": 1,
+      "speed": 1,
+      "sight": 1,
+      "agility": 10,
+      "flags": 0,
+      "experience": 360,
+      "magicDefense": 0,
+      "version": 2,
+      "hp": 150,
+      "name": "Fish",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 153,
+          "value": 1
+        },
+        {
+          "slot": 1,
+          "objectId": 153,
+          "value": 1
+        },
+        {
+          "slot": 2,
+          "objectId": 153,
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": 83,
+      "sprite": 89,
+      "strength": 42,
+      "armor": 9,
+      "speed": 15,
+      "sight": 255,
+      "agility": 10,
+      "flags": 0,
+      "experience": 0,
+      "magicDefense": 16,
+      "version": 4,
+      "hp": 255,
+      "name": "Merlock",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 109,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 109,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 84,
+      "sprite": 28,
+      "strength": 10,
+      "armor": 6,
+      "speed": 5,
+      "sight": 255,
+      "agility": 20,
+      "flags": 8,
+      "experience": 0,
+      "magicDefense": 3,
+      "version": 6,
+      "hp": 35,
+      "name": "Horticulterist",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 111,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 111,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 111,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 85,
+      "sprite": 21,
+      "strength": 26,
+      "armor": 2,
+      "speed": 1,
+      "sight": 255,
+      "agility": 60,
+      "flags": 8,
+      "experience": 650,
+      "magicDefense": 0,
+      "version": 6,
+      "hp": 35,
+      "name": "Fisherman",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 86,
+      "sprite": 68,
+      "strength": 30,
+      "armor": 6,
+      "speed": 37,
+      "sight": 1,
+      "agility": 18,
+      "flags": 0,
+      "experience": 500,
+      "magicDefense": 4,
+      "version": 2,
+      "hp": 75,
+      "name": "Demonic Squid",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 87,
+      "sprite": 108,
+      "strength": 4,
+      "armor": 0,
+      "speed": 1,
+      "sight": 1,
+      "agility": 0,
+      "flags": 0,
+      "experience": 250,
+      "magicDefense": 2,
+      "version": 6,
+      "hp": 48,
+      "name": "Lost Miner",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 33,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 33,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 33,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 88,
+      "sprite": 14,
+      "strength": 37,
+      "armor": 9,
+      "speed": 1,
+      "sight": 10,
+      "agility": 33,
+      "flags": 0,
+      "experience": 470,
+      "magicDefense": 8,
+      "version": 2,
+      "hp": 115,
+      "name": "Purpchold",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 54,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 6,
+          "value": 50
+        },
+        {
+          "slot": 2,
+          "objectId": 6,
+          "value": 75
+        }
+      ]
+    },
+    {
+      "id": 89,
+      "sprite": 40,
+      "strength": 22,
+      "armor": 14,
+      "speed": 10,
+      "sight": 10,
+      "agility": 25,
+      "flags": 0,
+      "experience": 430,
+      "magicDefense": 18,
+      "version": 4,
+      "hp": 136,
+      "name": "Crawling Corpse",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 6,
+          "value": 15
+        },
+        {
+          "slot": 1,
+          "objectId": 6,
+          "value": 30
+        },
+        {
+          "slot": 2,
+          "objectId": 6,
+          "value": 50
+        }
+      ]
+    },
+    {
+      "id": 90,
+      "sprite": 31,
+      "strength": 16,
+      "armor": 10,
+      "speed": 15,
+      "sight": 9,
+      "agility": 20,
+      "flags": 0,
+      "experience": 460,
+      "magicDefense": 13,
+      "version": 8,
+      "hp": 250,
+      "name": "Underlich",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 83,
+          "value": 2
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 91,
+      "sprite": 37,
+      "strength": 18,
+      "armor": 10,
+      "speed": 10,
+      "sight": 10,
+      "agility": 15,
+      "flags": 0,
+      "experience": 480,
+      "magicDefense": 7,
+      "version": 4,
+      "hp": 160,
+      "name": "Crypt Knight",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 4,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 19,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 92,
+      "sprite": 36,
+      "strength": 26,
+      "armor": 10,
+      "speed": 15,
+      "sight": 20,
+      "agility": 0,
+      "flags": 0,
+      "experience": 0,
+      "magicDefense": 7,
+      "version": 3,
+      "hp": 125,
+      "name": "Wailing Soul",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 84,
+          "value": 1
+        },
+        {
+          "slot": 1,
+          "objectId": 86,
+          "value": 1
+        },
+        {
+          "slot": 2,
+          "objectId": 83,
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": 93,
+      "sprite": 68,
+      "strength": 13,
+      "armor": 10,
+      "speed": 20,
+      "sight": 50,
+      "agility": 10,
+      "flags": 0,
+      "experience": 380,
+      "magicDefense": 7,
+      "version": 3,
+      "hp": 160,
+      "name": "Quidrogguth",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 48,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 67,
+          "value": 1
+        },
+        {
+          "slot": 2,
+          "objectId": 83,
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": 94,
+      "sprite": 255,
+      "strength": 28,
+      "armor": 10,
+      "speed": 10,
+      "sight": 5,
+      "agility": 20,
+      "flags": 0,
+      "experience": 280,
+      "magicDefense": 8,
+      "version": 2,
+      "hp": 80,
+      "name": "Necrus Eternum",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 6,
+          "value": 10
+        },
+        {
+          "slot": 1,
+          "objectId": 6,
+          "value": 20
+        },
+        {
+          "slot": 2,
+          "objectId": 6,
+          "value": 30
+        }
+      ]
+    },
+    {
+      "id": 95,
+      "sprite": 88,
+      "strength": 45,
+      "armor": 10,
+      "speed": 15,
+      "sight": 20,
+      "agility": 25,
+      "flags": 0,
+      "experience": 450,
+      "magicDefense": 12,
+      "version": 3,
+      "hp": 150,
+      "name": "Trizarhn Guard",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 122,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 122,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 122,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 96,
+      "sprite": 37,
+      "strength": 8,
+      "armor": 3,
+      "speed": 1,
+      "sight": 8,
+      "agility": 2,
+      "flags": 0,
+      "experience": 50,
+      "magicDefense": 2,
+      "version": 7,
+      "hp": 35,
+      "name": "Knight of Norax",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 4,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 5,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 97,
+      "sprite": 5,
+      "strength": 10,
+      "armor": 3,
+      "speed": 5,
+      "sight": 255,
+      "agility": 15,
+      "flags": 4,
+      "experience": 180,
+      "magicDefense": 1,
+      "version": 4,
+      "hp": 35,
+      "name": "Mugger",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 82,
+          "value": 1
+        },
+        {
+          "slot": 1,
+          "objectId": 86,
+          "value": 1
+        },
+        {
+          "slot": 2,
+          "objectId": 6,
+          "value": 25
+        }
+      ]
+    },
+    {
+      "id": 98,
+      "sprite": 57,
+      "strength": 1,
+      "armor": 0,
+      "speed": 1,
+      "sight": 1,
+      "agility": 0,
+      "flags": 0,
+      "experience": 0,
+      "magicDefense": 0,
+      "version": 2,
+      "hp": 1,
+      "name": "Prison Rat",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 99,
+      "sprite": 1,
+      "strength": 30,
+      "armor": 15,
+      "speed": 21,
+      "sight": 255,
+      "agility": 30,
+      "flags": 11,
+      "experience": 480,
+      "magicDefense": 12,
+      "version": 3,
+      "hp": 50,
+      "name": "Noble",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 6,
+          "value": 250
+        },
+        {
+          "slot": 1,
+          "objectId": 83,
+          "value": 2
+        },
+        {
+          "slot": 2,
+          "objectId": 66,
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": 100,
+      "sprite": 34,
+      "strength": 33,
+      "armor": 12,
+      "speed": 20,
+      "sight": 25,
+      "agility": 10,
+      "flags": 0,
+      "experience": 560,
+      "magicDefense": 14,
+      "version": 3,
+      "hp": 200,
+      "name": "Frost Lord",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 106,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 106,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 106,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 101,
+      "sprite": 118,
+      "strength": 10,
+      "armor": 20,
+      "speed": 76,
+      "sight": 212,
+      "agility": 40,
+      "flags": 0,
+      "experience": 500,
+      "magicDefense": 10,
+      "version": 17,
+      "hp": 255,
+      "name": "Nis",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 102,
+      "sprite": 41,
+      "strength": 10,
+      "armor": 5,
+      "speed": 1,
+      "sight": 1,
+      "agility": 7,
+      "flags": 8,
+      "experience": 0,
+      "magicDefense": 1,
+      "version": 2,
+      "hp": 100,
+      "name": "Ogre King",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 131,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 103,
+      "sprite": 84,
+      "strength": 10,
+      "armor": 3,
+      "speed": 30,
+      "sight": 1,
+      "agility": 0,
+      "flags": 8,
+      "experience": 0,
+      "magicDefense": 1,
+      "version": 2,
+      "hp": 100,
+      "name": "Ogre King",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 104,
+      "sprite": 31,
+      "strength": 255,
+      "armor": 43,
+      "speed": 255,
+      "sight": 5,
+      "agility": 49,
+      "flags": 0,
+      "experience": 0,
+      "magicDefense": 255,
+      "version": 24,
+      "hp": 255,
+      "name": "Touch of Frost",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 105,
+      "sprite": 124,
+      "strength": 35,
+      "armor": 5,
+      "speed": 1,
+      "sight": 3,
+      "agility": 15,
+      "flags": 0,
+      "experience": 0,
+      "magicDefense": 5,
+      "version": 3,
+      "hp": 135,
+      "name": "Crypt Wraith",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 106,
+      "sprite": 100,
+      "strength": 22,
+      "armor": 9,
+      "speed": 5,
+      "sight": 3,
+      "agility": 5,
+      "flags": 0,
+      "experience": 460,
+      "magicDefense": 6,
+      "version": 3,
+      "hp": 100,
+      "name": "Eye of Newt",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 5,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 6,
+          "value": 15
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 107,
+      "sprite": 21,
+      "strength": 15,
+      "armor": 5,
+      "speed": 1,
+      "sight": 5,
+      "agility": 25,
+      "flags": 0,
+      "experience": 500,
+      "magicDefense": 4,
+      "version": 12,
+      "hp": 28,
+      "name": "Savage",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 6,
+          "value": 100
+        },
+        {
+          "slot": 1,
+          "objectId": 6,
+          "value": 100
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 108,
+      "sprite": 71,
+      "strength": 7,
+      "armor": 4,
+      "speed": 100,
+      "sight": 255,
+      "agility": 20,
+      "flags": 8,
+      "experience": 350,
+      "magicDefense": 2,
+      "version": 11,
+      "hp": 26,
+      "name": "Training Dummy",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 109,
+      "sprite": 71,
+      "strength": 1,
+      "armor": 3,
+      "speed": 7,
+      "sight": 4,
+      "agility": 20,
+      "flags": 0,
+      "experience": 0,
+      "magicDefense": 1,
+      "version": 5,
+      "hp": 4,
+      "name": "Baby Yeti",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 76,
+          "value": 1
+        },
+        {
+          "slot": 1,
+          "objectId": 6,
+          "value": 13
+        },
+        {
+          "slot": 2,
+          "objectId": 6,
+          "value": 7
+        }
+      ]
+    },
+    {
+      "id": 110,
+      "sprite": 39,
+      "strength": 9,
+      "armor": 4,
+      "speed": 5,
+      "sight": 10,
+      "agility": 15,
+      "flags": 0,
+      "experience": 0,
+      "magicDefense": 0,
+      "version": 1,
+      "hp": 50,
+      "name": "Fire Walker",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 6,
+          "value": 12
+        },
+        {
+          "slot": 1,
+          "objectId": 6,
+          "value": 14
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": 111,
+      "sprite": 97,
+      "strength": 255,
+      "armor": 0,
+      "speed": 1,
+      "sight": 1,
+      "agility": 0,
+      "flags": 8,
+      "experience": 0,
+      "magicDefense": 0,
+      "version": 1,
+      "hp": 1,
+      "name": "Hilda",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 112,
+      "sprite": 83,
+      "strength": 5,
+      "armor": 2,
+      "speed": 5,
+      "sight": 10,
+      "agility": 15,
+      "flags": 8,
+      "experience": 0,
+      "magicDefense": 0,
+      "version": 1,
+      "hp": 20,
+      "name": "Waitress",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 7,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 49,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 7,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 113,
+      "sprite": 56,
+      "strength": 3,
+      "armor": 2,
+      "speed": 2,
+      "sight": 1,
+      "agility": 2,
+      "flags": 0,
+      "experience": 0,
+      "magicDefense": 0,
+      "version": 2,
+      "hp": 255,
+      "name": "Grandma Grusome",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 114,
+      "sprite": 31,
+      "strength": 120,
+      "armor": 29,
+      "speed": 255,
+      "sight": 2,
+      "agility": 35,
+      "flags": 0,
+      "experience": 20,
+      "magicDefense": 25,
+      "version": 12,
+      "hp": 255,
+      "name": "Touch of Death",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 115,
+      "sprite": 219,
+      "strength": 1,
+      "armor": 0,
+      "speed": 1,
+      "sight": 1,
+      "agility": 0,
+      "flags": 8,
+      "experience": 0,
+      "magicDefense": 0,
+      "version": 3,
+      "hp": 255,
+      "name": "Moron",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 482,
+          "value": 1
+        },
+        {
+          "slot": 1,
+          "objectId": 482,
+          "value": 2
+        },
+        {
+          "slot": 2,
+          "objectId": 482,
+          "value": 3
+        }
+      ]
+    },
+    {
+      "id": 116,
+      "sprite": 22,
+      "strength": 15,
+      "armor": 3,
+      "speed": 50,
+      "sight": 25,
+      "agility": 40,
+      "flags": 8,
+      "experience": 560,
+      "magicDefense": 1,
+      "version": 2,
+      "hp": 65,
+      "name": "Amazon",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 26,
+          "value": 1
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 117,
+      "sprite": 61,
+      "strength": 26,
+      "armor": 5,
+      "speed": 255,
+      "sight": 255,
+      "agility": 30,
+      "flags": 0,
+      "experience": 500,
+      "magicDefense": 12,
+      "version": 12,
+      "hp": 55,
+      "name": "G'Loritch",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 151,
+          "value": 1
+        },
+        {
+          "slot": 1,
+          "objectId": 151,
+          "value": 1
+        },
+        {
+          "slot": 2,
+          "objectId": 151,
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": 118,
+      "sprite": 51,
+      "strength": 55,
+      "armor": 38,
+      "speed": 10,
+      "sight": 6,
+      "agility": 80,
+      "flags": 8,
+      "experience": 280,
+      "magicDefense": 31,
+      "version": 1,
+      "hp": 230,
+      "name": "Security Guard",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 119,
+      "sprite": 83,
+      "strength": 20,
+      "armor": 3,
+      "speed": 25,
+      "sight": 40,
+      "agility": 40,
+      "flags": 8,
+      "experience": 0,
+      "magicDefense": 0,
+      "version": 2,
+      "hp": 75,
+      "name": "Amazon Chief",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 26,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 26,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 120,
+      "sprite": 96,
+      "strength": 30,
+      "armor": 30,
+      "speed": 15,
+      "sight": 20,
+      "agility": 10,
+      "flags": 1,
+      "experience": 0,
+      "magicDefense": 27,
+      "version": 2,
+      "hp": 160,
+      "name": "MakavelianGuard",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 6,
+          "value": 5
+        },
+        {
+          "slot": 1,
+          "objectId": 6,
+          "value": 10
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 121,
+      "sprite": 89,
+      "strength": 1,
+      "armor": 0,
+      "speed": 1,
+      "sight": 1,
+      "agility": 0,
+      "flags": 8,
+      "experience": 0,
+      "magicDefense": 0,
+      "version": 1,
+      "hp": 1,
+      "name": "Tower Keeper",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 122,
+      "sprite": 71,
+      "strength": 7,
+      "armor": 3,
+      "speed": 102,
+      "sight": 3,
+      "agility": 20,
+      "flags": 0,
+      "experience": 320,
+      "magicDefense": 2,
+      "version": 11,
+      "hp": 26,
+      "name": "Angry Dummy",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 123,
+      "sprite": 110,
+      "strength": 79,
+      "armor": 31,
+      "speed": 254,
+      "sight": 11,
+      "agility": 50,
+      "flags": 0,
+      "experience": 0,
+      "magicDefense": 35,
+      "version": 27,
+      "hp": 255,
+      "name": "Vorpal Bunny",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 167,
+          "value": 1
+        },
+        {
+          "slot": 1,
+          "objectId": 167,
+          "value": 1
+        },
+        {
+          "slot": 2,
+          "objectId": 167,
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": 124,
+      "sprite": 98,
+      "strength": 70,
+      "armor": 200,
+      "speed": 213,
+      "sight": 85,
+      "agility": 57,
+      "flags": 0,
+      "experience": 0,
+      "magicDefense": 27,
+      "version": 9,
+      "hp": 200,
+      "name": "Tower Guard",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 341,
+          "value": 1
+        },
+        {
+          "slot": 1,
+          "objectId": 341,
+          "value": 1
+        },
+        {
+          "slot": 2,
+          "objectId": 341,
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": 125,
+      "sprite": 88,
+      "strength": 10,
+      "armor": 1,
+      "speed": 15,
+      "sight": 10,
+      "agility": 5,
+      "flags": 0,
+      "experience": 300,
+      "magicDefense": 1,
+      "version": 7,
+      "hp": 85,
+      "name": "Norax Guardian",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 206,
+          "value": 1
+        },
+        {
+          "slot": 1,
+          "objectId": 206,
+          "value": 1
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 126,
+      "sprite": 5,
+      "strength": 20,
+      "armor": 10,
+      "speed": 5,
+      "sight": 255,
+      "agility": 35,
+      "flags": 0,
+      "experience": 0,
+      "magicDefense": 7,
+      "version": 4,
+      "hp": 100,
+      "name": "Savage Chief",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 158,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 158,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 127,
+      "sprite": 63,
+      "strength": 27,
+      "armor": 8,
+      "speed": 100,
+      "sight": 255,
+      "agility": 25,
+      "flags": 0,
+      "experience": 550,
+      "magicDefense": 18,
+      "version": 6,
+      "hp": 120,
+      "name": "Young Death",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 169,
+          "value": 1
+        },
+        {
+          "slot": 1,
+          "objectId": 169,
+          "value": 1
+        },
+        {
+          "slot": 2,
+          "objectId": 169,
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": 128,
+      "sprite": 31,
+      "strength": 29,
+      "armor": 10,
+      "speed": 255,
+      "sight": 200,
+      "agility": 20,
+      "flags": 0,
+      "experience": 660,
+      "magicDefense": 14,
+      "version": 5,
+      "hp": 150,
+      "name": "Master Death",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 170,
+          "value": 1
+        },
+        {
+          "slot": 1,
+          "objectId": 170,
+          "value": 1
+        },
+        {
+          "slot": 2,
+          "objectId": 170,
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": 129,
+      "sprite": 79,
+      "strength": 32,
+      "armor": 6,
+      "speed": 50,
+      "sight": 100,
+      "agility": 35,
+      "flags": 0,
+      "experience": 710,
+      "magicDefense": 8,
+      "version": 6,
+      "hp": 80,
+      "name": "Devil Spawn",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 171,
+          "value": 1
+        },
+        {
+          "slot": 1,
+          "objectId": 171,
+          "value": 1
+        },
+        {
+          "slot": 2,
+          "objectId": 171,
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": 130,
+      "sprite": 48,
+      "strength": 1,
+      "armor": 5,
+      "speed": 1,
+      "sight": 1,
+      "agility": 0,
+      "flags": 8,
+      "experience": 1000,
+      "magicDefense": 0,
+      "version": 7,
+      "hp": 10,
+      "name": "Violet Slime",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 6,
+          "value": 13
+        },
+        {
+          "slot": 1,
+          "objectId": 6,
+          "value": 21
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 131,
+      "sprite": 194,
+      "strength": 55,
+      "armor": 200,
+      "speed": 223,
+      "sight": 255,
+      "agility": 57,
+      "flags": 0,
+      "experience": 510,
+      "magicDefense": 44,
+      "version": 23,
+      "hp": 255,
+      "name": "V'Drazzig",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 132,
+      "sprite": 15,
+      "strength": 1,
+      "armor": 0,
+      "speed": 1,
+      "sight": 1,
+      "agility": 0,
+      "flags": 8,
+      "experience": 0,
+      "magicDefense": 0,
+      "version": 1,
+      "hp": 1,
+      "name": "Babylonian Lord",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 133,
+      "sprite": 141,
+      "strength": 1,
+      "armor": 255,
+      "speed": 1,
+      "sight": 1,
+      "agility": 0,
+      "flags": 8,
+      "experience": 0,
+      "magicDefense": 0,
+      "version": 3,
+      "hp": 255,
+      "name": "Farmer's Wife",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 134,
+      "sprite": 37,
+      "strength": 31,
+      "armor": 7,
+      "speed": 4,
+      "sight": 255,
+      "agility": 0,
+      "flags": 0,
+      "experience": 500,
+      "magicDefense": 0,
+      "version": 4,
+      "hp": 255,
+      "name": "Cezos",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 474,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 474,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 474,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 135,
+      "sprite": 97,
+      "strength": 26,
+      "armor": 4,
+      "speed": 4,
+      "sight": 4,
+      "agility": 2,
+      "flags": 0,
+      "experience": 250,
+      "magicDefense": 1,
+      "version": 6,
+      "hp": 125,
+      "name": "Grave Robber",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 6,
+          "value": 17
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 6,
+          "value": 23
+        }
+      ]
+    },
+    {
+      "id": 136,
+      "sprite": 110,
+      "strength": 1,
+      "armor": 0,
+      "speed": 200,
+      "sight": 50,
+      "agility": 60,
+      "flags": 8,
+      "experience": 60,
+      "magicDefense": 0,
+      "version": 2,
+      "hp": 5,
+      "name": "Rabbit",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 185,
+          "value": 1
+        },
+        {
+          "slot": 1,
+          "objectId": 185,
+          "value": 1
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 137,
+      "sprite": 41,
+      "strength": 43,
+      "armor": 24,
+      "speed": 45,
+      "sight": 1,
+      "agility": 10,
+      "flags": 0,
+      "experience": 1000,
+      "magicDefense": 29,
+      "version": 8,
+      "hp": 150,
+      "name": "Earth Elemental",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 180,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 180,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 138,
+      "sprite": 39,
+      "strength": 71,
+      "armor": 15,
+      "speed": 255,
+      "sight": 3,
+      "agility": 40,
+      "flags": 0,
+      "experience": 1000,
+      "magicDefense": 17,
+      "version": 12,
+      "hp": 255,
+      "name": "Fire Elemental",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 181,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 181,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 181,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 139,
+      "sprite": 39,
+      "strength": 36,
+      "armor": 4,
+      "speed": 255,
+      "sight": 255,
+      "agility": 20,
+      "flags": 0,
+      "experience": 900,
+      "magicDefense": 0,
+      "version": 2,
+      "hp": 255,
+      "name": "Flame Lord",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 107,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 107,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 107,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 140,
+      "sprite": 31,
+      "strength": 40,
+      "armor": 12,
+      "speed": 1,
+      "sight": 255,
+      "agility": 10,
+      "flags": 0,
+      "experience": 0,
+      "magicDefense": 14,
+      "version": 3,
+      "hp": 100,
+      "name": "Death",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 19,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 82,
+          "value": 2
+        }
+      ]
+    },
+    {
+      "id": 141,
+      "sprite": 42,
+      "strength": 63,
+      "armor": 20,
+      "speed": 255,
+      "sight": 255,
+      "agility": 25,
+      "flags": 0,
+      "experience": 1000,
+      "magicDefense": 25,
+      "version": 9,
+      "hp": 255,
+      "name": "Water Elemental",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 183,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 183,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 142,
+      "sprite": 34,
+      "strength": 53,
+      "armor": 15,
+      "speed": 10,
+      "sight": 5,
+      "agility": 25,
+      "flags": 0,
+      "experience": 1000,
+      "magicDefense": 24,
+      "version": 9,
+      "hp": 255,
+      "name": "Ice Elemental",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 182,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 182,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 143,
+      "sprite": 36,
+      "strength": 78,
+      "armor": 22,
+      "speed": 255,
+      "sight": 255,
+      "agility": 35,
+      "flags": 0,
+      "experience": 1000,
+      "magicDefense": 26,
+      "version": 8,
+      "hp": 255,
+      "name": "Sky Elemental",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 184,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 184,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 144,
+      "sprite": 95,
+      "strength": 90,
+      "armor": 20,
+      "speed": 255,
+      "sight": 255,
+      "agility": 30,
+      "flags": 8,
+      "experience": 1000,
+      "magicDefense": 24,
+      "version": 9,
+      "hp": 255,
+      "name": "Bremen",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 140,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 140,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 140,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 145,
+      "sprite": 113,
+      "strength": 6,
+      "armor": 10,
+      "speed": 3,
+      "sight": 1,
+      "agility": 44,
+      "flags": 8,
+      "experience": 0,
+      "magicDefense": 10,
+      "version": 1,
+      "hp": 150,
+      "name": "Santa Claus",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 383,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 383,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 383,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 146,
+      "sprite": 10,
+      "strength": 50,
+      "armor": 4,
+      "speed": 1,
+      "sight": 1,
+      "agility": 0,
+      "flags": 0,
+      "experience": 0,
+      "magicDefense": 8,
+      "version": 3,
+      "hp": 90,
+      "name": "LivingDead Girl",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 147,
+      "sprite": 72,
+      "strength": 55,
+      "armor": 14,
+      "speed": 255,
+      "sight": 255,
+      "agility": 5,
+      "flags": 0,
+      "experience": 630,
+      "magicDefense": 16,
+      "version": 5,
+      "hp": 255,
+      "name": "Tormengus",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 91,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 208,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 148,
+      "sprite": 81,
+      "strength": 40,
+      "armor": 10,
+      "speed": 20,
+      "sight": 20,
+      "agility": 30,
+      "flags": 0,
+      "experience": 0,
+      "magicDefense": 7,
+      "version": 3,
+      "hp": 255,
+      "name": "Crying Soul",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 2,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 3,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 149,
+      "sprite": 112,
+      "strength": 18,
+      "armor": 12,
+      "speed": 255,
+      "sight": 255,
+      "agility": 33,
+      "flags": 0,
+      "experience": 650,
+      "magicDefense": 14,
+      "version": 3,
+      "hp": 255,
+      "name": "Warp Wizard",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 150,
+      "sprite": 102,
+      "strength": 34,
+      "armor": 10,
+      "speed": 1,
+      "sight": 2,
+      "agility": 75,
+      "flags": 0,
+      "experience": 400,
+      "magicDefense": 21,
+      "version": 23,
+      "hp": 65,
+      "name": "Regal Bandit",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 83,
+          "value": 3
+        },
+        {
+          "slot": 1,
+          "objectId": 84,
+          "value": 4
+        },
+        {
+          "slot": 2,
+          "objectId": 85,
+          "value": 3
+        }
+      ]
+    },
+    {
+      "id": 151,
+      "sprite": 15,
+      "strength": 1,
+      "armor": 0,
+      "speed": 1,
+      "sight": 1,
+      "agility": 0,
+      "flags": 8,
+      "experience": 0,
+      "magicDefense": 0,
+      "version": 1,
+      "hp": 1,
+      "name": "Coffee Grinder",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 152,
+      "sprite": 133,
+      "strength": 40,
+      "armor": 255,
+      "speed": 31,
+      "sight": 26,
+      "agility": 100,
+      "flags": 8,
+      "experience": 0,
+      "magicDefense": 34,
+      "version": 7,
+      "hp": 255,
+      "name": "Frost Mage",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 454,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 454,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 454,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 153,
+      "sprite": 255,
+      "strength": 18,
+      "armor": 8,
+      "speed": 1,
+      "sight": 2,
+      "agility": 35,
+      "flags": 0,
+      "experience": 240,
+      "magicDefense": 16,
+      "version": 16,
+      "hp": 85,
+      "name": "Desert Wraith",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 199,
+          "value": 5
+        },
+        {
+          "slot": 1,
+          "objectId": 199,
+          "value": 7
+        },
+        {
+          "slot": 2,
+          "objectId": 199,
+          "value": 14
+        }
+      ]
+    },
+    {
+      "id": 154,
+      "sprite": 62,
+      "strength": 17,
+      "armor": 0,
+      "speed": 255,
+      "sight": 49,
+      "agility": 10,
+      "flags": 0,
+      "experience": 150,
+      "magicDefense": 2,
+      "version": 4,
+      "hp": 105,
+      "name": "Twisted Climber",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 6,
+          "value": 60
+        },
+        {
+          "slot": 1,
+          "objectId": 6,
+          "value": 30
+        },
+        {
+          "slot": 2,
+          "objectId": 6,
+          "value": 10
+        }
+      ]
+    },
+    {
+      "id": 155,
+      "sprite": 118,
+      "strength": 15,
+      "armor": 7,
+      "speed": 1,
+      "sight": 2,
+      "agility": 20,
+      "flags": 0,
+      "experience": 600,
+      "magicDefense": 5,
+      "version": 3,
+      "hp": 130,
+      "name": "Troll Shaman",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 156,
+      "sprite": 116,
+      "strength": 1,
+      "armor": 0,
+      "speed": 1,
+      "sight": 1,
+      "agility": 0,
+      "flags": 8,
+      "experience": 0,
+      "magicDefense": 0,
+      "version": 5,
+      "hp": 1,
+      "name": "Duck Minions",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 1
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 1
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 157,
+      "sprite": 89,
+      "strength": 121,
+      "armor": 32,
+      "speed": 255,
+      "sight": 255,
+      "agility": 91,
+      "flags": 0,
+      "experience": 10,
+      "magicDefense": 35,
+      "version": 3,
+      "hp": 102,
+      "name": "Magician",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 284,
+          "value": 15
+        },
+        {
+          "slot": 1,
+          "objectId": 284,
+          "value": 14
+        },
+        {
+          "slot": 2,
+          "objectId": 9,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 158,
+      "sprite": 5,
+      "strength": 30,
+      "armor": 13,
+      "speed": 50,
+      "sight": 2,
+      "agility": 55,
+      "flags": 0,
+      "experience": 740,
+      "magicDefense": 16,
+      "version": 17,
+      "hp": 115,
+      "name": "Dirt Robert",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 6,
+          "value": 1
+        },
+        {
+          "slot": 1,
+          "objectId": 6,
+          "value": 1
+        },
+        {
+          "slot": 2,
+          "objectId": 6,
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": 159,
+      "sprite": 109,
+      "strength": 1,
+      "armor": 0,
+      "speed": 1,
+      "sight": 1,
+      "agility": 0,
+      "flags": 8,
+      "experience": 0,
+      "magicDefense": 0,
+      "version": 2,
+      "hp": 1,
+      "name": "Maloch",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 160,
+      "sprite": 80,
+      "strength": 255,
+      "armor": 255,
+      "speed": 255,
+      "sight": 3,
+      "agility": 100,
+      "flags": 0,
+      "experience": 0,
+      "magicDefense": 255,
+      "version": 8,
+      "hp": 255,
+      "name": "Destroyer",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 161,
+      "sprite": 119,
+      "strength": 50,
+      "armor": 10,
+      "speed": 255,
+      "sight": 40,
+      "agility": 40,
+      "flags": 0,
+      "experience": 0,
+      "magicDefense": 8,
+      "version": 2,
+      "hp": 255,
+      "name": "Cave Monster",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 190,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 190,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 190,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 162,
+      "sprite": 100,
+      "strength": 1,
+      "armor": 0,
+      "speed": 1,
+      "sight": 1,
+      "agility": 0,
+      "flags": 0,
+      "experience": 0,
+      "magicDefense": 0,
+      "version": 13,
+      "hp": 1,
+      "name": "Mage Occulus",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 163,
+      "sprite": 74,
+      "strength": 255,
+      "armor": 32,
+      "speed": 255,
+      "sight": 255,
+      "agility": 90,
+      "flags": 0,
+      "experience": 150,
+      "magicDefense": 255,
+      "version": 3,
+      "hp": 255,
+      "name": "Hell Demon",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 350,
+          "value": 1
+        },
+        {
+          "slot": 1,
+          "objectId": 350,
+          "value": 1
+        },
+        {
+          "slot": 2,
+          "objectId": 350,
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": 164,
+      "sprite": 39,
+      "strength": 62,
+      "armor": 24,
+      "speed": 161,
+      "sight": 178,
+      "agility": 90,
+      "flags": 0,
+      "experience": 1000,
+      "magicDefense": 20,
+      "version": 3,
+      "hp": 255,
+      "name": "Flamelord Rahve",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 424,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 424,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 424,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 165,
+      "sprite": 129,
+      "strength": 45,
+      "armor": 64,
+      "speed": 1,
+      "sight": 3,
+      "agility": 30,
+      "flags": 0,
+      "experience": 0,
+      "magicDefense": 25,
+      "version": 13,
+      "hp": 255,
+      "name": "Shadow Viexese",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 166,
+      "sprite": 90,
+      "strength": 31,
+      "armor": 7,
+      "speed": 1,
+      "sight": 1,
+      "agility": 10,
+      "flags": 0,
+      "experience": 550,
+      "magicDefense": 10,
+      "version": 5,
+      "hp": 115,
+      "name": "Undead Guardian",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 167,
+      "sprite": 63,
+      "strength": 44,
+      "armor": 18,
+      "speed": 20,
+      "sight": 255,
+      "agility": 25,
+      "flags": 0,
+      "experience": 380,
+      "magicDefense": 14,
+      "version": 4,
+      "hp": 55,
+      "name": "Guardian",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 168,
+      "sprite": 31,
+      "strength": 36,
+      "armor": 15,
+      "speed": 90,
+      "sight": 30,
+      "agility": 50,
+      "flags": 0,
+      "experience": 0,
+      "magicDefense": 14,
+      "version": 2,
+      "hp": 80,
+      "name": "Gate Keeper",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 243,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 61,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 243,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 169,
+      "sprite": 66,
+      "strength": 72,
+      "armor": 10,
+      "speed": 54,
+      "sight": 96,
+      "agility": 26,
+      "flags": 0,
+      "experience": 0,
+      "magicDefense": 8,
+      "version": 2,
+      "hp": 50,
+      "name": "Guardian Shark",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 170,
+      "sprite": 131,
+      "strength": 48,
+      "armor": 41,
+      "speed": 255,
+      "sight": 255,
+      "agility": 99,
+      "flags": 0,
+      "experience": 0,
+      "magicDefense": 42,
+      "version": 13,
+      "hp": 255,
+      "name": "RAID BOSS",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 171,
+      "sprite": 63,
+      "strength": 40,
+      "armor": 254,
+      "speed": 1,
+      "sight": 3,
+      "agility": 10,
+      "flags": 0,
+      "experience": 0,
+      "magicDefense": 255,
+      "version": 7,
+      "hp": 1,
+      "name": "Banished",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 172,
+      "sprite": 45,
+      "strength": 20,
+      "armor": 0,
+      "speed": 1,
+      "sight": 1,
+      "agility": 0,
+      "flags": 0,
+      "experience": 350,
+      "magicDefense": 0,
+      "version": 1,
+      "hp": 70,
+      "name": "Sand Urchin",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 173,
+      "sprite": 127,
+      "strength": 51,
+      "armor": 23,
+      "speed": 1,
+      "sight": 2,
+      "agility": 50,
+      "flags": 0,
+      "experience": 1000,
+      "magicDefense": 44,
+      "version": 11,
+      "hp": 163,
+      "name": "Elder of Flames",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 428,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 428,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 428,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 174,
+      "sprite": 232,
+      "strength": 1,
+      "armor": 0,
+      "speed": 208,
+      "sight": 255,
+      "agility": 90,
+      "flags": 0,
+      "experience": 0,
+      "magicDefense": 0,
+      "version": 14,
+      "hp": 1,
+      "name": "Ghost",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 487,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 487,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 175,
+      "sprite": 255,
+      "strength": 20,
+      "armor": 0,
+      "speed": 1,
+      "sight": 2,
+      "agility": 10,
+      "flags": 0,
+      "experience": 400,
+      "magicDefense": 0,
+      "version": 1,
+      "hp": 90,
+      "name": "Abyss Fiend",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 176,
+      "sprite": 40,
+      "strength": 35,
+      "armor": 10,
+      "speed": 1,
+      "sight": 7,
+      "agility": 50,
+      "flags": 0,
+      "experience": 1000,
+      "magicDefense": 10,
+      "version": 3,
+      "hp": 100,
+      "name": "Grave Shadow",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 476,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 477,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 477,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 177,
+      "sprite": 95,
+      "strength": 50,
+      "armor": 10,
+      "speed": 31,
+      "sight": 8,
+      "agility": 20,
+      "flags": 0,
+      "experience": 0,
+      "magicDefense": 16,
+      "version": 5,
+      "hp": 120,
+      "name": "Babylon Knight",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 178,
+      "sprite": 103,
+      "strength": 55,
+      "armor": 20,
+      "speed": 1,
+      "sight": 10,
+      "agility": 35,
+      "flags": 0,
+      "experience": 0,
+      "magicDefense": 23,
+      "version": 3,
+      "hp": 255,
+      "name": "Ice Wizard",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 179,
+      "sprite": 34,
+      "strength": 32,
+      "armor": 5,
+      "speed": 1,
+      "sight": 4,
+      "agility": 5,
+      "flags": 0,
+      "experience": 560,
+      "magicDefense": 4,
+      "version": 2,
+      "hp": 220,
+      "name": "Ice Monster",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 180,
+      "sprite": 97,
+      "strength": 27,
+      "armor": 6,
+      "speed": 67,
+      "sight": 3,
+      "agility": 25,
+      "flags": 0,
+      "experience": 330,
+      "magicDefense": 9,
+      "version": 4,
+      "hp": 145,
+      "name": "Cult Initiate",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 181,
+      "sprite": 109,
+      "strength": 31,
+      "armor": 8,
+      "speed": 51,
+      "sight": 5,
+      "agility": 25,
+      "flags": 0,
+      "experience": 480,
+      "magicDefense": 10,
+      "version": 3,
+      "hp": 200,
+      "name": "Cult Member",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 182,
+      "sprite": 80,
+      "strength": 32,
+      "armor": 0,
+      "speed": 1,
+      "sight": 3,
+      "agility": 30,
+      "flags": 0,
+      "experience": 520,
+      "magicDefense": 0,
+      "version": 5,
+      "hp": 248,
+      "name": "Cult Lord",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 183,
+      "sprite": 94,
+      "strength": 35,
+      "armor": 15,
+      "speed": 1,
+      "sight": 4,
+      "agility": 5,
+      "flags": 0,
+      "experience": 400,
+      "magicDefense": 18,
+      "version": 6,
+      "hp": 75,
+      "name": "Terror Knight",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 184,
+      "sprite": 90,
+      "strength": 85,
+      "armor": 16,
+      "speed": 255,
+      "sight": 8,
+      "agility": 30,
+      "flags": 0,
+      "experience": 730,
+      "magicDefense": 13,
+      "version": 2,
+      "hp": 255,
+      "name": "Cult Founder",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 224,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 224,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 224,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 185,
+      "sprite": 168,
+      "strength": 1,
+      "armor": 0,
+      "speed": 1,
+      "sight": 4,
+      "agility": 50,
+      "flags": 0,
+      "experience": 0,
+      "magicDefense": 0,
+      "version": 8,
+      "hp": 73,
+      "name": "Wood Ent",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 186,
+      "sprite": 84,
+      "strength": 1,
+      "armor": 0,
+      "speed": 1,
+      "sight": 1,
+      "agility": 0,
+      "flags": 0,
+      "experience": 0,
+      "magicDefense": 0,
+      "version": 1,
+      "hp": 1,
+      "name": "Historian",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 187,
+      "sprite": 21,
+      "strength": 1,
+      "armor": 0,
+      "speed": 1,
+      "sight": 1,
+      "agility": 0,
+      "flags": 8,
+      "experience": 0,
+      "magicDefense": 0,
+      "version": 1,
+      "hp": 1,
+      "name": "Hardy Colonist",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 188,
+      "sprite": 54,
+      "strength": 38,
+      "armor": 10,
+      "speed": 57,
+      "sight": 4,
+      "agility": 20,
+      "flags": 0,
+      "experience": 0,
+      "magicDefense": 12,
+      "version": 2,
+      "hp": 200,
+      "name": "Ancient Terror",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 37,
+          "value": 1
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 189,
+      "sprite": 4,
+      "strength": 40,
+      "armor": 25,
+      "speed": 1,
+      "sight": 255,
+      "agility": 40,
+      "flags": 1,
+      "experience": 250,
+      "magicDefense": 22,
+      "version": 6,
+      "hp": 200,
+      "name": "Shadecall Guard",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 69,
+          "value": 3
+        },
+        {
+          "slot": 1,
+          "objectId": 32,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 6,
+          "value": 100
+        }
+      ]
+    },
+    {
+      "id": 190,
+      "sprite": 40,
+      "strength": 39,
+      "armor": 17,
+      "speed": 1,
+      "sight": 2,
+      "agility": 50,
+      "flags": 0,
+      "experience": 280,
+      "magicDefense": 21,
+      "version": 21,
+      "hp": 100,
+      "name": "Swamp Zombie",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 6,
+          "value": 21
+        },
+        {
+          "slot": 1,
+          "objectId": 6,
+          "value": 10
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 191,
+      "sprite": 43,
+      "strength": 41,
+      "armor": 14,
+      "speed": 1,
+      "sight": 2,
+      "agility": 70,
+      "flags": 0,
+      "experience": 300,
+      "magicDefense": 20,
+      "version": 9,
+      "hp": 101,
+      "name": "Swamp Spider",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 6,
+          "value": 20
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 192,
+      "sprite": 54,
+      "strength": 34,
+      "armor": 15,
+      "speed": 1,
+      "sight": 1,
+      "agility": 50,
+      "flags": 0,
+      "experience": 0,
+      "magicDefense": 0,
+      "version": 11,
+      "hp": 200,
+      "name": "Shadecall Eye",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 193,
+      "sprite": 56,
+      "strength": 46,
+      "armor": 11,
+      "speed": 1,
+      "sight": 1,
+      "agility": 50,
+      "flags": 0,
+      "experience": 320,
+      "magicDefense": 15,
+      "version": 14,
+      "hp": 70,
+      "name": "Shadecall Wench",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 194,
+      "sprite": 169,
+      "strength": 1,
+      "armor": 0,
+      "speed": 1,
+      "sight": 4,
+      "agility": 50,
+      "flags": 0,
+      "experience": 0,
+      "magicDefense": 0,
+      "version": 3,
+      "hp": 91,
+      "name": "Stone Golem",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 195,
+      "sprite": 42,
+      "strength": 1,
+      "armor": 0,
+      "speed": 1,
+      "sight": 4,
+      "agility": 50,
+      "flags": 0,
+      "experience": 0,
+      "magicDefense": 0,
+      "version": 4,
+      "hp": 73,
+      "name": "Water Sprite",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 196,
+      "sprite": 100,
+      "strength": 43,
+      "armor": 17,
+      "speed": 1,
+      "sight": 255,
+      "agility": 13,
+      "flags": 2,
+      "experience": 510,
+      "magicDefense": 18,
+      "version": 5,
+      "hp": 81,
+      "name": "Light Oculus",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 197,
+      "sprite": 101,
+      "strength": 43,
+      "armor": 10,
+      "speed": 1,
+      "sight": 255,
+      "agility": 20,
+      "flags": 4,
+      "experience": 560,
+      "magicDefense": 14,
+      "version": 5,
+      "hp": 53,
+      "name": "Dark Oculus",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 198,
+      "sprite": 50,
+      "strength": 43,
+      "armor": 20,
+      "speed": 1,
+      "sight": 6,
+      "agility": 13,
+      "flags": 0,
+      "experience": 470,
+      "magicDefense": 15,
+      "version": 2,
+      "hp": 140,
+      "name": "Sanguine Fiend",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 6,
+          "value": 75
+        },
+        {
+          "slot": 1,
+          "objectId": 6,
+          "value": 54
+        },
+        {
+          "slot": 2,
+          "objectId": 6,
+          "value": 100
+        }
+      ]
+    },
+    {
+      "id": 199,
+      "sprite": 64,
+      "strength": 70,
+      "armor": 20,
+      "speed": 1,
+      "sight": 9,
+      "agility": 22,
+      "flags": 0,
+      "experience": 450,
+      "magicDefense": 24,
+      "version": 7,
+      "hp": 225,
+      "name": "Sanguine Lord",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 186,
+          "value": 2
+        },
+        {
+          "slot": 1,
+          "objectId": 6,
+          "value": 245
+        },
+        {
+          "slot": 2,
+          "objectId": 69,
+          "value": 24
+        }
+      ]
+    },
+    {
+      "id": 200,
+      "sprite": 36,
+      "strength": 38,
+      "armor": 3,
+      "speed": 121,
+      "sight": 255,
+      "agility": 44,
+      "flags": 0,
+      "experience": 40,
+      "magicDefense": 6,
+      "version": 5,
+      "hp": 85,
+      "name": "Snow Shade",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 201,
+      "sprite": 103,
+      "strength": 41,
+      "armor": 1,
+      "speed": 31,
+      "sight": 255,
+      "agility": 45,
+      "flags": 0,
+      "experience": 250,
+      "magicDefense": 13,
+      "version": 7,
+      "hp": 135,
+      "name": "Ice Shaman",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 6,
+          "value": 25
+        },
+        {
+          "slot": 1,
+          "objectId": 6,
+          "value": 26
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 202,
+      "sprite": 128,
+      "strength": 80,
+      "armor": 20,
+      "speed": 210,
+      "sight": 255,
+      "agility": 66,
+      "flags": 0,
+      "experience": 750,
+      "magicDefense": 23,
+      "version": 15,
+      "hp": 255,
+      "name": "Ancient Ice-god",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 137,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 137,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 137,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 203,
+      "sprite": 42,
+      "strength": 45,
+      "armor": 17,
+      "speed": 24,
+      "sight": 4,
+      "agility": 20,
+      "flags": 0,
+      "experience": 250,
+      "magicDefense": 18,
+      "version": 5,
+      "hp": 151,
+      "name": "Snow Elemental",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 204,
+      "sprite": 34,
+      "strength": 46,
+      "armor": 6,
+      "speed": 16,
+      "sight": 5,
+      "agility": 20,
+      "flags": 0,
+      "experience": 270,
+      "magicDefense": 9,
+      "version": 6,
+      "hp": 120,
+      "name": "Elder Yeti",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 6,
+          "value": 33
+        },
+        {
+          "slot": 1,
+          "objectId": 6,
+          "value": 34
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 205,
+      "sprite": 126,
+      "strength": 44,
+      "armor": 9,
+      "speed": 255,
+      "sight": 255,
+      "agility": 72,
+      "flags": 0,
+      "experience": 440,
+      "magicDefense": 18,
+      "version": 7,
+      "hp": 75,
+      "name": "Frost Wisp",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 238,
+          "value": 1
+        },
+        {
+          "slot": 1,
+          "objectId": 238,
+          "value": 1
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 206,
+      "sprite": 31,
+      "strength": 255,
+      "armor": 255,
+      "speed": 1,
+      "sight": 10,
+      "agility": 30,
+      "flags": 0,
+      "experience": 1000,
+      "magicDefense": 49,
+      "version": 18,
+      "hp": 250,
+      "name": "Touch of Sin",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 420,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 420,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 420,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 207,
+      "sprite": 52,
+      "strength": 49,
+      "armor": 21,
+      "speed": 255,
+      "sight": 243,
+      "agility": 43,
+      "flags": 0,
+      "experience": 500,
+      "magicDefense": 24,
+      "version": 5,
+      "hp": 255,
+      "name": "Varakarad",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 269,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 269,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 208,
+      "sprite": 33,
+      "strength": 25,
+      "armor": 6,
+      "speed": 1,
+      "sight": 1,
+      "agility": 0,
+      "flags": 0,
+      "experience": 0,
+      "magicDefense": 0,
+      "version": 3,
+      "hp": 95,
+      "name": "Troll",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 209,
+      "sprite": 91,
+      "strength": 40,
+      "armor": 18,
+      "speed": 1,
+      "sight": 5,
+      "agility": 30,
+      "flags": 8,
+      "experience": 400,
+      "magicDefense": 15,
+      "version": 3,
+      "hp": 115,
+      "name": "Waiter",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 7,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 210,
+      "sprite": 43,
+      "strength": 46,
+      "armor": 5,
+      "speed": 255,
+      "sight": 5,
+      "agility": 15,
+      "flags": 0,
+      "experience": 0,
+      "magicDefense": 4,
+      "version": 9,
+      "hp": 119,
+      "name": "Noxious Spider",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 1
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 1
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 211,
+      "sprite": 60,
+      "strength": 52,
+      "armor": 0,
+      "speed": 255,
+      "sight": 4,
+      "agility": 20,
+      "flags": 0,
+      "experience": 0,
+      "magicDefense": 0,
+      "version": 6,
+      "hp": 124,
+      "name": "Death Scorpion",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 212,
+      "sprite": 105,
+      "strength": 73,
+      "armor": 13,
+      "speed": 255,
+      "sight": 3,
+      "agility": 10,
+      "flags": 0,
+      "experience": 0,
+      "magicDefense": 16,
+      "version": 5,
+      "hp": 255,
+      "name": "Flame Champion",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 242,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 242,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 242,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 213,
+      "sprite": 88,
+      "strength": 80,
+      "armor": 15,
+      "speed": 247,
+      "sight": 4,
+      "agility": 15,
+      "flags": 0,
+      "experience": 0,
+      "magicDefense": 23,
+      "version": 6,
+      "hp": 202,
+      "name": "Water Champion",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 243,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 243,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 243,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 214,
+      "sprite": 118,
+      "strength": 58,
+      "armor": 15,
+      "speed": 255,
+      "sight": 4,
+      "agility": 15,
+      "flags": 0,
+      "experience": 0,
+      "magicDefense": 24,
+      "version": 6,
+      "hp": 255,
+      "name": "Earth Champion",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 244,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 244,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 244,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 215,
+      "sprite": 255,
+      "strength": 48,
+      "armor": 5,
+      "speed": 255,
+      "sight": 8,
+      "agility": 40,
+      "flags": 0,
+      "experience": 0,
+      "magicDefense": 10,
+      "version": 5,
+      "hp": 255,
+      "name": "Air Champion",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 245,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 245,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 245,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 216,
+      "sprite": 21,
+      "strength": 58,
+      "armor": 19,
+      "speed": 255,
+      "sight": 2,
+      "agility": 70,
+      "flags": 0,
+      "experience": 1000,
+      "magicDefense": 22,
+      "version": 30,
+      "hp": 255,
+      "name": "OdysseyChampion",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 246,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 246,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 246,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 217,
+      "sprite": 124,
+      "strength": 118,
+      "armor": 14,
+      "speed": 206,
+      "sight": 246,
+      "agility": 53,
+      "flags": 0,
+      "experience": 0,
+      "magicDefense": 23,
+      "version": 4,
+      "hp": 35,
+      "name": "Breath of Frost",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 218,
+      "sprite": 6,
+      "strength": 36,
+      "armor": 0,
+      "speed": 255,
+      "sight": 3,
+      "agility": 40,
+      "flags": 0,
+      "experience": 800,
+      "magicDefense": 2,
+      "version": 39,
+      "hp": 34,
+      "name": "Forest Nymph",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 83,
+          "value": 1
+        },
+        {
+          "slot": 1,
+          "objectId": 85,
+          "value": 1
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 219,
+      "sprite": 119,
+      "strength": 65,
+      "armor": 23,
+      "speed": 2,
+      "sight": 8,
+      "agility": 70,
+      "flags": 0,
+      "experience": 1000,
+      "magicDefense": 24,
+      "version": 11,
+      "hp": 240,
+      "name": "The Devilsmith",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 220,
+      "sprite": 53,
+      "strength": 70,
+      "armor": 31,
+      "speed": 232,
+      "sight": 14,
+      "agility": 70,
+      "flags": 0,
+      "experience": 1000,
+      "magicDefense": 57,
+      "version": 9,
+      "hp": 255,
+      "name": "Demongod Kha'rg",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 221,
+      "sprite": 37,
+      "strength": 75,
+      "armor": 30,
+      "speed": 218,
+      "sight": 5,
+      "agility": 60,
+      "flags": 0,
+      "experience": 1000,
+      "magicDefense": 30,
+      "version": 12,
+      "hp": 208,
+      "name": "Overlord Aeaml",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 425,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 425,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 425,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 222,
+      "sprite": 27,
+      "strength": 1,
+      "armor": 0,
+      "speed": 1,
+      "sight": 1,
+      "agility": 0,
+      "flags": 0,
+      "experience": 0,
+      "magicDefense": 0,
+      "version": 1,
+      "hp": 1,
+      "name": "Warlord",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 223,
+      "sprite": 132,
+      "strength": 79,
+      "armor": 32,
+      "speed": 87,
+      "sight": 254,
+      "agility": 85,
+      "flags": 0,
+      "experience": 1000,
+      "magicDefense": 27,
+      "version": 34,
+      "hp": 255,
+      "name": "Breaker Inferno",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 427,
+          "value": 1
+        },
+        {
+          "slot": 1,
+          "objectId": 427,
+          "value": 1
+        },
+        {
+          "slot": 2,
+          "objectId": 427,
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": 224,
+      "sprite": 81,
+      "strength": 22,
+      "armor": 4,
+      "speed": 1,
+      "sight": 7,
+      "agility": 20,
+      "flags": 0,
+      "experience": 250,
+      "magicDefense": 0,
+      "version": 4,
+      "hp": 49,
+      "name": "Heretic",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 6,
+          "value": 25
+        },
+        {
+          "slot": 1,
+          "objectId": 6,
+          "value": 25
+        },
+        {
+          "slot": 2,
+          "objectId": 300,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 225,
+      "sprite": 119,
+      "strength": 48,
+      "armor": 12,
+      "speed": 40,
+      "sight": 6,
+      "agility": 36,
+      "flags": 0,
+      "experience": 750,
+      "magicDefense": 0,
+      "version": 8,
+      "hp": 175,
+      "name": "Raging Colossus",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 226,
+      "sprite": 58,
+      "strength": 28,
+      "armor": 9,
+      "speed": 2,
+      "sight": 8,
+      "agility": 55,
+      "flags": 8,
+      "experience": 240,
+      "magicDefense": 7,
+      "version": 14,
+      "hp": 30,
+      "name": "Ubel Imp",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 227,
+      "sprite": 176,
+      "strength": 75,
+      "armor": 32,
+      "speed": 1,
+      "sight": 1,
+      "agility": 80,
+      "flags": 0,
+      "experience": 1000,
+      "magicDefense": 44,
+      "version": 2,
+      "hp": 255,
+      "name": "Blazing Kha'rg",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 228,
+      "sprite": 129,
+      "strength": 46,
+      "armor": 65,
+      "speed": 1,
+      "sight": 4,
+      "agility": 30,
+      "flags": 0,
+      "experience": 500,
+      "magicDefense": 25,
+      "version": 9,
+      "hp": 240,
+      "name": "Shadow Viexese",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 423,
+          "value": 1
+        },
+        {
+          "slot": 1,
+          "objectId": 423,
+          "value": 1
+        },
+        {
+          "slot": 2,
+          "objectId": 423,
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": 229,
+      "sprite": 35,
+      "strength": 1,
+      "armor": 0,
+      "speed": 1,
+      "sight": 1,
+      "agility": 0,
+      "flags": 8,
+      "experience": 0,
+      "magicDefense": 0,
+      "version": 1,
+      "hp": 1,
+      "name": "Doom Lizard",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 230,
+      "sprite": 11,
+      "strength": 80,
+      "armor": 33,
+      "speed": 1,
+      "sight": 4,
+      "agility": 55,
+      "flags": 8,
+      "experience": 1000,
+      "magicDefense": 32,
+      "version": 7,
+      "hp": 255,
+      "name": "Master Summoner",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 231,
+      "sprite": 39,
+      "strength": 1,
+      "armor": 0,
+      "speed": 1,
+      "sight": 1,
+      "agility": 0,
+      "flags": 8,
+      "experience": 0,
+      "magicDefense": 0,
+      "version": 9,
+      "hp": 100,
+      "name": "Flame Minion",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 232,
+      "sprite": 197,
+      "strength": 40,
+      "armor": 15,
+      "speed": 1,
+      "sight": 3,
+      "agility": 0,
+      "flags": 0,
+      "experience": 290,
+      "magicDefense": 15,
+      "version": 10,
+      "hp": 255,
+      "name": "Witch",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 233,
+      "sprite": 86,
+      "strength": 20,
+      "armor": 7,
+      "speed": 3,
+      "sight": 16,
+      "agility": 24,
+      "flags": 1,
+      "experience": 320,
+      "magicDefense": 6,
+      "version": 3,
+      "hp": 50,
+      "name": "Grizzly Bear",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 290,
+          "value": 1
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 234,
+      "sprite": 99,
+      "strength": 82,
+      "armor": 26,
+      "speed": 255,
+      "sight": 3,
+      "agility": 51,
+      "flags": 0,
+      "experience": 1000,
+      "magicDefense": 21,
+      "version": 7,
+      "hp": 255,
+      "name": "Deathcaster",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 235,
+      "sprite": 38,
+      "strength": 32,
+      "armor": 33,
+      "speed": 1,
+      "sight": 4,
+      "agility": 10,
+      "flags": 8,
+      "experience": 0,
+      "magicDefense": 20,
+      "version": 7,
+      "hp": 20,
+      "name": "Skeleton Summon",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 236,
+      "sprite": 52,
+      "strength": 23,
+      "armor": 7,
+      "speed": 1,
+      "sight": 1,
+      "agility": 13,
+      "flags": 8,
+      "experience": 0,
+      "magicDefense": 0,
+      "version": 1,
+      "hp": 100,
+      "name": "Demon Summon",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 237,
+      "sprite": 102,
+      "strength": 59,
+      "armor": 25,
+      "speed": 55,
+      "sight": 1,
+      "agility": 60,
+      "flags": 0,
+      "experience": 650,
+      "magicDefense": 22,
+      "version": 11,
+      "hp": 255,
+      "name": "Landlord",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 238,
+      "sprite": 41,
+      "strength": 50,
+      "armor": 195,
+      "speed": 1,
+      "sight": 5,
+      "agility": 50,
+      "flags": 0,
+      "experience": 0,
+      "magicDefense": 195,
+      "version": 4,
+      "hp": 255,
+      "name": "Soul Guard",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 479,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 479,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 479,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 239,
+      "sprite": 129,
+      "strength": 40,
+      "armor": 0,
+      "speed": 1,
+      "sight": 3,
+      "agility": 45,
+      "flags": 0,
+      "experience": 450,
+      "magicDefense": 0,
+      "version": 6,
+      "hp": 100,
+      "name": "Catacombs Beast",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 240,
+      "sprite": 74,
+      "strength": 61,
+      "armor": 30,
+      "speed": 1,
+      "sight": 4,
+      "agility": 40,
+      "flags": 0,
+      "experience": 1000,
+      "magicDefense": 28,
+      "version": 6,
+      "hp": 200,
+      "name": "Infernal Beast",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 241,
+      "sprite": 12,
+      "strength": 67,
+      "armor": 32,
+      "speed": 1,
+      "sight": 4,
+      "agility": 50,
+      "flags": 0,
+      "experience": 1000,
+      "magicDefense": 30,
+      "version": 7,
+      "hp": 200,
+      "name": "Lesser Summoner",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 242,
+      "sprite": 11,
+      "strength": 57,
+      "armor": 0,
+      "speed": 1,
+      "sight": 4,
+      "agility": 47,
+      "flags": 0,
+      "experience": 0,
+      "magicDefense": 0,
+      "version": 5,
+      "hp": 60,
+      "name": "Master Summoner",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 243,
+      "sprite": 93,
+      "strength": 70,
+      "armor": 35,
+      "speed": 1,
+      "sight": 65,
+      "agility": 69,
+      "flags": 8,
+      "experience": 700,
+      "magicDefense": 47,
+      "version": 5,
+      "hp": 200,
+      "name": "Vengeance Guard",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 6,
+          "value": 100
+        },
+        {
+          "slot": 1,
+          "objectId": 286,
+          "value": 10
+        },
+        {
+          "slot": 2,
+          "objectId": 286,
+          "value": 10
+        }
+      ]
+    },
+    {
+      "id": 244,
+      "sprite": 82,
+      "strength": 59,
+      "armor": 20,
+      "speed": 1,
+      "sight": 11,
+      "agility": 76,
+      "flags": 8,
+      "experience": 0,
+      "magicDefense": 19,
+      "version": 19,
+      "hp": 120,
+      "name": "Witch of Ubel",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 6,
+          "value": 175
+        },
+        {
+          "slot": 1,
+          "objectId": 286,
+          "value": 20
+        },
+        {
+          "slot": 2,
+          "objectId": 286,
+          "value": 18
+        }
+      ]
+    },
+    {
+      "id": 245,
+      "sprite": 127,
+      "strength": 55,
+      "armor": 23,
+      "speed": 1,
+      "sight": 3,
+      "agility": 50,
+      "flags": 0,
+      "experience": 1000,
+      "magicDefense": 55,
+      "version": 15,
+      "hp": 175,
+      "name": "Elder of Flames",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 6,
+          "value": 250
+        },
+        {
+          "slot": 1,
+          "objectId": 6,
+          "value": 245
+        },
+        {
+          "slot": 2,
+          "objectId": 286,
+          "value": 22
+        }
+      ]
+    },
+    {
+      "id": 246,
+      "sprite": 33,
+      "strength": 4,
+      "armor": 1,
+      "speed": 1,
+      "sight": 3,
+      "agility": 0,
+      "flags": 8,
+      "experience": 220,
+      "magicDefense": 0,
+      "version": 33,
+      "hp": 14,
+      "name": "Captured Troll",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 247,
+      "sprite": 52,
+      "strength": 37,
+      "armor": 13,
+      "speed": 4,
+      "sight": 8,
+      "agility": 50,
+      "flags": 0,
+      "experience": 380,
+      "magicDefense": 0,
+      "version": 14,
+      "hp": 58,
+      "name": "Coal Demon",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 248,
+      "sprite": 58,
+      "strength": 6,
+      "armor": 2,
+      "speed": 1,
+      "sight": 4,
+      "agility": 14,
+      "flags": 0,
+      "experience": 160,
+      "magicDefense": 0,
+      "version": 3,
+      "hp": 16,
+      "name": "Sand Nymph",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 6,
+          "value": 8
+        },
+        {
+          "slot": 1,
+          "objectId": 6,
+          "value": 9
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": 249,
+      "sprite": 41,
+      "strength": 44,
+      "armor": 17,
+      "speed": 1,
+      "sight": 5,
+      "agility": 25,
+      "flags": 0,
+      "experience": 800,
+      "magicDefense": 0,
+      "version": 2,
+      "hp": 115,
+      "name": "Stone Ogre",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 42,
+          "value": 1
+        },
+        {
+          "slot": 1,
+          "objectId": 42,
+          "value": 1
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 250,
+      "sprite": 129,
+      "strength": 35,
+      "armor": 5,
+      "speed": 10,
+      "sight": 7,
+      "agility": 75,
+      "flags": 0,
+      "experience": 560,
+      "magicDefense": 0,
+      "version": 4,
+      "hp": 100,
+      "name": "Unholy Spirit",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 251,
+      "sprite": 31,
+      "strength": 15,
+      "armor": 0,
+      "speed": 255,
+      "sight": 255,
+      "agility": 60,
+      "flags": 0,
+      "experience": 0,
+      "magicDefense": 255,
+      "version": 3,
+      "hp": 26,
+      "name": "Touch of Frost",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 6,
+          "value": 5
+        },
+        {
+          "slot": 1,
+          "objectId": 7,
+          "value": 1
+        },
+        {
+          "slot": 2,
+          "objectId": 1,
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": 252,
+      "sprite": 184,
+      "strength": 1,
+      "armor": 0,
+      "speed": 1,
+      "sight": 1,
+      "agility": 0,
+      "flags": 8,
+      "experience": 0,
+      "magicDefense": 0,
+      "version": 5,
+      "hp": 1,
+      "name": "Kitty",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 253,
+      "sprite": 19,
+      "strength": 48,
+      "armor": 40,
+      "speed": 255,
+      "sight": 255,
+      "agility": 90,
+      "flags": 0,
+      "experience": 0,
+      "magicDefense": 255,
+      "version": 6,
+      "hp": 255,
+      "name": "Chuck Norris",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 254,
+      "sprite": 46,
+      "strength": 1,
+      "armor": 0,
+      "speed": 1,
+      "sight": 3,
+      "agility": 0,
+      "flags": 0,
+      "experience": 0,
+      "magicDefense": 0,
+      "version": 12,
+      "hp": 1,
+      "name": "Swarm",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 255,
+      "sprite": 17,
+      "strength": 20,
+      "armor": 0,
+      "speed": 1,
+      "sight": 1,
+      "agility": 0,
+      "flags": 0,
+      "experience": 350,
+      "magicDefense": 0,
+      "version": 1,
+      "hp": 150,
+      "name": "Watchman",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 256,
+      "sprite": 61,
+      "strength": 38,
+      "armor": 14,
+      "speed": 1,
+      "sight": 1,
+      "agility": 54,
+      "flags": 0,
+      "experience": 0,
+      "magicDefense": 0,
+      "version": 3,
+      "hp": 140,
+      "name": "Bog Scavenger",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 257,
+      "sprite": 65,
+      "strength": 1,
+      "armor": 0,
+      "speed": 1,
+      "sight": 1,
+      "agility": 0,
+      "flags": 0,
+      "experience": 0,
+      "magicDefense": 0,
+      "version": 1,
+      "hp": 1,
+      "name": "Bog Raider",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 258,
+      "sprite": 4,
+      "strength": 1,
+      "armor": 0,
+      "speed": 1,
+      "sight": 1,
+      "agility": 0,
+      "flags": 8,
+      "experience": 0,
+      "magicDefense": 0,
+      "version": 1,
+      "hp": 1,
+      "name": "Enchantress",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 260,
+      "sprite": 116,
+      "strength": 28,
+      "armor": 15,
+      "speed": 13,
+      "sight": 5,
+      "agility": 45,
+      "flags": 102,
+      "experience": 700,
+      "magicDefense": 21,
+      "version": 21,
+      "hp": 160,
+      "name": "Mystic Duck",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 512,
+          "value": 1
+        },
+        {
+          "slot": 1,
+          "objectId": 512,
+          "value": 1
+        },
+        {
+          "slot": 2,
+          "objectId": 512,
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": 262,
+      "sprite": 1,
+      "strength": 20,
+      "armor": 50,
+      "speed": 1,
+      "sight": 20,
+      "agility": 0,
+      "flags": 8,
+      "experience": 10,
+      "magicDefense": 0,
+      "version": 11,
+      "hp": 99,
+      "name": "TestMob",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 263,
+      "sprite": 3,
+      "strength": 25,
+      "armor": 15,
+      "speed": 1,
+      "sight": 10,
+      "agility": 0,
+      "flags": 98,
+      "experience": 0,
+      "magicDefense": 0,
+      "version": 12,
+      "hp": 100,
+      "name": "TestMob2",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 264,
+      "sprite": 17,
+      "strength": 36,
+      "armor": 33,
+      "speed": 21,
+      "sight": 60,
+      "agility": 50,
+      "flags": 2,
+      "experience": 0,
+      "magicDefense": 32,
+      "version": 26,
+      "hp": 220,
+      "name": "Fort Commander",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 400,
+      "sprite": 173,
+      "strength": 1,
+      "armor": 0,
+      "speed": 1,
+      "sight": 1,
+      "agility": 0,
+      "flags": 0,
+      "experience": 0,
+      "magicDefense": 0,
+      "version": 2,
+      "hp": 1,
+      "name": "Guard Keeper",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 401,
+      "sprite": 1,
+      "strength": 1,
+      "armor": 0,
+      "speed": 1,
+      "sight": 1,
+      "agility": 0,
+      "flags": 100,
+      "experience": 0,
+      "magicDefense": 0,
+      "version": 2,
+      "hp": 134,
+      "name": "testboss",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 402,
+      "sprite": 643,
+      "strength": 1,
+      "armor": 0,
+      "speed": 1,
+      "sight": 1,
+      "agility": 0,
+      "flags": 36,
+      "experience": 0,
+      "magicDefense": 0,
+      "version": 1,
+      "hp": 1,
+      "name": "testboss2",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 403,
+      "sprite": 228,
+      "strength": 38,
+      "armor": 37,
+      "speed": 21,
+      "sight": 21,
+      "agility": 100,
+      "flags": 6,
+      "experience": 0,
+      "magicDefense": 50,
+      "version": 26,
+      "hp": 255,
+      "name": "Fire Lord Lavos",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 33
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 404,
+      "sprite": 229,
+      "strength": 33,
+      "armor": 14,
+      "speed": 1,
+      "sight": 44,
+      "agility": 40,
+      "flags": 38,
+      "experience": 0,
+      "magicDefense": 14,
+      "version": 12,
+      "hp": 210,
+      "name": "Lavos Guardian",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 405,
+      "sprite": 21,
+      "strength": 1,
+      "armor": 0,
+      "speed": 1,
+      "sight": 1,
+      "agility": 0,
+      "flags": 8,
+      "experience": 0,
+      "magicDefense": 0,
+      "version": 2,
+      "hp": 1,
+      "name": "Barbarian Chief",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 406,
+      "sprite": 26,
+      "strength": 36,
+      "armor": 22,
+      "speed": 1,
+      "sight": 20,
+      "agility": 43,
+      "flags": 2,
+      "experience": 0,
+      "magicDefense": 28,
+      "version": 21,
+      "hp": 100,
+      "name": "Fort Watcher",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 407,
+      "sprite": 622,
+      "strength": 35,
+      "armor": 20,
+      "speed": 10,
+      "sight": 4,
+      "agility": 50,
+      "flags": 0,
+      "experience": 0,
+      "magicDefense": 24,
+      "version": 11,
+      "hp": 215,
+      "name": "Spectral Knight",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 6,
+          "value": 5
+        },
+        {
+          "slot": 1,
+          "objectId": 6,
+          "value": 5
+        },
+        {
+          "slot": 2,
+          "objectId": 67,
+          "value": 5
+        }
+      ]
+    },
+    {
+      "id": 408,
+      "sprite": 232,
+      "strength": 1,
+      "armor": 0,
+      "speed": 1,
+      "sight": 1,
+      "agility": 0,
+      "flags": 0,
+      "experience": 0,
+      "magicDefense": 0,
+      "version": 1,
+      "hp": 70,
+      "name": "Lilim",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 409,
+      "sprite": 172,
+      "strength": 38,
+      "armor": 0,
+      "speed": 1,
+      "sight": 1,
+      "agility": 50,
+      "flags": 4,
+      "experience": 0,
+      "magicDefense": 1,
+      "version": 7,
+      "hp": 190,
+      "name": "Spectral Mage",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 6,
+          "value": 3
+        },
+        {
+          "slot": 1,
+          "objectId": 6,
+          "value": 3
+        },
+        {
+          "slot": 2,
+          "objectId": 67,
+          "value": 3
+        }
+      ]
+    },
+    {
+      "id": 410,
+      "sprite": 451,
+      "strength": 48,
+      "armor": 0,
+      "speed": 1,
+      "sight": 21,
+      "agility": 50,
+      "flags": 2,
+      "experience": 0,
+      "magicDefense": 0,
+      "version": 6,
+      "hp": 52,
+      "name": "Spectral Spider",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 6,
+          "value": 1
+        },
+        {
+          "slot": 1,
+          "objectId": 6,
+          "value": 1
+        },
+        {
+          "slot": 2,
+          "objectId": 67,
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": 411,
+      "sprite": 178,
+      "strength": 1,
+      "armor": 0,
+      "speed": 1,
+      "sight": 1,
+      "agility": 0,
+      "flags": 0,
+      "experience": 0,
+      "magicDefense": 0,
+      "version": 1,
+      "hp": 1,
+      "name": "Fort Mercenary",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 412,
+      "sprite": 25,
+      "strength": 35,
+      "armor": 22,
+      "speed": 1,
+      "sight": 20,
+      "agility": 42,
+      "flags": 0,
+      "experience": 0,
+      "magicDefense": 30,
+      "version": 7,
+      "hp": 75,
+      "name": "Fort Watcher",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 413,
+      "sprite": 124,
+      "strength": 255,
+      "armor": 221,
+      "speed": 1,
+      "sight": 1,
+      "agility": 50,
+      "flags": 4,
+      "experience": 0,
+      "magicDefense": 142,
+      "version": 2,
+      "hp": 134,
+      "name": "Touch of Fire",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 414,
+      "sprite": 229,
+      "strength": 34,
+      "armor": 19,
+      "speed": 1,
+      "sight": 44,
+      "agility": 55,
+      "flags": 38,
+      "experience": 0,
+      "magicDefense": 14,
+      "version": 6,
+      "hp": 210,
+      "name": "Lavos Guardian",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": 415,
+      "sprite": 39,
+      "strength": 15,
+      "armor": 6,
+      "speed": 1,
+      "sight": 36,
+      "agility": 0,
+      "flags": 2,
+      "experience": 40,
+      "magicDefense": 5,
+      "version": 1,
+      "hp": 100,
+      "name": "Ifreet",
+      "description": "",
+      "loot": [
+        {
+          "slot": 0,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 1,
+          "objectId": 0,
+          "value": 0
+        },
+        {
+          "slot": 2,
+          "objectId": 0,
+          "value": 0
+        }
+      ]
+    }
+  ],
+  "spriteSheet": {
+    "asset": "sprites_rsc.png",
+    "cellSize": 32,
+    "columns": 12,
+    "indexBase": 1,
+    "framesPerDirection": 3,
+    "directions": [
+      "up",
+      "down",
+      "left",
+      "right"
+    ]
+  },
+  "source": {
+    "table": "Monsters.csv mapped via data/source/schema.sql:527-549",
+    "loader": "Server/modDatabase.bas:480-507",
+    "sprites": "DirectXClient/modOdyssey.bas:1481-1524"
+  },
+  "limitations": [
+    "Definitions only: no combat, spawning, AI, loot execution, scripts or player stats implemented.",
+    "Description is preserved schema data but is not loaded by the original VB6 server.",
+    "Speed is a loaded raw byte, not the movement or attack interval; those use flag bits.",
+    "Loot is three equally selected source slots, including empty objectId=0; value is type-specific.",
+    "Unknown map monster references are not repaired or replaced; see COMBAT_SOURCE_NOTES.md."
+  ]
+}

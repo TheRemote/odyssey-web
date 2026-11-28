@@ -1,0 +1,12 @@
+{
+  "localBoundedRolloutReady": true,
+  "mainDeployed": true,
+  "deploymentReport": "../main-release/report.md",
+  "gitRepository": false,
+  "javascriptPasses": 609,
+  "mapPasses": 2,
+  "runtimeManifestVerified": true,
+  "pinnedBundleMainCopyLoadPassed": true,
+  "reportLinksValid": true,
+  "bundle": "/home/james/odyssey-web/.private/releases/accounts-identity-tells-20261127T204239Z"
+}

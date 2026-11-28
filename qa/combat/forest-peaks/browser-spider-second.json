@@ -1,0 +1,552 @@
+{
+  "state": {
+    "state": {
+      "mapId": 62,
+      "x": 8,
+      "y": 6,
+      "direction": 3,
+      "hp": 51,
+      "maxHp": 51,
+      "maxMana": 35,
+      "mana": 35,
+      "maxEnergy": 41,
+      "energy": 41
+    },
+    "inventory": {
+      "items": [
+        {
+          "slot": 1,
+          "objectId": 1,
+          "quantity": 1,
+          "equipped": true,
+          "value": 1,
+          "durability": 1
+        },
+        {
+          "slot": 2,
+          "objectId": 11,
+          "quantity": 1,
+          "equipped": true,
+          "value": 1,
+          "durability": 1
+        },
+        {
+          "slot": 3,
+          "objectId": 36,
+          "quantity": 1,
+          "equipped": true,
+          "value": 388,
+          "durability": 388
+        }
+      ],
+      "capacity": 20,
+      "level": 1
+    },
+    "shop": null,
+    "bank": null,
+    "repair": null,
+    "character": {
+      "classId": 1,
+      "experience": 540,
+      "className": "Knight",
+      "level": 1,
+      "stats": {
+        "physicalAttack": 18,
+        "totalDefense": 2,
+        "magicDefense": 1,
+        "maxHp": 51,
+        "maxMana": 35,
+        "maxEnergy": 41
+      }
+    },
+    "appearance": null,
+    "combat": {
+      "supported": true,
+      "message": "Forest Spider: original paired spawns; one roll for 6 coins, 5 coins or nothing. Weapons, armor, helmet and 30% shield blocks use source wear. Protected death levels1\u201315: no item/XP loss, six-second resurrection. Other death branches reject. Native regeneration every two seconds; no offline catch-up. Natural affixes are zero in this source (missing catalog row1).",
+      "monsters": [
+        {
+          "instanceId": "62:3",
+          "monsterId": 5,
+          "name": "Forest Spider",
+          "sprite": 43,
+          "x": 9,
+          "y": 5,
+          "direction": 0,
+          "hp": 21,
+          "maxHp": 21,
+          "targeted": false
+        }
+      ]
+    },
+    "monsterAttacks": [],
+    "spells": {
+      "readyAt": 0,
+      "abilityReadyAt": 0,
+      "spells": [
+        {
+          "id": 255,
+          "name": "Use Health Pot",
+          "description": "Uses your strongest health potion.",
+          "level": 1,
+          "supported": true,
+          "cost": "One health food, source priority"
+        }
+      ]
+    },
+    "effect": null,
+    "floatTexts": [],
+    "unlockedDoors": [],
+    "ordinaryDoors": [],
+    "animation": {
+      "x": 256,
+      "y": 192,
+      "walkFrame": 0,
+      "frame": 0,
+      "active": false,
+      "source": {
+        "x": 288,
+        "y": 0,
+        "width": 32,
+        "height": 32
+      },
+      "destination": {
+        "x": 256,
+        "y": 176,
+        "width": 32,
+        "height": 32
+      }
+    },
+    "mapId": 62,
+    "mapAnimationFrame": 0,
+    "loading": false
+  },
+  "events": [
+    {
+      "path": "/api/combat",
+      "event": "hit",
+      "ok": true,
+      "message": "You hit Forest Spider for 17.",
+      "state": {
+        "mapId": 62,
+        "x": 8,
+        "y": 6,
+        "direction": 3,
+        "hp": 47,
+        "maxHp": 51,
+        "maxMana": 35,
+        "mana": 35,
+        "maxEnergy": 41,
+        "energy": 41
+      },
+      "character": {
+        "classId": 1,
+        "experience": 270,
+        "className": "Knight",
+        "level": 1,
+        "stats": {
+          "physicalAttack": 18,
+          "totalDefense": 2,
+          "magicDefense": 1,
+          "maxHp": 51,
+          "maxMana": 35,
+          "maxEnergy": 41
+        }
+      },
+      "inventory": {
+        "items": [
+          {
+            "slot": 1,
+            "objectId": 1,
+            "quantity": 1,
+            "equipped": true,
+            "value": 1,
+            "durability": 1
+          },
+          {
+            "slot": 2,
+            "objectId": 11,
+            "quantity": 1,
+            "equipped": true,
+            "value": 1,
+            "durability": 1
+          },
+          {
+            "slot": 3,
+            "objectId": 36,
+            "quantity": 1,
+            "equipped": true,
+            "value": 389,
+            "durability": 389
+          }
+        ],
+        "capacity": 20,
+        "level": 1
+      },
+      "loot": [],
+      "monsters": [
+        {
+          "instanceId": "62:2",
+          "monsterId": 5,
+          "name": "Forest Spider",
+          "sprite": 43,
+          "x": 8,
+          "y": 5,
+          "direction": 1,
+          "hp": 4,
+          "maxHp": 21,
+          "targeted": true
+        },
+        {
+          "instanceId": "62:3",
+          "monsterId": 5,
+          "name": "Forest Spider",
+          "sprite": 43,
+          "x": 9,
+          "y": 5,
+          "direction": 0,
+          "hp": 21,
+          "maxHp": 21,
+          "targeted": false
+        }
+      ]
+    },
+    {
+      "path": "/api/tick",
+      "event": "tick",
+      "ok": true,
+      "message": "",
+      "state": {
+        "mapId": 62,
+        "x": 8,
+        "y": 6,
+        "direction": 3,
+        "hp": 44,
+        "maxHp": 51,
+        "maxMana": 35,
+        "mana": 35,
+        "maxEnergy": 41,
+        "energy": 41
+      },
+      "character": {
+        "classId": 1,
+        "experience": 270,
+        "className": "Knight",
+        "level": 1,
+        "stats": {
+          "physicalAttack": 18,
+          "totalDefense": 2,
+          "magicDefense": 1,
+          "maxHp": 51,
+          "maxMana": 35,
+          "maxEnergy": 41
+        }
+      },
+      "inventory": {
+        "items": [
+          {
+            "slot": 1,
+            "objectId": 1,
+            "quantity": 1,
+            "equipped": true,
+            "value": 1,
+            "durability": 1
+          },
+          {
+            "slot": 2,
+            "objectId": 11,
+            "quantity": 1,
+            "equipped": true,
+            "value": 1,
+            "durability": 1
+          },
+          {
+            "slot": 3,
+            "objectId": 36,
+            "quantity": 1,
+            "equipped": true,
+            "value": 388,
+            "durability": 388
+          }
+        ],
+        "capacity": 20,
+        "level": 1
+      },
+      "loot": [],
+      "monsters": [
+        {
+          "instanceId": "62:2",
+          "monsterId": 5,
+          "name": "Forest Spider",
+          "sprite": 43,
+          "x": 8,
+          "y": 5,
+          "direction": 1,
+          "hp": 4,
+          "maxHp": 21,
+          "targeted": true
+        },
+        {
+          "instanceId": "62:3",
+          "monsterId": 5,
+          "name": "Forest Spider",
+          "sprite": 43,
+          "x": 9,
+          "y": 5,
+          "direction": 0,
+          "hp": 21,
+          "maxHp": 21,
+          "targeted": false
+        }
+      ]
+    },
+    {
+      "path": "/api/tick",
+      "event": "tick",
+      "ok": true,
+      "message": "",
+      "state": {
+        "mapId": 62,
+        "x": 8,
+        "y": 6,
+        "direction": 3,
+        "hp": 51,
+        "maxHp": 51,
+        "maxMana": 35,
+        "mana": 35,
+        "maxEnergy": 41,
+        "energy": 41
+      },
+      "character": {
+        "classId": 1,
+        "experience": 270,
+        "className": "Knight",
+        "level": 1,
+        "stats": {
+          "physicalAttack": 18,
+          "totalDefense": 2,
+          "magicDefense": 1,
+          "maxHp": 51,
+          "maxMana": 35,
+          "maxEnergy": 41
+        }
+      },
+      "inventory": {
+        "items": [
+          {
+            "slot": 1,
+            "objectId": 1,
+            "quantity": 1,
+            "equipped": true,
+            "value": 1,
+            "durability": 1
+          },
+          {
+            "slot": 2,
+            "objectId": 11,
+            "quantity": 1,
+            "equipped": true,
+            "value": 1,
+            "durability": 1
+          },
+          {
+            "slot": 3,
+            "objectId": 36,
+            "quantity": 1,
+            "equipped": true,
+            "value": 388,
+            "durability": 388
+          }
+        ],
+        "capacity": 20,
+        "level": 1
+      },
+      "loot": [],
+      "monsters": [
+        {
+          "instanceId": "62:2",
+          "monsterId": 5,
+          "name": "Forest Spider",
+          "sprite": 43,
+          "x": 8,
+          "y": 5,
+          "direction": 1,
+          "hp": 4,
+          "maxHp": 21,
+          "targeted": true
+        },
+        {
+          "instanceId": "62:3",
+          "monsterId": 5,
+          "name": "Forest Spider",
+          "sprite": 43,
+          "x": 9,
+          "y": 5,
+          "direction": 2,
+          "hp": 21,
+          "maxHp": 21,
+          "targeted": false
+        }
+      ]
+    },
+    {
+      "path": "/api/combat",
+      "event": "kill",
+      "ok": true,
+      "message": "You killed Forest Spider. No loot.",
+      "state": {
+        "mapId": 62,
+        "x": 8,
+        "y": 6,
+        "direction": 3,
+        "hp": 51,
+        "maxHp": 51,
+        "maxMana": 35,
+        "mana": 35,
+        "maxEnergy": 41,
+        "energy": 41
+      },
+      "character": {
+        "classId": 1,
+        "experience": 540,
+        "className": "Knight",
+        "level": 1,
+        "stats": {
+          "physicalAttack": 18,
+          "totalDefense": 2,
+          "magicDefense": 1,
+          "maxHp": 51,
+          "maxMana": 35,
+          "maxEnergy": 41
+        }
+      },
+      "inventory": {
+        "items": [
+          {
+            "slot": 1,
+            "objectId": 1,
+            "quantity": 1,
+            "equipped": true,
+            "value": 1,
+            "durability": 1
+          },
+          {
+            "slot": 2,
+            "objectId": 11,
+            "quantity": 1,
+            "equipped": true,
+            "value": 1,
+            "durability": 1
+          },
+          {
+            "slot": 3,
+            "objectId": 36,
+            "quantity": 1,
+            "equipped": true,
+            "value": 388,
+            "durability": 388
+          }
+        ],
+        "capacity": 20,
+        "level": 1
+      },
+      "loot": [],
+      "monsters": [
+        {
+          "instanceId": "62:3",
+          "monsterId": 5,
+          "name": "Forest Spider",
+          "sprite": 43,
+          "x": 9,
+          "y": 5,
+          "direction": 2,
+          "hp": 21,
+          "maxHp": 21,
+          "targeted": false
+        }
+      ]
+    },
+    {
+      "path": "/api/tick",
+      "event": "tick",
+      "ok": true,
+      "message": "",
+      "state": {
+        "mapId": 62,
+        "x": 8,
+        "y": 6,
+        "direction": 3,
+        "hp": 51,
+        "maxHp": 51,
+        "maxMana": 35,
+        "mana": 35,
+        "maxEnergy": 41,
+        "energy": 41
+      },
+      "character": {
+        "classId": 1,
+        "experience": 540,
+        "className": "Knight",
+        "level": 1,
+        "stats": {
+          "physicalAttack": 18,
+          "totalDefense": 2,
+          "magicDefense": 1,
+          "maxHp": 51,
+          "maxMana": 35,
+          "maxEnergy": 41
+        }
+      },
+      "inventory": {
+        "items": [
+          {
+            "slot": 1,
+            "objectId": 1,
+            "quantity": 1,
+            "equipped": true,
+            "value": 1,
+            "durability": 1
+          },
+          {
+            "slot": 2,
+            "objectId": 11,
+            "quantity": 1,
+            "equipped": true,
+            "value": 1,
+            "durability": 1
+          },
+          {
+            "slot": 3,
+            "objectId": 36,
+            "quantity": 1,
+            "equipped": true,
+            "value": 388,
+            "durability": 388
+          }
+        ],
+        "capacity": 20,
+        "level": 1
+      },
+      "loot": [],
+      "monsters": [
+        {
+          "instanceId": "62:3",
+          "monsterId": 5,
+          "name": "Forest Spider",
+          "sprite": 43,
+          "x": 9,
+          "y": 5,
+          "direction": 0,
+          "hp": 21,
+          "maxHp": 21,
+          "targeted": false
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "extra": {
+    "target": "62:2",
+    "attacks": 2,
+    "drops": []
+  }
+}

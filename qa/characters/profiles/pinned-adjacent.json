@@ -1,0 +1,17 @@
+{
+  "mapChat": [
+    {
+      "id": "40756881-2acb-46fc-ba76-824c038f5b47:2306:public:1:yell:4",
+      "channel": "yell",
+      "sender": {
+        "id": 1,
+        "name": "Map Red"
+      },
+      "text": "Main release ready.",
+      "direction": "incoming"
+    }
+  ],
+  "tells": [],
+  "inspection": null,
+  "errors": []
+}

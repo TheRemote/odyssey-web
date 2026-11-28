@@ -1,0 +1,10 @@
+{
+  "initialSessions": 19,
+  "afterSessions": 20,
+  "preexistingDurableSessionsUnchanged": true,
+  "newQaSessionNotMainToken": true,
+  "restartOldPID": 362321,
+  "restartNewPID": 362866,
+  "consumedSushiSpawnStillCollected": true,
+  "equippedDaggerSpawnStillCollected": true
+}

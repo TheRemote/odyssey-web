@@ -1,0 +1,16 @@
+{
+  "checkedAt": "2026-11-27T21:19:17.797532+00:00",
+  "runtimeFiles": [
+    "server.mjs",
+    "game/live-server.mjs",
+    "game/map-chat.mjs",
+    "public/app.mjs",
+    "public/world-protocol.mjs",
+    "public/map-chat.mjs",
+    "public/index.html",
+    "public/style.css"
+  ],
+  "staticScanFindings": [],
+  "syntaxChecksPassed": true,
+  "reviewScope": "Local self-review and automated scans against recovery snapshot; no Git review/commit."
+}

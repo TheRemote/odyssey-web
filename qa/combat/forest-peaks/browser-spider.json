@@ -1,0 +1,2258 @@
+{
+  "state": {
+    "state": {
+      "mapId": 62,
+      "x": 8,
+      "y": 6,
+      "direction": 3,
+      "hp": 51,
+      "maxHp": 51,
+      "maxMana": 35,
+      "mana": 35,
+      "maxEnergy": 41,
+      "energy": 41
+    },
+    "inventory": {
+      "items": [
+        {
+          "slot": 1,
+          "objectId": 1,
+          "quantity": 1,
+          "equipped": true,
+          "value": 1,
+          "durability": 1
+        },
+        {
+          "slot": 2,
+          "objectId": 11,
+          "quantity": 1,
+          "equipped": true,
+          "value": 650,
+          "durability": 650
+        },
+        {
+          "slot": 3,
+          "objectId": 36,
+          "quantity": 1,
+          "equipped": true,
+          "value": 448,
+          "durability": 448
+        }
+      ],
+      "capacity": 20,
+      "level": 1
+    },
+    "shop": null,
+    "bank": null,
+    "repair": null,
+    "character": {
+      "classId": 1,
+      "experience": 270,
+      "className": "Knight",
+      "level": 1,
+      "stats": {
+        "physicalAttack": 18,
+        "totalDefense": 2,
+        "magicDefense": 1,
+        "maxHp": 51,
+        "maxMana": 35,
+        "maxEnergy": 41
+      }
+    },
+    "appearance": null,
+    "combat": {
+      "supported": true,
+      "message": "Forest Spider: original paired spawns; one roll for 6 coins, 5 coins or nothing. Weapons, armor, helmet and 30% shield blocks use source wear. Protected death levels1\u201315: no item/XP loss, six-second resurrection. Other death branches reject. Native regeneration every two seconds; no offline catch-up. Natural affixes are zero in this source (missing catalog row1).",
+      "monsters": [
+        {
+          "instanceId": "62:2",
+          "monsterId": 5,
+          "name": "Forest Spider",
+          "sprite": 43,
+          "x": 8,
+          "y": 5,
+          "direction": 1,
+          "hp": 21,
+          "maxHp": 21,
+          "targeted": true
+        }
+      ]
+    },
+    "monsterAttacks": [],
+    "spells": {
+      "readyAt": 0,
+      "abilityReadyAt": 0,
+      "spells": [
+        {
+          "id": 255,
+          "name": "Use Health Pot",
+          "description": "Uses your strongest health potion.",
+          "level": 1,
+          "supported": true,
+          "cost": "One health food, source priority"
+        }
+      ]
+    },
+    "effect": null,
+    "floatTexts": [],
+    "unlockedDoors": [],
+    "ordinaryDoors": [],
+    "animation": {
+      "x": 256,
+      "y": 192,
+      "walkFrame": 0,
+      "frame": 0,
+      "active": false,
+      "source": {
+        "x": 288,
+        "y": 0,
+        "width": 32,
+        "height": 32
+      },
+      "destination": {
+        "x": 256,
+        "y": 176,
+        "width": 32,
+        "height": 32
+      }
+    },
+    "mapId": 62,
+    "mapAnimationFrame": 1,
+    "loading": false
+  },
+  "events": [
+    {
+      "path": "/api/move",
+      "event": "move",
+      "ok": true,
+      "message": "",
+      "state": {
+        "mapId": 62,
+        "x": 6,
+        "y": 5,
+        "direction": 3,
+        "hp": 51,
+        "maxHp": 51,
+        "maxMana": 35,
+        "mana": 35,
+        "maxEnergy": 41,
+        "energy": 40
+      },
+      "character": {
+        "classId": 1,
+        "experience": 0,
+        "className": "Knight",
+        "level": 1,
+        "stats": {
+          "physicalAttack": 18,
+          "totalDefense": 2,
+          "magicDefense": 1,
+          "maxHp": 51,
+          "maxMana": 35,
+          "maxEnergy": 41
+        }
+      },
+      "inventory": {
+        "items": [
+          {
+            "slot": 1,
+            "objectId": 1,
+            "quantity": 1,
+            "equipped": true,
+            "value": 100,
+            "durability": 100
+          },
+          {
+            "slot": 2,
+            "objectId": 11,
+            "quantity": 1,
+            "equipped": true,
+            "value": 650,
+            "durability": 650
+          },
+          {
+            "slot": 3,
+            "objectId": 36,
+            "quantity": 1,
+            "equipped": true,
+            "value": 450,
+            "durability": 450
+          }
+        ],
+        "capacity": 20,
+        "level": 1
+      },
+      "loot": [],
+      "monsters": [
+        {
+          "instanceId": "62:1",
+          "monsterId": 5,
+          "name": "Forest Spider",
+          "sprite": 43,
+          "x": 10,
+          "y": 5,
+          "direction": 0,
+          "hp": 21,
+          "maxHp": 21,
+          "targeted": false
+        },
+        {
+          "instanceId": "62:2",
+          "monsterId": 5,
+          "name": "Forest Spider",
+          "sprite": 43,
+          "x": 11,
+          "y": 5,
+          "direction": 0,
+          "hp": 21,
+          "maxHp": 21,
+          "targeted": false
+        }
+      ]
+    },
+    {
+      "path": "/api/tick",
+      "event": "regenerate",
+      "ok": true,
+      "message": "Regenerated HP, mana and energy on the original two-second player timer.",
+      "state": {
+        "mapId": 62,
+        "x": 6,
+        "y": 5,
+        "direction": 3,
+        "hp": 51,
+        "maxHp": 51,
+        "maxMana": 35,
+        "mana": 35,
+        "maxEnergy": 41,
+        "energy": 41
+      },
+      "character": {
+        "classId": 1,
+        "experience": 0,
+        "className": "Knight",
+        "level": 1,
+        "stats": {
+          "physicalAttack": 18,
+          "totalDefense": 2,
+          "magicDefense": 1,
+          "maxHp": 51,
+          "maxMana": 35,
+          "maxEnergy": 41
+        }
+      },
+      "inventory": {
+        "items": [
+          {
+            "slot": 1,
+            "objectId": 1,
+            "quantity": 1,
+            "equipped": true,
+            "value": 100,
+            "durability": 100
+          },
+          {
+            "slot": 2,
+            "objectId": 11,
+            "quantity": 1,
+            "equipped": true,
+            "value": 650,
+            "durability": 650
+          },
+          {
+            "slot": 3,
+            "objectId": 36,
+            "quantity": 1,
+            "equipped": true,
+            "value": 450,
+            "durability": 450
+          }
+        ],
+        "capacity": 20,
+        "level": 1
+      },
+      "loot": [],
+      "monsters": [
+        {
+          "instanceId": "62:1",
+          "monsterId": 5,
+          "name": "Forest Spider",
+          "sprite": 43,
+          "x": 10,
+          "y": 6,
+          "direction": 1,
+          "hp": 21,
+          "maxHp": 21,
+          "targeted": false
+        },
+        {
+          "instanceId": "62:2",
+          "monsterId": 5,
+          "name": "Forest Spider",
+          "sprite": 43,
+          "x": 10,
+          "y": 5,
+          "direction": 2,
+          "hp": 21,
+          "maxHp": 21,
+          "targeted": false
+        }
+      ]
+    },
+    {
+      "path": "/api/move",
+      "event": "move",
+      "ok": true,
+      "message": "",
+      "state": {
+        "mapId": 62,
+        "x": 6,
+        "y": 6,
+        "direction": 1,
+        "hp": 51,
+        "maxHp": 51,
+        "maxMana": 35,
+        "mana": 35,
+        "maxEnergy": 41,
+        "energy": 40
+      },
+      "character": {
+        "classId": 1,
+        "experience": 0,
+        "className": "Knight",
+        "level": 1,
+        "stats": {
+          "physicalAttack": 18,
+          "totalDefense": 2,
+          "magicDefense": 1,
+          "maxHp": 51,
+          "maxMana": 35,
+          "maxEnergy": 41
+        }
+      },
+      "inventory": {
+        "items": [
+          {
+            "slot": 1,
+            "objectId": 1,
+            "quantity": 1,
+            "equipped": true,
+            "value": 100,
+            "durability": 100
+          },
+          {
+            "slot": 2,
+            "objectId": 11,
+            "quantity": 1,
+            "equipped": true,
+            "value": 650,
+            "durability": 650
+          },
+          {
+            "slot": 3,
+            "objectId": 36,
+            "quantity": 1,
+            "equipped": true,
+            "value": 450,
+            "durability": 450
+          }
+        ],
+        "capacity": 20,
+        "level": 1
+      },
+      "loot": [],
+      "monsters": [
+        {
+          "instanceId": "62:1",
+          "monsterId": 5,
+          "name": "Forest Spider",
+          "sprite": 43,
+          "x": 10,
+          "y": 6,
+          "direction": 1,
+          "hp": 21,
+          "maxHp": 21,
+          "targeted": false
+        },
+        {
+          "instanceId": "62:2",
+          "monsterId": 5,
+          "name": "Forest Spider",
+          "sprite": 43,
+          "x": 10,
+          "y": 5,
+          "direction": 2,
+          "hp": 21,
+          "maxHp": 21,
+          "targeted": false
+        }
+      ]
+    },
+    {
+      "path": "/api/move",
+      "event": "move",
+      "ok": true,
+      "message": "",
+      "state": {
+        "mapId": 62,
+        "x": 7,
+        "y": 6,
+        "direction": 3,
+        "hp": 51,
+        "maxHp": 51,
+        "maxMana": 35,
+        "mana": 35,
+        "maxEnergy": 41,
+        "energy": 39
+      },
+      "character": {
+        "classId": 1,
+        "experience": 0,
+        "className": "Knight",
+        "level": 1,
+        "stats": {
+          "physicalAttack": 18,
+          "totalDefense": 2,
+          "magicDefense": 1,
+          "maxHp": 51,
+          "maxMana": 35,
+          "maxEnergy": 41
+        }
+      },
+      "inventory": {
+        "items": [
+          {
+            "slot": 1,
+            "objectId": 1,
+            "quantity": 1,
+            "equipped": true,
+            "value": 100,
+            "durability": 100
+          },
+          {
+            "slot": 2,
+            "objectId": 11,
+            "quantity": 1,
+            "equipped": true,
+            "value": 650,
+            "durability": 650
+          },
+          {
+            "slot": 3,
+            "objectId": 36,
+            "quantity": 1,
+            "equipped": true,
+            "value": 450,
+            "durability": 450
+          }
+        ],
+        "capacity": 20,
+        "level": 1
+      },
+      "loot": [],
+      "monsters": [
+        {
+          "instanceId": "62:1",
+          "monsterId": 5,
+          "name": "Forest Spider",
+          "sprite": 43,
+          "x": 10,
+          "y": 6,
+          "direction": 1,
+          "hp": 21,
+          "maxHp": 21,
+          "targeted": true
+        },
+        {
+          "instanceId": "62:2",
+          "monsterId": 5,
+          "name": "Forest Spider",
+          "sprite": 43,
+          "x": 10,
+          "y": 5,
+          "direction": 2,
+          "hp": 21,
+          "maxHp": 21,
+          "targeted": false
+        }
+      ]
+    },
+    {
+      "path": "/api/move",
+      "event": "move",
+      "ok": true,
+      "message": "",
+      "state": {
+        "mapId": 62,
+        "x": 8,
+        "y": 6,
+        "direction": 3,
+        "hp": 51,
+        "maxHp": 51,
+        "maxMana": 35,
+        "mana": 35,
+        "maxEnergy": 41,
+        "energy": 38
+      },
+      "character": {
+        "classId": 1,
+        "experience": 0,
+        "className": "Knight",
+        "level": 1,
+        "stats": {
+          "physicalAttack": 18,
+          "totalDefense": 2,
+          "magicDefense": 1,
+          "maxHp": 51,
+          "maxMana": 35,
+          "maxEnergy": 41
+        }
+      },
+      "inventory": {
+        "items": [
+          {
+            "slot": 1,
+            "objectId": 1,
+            "quantity": 1,
+            "equipped": true,
+            "value": 100,
+            "durability": 100
+          },
+          {
+            "slot": 2,
+            "objectId": 11,
+            "quantity": 1,
+            "equipped": true,
+            "value": 650,
+            "durability": 650
+          },
+          {
+            "slot": 3,
+            "objectId": 36,
+            "quantity": 1,
+            "equipped": true,
+            "value": 450,
+            "durability": 450
+          }
+        ],
+        "capacity": 20,
+        "level": 1
+      },
+      "loot": [],
+      "monsters": [
+        {
+          "instanceId": "62:1",
+          "monsterId": 5,
+          "name": "Forest Spider",
+          "sprite": 43,
+          "x": 10,
+          "y": 6,
+          "direction": 1,
+          "hp": 21,
+          "maxHp": 21,
+          "targeted": true
+        },
+        {
+          "instanceId": "62:2",
+          "monsterId": 5,
+          "name": "Forest Spider",
+          "sprite": 43,
+          "x": 10,
+          "y": 5,
+          "direction": 2,
+          "hp": 21,
+          "maxHp": 21,
+          "targeted": true
+        }
+      ]
+    },
+    {
+      "path": "/api/tick",
+      "event": "tick",
+      "ok": true,
+      "message": "",
+      "state": {
+        "mapId": 62,
+        "x": 8,
+        "y": 6,
+        "direction": 3,
+        "hp": 51,
+        "maxHp": 51,
+        "maxMana": 35,
+        "mana": 35,
+        "maxEnergy": 41,
+        "energy": 38
+      },
+      "character": {
+        "classId": 1,
+        "experience": 0,
+        "className": "Knight",
+        "level": 1,
+        "stats": {
+          "physicalAttack": 18,
+          "totalDefense": 2,
+          "magicDefense": 1,
+          "maxHp": 51,
+          "maxMana": 35,
+          "maxEnergy": 41
+        }
+      },
+      "inventory": {
+        "items": [
+          {
+            "slot": 1,
+            "objectId": 1,
+            "quantity": 1,
+            "equipped": true,
+            "value": 100,
+            "durability": 100
+          },
+          {
+            "slot": 2,
+            "objectId": 11,
+            "quantity": 1,
+            "equipped": true,
+            "value": 650,
+            "durability": 650
+          },
+          {
+            "slot": 3,
+            "objectId": 36,
+            "quantity": 1,
+            "equipped": true,
+            "value": 450,
+            "durability": 450
+          }
+        ],
+        "capacity": 20,
+        "level": 1
+      },
+      "loot": [],
+      "monsters": [
+        {
+          "instanceId": "62:1",
+          "monsterId": 5,
+          "name": "Forest Spider",
+          "sprite": 43,
+          "x": 9,
+          "y": 6,
+          "direction": 2,
+          "hp": 21,
+          "maxHp": 21,
+          "targeted": true
+        },
+        {
+          "instanceId": "62:2",
+          "monsterId": 5,
+          "name": "Forest Spider",
+          "sprite": 43,
+          "x": 9,
+          "y": 5,
+          "direction": 2,
+          "hp": 21,
+          "maxHp": 21,
+          "targeted": true
+        }
+      ]
+    },
+    {
+      "path": "/api/combat",
+      "event": "hit",
+      "ok": true,
+      "message": "You hit Forest Spider for 17.",
+      "state": {
+        "mapId": 62,
+        "x": 8,
+        "y": 6,
+        "direction": 3,
+        "hp": 51,
+        "maxHp": 51,
+        "maxMana": 35,
+        "mana": 35,
+        "maxEnergy": 41,
+        "energy": 38
+      },
+      "character": {
+        "classId": 1,
+        "experience": 0,
+        "className": "Knight",
+        "level": 1,
+        "stats": {
+          "physicalAttack": 18,
+          "totalDefense": 2,
+          "magicDefense": 1,
+          "maxHp": 51,
+          "maxMana": 35,
+          "maxEnergy": 41
+        }
+      },
+      "inventory": {
+        "items": [
+          {
+            "slot": 1,
+            "objectId": 1,
+            "quantity": 1,
+            "equipped": true,
+            "value": 1,
+            "durability": 1
+          },
+          {
+            "slot": 2,
+            "objectId": 11,
+            "quantity": 1,
+            "equipped": true,
+            "value": 650,
+            "durability": 650
+          },
+          {
+            "slot": 3,
+            "objectId": 36,
+            "quantity": 1,
+            "equipped": true,
+            "value": 450,
+            "durability": 450
+          }
+        ],
+        "capacity": 20,
+        "level": 1
+      },
+      "loot": [],
+      "monsters": [
+        {
+          "instanceId": "62:1",
+          "monsterId": 5,
+          "name": "Forest Spider",
+          "sprite": 43,
+          "x": 9,
+          "y": 6,
+          "direction": 2,
+          "hp": 4,
+          "maxHp": 21,
+          "targeted": true
+        },
+        {
+          "instanceId": "62:2",
+          "monsterId": 5,
+          "name": "Forest Spider",
+          "sprite": 43,
+          "x": 9,
+          "y": 5,
+          "direction": 2,
+          "hp": 21,
+          "maxHp": 21,
+          "targeted": true
+        }
+      ]
+    },
+    {
+      "path": "/api/tick",
+      "event": "damaged",
+      "ok": true,
+      "message": "The Forest Spider hits you for 4.",
+      "state": {
+        "mapId": 62,
+        "x": 8,
+        "y": 6,
+        "direction": 3,
+        "hp": 47,
+        "maxHp": 51,
+        "maxMana": 35,
+        "mana": 35,
+        "maxEnergy": 41,
+        "energy": 38
+      },
+      "character": {
+        "classId": 1,
+        "experience": 0,
+        "className": "Knight",
+        "level": 1,
+        "stats": {
+          "physicalAttack": 18,
+          "totalDefense": 2,
+          "magicDefense": 1,
+          "maxHp": 51,
+          "maxMana": 35,
+          "maxEnergy": 41
+        }
+      },
+      "inventory": {
+        "items": [
+          {
+            "slot": 1,
+            "objectId": 1,
+            "quantity": 1,
+            "equipped": true,
+            "value": 1,
+            "durability": 1
+          },
+          {
+            "slot": 2,
+            "objectId": 11,
+            "quantity": 1,
+            "equipped": true,
+            "value": 650,
+            "durability": 650
+          },
+          {
+            "slot": 3,
+            "objectId": 36,
+            "quantity": 1,
+            "equipped": true,
+            "value": 449,
+            "durability": 449
+          }
+        ],
+        "capacity": 20,
+        "level": 1
+      },
+      "loot": [],
+      "monsters": [
+        {
+          "instanceId": "62:1",
+          "monsterId": 5,
+          "name": "Forest Spider",
+          "sprite": 43,
+          "x": 9,
+          "y": 6,
+          "direction": 2,
+          "hp": 4,
+          "maxHp": 21,
+          "targeted": true
+        },
+        {
+          "instanceId": "62:2",
+          "monsterId": 5,
+          "name": "Forest Spider",
+          "sprite": 43,
+          "x": 8,
+          "y": 5,
+          "direction": 2,
+          "hp": 21,
+          "maxHp": 21,
+          "targeted": true
+        }
+      ]
+    },
+    {
+      "path": "/api/tick",
+      "event": "damaged",
+      "ok": true,
+      "message": "The Forest Spider hits you for 4.",
+      "state": {
+        "mapId": 62,
+        "x": 8,
+        "y": 6,
+        "direction": 3,
+        "hp": 43,
+        "maxHp": 51,
+        "maxMana": 35,
+        "mana": 35,
+        "maxEnergy": 41,
+        "energy": 38
+      },
+      "character": {
+        "classId": 1,
+        "experience": 0,
+        "className": "Knight",
+        "level": 1,
+        "stats": {
+          "physicalAttack": 18,
+          "totalDefense": 2,
+          "magicDefense": 1,
+          "maxHp": 51,
+          "maxMana": 35,
+          "maxEnergy": 41
+        }
+      },
+      "inventory": {
+        "items": [
+          {
+            "slot": 1,
+            "objectId": 1,
+            "quantity": 1,
+            "equipped": true,
+            "value": 1,
+            "durability": 1
+          },
+          {
+            "slot": 2,
+            "objectId": 11,
+            "quantity": 1,
+            "equipped": true,
+            "value": 650,
+            "durability": 650
+          },
+          {
+            "slot": 3,
+            "objectId": 36,
+            "quantity": 1,
+            "equipped": true,
+            "value": 448,
+            "durability": 448
+          }
+        ],
+        "capacity": 20,
+        "level": 1
+      },
+      "loot": [],
+      "monsters": [
+        {
+          "instanceId": "62:1",
+          "monsterId": 5,
+          "name": "Forest Spider",
+          "sprite": 43,
+          "x": 9,
+          "y": 6,
+          "direction": 2,
+          "hp": 4,
+          "maxHp": 21,
+          "targeted": true
+        },
+        {
+          "instanceId": "62:2",
+          "monsterId": 5,
+          "name": "Forest Spider",
+          "sprite": 43,
+          "x": 8,
+          "y": 5,
+          "direction": 1,
+          "hp": 21,
+          "maxHp": 21,
+          "targeted": true
+        }
+      ]
+    },
+    {
+      "path": "/api/combat",
+      "event": "kill",
+      "ok": true,
+      "message": "You killed Forest Spider. No loot.",
+      "state": {
+        "mapId": 62,
+        "x": 8,
+        "y": 6,
+        "direction": 3,
+        "hp": 43,
+        "maxHp": 51,
+        "maxMana": 35,
+        "mana": 35,
+        "maxEnergy": 41,
+        "energy": 38
+      },
+      "character": {
+        "classId": 1,
+        "experience": 270,
+        "className": "Knight",
+        "level": 1,
+        "stats": {
+          "physicalAttack": 18,
+          "totalDefense": 2,
+          "magicDefense": 1,
+          "maxHp": 51,
+          "maxMana": 35,
+          "maxEnergy": 41
+        }
+      },
+      "inventory": {
+        "items": [
+          {
+            "slot": 1,
+            "objectId": 1,
+            "quantity": 1,
+            "equipped": true,
+            "value": 1,
+            "durability": 1
+          },
+          {
+            "slot": 2,
+            "objectId": 11,
+            "quantity": 1,
+            "equipped": true,
+            "value": 650,
+            "durability": 650
+          },
+          {
+            "slot": 3,
+            "objectId": 36,
+            "quantity": 1,
+            "equipped": true,
+            "value": 448,
+            "durability": 448
+          }
+        ],
+        "capacity": 20,
+        "level": 1
+      },
+      "loot": [],
+      "monsters": [
+        {
+          "instanceId": "62:2",
+          "monsterId": 5,
+          "name": "Forest Spider",
+          "sprite": 43,
+          "x": 8,
+          "y": 5,
+          "direction": 1,
+          "hp": 21,
+          "maxHp": 21,
+          "targeted": true
+        }
+      ]
+    },
+    {
+      "path": "/api/tick",
+      "event": "regenerate",
+      "ok": true,
+      "message": "Regenerated HP, mana and energy on the original two-second player timer.",
+      "state": {
+        "mapId": 62,
+        "x": 8,
+        "y": 6,
+        "direction": 3,
+        "hp": 51,
+        "maxHp": 51,
+        "maxMana": 35,
+        "mana": 35,
+        "maxEnergy": 41,
+        "energy": 41
+      },
+      "character": {
+        "classId": 1,
+        "experience": 270,
+        "className": "Knight",
+        "level": 1,
+        "stats": {
+          "physicalAttack": 18,
+          "totalDefense": 2,
+          "magicDefense": 1,
+          "maxHp": 51,
+          "maxMana": 35,
+          "maxEnergy": 41
+        }
+      },
+      "inventory": {
+        "items": [
+          {
+            "slot": 1,
+            "objectId": 1,
+            "quantity": 1,
+            "equipped": true,
+            "value": 1,
+            "durability": 1
+          },
+          {
+            "slot": 2,
+            "objectId": 11,
+            "quantity": 1,
+            "equipped": true,
+            "value": 650,
+            "durability": 650
+          },
+          {
+            "slot": 3,
+            "objectId": 36,
+            "quantity": 1,
+            "equipped": true,
+            "value": 448,
+            "durability": 448
+          }
+        ],
+        "capacity": 20,
+        "level": 1
+      },
+      "loot": [],
+      "monsters": [
+        {
+          "instanceId": "62:2",
+          "monsterId": 5,
+          "name": "Forest Spider",
+          "sprite": 43,
+          "x": 8,
+          "y": 5,
+          "direction": 1,
+          "hp": 21,
+          "maxHp": 21,
+          "targeted": true
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "extra": {
+    "target": "62:1",
+    "attacks": 2,
+    "actualDraws": [
+      {
+        "sourceX": 0,
+        "sourceY": 1344,
+        "x": 320,
+        "y": 144
+      },
+      {
+        "sourceX": 0,
+        "sourceY": 1344,
+        "x": 352,
+        "y": 144
+      },
+      {
+        "sourceX": 0,
+        "sourceY": 1344,
+        "x": 320,
+        "y": 144
+      },
+      {
+        "sourceX": 0,
+        "sourceY": 1344,
+        "x": 352,
+        "y": 144
+      },
+      {
+        "sourceX": 0,
+        "sourceY": 1344,
+        "x": 320,
+        "y": 144
+      },
+      {
+        "sourceX": 0,
+        "sourceY": 1344,
+        "x": 352,
+        "y": 144
+      },
+      {
+        "sourceX": 0,
+        "sourceY": 1344,
+        "x": 320,
+        "y": 144
+      },
+      {
+        "sourceX": 0,
+        "sourceY": 1344,
+        "x": 352,
+        "y": 144
+      },
+      {
+        "sourceX": 0,
+        "sourceY": 1344,
+        "x": 320,
+        "y": 144
+      },
+      {
+        "sourceX": 0,
+        "sourceY": 1344,
+        "x": 352,
+        "y": 144
+      },
+      {
+        "sourceX": 0,
+        "sourceY": 1344,
+        "x": 320,
+        "y": 144
+      },
+      {
+        "sourceX": 0,
+        "sourceY": 1344,
+        "x": 352,
+        "y": 144
+      },
+      {
+        "sourceX": 0,
+        "sourceY": 1344,
+        "x": 320,
+        "y": 144
+      },
+      {
+        "sourceX": 0,
+        "sourceY": 1344,
+        "x": 352,
+        "y": 144
+      },
+      {
+        "sourceX": 0,
+        "sourceY": 1344,
+        "x": 320,
+        "y": 144
+      },
+      {
+        "sourceX": 0,
+        "sourceY": 1344,
+        "x": 352,
+        "y": 144
+      },
+      {
+        "sourceX": 0,
+        "sourceY": 1344,
+        "x": 320,
+        "y": 144
+      },
+      {
+        "sourceX": 0,
+        "sourceY": 1344,
+        "x": 352,
+        "y": 144
+      },
+      {
+        "sourceX": 0,
+        "sourceY": 1344,
+        "x": 320,
+        "y": 144
+      },
+      {
+        "sourceX": 0,
+        "sourceY": 1344,
+        "x": 352,
+        "y": 144
+      },
+      {
+        "sourceX": 96,
+        "sourceY": 1344,
+        "x": 320,
+        "y": 144
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 352,
+        "y": 144
+      },
+      {
+        "sourceX": 96,
+        "sourceY": 1344,
+        "x": 320,
+        "y": 146
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 350,
+        "y": 144
+      },
+      {
+        "sourceX": 96,
+        "sourceY": 1344,
+        "x": 320,
+        "y": 146
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 350,
+        "y": 144
+      },
+      {
+        "sourceX": 96,
+        "sourceY": 1344,
+        "x": 320,
+        "y": 146
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 350,
+        "y": 144
+      },
+      {
+        "sourceX": 96,
+        "sourceY": 1344,
+        "x": 320,
+        "y": 148
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 348,
+        "y": 144
+      },
+      {
+        "sourceX": 96,
+        "sourceY": 1344,
+        "x": 320,
+        "y": 150
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 346,
+        "y": 144
+      },
+      {
+        "sourceX": 96,
+        "sourceY": 1344,
+        "x": 320,
+        "y": 152
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 344,
+        "y": 144
+      },
+      {
+        "sourceX": 96,
+        "sourceY": 1344,
+        "x": 320,
+        "y": 156
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 340,
+        "y": 144
+      },
+      {
+        "sourceX": 96,
+        "sourceY": 1344,
+        "x": 320,
+        "y": 158
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 338,
+        "y": 144
+      },
+      {
+        "sourceX": 128,
+        "sourceY": 1344,
+        "x": 320,
+        "y": 160
+      },
+      {
+        "sourceX": 224,
+        "sourceY": 1344,
+        "x": 336,
+        "y": 144
+      },
+      {
+        "sourceX": 128,
+        "sourceY": 1344,
+        "x": 320,
+        "y": 164
+      },
+      {
+        "sourceX": 224,
+        "sourceY": 1344,
+        "x": 332,
+        "y": 144
+      },
+      {
+        "sourceX": 128,
+        "sourceY": 1344,
+        "x": 320,
+        "y": 164
+      },
+      {
+        "sourceX": 224,
+        "sourceY": 1344,
+        "x": 332,
+        "y": 144
+      },
+      {
+        "sourceX": 128,
+        "sourceY": 1344,
+        "x": 320,
+        "y": 164
+      },
+      {
+        "sourceX": 224,
+        "sourceY": 1344,
+        "x": 332,
+        "y": 144
+      },
+      {
+        "sourceX": 128,
+        "sourceY": 1344,
+        "x": 320,
+        "y": 166
+      },
+      {
+        "sourceX": 224,
+        "sourceY": 1344,
+        "x": 330,
+        "y": 144
+      },
+      {
+        "sourceX": 128,
+        "sourceY": 1344,
+        "x": 320,
+        "y": 168
+      },
+      {
+        "sourceX": 224,
+        "sourceY": 1344,
+        "x": 328,
+        "y": 144
+      },
+      {
+        "sourceX": 128,
+        "sourceY": 1344,
+        "x": 320,
+        "y": 170
+      },
+      {
+        "sourceX": 224,
+        "sourceY": 1344,
+        "x": 326,
+        "y": 144
+      },
+      {
+        "sourceX": 128,
+        "sourceY": 1344,
+        "x": 320,
+        "y": 174
+      },
+      {
+        "sourceX": 224,
+        "sourceY": 1344,
+        "x": 322,
+        "y": 144
+      },
+      {
+        "sourceX": 96,
+        "sourceY": 1344,
+        "x": 320,
+        "y": 176
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 320,
+        "y": 144
+      },
+      {
+        "sourceX": 96,
+        "sourceY": 1344,
+        "x": 320,
+        "y": 176
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 320,
+        "y": 144
+      },
+      {
+        "sourceX": 96,
+        "sourceY": 1344,
+        "x": 320,
+        "y": 176
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 320,
+        "y": 144
+      },
+      {
+        "sourceX": 96,
+        "sourceY": 1344,
+        "x": 320,
+        "y": 176
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 320,
+        "y": 144
+      },
+      {
+        "sourceX": 96,
+        "sourceY": 1344,
+        "x": 320,
+        "y": 176
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 320,
+        "y": 144
+      },
+      {
+        "sourceX": 96,
+        "sourceY": 1344,
+        "x": 320,
+        "y": 176
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 320,
+        "y": 144
+      },
+      {
+        "sourceX": 96,
+        "sourceY": 1344,
+        "x": 320,
+        "y": 176
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 320,
+        "y": 144
+      },
+      {
+        "sourceX": 96,
+        "sourceY": 1344,
+        "x": 320,
+        "y": 176
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 320,
+        "y": 144
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 320,
+        "y": 176
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 320,
+        "y": 144
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 318,
+        "y": 176
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 318,
+        "y": 144
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 316,
+        "y": 176
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 316,
+        "y": 144
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 314,
+        "y": 176
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 314,
+        "y": 144
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 312,
+        "y": 176
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 312,
+        "y": 144
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 308,
+        "y": 176
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 308,
+        "y": 144
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 306,
+        "y": 176
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 306,
+        "y": 144
+      },
+      {
+        "sourceX": 224,
+        "sourceY": 1344,
+        "x": 304,
+        "y": 176
+      },
+      {
+        "sourceX": 224,
+        "sourceY": 1344,
+        "x": 304,
+        "y": 144
+      },
+      {
+        "sourceX": 224,
+        "sourceY": 1344,
+        "x": 300,
+        "y": 176
+      },
+      {
+        "sourceX": 224,
+        "sourceY": 1344,
+        "x": 300,
+        "y": 144
+      },
+      {
+        "sourceX": 224,
+        "sourceY": 1344,
+        "x": 298,
+        "y": 176
+      },
+      {
+        "sourceX": 224,
+        "sourceY": 1344,
+        "x": 298,
+        "y": 144
+      },
+      {
+        "sourceX": 224,
+        "sourceY": 1344,
+        "x": 296,
+        "y": 176
+      },
+      {
+        "sourceX": 224,
+        "sourceY": 1344,
+        "x": 296,
+        "y": 144
+      },
+      {
+        "sourceX": 224,
+        "sourceY": 1344,
+        "x": 294,
+        "y": 176
+      },
+      {
+        "sourceX": 224,
+        "sourceY": 1344,
+        "x": 294,
+        "y": 144
+      },
+      {
+        "sourceX": 224,
+        "sourceY": 1344,
+        "x": 290,
+        "y": 176
+      },
+      {
+        "sourceX": 224,
+        "sourceY": 1344,
+        "x": 290,
+        "y": 144
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 288,
+        "y": 176
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 288,
+        "y": 144
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 288,
+        "y": 176
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 288,
+        "y": 144
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 288,
+        "y": 176
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 288,
+        "y": 144
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 288,
+        "y": 176
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 288,
+        "y": 144
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 288,
+        "y": 176
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 288,
+        "y": 144
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 288,
+        "y": 176
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 288,
+        "y": 144
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 288,
+        "y": 176
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 288,
+        "y": 144
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 288,
+        "y": 176
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 288,
+        "y": 144
+      },
+      {
+        "sourceX": 256,
+        "sourceY": 1344,
+        "x": 288,
+        "y": 176
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 288,
+        "y": 144
+      },
+      {
+        "sourceX": 256,
+        "sourceY": 1344,
+        "x": 288,
+        "y": 176
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 286,
+        "y": 144
+      },
+      {
+        "sourceX": 256,
+        "sourceY": 1344,
+        "x": 288,
+        "y": 176
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 284,
+        "y": 144
+      },
+      {
+        "sourceX": 256,
+        "sourceY": 1344,
+        "x": 288,
+        "y": 176
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 282,
+        "y": 144
+      },
+      {
+        "sourceX": 256,
+        "sourceY": 1344,
+        "x": 288,
+        "y": 176
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 280,
+        "y": 144
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 288,
+        "y": 176
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 276,
+        "y": 144
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 288,
+        "y": 176
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 274,
+        "y": 144
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 288,
+        "y": 176
+      },
+      {
+        "sourceX": 224,
+        "sourceY": 1344,
+        "x": 272,
+        "y": 144
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 288,
+        "y": 176
+      },
+      {
+        "sourceX": 224,
+        "sourceY": 1344,
+        "x": 268,
+        "y": 144
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 288,
+        "y": 176
+      },
+      {
+        "sourceX": 224,
+        "sourceY": 1344,
+        "x": 266,
+        "y": 144
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 288,
+        "y": 176
+      },
+      {
+        "sourceX": 224,
+        "sourceY": 1344,
+        "x": 264,
+        "y": 144
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 288,
+        "y": 176
+      },
+      {
+        "sourceX": 224,
+        "sourceY": 1344,
+        "x": 262,
+        "y": 144
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 288,
+        "y": 176
+      },
+      {
+        "sourceX": 224,
+        "sourceY": 1344,
+        "x": 258,
+        "y": 144
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 288,
+        "y": 176
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 256,
+        "y": 144
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 288,
+        "y": 176
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 256,
+        "y": 144
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 288,
+        "y": 176
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 256,
+        "y": 144
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 288,
+        "y": 176
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 256,
+        "y": 144
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 288,
+        "y": 176
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 256,
+        "y": 144
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 288,
+        "y": 176
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 256,
+        "y": 144
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 288,
+        "y": 176
+      },
+      {
+        "sourceX": 160,
+        "sourceY": 1344,
+        "x": 256,
+        "y": 144
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 288,
+        "y": 176
+      },
+      {
+        "sourceX": 160,
+        "sourceY": 1344,
+        "x": 256,
+        "y": 144
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 288,
+        "y": 176
+      },
+      {
+        "sourceX": 160,
+        "sourceY": 1344,
+        "x": 256,
+        "y": 144
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 288,
+        "y": 176
+      },
+      {
+        "sourceX": 160,
+        "sourceY": 1344,
+        "x": 256,
+        "y": 144
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 288,
+        "y": 176
+      },
+      {
+        "sourceX": 160,
+        "sourceY": 1344,
+        "x": 256,
+        "y": 144
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 288,
+        "y": 176
+      },
+      {
+        "sourceX": 96,
+        "sourceY": 1344,
+        "x": 256,
+        "y": 144
+      },
+      {
+        "sourceX": 192,
+        "sourceY": 1344,
+        "x": 288,
+        "y": 176
+      },
+      {
+        "sourceX": 96,
+        "sourceY": 1344,
+        "x": 256,
+        "y": 144
+      },
+      {
+        "sourceX": 96,
+        "sourceY": 1344,
+        "x": 256,
+        "y": 144
+      },
+      {
+        "sourceX": 96,
+        "sourceY": 1344,
+        "x": 256,
+        "y": 144
+      },
+      {
+        "sourceX": 96,
+        "sourceY": 1344,
+        "x": 256,
+        "y": 144
+      },
+      {
+        "sourceX": 96,
+        "sourceY": 1344,
+        "x": 256,
+        "y": 144
+      },
+      {
+        "sourceX": 96,
+        "sourceY": 1344,
+        "x": 256,
+        "y": 144
+      },
+      {
+        "sourceX": 96,
+        "sourceY": 1344,
+        "x": 256,
+        "y": 144
+      },
+      {
+        "sourceX": 96,
+        "sourceY": 1344,
+        "x": 256,
+        "y": 144
+      },
+      {
+        "sourceX": 96,
+        "sourceY": 1344,
+        "x": 256,
+        "y": 144
+      },
+      {
+        "sourceX": 96,
+        "sourceY": 1344,
+        "x": 256,
+        "y": 144
+      },
+      {
+        "sourceX": 96,
+        "sourceY": 1344,
+        "x": 256,
+        "y": 144
+      },
+      {
+        "sourceX": 96,
+        "sourceY": 1344,
+        "x": 256,
+        "y": 144
+      },
+      {
+        "sourceX": 96,
+        "sourceY": 1344,
+        "x": 256,
+        "y": 144
+      },
+      {
+        "sourceX": 96,
+        "sourceY": 1344,
+        "x": 256,
+        "y": 144
+      },
+      {
+        "sourceX": 96,
+        "sourceY": 1344,
+        "x": 256,
+        "y": 144
+      },
+      {
+        "sourceX": 96,
+        "sourceY": 1344,
+        "x": 256,
+        "y": 144
+      },
+      {
+        "sourceX": 96,
+        "sourceY": 1344,
+        "x": 256,
+        "y": 144
+      },
+      {
+        "sourceX": 96,
+        "sourceY": 1344,
+        "x": 256,
+        "y": 144
+      },
+      {
+        "sourceX": 96,
+        "sourceY": 1344,
+        "x": 256,
+        "y": 144
+      },
+      {
+        "sourceX": 96,
+        "sourceY": 1344,
+        "x": 256,
+        "y": 144
+      },
+      {
+        "sourceX": 96,
+        "sourceY": 1344,
+        "x": 256,
+        "y": 144
+      },
+      {
+        "sourceX": 96,
+        "sourceY": 1344,
+        "x": 256,
+        "y": 144
+      },
+      {
+        "sourceX": 96,
+        "sourceY": 1344,
+        "x": 256,
+        "y": 144
+      },
+      {
+        "sourceX": 96,
+        "sourceY": 1344,
+        "x": 256,
+        "y": 144
+      },
+      {
+        "sourceX": 96,
+        "sourceY": 1344,
+        "x": 256,
+        "y": 144
+      },
+      {
+        "sourceX": 96,
+        "sourceY": 1344,
+        "x": 256,
+        "y": 144
+      },
+      {
+        "sourceX": 96,
+        "sourceY": 1344,
+        "x": 256,
+        "y": 144
+      },
+      {
+        "sourceX": 96,
+        "sourceY": 1344,
+        "x": 256,
+        "y": 144
+      },
+      {
+        "sourceX": 96,
+        "sourceY": 1344,
+        "x": 256,
+        "y": 144
+      },
+      {
+        "sourceX": 96,
+        "sourceY": 1344,
+        "x": 256,
+        "y": 144
+      },
+      {
+        "sourceX": 96,
+        "sourceY": 1344,
+        "x": 256,
+        "y": 144
+      },
+      {
+        "sourceX": 96,
+        "sourceY": 1344,
+        "x": 256,
+        "y": 144
+      }
+    ],
+    "originalDropOutcomes": []
+  }
+}

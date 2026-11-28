@@ -1,0 +1,177 @@
+{
+  "log": [
+    {
+      "step": "main actual Vanish",
+      "before": {
+        "mana": 36,
+        "powder": 5,
+        "targets": 2
+      },
+      "ack": {
+        "ok": true,
+        "event": "vanish",
+        "spellId": 175,
+        "mana": 33,
+        "powder": 4,
+        "targets": 0,
+        "abilityReadyAt": 1795555309840,
+        "projectile": null
+      }
+    },
+    {
+      "step": "main immediate replay",
+      "powder": 4,
+      "message": "Casting is cooling down."
+    },
+    {
+      "step": "main real repair",
+      "worn": 48,
+      "quote": {
+        "npc": {
+          "id": 1,
+          "name": "Garad"
+        },
+        "items": [
+          {
+            "slot": 3,
+            "cost": 1
+          }
+        ],
+        "note": "Repair all eligible items, source slot order. Bag repair cost retains the native parentheses quirk; zero-cost items are skipped."
+      },
+      "coins": 799,
+      "hatchet": {
+        "slot": 3,
+        "objectId": 27,
+        "quantity": 1,
+        "equipped": true,
+        "value": 50,
+        "durability": 50
+      }
+    },
+    {
+      "step": "main durable dropped-stack checkpoint",
+      "ground": [
+        {
+          "key": "loot:2",
+          "slot": 2,
+          "objectId": 407,
+          "x": 5,
+          "y": 5,
+          "value": 1
+        }
+      ],
+      "inventory": {
+        "items": [
+          {
+            "slot": 1,
+            "objectId": 407,
+            "quantity": 3,
+            "equipped": false,
+            "value": 3,
+            "durability": null
+          },
+          {
+            "slot": 3,
+            "objectId": 27,
+            "quantity": 1,
+            "equipped": true,
+            "value": 50,
+            "durability": 50
+          },
+          {
+            "slot": 4,
+            "objectId": 6,
+            "quantity": 799,
+            "value": 799,
+            "durability": null,
+            "equipped": false
+          }
+        ],
+        "capacity": 20,
+        "level": 1
+      },
+      "abilityReadyAt": 1795555309840
+    }
+  ],
+  "error": null,
+  "errors": [],
+  "state": {
+    "mapId": 5,
+    "x": 5,
+    "y": 5,
+    "direction": 1,
+    "hp": 46,
+    "maxHp": 46,
+    "maxMana": 36,
+    "mana": 36,
+    "maxEnergy": 46,
+    "energy": 46
+  },
+  "character": {
+    "classId": 3,
+    "experience": 220,
+    "className": "Rogue",
+    "level": 1,
+    "stats": {
+      "physicalAttack": 12,
+      "totalDefense": 0,
+      "magicDefense": 0,
+      "maxHp": 46,
+      "maxMana": 36,
+      "maxEnergy": 46
+    }
+  },
+  "inventory": {
+    "items": [
+      {
+        "slot": 1,
+        "objectId": 407,
+        "quantity": 3,
+        "equipped": false,
+        "value": 3,
+        "durability": null
+      },
+      {
+        "slot": 3,
+        "objectId": 27,
+        "quantity": 1,
+        "equipped": true,
+        "value": 50,
+        "durability": 50
+      },
+      {
+        "slot": 4,
+        "objectId": 6,
+        "quantity": 799,
+        "value": 799,
+        "durability": null,
+        "equipped": false
+      }
+    ],
+    "capacity": 20,
+    "level": 1
+  },
+  "spells": {
+    "readyAt": 1795555295290,
+    "abilityReadyAt": 1795555309840,
+    "spells": [
+      {
+        "id": 175,
+        "name": "Vanish",
+        "description": "Vanish into thin air. Effective for escaping monsters. Req Blinding Powder.",
+        "level": 1,
+        "supported": true,
+        "cost": "3 mana + 1 Blinding Powder; clear pursuit; 15s; maps20/30/119 only"
+      },
+      {
+        "id": 255,
+        "name": "Use Health Pot",
+        "description": "Uses your strongest health potion.",
+        "level": 1,
+        "supported": true,
+        "cost": "One health food, source priority"
+      }
+    ]
+  }
+}

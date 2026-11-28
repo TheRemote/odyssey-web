@@ -1,0 +1,185 @@
+# Odyssey Classic — browser port
+
+A source-grounded, incremental browser port of the **whole multiplayer game** using
+its original world and artwork. The current build has a live shared-player/monster
+foundation, not complete MMORPG parity. Original VB6 source and databases are read-only.
+See the [active full-game acceptance contract](docs/multiplayer/full-game-port.md).
+
+- [Roadmap and outstanding work](ROADMAP.md)
+- [Project layout and naming](docs/project-layout.md)
+- [Documentation index](docs/README.md)
+- [Scripting compatibility requirements](docs/scripting/compatibility-requirements.md)
+- [QA evidence and verification results](qa/README.md)
+
+## Run
+
+Requires Node.js 22+ and Python for extraction/map tests. No npm dependencies or
+build step are required.
+
+```sh
+cd /home/james/odyssey-web
+npm start                 # http://127.0.0.1:8091/
+ODYSSEY_DEV=1 npm start   # also enables the developer map-jump tool (Options window)
+```
+
+Default binding is loopback. Override `PORT` and `HOST` only intentionally. A
+running process keeps its loaded backend and a startup snapshot of `public/`;
+restart it to deploy changes.
+
+## Playing
+
+The client reproduces the original `frmMain` 800×600 interface over the original
+`interface.rsc` artwork and scales it to fit the window (touch controls appear on
+phones/tablets).
+
+| Action | Control |
+| --- | --- |
+| Move / run | Arrow keys or WASD; hold Shift to run |
+| Attack | Ctrl (the monster you face), or click a monster |
+| Pick up | G, or click your own tile |
+| Talk | Enter, type, Enter. `;` starts a broadcast, `'` starts a tell |
+| Inventory | Click to inspect, double-click to use/equip/unequip, right-click to drop |
+| Spells | Magic/Skills buttons; double-click to cast, select + F1–F10 to bind a hotkey |
+| Windows | Stats, Trade, Sell, Bank, Repair, Guilds, Options, Players buttons; Esc closes |
+
+Chat commands follow the original client: `/say`, `/emote`, `/yell`, `/broadcast`,
+`/tell name msg`, `/guild chat|invite|join|leave|new|pay`, `/desc`, `/who`,
+`/where`, `/trade`, `/sell`, `/bank`, `/repair`, `/stats`, `/options`, `/help`.
+Saying something on a map runs that map's original `MAPSAY` script (NPC quest
+dialogue). Button lights follow `DrawInterfaceLights` (lit when the map's NPC
+trades, buys, banks or repairs).
+
+## Inspector (staff editors)
+
+Open **http://127.0.0.1:8091/inspector** with a staff account (access level 1 or
+higher, granted with `ODYSSEY_ADMINS`). If you're already signed in to the game in
+the same browser, the inspector reuses that session. It replaces the original
+client's built-in editors:
+
+- **Maps:** paint the six tile layers and both attribute layers, using the original
+  attribute data fields (warp, key, object, touch plate, damage, directional wall,
+  light). It supports flood fill, an eyedropper and undo/redo. You can also edit map
+  properties, exits, boot/death locations, flags, music, NPC and monster spawns, or
+  create new maps.
+- **Content:** objects, monsters (stats, flags, loot), NPCs (texts, services, sale
+  items), spells, prefixes/suffixes and guild halls.
+- **Scripts:** view, edit, create and delete scripts (access level 2+, as the
+  original `/god editscript`). The editor checks as you type and again before every
+  save: syntax, a `Main` procedure, declared variables, known functions with the right
+  number of arguments, natives this server provides and `GoTo` labels. A script with
+  errors is never saved, and each error links to its line. Saved scripts run at once;
+  saving an empty script deletes it, as in the original.
+
+Edits are saved to `<save>-content.json` beside the save file; the exported game data
+is never modified. Each record or script can be reverted to the original. Map, object, monster,
+NPC, spell and hall edits apply to the running world immediately; players on an edited
+map see it redraw. Prefix/suffix edits apply after a restart. Original scripts that
+read map or object data directly still see the original values until the server
+restarts.
+
+## Current state (2026-11-28)
+
+Working and verified against the live server (tests and a real browser):
+
+- **Accounts and characters:** creation, password change, bans, staff access levels.
+- **Original new-player flow:** JOINGAME warps players under level 10 to "Welcome to Odyssey Classic!" (map 677).
+- **World:** movement and running, exits, warps, doors, touch plates, and **script tiles** (1,829 original `MAP<m>_<x>_<y>` scripts).
+- **Combat:** shared monsters and combat with XP and levels, death and resurrection.
+- **PvP:** guild members anywhere, or anyone on PK maps; killers of non-criminals become criminals.
+- **Items:** inventory and equipment, including rings and **projectile weapons with ammunition**. **Every item's original `USEOBJ`/`GETOBJ`/`DROPOBJ` script** runs.
+- **NPCs:** trade, selling, bank, repair, **NPC chatter** and **MAPSAY quest dialogue**.
+- **Spells:** every class spell, via its unchanged `spell<n>` script.
+- **Script commands:** the original **`COMMAND` scripts**, including `/party …`, quests, rolls and the staff `/globaltimer`.
+- **Chat:** say, emote, yell, tell, broadcast, guild chat, Look and descriptions.
+- **Guilds:** create, invite, join, ranks, kick, bank, declarations, **halls, MOTD, uniforms, daily upkeep**.
+- **Daily cycle:** "A new day dawns…" and the DAYTIMER script; the MINUTETIMER script every minute (day/night light, jail, event timers).
+- **Lighting and weather:** indoor/always-dark maps, map lights, player lights, the day/night outdoor level, rain and snow.
+- **Staff `/god` commands:** every original subcommand and abbreviation (global, chat, warp, warploc/savewarp, nextmap/prevmap, warpme, warptome, boot, ban, unban, bans, motd, float, floatme, resetmap, disband, setname, setsprite, setstatus, setclass, setguildsprite, setmy*), plus `edit*`, which opens `/inspector`.
+- **Client:** macros (Alt+F1–F10), original sound effects, `/who`, `/ping`, `/motd`, `/ignore`, `/framerate`, and **map music** (`mus<N>.mid` rendered with Windows' `gm.dls` by `tools/render_music.py`).
+
+Staff access comes from the account; grant it with `ODYSSEY_ADMINS="name:4,other:1"`. The
+original `BROADCAST` script disables broadcasts until a staff member runs
+`/globaltimer <seconds>`.
+
+`node tools/script_coverage.mjs` runs every original script in a live context, as a
+player beyond slot 1. Every reachable script runs cleanly; the only failures (205
+tile scripts) warp to maps that are not in this data export, so players cannot
+reach them. Monster scripts are covered by the monster suites.
+
+There is one game mode: the live multiplayer world. Every player logs in with an
+account (username and password); there are no anonymous sessions.
+
+Known gaps:
+
+- The native skill system (fishing, mining, lumberjacking) is not ported: this client
+  version never triggers it, and gathering is done by item/tile scripts.
+- `/helpdes` (anti-cheat process/window spying) and `/email` are not ported.
+- Music is rendered with FluidSynth from Windows' `gm.dls`, tuned toward the Windows
+  synth; it is close to, but not identical with, the original's playback.
+
+## Scripting status: incomplete
+
+The corpus has 2,826 unchanged stored scripts. The latest recorded exercise run
+covers 64 scenarios and 39 distinct unchanged sources; 2,787 sources remain
+without behavioral verification. Registration of all 145 corpus-used native
+names does **not** prove their behavior: experimental no-ops, context restrictions
+and lifecycle gaps remain. The supported release tests are green and its enabled
+hooks use reviewed native dependencies. Development now proceeds feature by
+feature, filling required native/context gaps as needed. Parsing is not execution
+proof; full fidelity still requires all existing scripts running correctly unchanged.
+
+## Verify
+
+```sh
+npm test
+npm run test:maps
+node tools/audit_scripts.mjs
+TMPDIR=/tmp node tools/script_coverage.mjs
+```
+
+`npm test` recursively discovers feature suites under `tests/`. Python map tests
+live under `tests/maps/`. Manual probes are in `tools/debug/`, outside automated
+test discovery. Run commands from the project root unless a tool documents otherwise.
+
+Some server tests need a writable temp directory: run with `TMPDIR` set (for
+example `TMPDIR=/tmp npm test`). Current gates: **569/569 JavaScript tests** and the
+map tests pass. Tests drive the real live server through `tests/helpers/live-world.mjs`.
+
+The script audit updates `qa/scripting/coverage-summary.json` (natives counted from the
+live server); source-bearing reports stay private.
+
+## Saves and privacy
+
+`npm start` uses `.saves/sessions.json` by default. Set `SAVE_FILE` to use a
+separate candidate world; never point two processes at the same save. Candidate
+QA must use a separate port, complete save copy and browser session/origin.
+Never restore or compare hashes of the user's actively played main save as a
+preservation test. The supported release and appearance feature are deployed on
+8091; each rollout retained a private backup and the actual live save.
+
+Saves contain private bearer identifiers and player accounts: `.saves/` is never
+committed or served. Malformed saves must reject startup without erasing progress.
+
+## Project layout
+
+```text
+server.mjs        HTTP/API server and live world
+game/             server engine code (.mjs only)
+public/           browser client and /inspector
+assets/           client artwork, sounds and map music
+data/
+  game/           everything the server loads: catalog, monsters, NPCs, spells,
+                  classes, halls, scripts.json (all 2,826 scripts), policies, maps/
+  source/         original exports the tools regenerate data/game from:
+                  schema.sql, tables/*.csv, maps/ (raw dumps), decoded-maps/, script-memos/
+tools/            export/decode/audit tools; tools/debug/ manual probes
+tests/            node:test suites (npm test) and tests/maps (npm run test:maps)
+docs/  qa/        reference notes, history and QA reports
+.saves/           live saves, backups and the local archive (git-ignored)
+originalsource/   your OdysseyClassic VB6 source, read by some exporters (git-ignored)
+```
+
+Exporters write `data/game/*.json` from `data/source/`, for example
+`python3 tools/export_halls.py`; `tools/decode_maps.py data/source/maps data/game/maps data/source/decoded-maps`
+rebuilds the maps. Nothing in `data/` is served over HTTP.
+See [map extraction and decoding](docs/reference/map-decoding.md).

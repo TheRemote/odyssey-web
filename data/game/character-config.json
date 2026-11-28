@@ -1,0 +1,59 @@
+{
+  "world": {
+    "MaxLevel": 80,
+    "StatStrength": 10,
+    "StatEndurance": 8,
+    "StatIntelligence": 7,
+    "StatConcentration": 0,
+    "StatConstitution": 25,
+    "StatStamina": 25,
+    "StatWisdom": 25
+  },
+  "classes": [
+    {
+      "id": 1,
+      "name": "Knight",
+      "StartHP": 25,
+      "StartEnergy": 15,
+      "StartMana": 10,
+      "MaxHP": 140,
+      "MaxEnergy": 100,
+      "MaxMana": 20
+    },
+    {
+      "id": 2,
+      "name": "Mage",
+      "StartHP": 10,
+      "StartEnergy": 15,
+      "StartMana": 25,
+      "MaxHP": 68,
+      "MaxEnergy": 106,
+      "MaxMana": 140
+    },
+    {
+      "id": 3,
+      "name": "Rogue",
+      "StartHP": 20,
+      "StartEnergy": 20,
+      "StartMana": 10,
+      "MaxHP": 100,
+      "MaxEnergy": 134,
+      "MaxMana": 56
+    },
+    {
+      "id": 4,
+      "name": "Cleric",
+      "StartHP": 15,
+      "StartEnergy": 15,
+      "StartMana": 20,
+      "MaxHP": 95,
+      "MaxEnergy": 78,
+      "MaxMana": 105
+    }
+  ],
+  "source": {
+    "world": "Data.csv mapped via data/source/schema.sql; Server/modDatabase.bas:231-260",
+    "classes": "Server/modClasses.bas CreateClassData; active ServerPort 5756",
+    "stats": "Server/modServer.bas:2397-2875 CalculateStats"
+  }
+}

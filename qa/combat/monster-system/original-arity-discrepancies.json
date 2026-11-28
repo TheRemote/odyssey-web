@@ -1,0 +1,65 @@
+{
+  "scope": "monster family roots plus static RunScript and Timer helper closure; not all game scripts",
+  "roots": 104,
+  "closure": 117,
+  "issueScripts": 6,
+  "issues": [
+    {
+      "script": "khargres2",
+      "sourceSha256": "2a144744c85a7300d7684bf16127973351e75dca2db166c8f90b36a42374bd0e",
+      "line": 5,
+      "native": "SpawnMonster",
+      "declaredArguments": 4,
+      "originalArguments": 5
+    },
+    {
+      "script": "summoner1",
+      "sourceSha256": "f9abc1b74c9e394220223b16b4c4f114f944c9f0519f2b29fb8d808689b36b45",
+      "line": 6,
+      "native": "SpawnMonster",
+      "declaredArguments": 4,
+      "originalArguments": 5
+    },
+    {
+      "script": "summoner2",
+      "sourceSha256": "8277eaaab139f35087a6bc6a3448d89d0bf454dd6ce99bafb5c9f0f81546cdc9",
+      "line": 6,
+      "native": "SpawnMonster",
+      "declaredArguments": 4,
+      "originalArguments": 5
+    },
+    {
+      "script": "summonerspawn",
+      "sourceSha256": "8f6a8676db903e28b2b9994571acfc85b0b47085e5fcf77ca6d0fe9f04b7d2ea",
+      "line": 13,
+      "native": "SpawnMonster",
+      "declaredArguments": 4,
+      "originalArguments": 5
+    },
+    {
+      "script": "summonercopy",
+      "sourceSha256": "641eb12cc540e78b7042e0e40824cc8f7837fa3705577715f8234005d6d6e570",
+      "line": 5,
+      "native": "SpawnMonster",
+      "declaredArguments": 4,
+      "originalArguments": 5
+    },
+    {
+      "script": "monsterdie254",
+      "sourceSha256": "b3711dcdabc6252ceb3b09a93dccad69e46ccbb6daa16e06434c4c6c6566703d",
+      "line": 3,
+      "native": "SpawnMonster",
+      "declaredArguments": 4,
+      "originalArguments": 5
+    },
+    {
+      "script": "monsterdie254",
+      "sourceSha256": "b3711dcdabc6252ceb3b09a93dccad69e46ccbb6daa16e06434c4c6c6566703d",
+      "line": 4,
+      "native": "SpawnMonster",
+      "declaredArguments": 4,
+      "originalArguments": 5
+    }
+  ],
+  "policy": "Original source bytes and exact native signatures preserved. These authored discrepancies are explicit failures, not corrected or counted as executable."
+}

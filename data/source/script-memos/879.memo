@@ -1,0 +1,5 @@
+ÿþSub Main(Player as Long)
+
+If strcmp(GetPlayerUser(Player), "Fankgod") Then OpenDoor(1988, 6, 8)
+
+End Sub

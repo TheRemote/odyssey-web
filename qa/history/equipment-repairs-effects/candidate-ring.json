@@ -1,0 +1,221 @@
+{
+  "log": [
+    {
+      "step": "source XP progression",
+      "running": false,
+      "started": 1795553703631,
+      "newKills": 809,
+      "level": 14,
+      "xp": 30800,
+      "done": 1795554576955,
+      "state": {
+        "classId": 3,
+        "experience": 0,
+        "className": "Rogue",
+        "level": 15,
+        "stats": {
+          "physicalAttack": 28,
+          "totalDefense": 2,
+          "magicDefense": 1,
+          "maxHp": 60,
+          "maxMana": 44,
+          "maxEnergy": 66
+        }
+      },
+      "items": [
+        {
+          "slot": 1,
+          "objectId": 407,
+          "quantity": 4,
+          "equipped": false,
+          "value": 4,
+          "durability": null
+        },
+        {
+          "slot": 3,
+          "objectId": 36,
+          "quantity": 1,
+          "equipped": true,
+          "value": 365,
+          "durability": 365
+        },
+        {
+          "slot": 4,
+          "objectId": 6,
+          "quantity": 799,
+          "value": 799,
+          "durability": null,
+          "equipped": false
+        },
+        {
+          "slot": 2,
+          "objectId": 27,
+          "quantity": 1,
+          "equipped": false,
+          "value": 50,
+          "durability": 50
+        },
+        {
+          "slot": 5,
+          "objectId": 24,
+          "quantity": 1,
+          "equipped": true,
+          "value": 469,
+          "durability": 469
+        }
+      ]
+    },
+    {
+      "step": "genuine Rogue15",
+      "character": {
+        "classId": 3,
+        "experience": 0,
+        "className": "Rogue",
+        "level": 15,
+        "stats": {
+          "physicalAttack": 28,
+          "totalDefense": 2,
+          "magicDefense": 1,
+          "maxHp": 60,
+          "maxMana": 44,
+          "maxEnergy": 66
+        }
+      },
+      "items": [
+        {
+          "slot": 1,
+          "objectId": 407,
+          "quantity": 4,
+          "equipped": false,
+          "value": 4,
+          "durability": null
+        },
+        {
+          "slot": 3,
+          "objectId": 36,
+          "quantity": 1,
+          "equipped": true,
+          "value": 355,
+          "durability": 355
+        },
+        {
+          "slot": 4,
+          "objectId": 6,
+          "quantity": 799,
+          "value": 799,
+          "durability": null,
+          "equipped": false
+        },
+        {
+          "slot": 2,
+          "objectId": 27,
+          "quantity": 1,
+          "equipped": false,
+          "value": 50,
+          "durability": 50
+        },
+        {
+          "slot": 5,
+          "objectId": 24,
+          "quantity": 1,
+          "equipped": true,
+          "value": 469,
+          "durability": 469
+        }
+      ]
+    },
+    {
+      "step": "actual Fenrir56 pickup/equip",
+      "beforeAttack": 28,
+      "afterAttack": 31,
+      "ring": {
+        "slot": 6,
+        "objectId": 56,
+        "quantity": 1,
+        "equipped": true,
+        "value": 2550,
+        "durability": 2550,
+        "suffix": 0
+      },
+      "message": "Equipped."
+    }
+  ],
+  "error": null,
+  "character": {
+    "classId": 3,
+    "experience": 0,
+    "className": "Rogue",
+    "level": 15,
+    "stats": {
+      "physicalAttack": 31,
+      "totalDefense": 2,
+      "magicDefense": 1,
+      "maxHp": 60,
+      "maxMana": 44,
+      "maxEnergy": 66
+    }
+  },
+  "items": [
+    {
+      "slot": 1,
+      "objectId": 407,
+      "quantity": 4,
+      "equipped": false,
+      "value": 4,
+      "durability": null
+    },
+    {
+      "slot": 3,
+      "objectId": 36,
+      "quantity": 1,
+      "equipped": true,
+      "value": 355,
+      "durability": 355
+    },
+    {
+      "slot": 4,
+      "objectId": 6,
+      "quantity": 799,
+      "value": 799,
+      "durability": null,
+      "equipped": false
+    },
+    {
+      "slot": 2,
+      "objectId": 27,
+      "quantity": 1,
+      "equipped": false,
+      "value": 50,
+      "durability": 50
+    },
+    {
+      "slot": 5,
+      "objectId": 24,
+      "quantity": 1,
+      "equipped": true,
+      "value": 469,
+      "durability": 469
+    },
+    {
+      "slot": 6,
+      "objectId": 56,
+      "quantity": 1,
+      "equipped": true,
+      "value": 2550,
+      "durability": 2550,
+      "suffix": 0
+    }
+  ],
+  "state": {
+    "mapId": 749,
+    "x": 5,
+    "y": 6,
+    "direction": 1,
+    "hp": 60,
+    "maxHp": 60,
+    "maxMana": 44,
+    "mana": 44,
+    "maxEnergy": 66,
+    "energy": 66
+  }
+}

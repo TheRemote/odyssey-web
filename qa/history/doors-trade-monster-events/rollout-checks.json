@@ -1,0 +1,37 @@
+{
+  "preexistingSessions": 17,
+  "allPreexistingGameplayPreserved": true,
+  "currentSessions": 19,
+  "runtimeLeaks": {
+    "stats": 0,
+    "combat": 0,
+    "regenAt": 0,
+    "projectile": 0,
+    "effect": 0,
+    "monsterAttacks": 0
+  },
+  "privateRoutes": {
+    "/data/Scripts.csv": 404,
+    "/data/Accounts.csv": 404,
+    "/server_schema.sql": 404,
+    "/.saves/sessions.json": 404,
+    "/game/spell-policy.json": 404,
+    "/qa/batch05-candidate-restart.json": 404,
+    "/server.mjs": 404,
+    "/tools/export_catalog.py": 404,
+    "/assets/../data/Scripts.csv": 404
+  },
+  "candidateMainLocalBytesMatch": {
+    "app.mjs": true,
+    "animation.mjs": true,
+    "spells.mjs": true,
+    "projectile-effects.mjs": true
+  },
+  "mainHealth": {
+    "ok": true,
+    "maps": 1520,
+    "mode": "exploration",
+    "persistence": "local"
+  },
+  "originalDatabaseUnchanged": true
+}

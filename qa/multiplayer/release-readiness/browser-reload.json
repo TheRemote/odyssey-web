@@ -1,0 +1,12 @@
+{
+  "savedTokenResumedAfterProcessReplacement": true,
+  "ordinaryReloadPreserved": {
+    "identity": true,
+    "inventory": true,
+    "character": true,
+    "appearance": true,
+    "mapId": true
+  },
+  "historyNotReplayed": true,
+  "tokenPreserved": true
+}

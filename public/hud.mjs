@@ -1,0 +1,99 @@
+// Canvas HUD ported from DirectXClient: DrawStats (modOdyssey.bas) and
+// RefreshInventory / DrawSelection / RealDraw*Object (modInterface.bas).
+export const EQUIP_TYPES=[1,2,3,4,8]; // weapon, shield, armour, helmet, ring → equipment row slots 21–25
+export const TYPE_NAMES={1:'Weapon',2:'Shield',3:'Armour',4:'Helmet',5:'Consumable',6:'Money',7:'Key',8:'Ring',9:'Guild deed',10:'Projectile weapon',11:'Ammunition'};
+export const nextLevelXp=level=>Math.floor(1000*level**1.3);
+
+function text3d(ctx,text,cx,top){
+  ctx.fillStyle='#000';ctx.fillText(text,cx+1,top+1);
+  ctx.fillStyle='#fff';ctx.fillText(text,cx,top);
+}
+export function drawStats(ctx,bars,state,character,inventoryLevel){
+  ctx.clearRect(0,0,150,45);
+  ctx.drawImage(bars,0,0);
+  ctx.font='bold 9px Verdana,Tahoma,sans-serif';ctx.textAlign='center';ctx.textBaseline='top';
+  const level=inventoryLevel??character?.level??1;
+  const rows=[
+    [state?.hp,state?.maxHp,0],
+    [state?.energy,state?.maxEnergy,12],
+    [state?.mana,state?.maxMana,24],
+    [character?.experience,character?nextLevelXp(level):0,36],
+  ];
+  for(const [value,max,top] of rows){
+    const v=Math.max(0,Number(value)||0),m=Math.max(0,Number(max)||0),p=m>0?Math.min(1,v/m):0;
+    // stats.rsc bars are 10 rows tall (0–9, 12–21, 24–33, 36–45); blank the whole bar height.
+    ctx.fillStyle='#000';ctx.fillRect(Math.floor(150*p),top,150-Math.floor(150*p),10);
+    if(m>0)text3d(ctx,`${Math.floor(p*100)}% ${v}/${m}`,75,top);
+  }
+}
+export function slotOrigin(slot){
+  // Slots 1–20 bag (5×4), 21–25 equipment row (Y+2 offset, as in RealDrawEquippedObject).
+  const i=slot-1,x=2+36*(i%5),y=2+36*Math.floor(i/5)+(slot>20?2:0);
+  return {x,y};
+}
+export function slotAt(px,py){
+  const slot=Math.floor(px/36)+Math.floor(py/36)*5+1;
+  return Math.max(1,Math.min(25,slot));
+}
+// Map equipped bag items onto the five equipment positions.
+export function equipmentRow(items,catalog){
+  const row=new Array(5).fill(null);
+  for(const item of items??[]){
+    if(!item.equipped)continue;
+    if(item.slot>20&&item.slot<=25){row[item.slot-21]=item;continue;}
+    const type=catalog.get(item.objectId)?.type,index=EQUIP_TYPES.indexOf(type===10?1:type);
+    if(index>=0&&!row[index])row[index]=item;
+  }
+  return row;
+}
+export function drawObject(ctx,objects,sprite,x,y){
+  if(Number.isInteger(sprite)&&sprite>0&&sprite*32<=objects.height)ctx.drawImage(objects,0,(sprite-1)*32,32,32,x,y,32,32);
+}
+export function drawInventory(ctx,{background,objects},inventory,catalog,selected){
+  ctx.clearRect(0,0,181,181);
+  ctx.drawImage(background,0,0);
+  const items=inventory?.items??[];
+  // Bag items (slots 1–20); a cyan backing marks a bag item that is in use (loaded ammo).
+  for(const item of items){
+    if(item.slot>20)continue;
+    const {x,y}=slotOrigin(item.slot);
+    if(item.equipped){ctx.fillStyle='rgb(0,255,255)';ctx.fillRect(x+4,y+4,24,24);}
+    drawObject(ctx,objects,catalog.get(item.objectId)?.sprite,x,y);
+  }
+  // Equipment row (EquippedObject 1–5): items equipped out of the bag.
+  equipmentRow(items,catalog).forEach((item,i)=>{
+    if(!item)return;const {x,y}=slotOrigin(21+i);drawObject(ctx,objects,catalog.get(item.objectId)?.sprite,x,y);
+  });
+  if(selected){
+    const {x,y}=slotOrigin(selected);
+    ctx.fillStyle='#fff';
+    ctx.fillRect(x-1,y-1,34,1);ctx.fillRect(x-1,y+33,34,1);ctx.fillRect(x-1,y-1,1,34);ctx.fillRect(x+33,y-1,1,34);
+  }
+}
+// Resolve a 1–25 HUD slot to the bag item it shows.
+export function itemAtSlot(slot,inventory,catalog){
+  const items=inventory?.items??[];
+  if(slot<=20)return items.find(i=>i.slot===slot)??null;
+  return equipmentRow(items,catalog)[slot-21];
+}
+export function durabilityPercent(item,object){
+  if(!item||!object)return null;
+  const max=[1,2,3,4].includes(object.type)?object.data?.[0]*10:object.type===8?object.data?.[1]*10:0;
+  if(!(max>0)||item.durability==null)return null;
+  return Math.min(100,Math.floor(item.durability/max*100));
+}
+export function describeItem(item,object){
+  if(!item)return '';
+  const name=item.displayName||object?.name||`Object ${item.objectId}`;
+  const lines=[name];
+  const kind=TYPE_NAMES[object?.type]??'Object';
+  const parts=[kind];
+  if([6,11].includes(object?.type))parts.push(`Quantity ${item.quantity}`);
+  const dur=durabilityPercent(item,object);if(dur!==null)parts.push(`Durability ${dur}%`);
+  if(object?.levelRequired>0)parts.push(`Requires level ${object.levelRequired}`);
+  if(item.equipped)parts.push('Equipped');
+  lines.push(parts.join(' · '));
+  if(item.modifierEffects){const mods=Object.entries(item.modifierEffects).filter(([,n])=>n).map(([k,n])=>`${k} +${n}`);if(mods.length)lines.push(mods.join(' · '));}
+  if(object?.description)lines.push(object.description);
+  return lines.join('\n');
+}

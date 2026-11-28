@@ -1,0 +1,9 @@
+npm notice run odyssey-classic-web@0.1.0 test:maps
+npm notice run python -m unittest discover -s tests -v
+test_all_exported_maps_round_trip_without_byte_loss (test_maps.MapTests.test_all_exported_maps_round_trip_without_byte_loss) ... ok
+test_crendale_encoding_and_big_endian_fields (test_maps.MapTests.test_crendale_encoding_and_big_endian_fields) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.764s
+
+OK

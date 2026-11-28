@@ -1,0 +1,6 @@
+ÿþSub Main(Player as Long)
+
+PlayerWarp(Player, 603, 5, 9)
+CreateTileEffect(603, 8, 8, 11, 40, 8, 0, 0)
+
+End Sub

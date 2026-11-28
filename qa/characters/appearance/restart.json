@@ -1,0 +1,10 @@
+{
+  "sameToken": true,
+  "matches": true,
+  "appearance": {
+    "gender": 1,
+    "sprite": 4
+  },
+  "spriteRow": 96,
+  "errors": []
+}

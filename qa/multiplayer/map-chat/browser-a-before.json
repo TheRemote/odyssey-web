@@ -1,0 +1,140 @@
+{
+  "client": "a",
+  "state": {
+    "state": {
+      "mapId": 1,
+      "x": 5,
+      "y": 5,
+      "direction": 0,
+      "hp": 51,
+      "maxHp": 51,
+      "maxMana": 35,
+      "mana": 35,
+      "maxEnergy": 41,
+      "energy": 41
+    },
+    "identity": {
+      "name": "Map Red"
+    },
+    "tells": [],
+    "mapChat": [
+      {
+        "id": "539dcdc5-cbc2-4926-b162-cc9f249c2dbf:2480:public:1:emote:0",
+        "channel": "emote",
+        "sender": {
+          "id": 1,
+          "name": "Map Red"
+        },
+        "text": "waves. <img src=x onerror=window.__chat_xss=1>",
+        "direction": "outgoing"
+      },
+      {
+        "id": "539dcdc5-cbc2-4926-b162-cc9f249c2dbf:3240:public:1:yell:0",
+        "channel": "yell",
+        "sender": {
+          "id": 1,
+          "name": "Map Red"
+        },
+        "text": "Hello beyond the gate!",
+        "direction": "outgoing"
+      }
+    ],
+    "inventory": {
+      "items": [],
+      "capacity": 20,
+      "level": 1
+    },
+    "shop": null,
+    "bank": null,
+    "repair": null,
+    "character": {
+      "classId": 1,
+      "experience": 0,
+      "className": "Knight",
+      "level": 1,
+      "stats": {
+        "physicalAttack": 10,
+        "totalDefense": 0,
+        "magicDefense": 0,
+        "maxHp": 51,
+        "maxMana": 35,
+        "maxEnergy": 41
+      }
+    },
+    "appearance": {
+      "gender": 0,
+      "sprite": 1
+    },
+    "combat": {
+      "supported": true,
+      "message": "Original data-driven monster spawning, AI and script contexts.",
+      "monsters": []
+    },
+    "players": [
+      {
+        "id": 2,
+        "mapId": 1,
+        "x": 5,
+        "y": 5,
+        "direction": 1,
+        "sprite": 1,
+        "name": "Map Blue",
+        "dead": false
+      }
+    ],
+    "projectiles": [],
+    "network": {
+      "transport": "sse",
+      "protocol": "events-v2",
+      "revision": 6167,
+      "sequence": 5
+    },
+    "monsterAttacks": [],
+    "spells": {
+      "readyAt": 0,
+      "abilityReadyAt": 0,
+      "spells": [
+        {
+          "id": 255,
+          "name": "Use Health Pot",
+          "description": "Uses your strongest health potion.",
+          "level": 1,
+          "supported": true,
+          "cost": "One health food, source priority"
+        }
+      ]
+    },
+    "effect": null,
+    "floatTexts": [],
+    "unlockedDoors": [],
+    "ordinaryDoors": [],
+    "animation": {
+      "x": 160,
+      "y": 160,
+      "walkFrame": 0,
+      "frame": 0,
+      "active": false,
+      "source": {
+        "x": 0,
+        "y": 0,
+        "width": 32,
+        "height": 32
+      },
+      "destination": {
+        "x": 160,
+        "y": 144,
+        "width": 32,
+        "height": 32
+      }
+    },
+    "mapId": 1,
+    "mapAnimationFrame": 0,
+    "loading": false
+  },
+  "rendered": "Map Red waves. <img src=x onerror=window.__chat_xss=1>\nYou yell, \"Hello beyond the gate!\"",
+  "errors": [],
+  "tickRequests": 0,
+  "mapDownloads": 1,
+  "streamTiles": false,
+  "otherCredentials": false
+}
