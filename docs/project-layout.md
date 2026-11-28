@@ -8,6 +8,7 @@ odyssey-web/
   game/                      Server engine code only (*.mjs)
   public/                    Browser client and /inspector; explicit server allowlist only
   assets/                    Original artwork, sounds and rendered map music
+    hd/                      4x interface art (tools/hd_interface.py: Real-ESRGAN + tone touch-up)
   data/
     game/                    Everything the server loads at runtime
       catalog.json monsters.json npcs.json extended-catalog.json character-config.json

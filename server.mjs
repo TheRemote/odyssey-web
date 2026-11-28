@@ -1035,6 +1035,8 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
           const name=url.pathname.slice(8);
           if (ASSETS.has(name)) file=[`assets/${name}`,'image/png'];
         }
+        // 4x interface art built by tools/hd_interface.py.
+        if (!file && /^\/assets\/hd\/(interface|inventory|stats|InterfaceLights|menu)@4x\.webp$/.test(url.pathname)) file=[url.pathname.slice(1),'image/webp'];
         // Original client WAVs (DirectXClient/sound1-9.wav, modSound.bas PlayWav).
         if (!file && /^\/sounds\/sound[1-9]\.wav$/.test(url.pathname)) file=[`assets${url.pathname}`,'audio/wav'];
         // Original map music (DirectXClient/mus<N>.mid, modMusic.bas PlayMidi).

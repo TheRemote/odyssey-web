@@ -76,8 +76,9 @@ function blackKey(image){
   x.putImageData(p,0,0);return c;
 }
 async function loadArtwork(){
-  const names=['tiles','sprites','objects','effects','inventory','stats'];
-  const [tiles,sprites,objects,effects,inventory,stats]=await Promise.all(names.map(n=>loadImage(`/assets/${n}_rsc.png`)));
+  const names=['tiles','sprites','objects','effects'];
+  // Inventory grid and stat bars use the 4x interface art (tools/hd_interface.py).
+  const [tiles,sprites,objects,effects,inventory,stats]=await Promise.all([...names.map(n=>loadImage(`/assets/${n}_rsc.png`)),loadImage('/assets/hd/inventory@4x.webp'),loadImage('/assets/hd/stats@4x.webp')]);
   return {tiles,overlays:blackKey(tiles),sprites:blackKey(sprites),objects:blackKey(objects),effects:blackKey(effects),inventory,stats};
 }
 

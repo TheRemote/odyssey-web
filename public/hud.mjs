@@ -8,9 +8,15 @@ function text3d(ctx,text,cx,top){
   ctx.fillStyle='#000';ctx.fillText(text,cx+1,top+1);
   ctx.fillStyle='#fff';ctx.fillText(text,cx,top);
 }
+// Interface art may be a high-resolution version: draw it at its layout size,
+// smoothly; item sprites stay pixel-crisp.
+function drawArt(ctx,image,w,h){
+  const smooth=ctx.imageSmoothingEnabled;
+  ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.drawImage(image,0,0,w,h);ctx.imageSmoothingEnabled=smooth;
+}
 export function drawStats(ctx,bars,state,character,inventoryLevel){
   ctx.clearRect(0,0,150,45);
-  ctx.drawImage(bars,0,0);
+  drawArt(ctx,bars,150,45);
   ctx.font='bold 9px Verdana,Tahoma,sans-serif';ctx.textAlign='center';ctx.textBaseline='top';
   const level=inventoryLevel??character?.level??1;
   const rows=[
@@ -51,7 +57,7 @@ export function drawObject(ctx,objects,sprite,x,y){
 }
 export function drawInventory(ctx,{background,objects},inventory,catalog,selected){
   ctx.clearRect(0,0,181,181);
-  ctx.drawImage(background,0,0);
+  drawArt(ctx,background,181,181);
   const items=inventory?.items??[];
   // Bag items (slots 1–20); a cyan backing marks a bag item that is in use (loaded ammo).
   for(const item of items){

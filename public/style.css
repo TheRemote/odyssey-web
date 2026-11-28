@@ -54,9 +54,9 @@ legend{color:var(--accent);padding:0 4px}
 
 /* ---------- login ---------- */
 .login-screen{background:radial-gradient(ellipse at 50% 40%,#2d3550 0%,#141824 70%);display:grid;place-items:center}
-.login-screen::before{content:"";position:absolute;inset:0;background:url(/assets/interface_rsc.png) center/cover;opacity:.12;image-rendering:pixelated}
+.login-screen::before{content:"";position:absolute;inset:0;background:url(/assets/hd/interface@4x.webp) center/cover;opacity:.12}
 .dialog{position:relative;width:340px;background:var(--panel);border:1px solid;border-color:var(--edge-hi) var(--edge-lo) var(--edge-lo) var(--edge-hi);box-shadow:0 8px 30px #000a}
-.dialog-title{background:url(/assets/menu_rsc.png) 0 0/300px 100px,linear-gradient(#4a5170,#2f3448);padding:7px 10px;border-bottom:1px solid var(--edge-lo)}
+.dialog-title{background:url(/assets/hd/menu@4x.webp) 0 0/300px 100px,linear-gradient(#4a5170,#2f3448);padding:7px 10px;border-bottom:1px solid var(--edge-lo)}
 .dialog-title h1{margin:0;font-size:16px;letter-spacing:.12em;text-transform:uppercase;text-align:center;text-shadow:0 2px 0 #000}
 .dialog-body{padding:12px 14px}
 #account-form{display:grid;gap:4px}
@@ -65,7 +65,8 @@ legend{color:var(--accent);padding:0 4px}
 .login-loading{position:absolute;bottom:24px;left:0;right:0;text-align:center;color:var(--ink-dim)}
 
 /* ---------- game screen: frmMain absolute layout ---------- */
-.game-screen{background:#000 url(/assets/interface_rsc.png) 0 0/800px 600px no-repeat;image-rendering:pixelated}
+/* Interface art is 4x (assets/hd, tools/hd_interface.py) laid out at its original 800x600 size, so it stays sharp when the stage is scaled. */
+.game-screen{background:#000 url(/assets/hd/interface@4x.webp) 0 0/800px 600px no-repeat}
 .viewport{position:absolute;left:4px;top:4px;width:384px;height:384px;image-rendering:pixelated;background:#000;cursor:crosshair}
 .viewport-banner{position:absolute;left:4px;top:330px;width:384px;padding:0 6px;color:#ff5555;text-shadow:1px 1px 0 #000;font-weight:bold;pointer-events:none}
 .location{position:absolute;left:394px;top:4px;width:241px;height:21px;line-height:21px;text-align:center;font-weight:bold;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:1px 1px 0 #000;color:#fff}
@@ -81,7 +82,7 @@ legend{color:var(--accent);padding:0 4px}
 .menu-button:hover:not(:disabled){background:linear-gradient(90deg,#ffffff1c,transparent);color:#fff}
 .menu-button:active:not(:disabled){background:#ffffff10}
 .menu-button[aria-pressed="true"]{color:var(--gold)}
-.light{position:absolute;left:709px;width:7px;height:7px;background:url(/assets/InterfaceLights_rsc.png) -7px 0;image-rendering:pixelated;pointer-events:none}
+.light{position:absolute;left:709px;width:7px;height:7px;background:url(/assets/hd/InterfaceLights@4x.webp) -7px 0/28px 7px;pointer-events:none}
 .light[data-state="on"]{background-position:0 0}
 .light[data-state="dim"]{background-position:-14px 0}
 .light[data-state="active"]{background-position:-21px 0}

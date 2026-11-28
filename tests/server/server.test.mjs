@@ -29,6 +29,12 @@ test('real HTTP API serves maps and per-account players without exposing private
   res = await fetch(base + '/assets/tiles_rsc.png');
   assert.equal(res.status, 200);
   assert.equal(res.headers.get('content-type'), 'image/png');
+  for (const name of ['interface','inventory','stats','InterfaceLights','menu']) {
+    res = await fetch(`${base}/assets/hd/${name}@4x.webp`);
+    assert.equal(res.status, 200, name);assert.equal(res.headers.get('content-type'), 'image/webp');
+    assert.equal(Buffer.from(await res.arrayBuffer()).subarray(8,12).toString(), 'WEBP', name);
+  }
+  for (const bad of ['/assets/hd/tiles@4x.webp','/assets/hd/interface@2x.webp','/assets/hd/interface@4x.webp.bak']) assert.equal((await fetch(base + bad)).status, 404, bad);
   assert.equal((await fetch(base + '/api/state?sessionId=' + a.id)).status, 200);
   assert.equal((await post('/api/move', '{')).status, 400);
   assert.equal((await post('/api/move', {padding:'x'.repeat(5000)})).status, 413);
