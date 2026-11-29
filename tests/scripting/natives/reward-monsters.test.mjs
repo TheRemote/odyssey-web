@@ -27,7 +27,8 @@ test('GiveObj grants actual source-valued items/stacks, returns original zero an
  fails('GiveObj(p,27,-1)',f,/amount/i);
  // modScript.bas:387-434: a zero amount still grants physical objects; zero currency is a no-op.
  const gold=f.c.session.inventory.items.find(i=>i.objectId===6)?.value;run('GiveObj(p,6,0)',f);assert.equal(f.c.session.inventory.items.find(i=>i.objectId===6)?.value,gold);
- fails('GiveObj(2,27,1)',f,/authority/);fails('GiveObj(p,65535,1)',f,/object.*context/i);
+ fails('GiveObj(2,27,1)',f,/authority/);
+ {const before=structuredClone(f.c);assert.equal(run('Main = GiveObj(p,65535,1)',f).value,0);assert.deepEqual(f.c,before);} // modScript.bas:389: gives nothing
  fails('GiveObj(p,27,1)\nMain = ReadIniInt("blocked-test.ini","test","value",0)',f,/Unsupported native ReadIniInt/);
  const full=fixture();full.c.session.inventory.items=Array.from({length:20},(_,i)=>({slot:i+1,objectId:48,value:0,quantity:1,durability:null,equipped:false}));const before=structuredClone(full.c);assert.equal(run('Main = GiveObj(p,27,1)',full).value,0);assert.deepEqual(full.c,before);
 });

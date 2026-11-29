@@ -58,7 +58,7 @@ test('Str converts number to string with VB semantics',()=>{
 test('CreatePlayerFloatText emits real map/tile/color/text output',()=>{
  const f=fixture(),r=run('CreatePlayerFloatText(p,"+5",14)',f);
  assert.deepEqual(r.floatTexts,[{mapId:119,x:5,y:5,text:'+5',color:14}]);
- fails('CreatePlayerFloatText(p,"é",7)',f,/ANSI context/i);
+ assert.equal(run('CreatePlayerFloatText(p,"é",7)',f).floatTexts[0].text,'é');
  fails('CreatePlayerFloatText(2,"x",7)',f,/authority/);
  fails('CreatePlayerFloatText(p,"x",-1)',f,/float text color/i);
 });

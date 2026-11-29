@@ -21,7 +21,7 @@ test('source string natives: ASCII case-insensitive VB Boolean, order, signed de
  assert.equal(run('Main = InStr("abc", "z")').value,0);
  assert.equal(run('Main = InStr("abc", "")').value,1);
  assert.equal(run('Main = InStr("", "")').value,0);
- assert.throws(()=>run('Main = StrCmp("é", "É")'),/ANSI|ASCII/);
+ assert.equal(run('Main = StrCmp("é", "É")').value,-1,'ANSI (Windows-1252) case-insensitive');
  assert.throws(()=>run('Main = Str("1")'),/LONG/);
 });
 test('position natives read authoritative state, validate missing context and deny foreign players',()=>{

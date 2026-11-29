@@ -20,7 +20,7 @@ test('StrFormat replaces every star literally, without recursive substitution or
  for(const [fmt,replacement,want] of [['Hello *!','Ada','Hello Ada!'],['*:*','x','x:x'],['**','*','**'],['plain','x','plain'],['*','','']]){
   const f=fixture(),r=run(`PlayerMessage(p,StrFormat("${fmt}","${replacement}"),7)`,f);assert.equal(r.messages[0].text,want);
  }
- const f=fixture();fails('PlayerMessage(p,StrFormat("é*","x"),7)',f,/ANSI context/i);
+ const f=fixture();assert.equal(run('PlayerMessage(p,StrFormat("é*","x"),7)',f).messages[0].text,'éx');
  fails(`PlayerMessage(p,StrFormat("${'*'.repeat(4096)}","${'x'.repeat(4096)}"),7)`,f,/format output budget/i);
 });
 test('Sqr returns VB LONG-rounded root, not truncation, and negative domain rolls back',()=>{
@@ -30,7 +30,7 @@ test('Sqr returns VB LONG-rounded root, not truncation, and negative domain roll
 test('Val native follows VB Val under On Error Resume Next: decimal prefix, blanks, &H/&O, D exponent, type suffix, zero on overflow',()=>{
  const f=fixture();for(const [text,want] of [['',0],['nonnumeric',0],['24 and 57',24],[' 2 45 7',2457],['1.9',1],['-1.9',-2],['.5',0],['-.5',-1],['1e2',100],['3,14',3],['$5',0],['2147483647',2147483647],['2147483648',0],['-2147483648',-2147483648],['1e1000',0]])assert.equal(run(`Main = Val("${text}")`,f).value,want,text);
  for(const [text,want] of [['&HFFFF',-1],['&H8000',-32768],['&HFFFF&',65535],['&H10000',65536],['&HFFFFFFFF',-1],['&H1FFFFFFFF',0],['&O17',15],['&hz',0],['12%',12],['7&',7],['1D3',1000],['2d-1',0]])assert.equal(run(`Main = Val("${text}")`,f).value,want,text);
- fails('Main = Val("é")',f,/ANSI context/i);
+ assert.equal(run('Main = Val("é")',f).value,0,'not a number: 0, as VB Val');
 });
 test('GetEquippedItemSuffix reads raw Byte from equipment slot, not inventory position, without initializing absent fields',()=>{
  const f=fixture(),item={slot:9,objectId:1,value:100,quantity:1,durability:100,equipped:true};f.c.session.inventory.items.push(item);
@@ -51,7 +51,7 @@ test('StrCmp case-insensitive equality with MBSC true=-1, false=0',()=>{
 });
 test('PlayerMessage emits to owner session only with color bounds',()=>{
  const f=fixture(),r=run('PlayerMessage(p,"Hello",14)',f);assert.deepEqual(r.messages,[{player:1,text:'Hello',color:14}]);
- fails('PlayerMessage(p,"é",7)',f,/ANSI context/i);
+ assert.equal(run('PlayerMessage(p,"é",7)',f).messages[0].text,'é');
  fails('PlayerMessage(2,"foreign",7)',f,/authority/);
  const rollback=fixture();fails('PlayerMessage(p,"x",7)\nMain = ReadIniInt("blocked-test.ini","test","value",0)',rollback,/Unsupported native ReadIniInt/);
 });

@@ -11,7 +11,9 @@ function run(body,c=context()) {return new ScriptRuntime({...corpus,rows:[{name:
 test('CreatePlayerFloatText emits real map/tile/color/text output; foreign/malformed/ANSI context is atomic',()=>{
  const c=context(),r=run('CreatePlayerFloatText(p, "20", 26)',c);
  assert.deepEqual(r.floatTexts,[{mapId:678,x:4,y:5,text:'20',color:10}]);
- for(const body of ['CreatePlayerFloatText(2, "20", 10)','CreatePlayerFloatText(p, "20", -1)','CreatePlayerFloatText(p, "é", 10)']) {
+ // Windows-1252 text (ANSI) is shown as written.
+ assert.equal(run('CreatePlayerFloatText(p, "é", 10)',context()).floatTexts[0].text,'é');
+ for(const body of ['CreatePlayerFloatText(2, "20", 10)','CreatePlayerFloatText(p, "20", -1)']) {
   const d=context(),before=structuredClone(d);assert.throws(()=>run(body,d),/authority|color|ANSI/i);assert.deepEqual(d,before);
  }
  for(const mutate of [c=>delete c.session.state.x,c=>c.session.state.mapId=1,c=>c.session.state.y=12]) {
@@ -24,11 +26,10 @@ test('CreatePlayerFloatText accepts twenty outputs but rolls back item consumpti
  const c=context(),result=run(`Main = TakeObj(p, 48, 1)\n${Array(20).fill(effect).join('\n')}`,c);
  assert.equal(result.value,1);assert.equal(result.floatTexts.length,20);
  assert.deepEqual(c.session.inventory.items.map(i=>i.slot),[5,1]);
- const d=context(),alias=d.session.inventory.items,before=structuredClone(d);
- assert.throws(()=>run(`Main = TakeObj(p, 48, 1)\n${Array(21).fill(effect).join('\n')}`,d),/Float text output budget exceeded/);
- assert.deepEqual(d,before);assert.deepEqual(alias,before.session.inventory.items);
- const retry=run(effect,d);assert.equal(retry.floatTexts.length,1);
- assert.deepEqual(d,before);
+ // Past twenty the rest are not shown, but the script runs on: the item is still taken.
+ const d=context(),over=run(`Main = TakeObj(p, 48, 1)\n${Array(21).fill(effect).join('\n')}`,d);
+ assert.equal(over.value,1);assert.equal(over.floatTexts.length,20);
+ assert.deepEqual(d.session.inventory.items.map(i=>i.slot),[5,1]);
 });
 test('CreatePlayerFloatText text-length boundary is enforced atomically',()=>{
  const accepted='x'.repeat(4096),rejected='x'.repeat(4097);
@@ -70,7 +71,9 @@ test('TakeObj partial stack removal preserves modifiers and other slots',()=>{
 });
 test('TakeObj malformed, foreign and later execution failures preserve external aliases',()=>{
  // TakeObj(p, 48, 0) is a legal no-op in modScript.bas:436-472, not a failure.
- for(const body of ['Main = TakeObj(2, 48, 1)','Main = TakeObj(p, 48, -1)','Main = TakeObj(p, 65535, 1)']) {
+ // modScript.bas:438: an object outside 1-MaxObjects takes nothing and returns 0.
+ {const c=context(),before=structuredClone(c);assert.equal(run('Main = TakeObj(p, 65535, 1)',c).value,0);assert.deepEqual(c,before);}
+ for(const body of ['Main = TakeObj(2, 48, 1)','Main = TakeObj(p, 48, -1)']) {
   const c=context(),before=structuredClone(c);assert.throws(()=>run(body,c),/authority|amount|object/i);assert.deepEqual(c,before);
  }
  const c=context();c.session.inventory.items[1].quantity=2;const before=structuredClone(c);assert.throws(()=>run('Main = TakeObj(p, 48, 1)',c),/inventory|physical/i);assert.deepEqual(c,before);
