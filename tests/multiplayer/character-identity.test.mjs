@@ -1,3 +1,4 @@
+import {tmpdir as osTmpdir} from 'node:os';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtemp,rm,readFile,rename,mkdir,writeFile} from 'node:fs/promises';
@@ -23,7 +24,7 @@ async function player(api,username='IdentityUser'){
   assert.equal((await api.post('/api/character',{sessionId:id,classId:1})).status,200);
   assert.equal((await api.post('/api/appearance',{sessionId:id,gender:0})).status,200);return id;
 }
-async function save(t){const dir=await mkdtemp(path.join(process.env.TMPDIR,'character-identity-'));t.after(()=>rm(dir,{recursive:true,force:true}));return path.join(dir,'save.json');}
+async function save(t){const dir=await mkdtemp(path.join(osTmpdir(),'character-identity-'));t.after(()=>rm(dir,{recursive:true,force:true}));return path.join(dir,'save.json');}
 async function stream(t,api,id){
   const controller=new AbortController();t.after(()=>controller.abort());
   const response=await fetch(`${api.origin}/api/events?sessionId=${id}`,{signal:controller.signal});assert.equal(response.status,200);
@@ -72,7 +73,7 @@ test('NPC names and character names held by logged-out accounts cannot be claime
   const winner=concurrent[0].data.ok?a:b,loser=winner===a?b:a;
   assert.equal((await api.post('/api/account',{action:'logout',sessionId:winner})).status,200);
   const duplicate=await api.post('/api/identity',{sessionId:loser,name:'rEd fOx'});assert.equal(duplicate.status,200);assert.equal(duplicate.data.ok,false);
-  assert.deepEqual((await api.state(loser)).identity,{name:null,description:''});
+  assert.deepEqual((await api.state(loser)).identity,{name:null,description:'',status:0});
 });
 
 test('name selection rejects malformed/foreign requests and server recovers from corrupted save file',async t=>{
@@ -84,7 +85,7 @@ test('name selection rejects malformed/foreign requests and server recovers from
   const before=await api.state(a);const dir=path.dirname(file);const tmp=path.join(dir,'tmp');await rm(tmp,{recursive:true,force:true});await mkdir(tmp);const tempFile=path.join(tmp,'save.json');await writeFile(tempFile,'{}');await rename(tempFile,file);
   // Server overwrites corrupted save with current valid state
   const named=await api.post('/api/identity',{sessionId:a,name:'Red Fox'});assert.equal(named.status,200);assert.equal(named.data.ok,true);
-  const after=await api.state(a);assert.deepEqual(after.identity,{name:'Red Fox',description:''});
+  const after=await api.state(a);assert.deepEqual(after.identity,{name:'Red Fox',description:'',status:0});
   // Verify save file was repaired (contains valid JSON, not {})
   const payload=JSON.parse(await readFile(file,'utf8'));assert.ok(payload.version===1 && Array.isArray(payload.sessions));
   // Other player cannot claim the name
@@ -101,7 +102,7 @@ test('served character controls include name selection and a public nearby-playe
 test('one-time character naming is separate from login identity and preserves the entire traveler',async t=>{
   const api=await start(t),id=await player(api),before=await api.state(id);
   const named=await api.post('/api/identity',{sessionId:id,name:'  9 Red  Fox_  '});assert.equal(named.status,200);assert.equal(named.data.ok,true);
-  const after=await api.state(id);assert.deepEqual(after.identity,{name:'9 Red  Fox_',description:''});assert.deepEqual(after.account,before.account);
+  const after=await api.state(id);assert.deepEqual(after.identity,{name:'9 Red  Fox_',description:'',status:0});assert.deepEqual(after.account,before.account);
   for(const key of ['state','inventory','bank','character','appearance','ordinaryDoors','unlockedDoors'])assert.deepEqual(after[key],before[key],key);
   const renameResult=await api.post('/api/identity',{sessionId:id,name:'Another Name'});assert.equal(renameResult.status,200);assert.equal(renameResult.data.ok,false);
   assert.deepEqual((await api.state(id)).identity,after.identity);

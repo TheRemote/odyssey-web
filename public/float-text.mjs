@@ -9,7 +9,9 @@ export class FloatTexts {
     this.items=this.items.filter(e=>now-e.at<38*26);
     for(const e of effects??[]) {
       if(this.items.length>=20)break;
-      if(e?.mapId!==mapId||![e.x,e.y].every(v=>Number.isInteger(v)&&v>=0&&v<=11)||!Number.isInteger(e.color)||!colors[e.color]||typeof e.text!=='string'||e.text.length<=1||e.text.length>4096||/[^\x00-\x7f]/.test(e.text))continue;
+      // Damage numbers (packets 44/111) may be one digit; script float text needs two characters.
+      const number=e?.kind==='number'&&typeof e.text==='string'&&/^\d{1,3}$/.test(e.text);
+      if(e?.mapId!==mapId||![e.x,e.y].every(v=>Number.isInteger(v)&&v>=0&&v<=11)||!Number.isInteger(e.color)||!colors[e.color]||typeof e.text!=='string'||(!number&&e.text.length<=1)||e.text.length>4096||/[^\x00-\x7f]/.test(e.text))continue;
       this.items.push({...e,at:now});
     }
   }

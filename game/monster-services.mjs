@@ -3,6 +3,7 @@ import {SharedGroundItems} from './shared-ground.mjs';
 import {randomUUID} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {SourceLife} from './source-life.mjs';
+import {hitFloat} from './monster-simulation.mjs';
 import {SourceMapSlots} from './source-map-slots.mjs';
 const sourceWorld=JSON.parse(readFileSync(new URL('../data/game/monster-world.json',import.meta.url)));
 const playerIndex=n=>Number.isInteger(n)&&n>=1&&n<=80;
@@ -147,7 +148,7 @@ export class MonsterServices {
       }
       (c.playerAttacks??=[]).push({attacker:p,target,damage,at:c.now,magic});
       // modCombat.bas: the damage number floats over the victim for the whole map.
-      (c.floatTexts??=[]).push({mapId:map.id,x:victim.state.x,y:victim.state.y,color:12,text:String(damage)});
+      (c.floatTexts??=[]).push({mapId:map.id,x:victim.state.x,y:victim.state.y,color:12,text:String(damage),kind:'number'});
       return -1;
     };
     bindings.set('ATTACKPLAYER',playerAttack(false));
@@ -162,7 +163,8 @@ export class MonsterServices {
           actor.target=0;this.life.announceDeath(c,p,{monsterId:actor.monsterId});this.life.kill(c,p,-1,{playerAt,draw,invoke:(name,args)=>this.call(vm,c,name,args)});
         }
       }else session.state.hp-=damage;
-      (c.monsterAttacks??=[]).push({id:randomUUID(),mapId:id,index,instanceId:actor.instanceId,target:{kind:'player',mapId:id,x:session.state.x,y:session.state.y},damage,outcome:session.death?'death':'hit',at:c.now});return 0;
+      (c.monsterAttacks??=[]).push({id:`${randomUUID()}:1`,mapId:id,index,instanceId:actor.instanceId,monsterId:actor.monsterId,direction:actor.direction,target:{kind:'player',mapId:id,x:session.state.x,y:session.state.y},damage,outcome:session.death?'death':'hit',at:c.now});
+      (c.floatTexts??=[]).push({mapId:id,x:session.state.x,y:session.state.y,color:12,text:String(damage),kind:'number'});return 0;
     };
     bindings.set('MONSTERATTACKPLAYER',monsterHit(false));
     bindings.set('MONSTERMAGICATTACKPLAYER',monsterHit(true));
@@ -180,7 +182,7 @@ export class MonsterServices {
       if(this.call(vm,c,`ATTACKMONSTER${actor.monsterId}`,[p])!==0)return -1;
       const def=this.simulation.definitions.get(actor.monsterId),damage=Math.max(0,Math.min(255,Math.max(0,Math.min(255,rawDamage))+this.characters.config.world.StatConcentration-def.magicDefense));
       const sim=Object.assign(Object.create(this.simulation),{rng:draw,sharedGround:this.groundFor(c,draw),hook:(name,args)=>this.call(vm,c,name,args)});
-      sim.playerHit(map,state,{index:p,session},actor,damage);return -1;
+      const at={x:actor.x,y:actor.y},f=hitFloat(map.id,at.x,at.y,sim.playerHit(map,state,{index:p,session},actor,damage));if(f)(c.floatTexts??=[]).push(f);return -1;
     });
     bindings.set('ATTACKMONSTER',([p,index,rawDamage],c,vm)=>{
       if(!playerIndex(p)||!Number.isInteger(index)||index<0||index>20)return 0;
@@ -189,7 +191,8 @@ export class MonsterServices {
       if(this.call(vm,c,`ATTACKMONSTER${actor.monsterId}`,[p])!==0)return 0;
       const def=this.simulation.definitions.get(actor.monsterId),damage=Math.max(0,Math.min(255,rawDamage))-def.armor;
       const sim=Object.assign(Object.create(this.simulation),{rng:draw,sharedGround:this.groundFor(c,draw),hook:(name,args)=>this.call(vm,c,name,args)});
-      return sim.playerHit(map,state,{index:p,session},actor,Math.max(0,damage)).event==='kill'?-1:0;
+      const at={x:actor.x,y:actor.y},result=sim.playerHit(map,state,{index:p,session},actor,Math.max(0,damage));
+      const f=hitFloat(map.id,at.x,at.y,result);if(f)(c.floatTexts??=[]).push(f);return result.event==='kill'?-1:0;
     });
   }
 }

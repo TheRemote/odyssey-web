@@ -1,3 +1,4 @@
+import {tmpdir as osTmpdir} from 'node:os';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtemp,rm,readFile,rename,mkdir,writeFile} from 'node:fs/promises';
@@ -38,7 +39,7 @@ test('tell input and sender authority are server-owned, and missing/offline targ
 });
 
 test('tell corruption recovers state without saving message text or flood debt',async t=>{
- const dir=await mkdtemp(path.join(process.env.TMPDIR,'private-tells-'));t.after(()=>rm(dir,{recursive:true,force:true}));const file=path.join(dir,'save.json'),backup=file+'.old';
+ const dir=await mkdtemp(path.join(osTmpdir(),'private-tells-'));t.after(()=>rm(dir,{recursive:true,force:true}));const file=path.join(dir,'save.json'),backup=file+'.old';
  let api=await start(t,file),a=await player(api,'SenderAccount','Red Fox',1),b=await player(api,'TargetAccount','Blue Fox',5),sa=await stream(t,api,a),sb=await stream(t,api,b);await sa.next();await sb.next();
  await api.close();api=await start(t,file);await api.close();api=await start(t,file);
  const before=await api.state(a);await rename(file,backup);const parent=path.dirname(file);const tmp=path.join(parent,'tmp');await rm(tmp,{recursive:true,force:true});await mkdir(tmp);const tempFile=path.join(tmp,'save.json');await writeFile(tempFile,'{}');await rename(tempFile,file);
@@ -66,7 +67,9 @@ test('a private tell crosses maps only to its recipient, charges two mana and ec
  assert.equal((await api.state(a)).state.mana,before.state.mana-2);
  const wire=JSON.stringify(incoming.packet);for(const secret of [a,b,'SenderAccount','TargetAccount','password'])assert.equal(wire.includes(secret),false);
  assert.equal(wire.includes('"tiles"'),false);assert.equal(Object.hasOwn(incoming.packet,'snapshot'),false);
- // Green Fox's only packet after its snapshot is its own join notice (the message of the day).
+ // Green Fox's only packets after its snapshot are its own: the join notice (the message
+ // of the day) and its new-adventurer status (2, set as it enters the game).
  assert.ok((await sc.next()).events?.some(e=>e.type==='notice'&&/^MOTD: /.test(e.notice.text)));
+ assert.deepEqual((await sc.next(250)).events,[{type:'identity.update',set:[{path:['status'],value:2}],unset:[]}]);
  await assert.rejects(sc.next(250),{name:'AbortError'});
 });

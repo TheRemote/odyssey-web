@@ -1,3 +1,4 @@
+import {tmpdir as osTmpdir} from 'node:os';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createServer} from '../../server.mjs';
@@ -86,7 +87,7 @@ test('stream admission rejects unknown sessions and foreign origins without star
 
 test('live save corruption recovers state without leaking shared actor runtimes',async t=>{
   const {mkdtemp,readFile,rename,mkdir,rm,writeFile}=await import('node:fs/promises');
-  const path=await import('node:path');const dir=await mkdtemp(path.join(process.env.TMPDIR,'shared-rollback-'));
+  const path=await import('node:path');const dir=await mkdtemp(path.join(osTmpdir(),'shared-rollback-'));
   t.after(()=>rm(dir,{recursive:true,force:true}));const file=path.join(dir,'save.json'),backup=path.join(dir,'old.json');
   let draw=0;const api=await start(t,{saveFile:file,random:()=>[0,0.7,0.7][draw++]??0.9});
   async function player(api){const username=`t${Date.now().toString(36)}${Math.floor(Math.random()*1000)}`;const register=await api.post('/api/account',{action:'register',username,password:'password123'});assert.equal(register.status,201);assert.equal(register.data.username,username);const login=await api.post('/api/account',{action:'login',username,password:'password123'});assert.equal(login.status,200);assert.ok(login.data.sessionId);await api.post('/api/character',{sessionId:login.data.sessionId,classId:1});await api.post('/api/appearance',{sessionId:login.data.sessionId,gender:0});await api.post('/api/jump',{sessionId:login.data.sessionId,mapId:119});return login.data.sessionId;}
@@ -110,7 +111,7 @@ test('live save corruption recovers state without leaking shared actor runtimes'
 test('unchanged rare-drop helper publishes with ordinary loot only after a durable source kill commit',async t=>{
   const {SourceCombat}=await import('../../game/source-combat.mjs');
   const {mkdtemp,rename,mkdir,rm}=await import('node:fs/promises'),path=await import('node:path');
-  const dir=await mkdtemp(path.join(process.env.TMPDIR,'scripted-loot-'));t.after(()=>rm(dir,{recursive:true,force:true}));
+  const dir=await mkdtemp(path.join(osTmpdir(),'scripted-loot-'));t.after(()=>rm(dir,{recursive:true,force:true}));
   const file=path.join(dir,'save.json'),backup=path.join(dir,'backup.json');
   let draw=0,rolls=[],force=false;
   const original=SourceCombat.prototype.attack;
@@ -142,7 +143,7 @@ test('unchanged rare-drop helper publishes with ordinary loot only after a durab
 
 test('ordinary kill loot publishes to both peers, rolls back on save failure, and has one durable pickup winner',async t=>{
   const {mkdtemp,readFile,rename,mkdir,rm}=await import('node:fs/promises');
-  const path=await import('node:path');const dir=await mkdtemp(path.join(process.env.TMPDIR,'ordinary-monster-loot-'));
+  const path=await import('node:path');const dir=await mkdtemp(path.join(osTmpdir(),'ordinary-monster-loot-'));
   t.after(()=>rm(dir,{recursive:true,force:true}));
   const file=path.join(dir,'save.json'),backup=path.join(dir,'backup.json');
   let draw=0;const expectedErrors=[],originalLog=console.error;
@@ -201,7 +202,7 @@ test('ordinary kill loot publishes to both peers, rolls back on save failure, an
 
 test('a failed durable shared kill rolls back both observers and succeeds on retry',async t=>{
   const {mkdtemp,readFile,rename,mkdir,rm}=await import('node:fs/promises');
-  const path=await import('node:path');const dir=await mkdtemp(path.join(process.env.TMPDIR,'shared-monster-kill-'));
+  const path=await import('node:path');const dir=await mkdtemp(path.join(osTmpdir(),'shared-monster-kill-'));
   t.after(()=>rm(dir,{recursive:true,force:true}));
   const file=path.join(dir,'save.json'),backup=path.join(dir,'backup.json');
   let draw=0;const api=await start(t,{saveFile:file,random:()=>[0,.7,.7][draw++]??.99});

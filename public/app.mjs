@@ -224,12 +224,30 @@ function drawActor(actor,id){
 }
 // DirectXClient UpdatePlayerColor: guild relations decide the name colour.
 const QB=['#000000','#000080','#008000','#008080','#800000','#800080','#808000','#c0c0c0','#808080','#5c5cff','#00ff00','#00ffff','#ff4040','#ff00ff','#ffff00','#ffffff'];
-function nameColor(p){
+function guildColor(p){
   const mine=current.guild?.guild;
   if(!(p.guild>0))return QB[7];
   if(mine&&p.guild===mine.id)return QB[11];
   const d=mine?.declarations?.find(d=>d.guild===p.guild);
   return QB[d?(d.type===0?10:12):15];
+}
+// modOdyssey.bas CreateStatusColors (VB &HBBGGRR as #rrggbb); 24-100 are QBColor(7).
+const STATUS_COLORS=[QB[7],QB[7],QB[14],QB[9],'#ffc0c0','#004040','#000040',QB[6],QB[6],'#808080',QB[0],'#004000','#008080','#c0c0ff','#804040','#ff8000','#c0ffc0','#c00000','#004040','#800080','#ffffc0',QB[10],QB[12],QB[13]];
+const statusColor=n=>STATUS_COLORS[n]??QB[7],rainbow=()=>STATUS_COLORS[Math.floor(Math.random()*23)];
+// DrawNextFrame: status 0 keeps the guild colour, a murderer (1) flashes dark red on
+// frame 0, 24 is rainbow, any other status uses its colour.
+function nameColor(p,frame){
+  const status=p.status??0;
+  if(status===0||(status===1&&frame===1))return guildColor(p);
+  if(status===1)return QB[4];
+  return status===24?rainbow():statusColor(status);
+}
+// Your own name: guild members are cyan unless their status (above 1) has a colour.
+function ownNameColor(status,guilded,frame){
+  if(status===24)return rainbow();
+  if(status===1&&frame===0)return QB[4];
+  if(guilded)return status>1?statusColor(status):QB[11];
+  return statusColor(status);
 }
 function label(text,x,y,color){
   ctx.font='bold 10px Verdana,Tahoma,sans-serif';ctx.textAlign='center';ctx.textBaseline='bottom';
@@ -245,8 +263,8 @@ function render(){
   for(const m of current.combat?.monsters??[]){
     const b=drawActor(m,m.instanceId);
     // modOdyssey.bas: 26×2 hpbar.rsc bar at (XO+3, YO-20) once you have attacked
-    // the monster (packet 44 sets HPBar), always for staff.
-    if(b&&m.maxHp>0&&(attackedMonsters.has(m.instanceId)||(current.access??0)>0)){
+    // the monster (packet 44 sets HPBar), always for staff; only while it is hurt.
+    if(b&&m.maxHp>0&&m.hp<m.maxHp&&(attackedMonsters.has(m.instanceId)||(current.access??0)>0)){
       const x=b.x+3,y=b.y-4;ctx.drawImage(sheets.hpbar,0,0,26,2,x,y,26,2);
       const w=Math.round(26*Math.min(1,Math.max(0,m.hp)/m.maxHp));if(w>0)ctx.drawImage(sheets.hpbar,0,2,w,2,x,y,w,2);
     }
@@ -254,7 +272,8 @@ function render(){
   const names=[];
   const drawn=new Map();
   for(const p of current.players??[]){
-    const b=drawActor(p,`player:${p.id}`);if(b)drawn.set(p.id,b);if(b&&p.name)names.push([p.name,b,p.dead?'#808080':nameColor(p)]);
+    if(p.status===25)continue; // modOdyssey.bas: hidden staff are not drawn; 9 has no name
+    const b=drawActor(p,`player:${p.id}`);if(b)drawn.set(p.id,b);if(b&&p.name&&p.status!==9)names.push([p.name,b,p.dead?'#808080':nameColor(p,frame)]);
     // An injured guildmate/ally (or anyone guilded, for staff): 2×26 bar at (XO+3, YO-16).
     if(b&&!p.dead&&p.hp>0&&p.maxHp>0&&p.hp<p.maxHp){
       ctx.drawImage(sheets.hpbar,0,4,2,26,b.x+3,b.y,2,26);
@@ -263,7 +282,7 @@ function render(){
   }
   // A guild uniform (guild sprite) replaces the class look, as in the original.
   const me=drawActor({...state,sprite:current.spriteOverride||current.guild?.guild?.sprite||playerSprite(current.character,current.appearance)},'player');
-  if(me&&current.identity?.name)names.push([current.identity.name,me,'#ffff80']);
+  if(me&&current.identity?.name)names.push([current.identity.name,me,ownNameColor(current.identity.status??0,!!current.guild?.guild,frame)]);
   for(const e of current.projectiles??[])if(e.owner!==current.self)drawEffect(ctx,sheets.effects,e,Date.now());
   if(current.projectileEffect)drawEffect(ctx,sheets.effects,current.projectileEffect,Date.now());
   visualEffects.draw(ctx,sheets.effects,performance.now(),(kind,id)=>{
@@ -325,7 +344,7 @@ function renderLights(){
   setLight('inventory',sidePanel==='inventory'?'active':'dim');
   setLight('magic',sidePanel==='magic'?'active':'dim');
   setLight('skills',sidePanel==='skills'?'active':'dim');
-  setLight('players',current?.players?.length?'on':'off');
+  setLight('players',current?.players?.some(p=>p.status!==25)?'on':'off');
   for(const b of document.querySelectorAll('.menu-button'))b.setAttribute('aria-pressed',String(b.dataset.menu===openWindow||b.dataset.menu===sidePanel));
 }
 function renderSpells(){
@@ -496,7 +515,7 @@ function attackFacing(){
   if(current.inventory?.items?.some(i=>i.equipped&&catalog.get(i.objectId)?.type===10)){command('/api/combat',{action:'shoot'});return;}
   const m=facingMonster();if(m){attack(m);return;}
   // Ctrl also attacks a player standing directly ahead (opcode 25).
-  const s=current.state,[dx,dy]=DELTA[DIRS[s.direction]],p=current.players?.find(p=>p.x===s.x+dx&&p.y===s.y+dy&&!p.dead);
+  const s=current.state,[dx,dy]=DELTA[DIRS[s.direction]],p=current.players?.find(p=>p.x===s.x+dx&&p.y===s.y+dy&&!p.dead&&p.status!==25);
   if(p)command('/api/combat',{action:'attackPlayer',playerId:p.id});
 }
 function pickup(){
@@ -668,7 +687,7 @@ canvas.addEventListener('click',e=>{
   if(x===current.state.x&&y===current.state.y&&current.groundItems?.some(i=>i.x===x&&i.y===y)){pickup();return;}
   // The original's left click: "You see …" for the tile (and MAPCLICK scripts),
   // then a player's description (CLICKPLAYER).
-  const p=current.players?.find(p=>p.x===x&&p.y===y&&p.name);
+  const p=current.players?.find(p=>p.x===x&&p.y===y&&p.name&&p.status!==25);
   command('/api/click',{x,y}).then(()=>{if(p)command('/api/look',{playerId:p.id});});
 });
 for(const b of document.querySelectorAll('#touch-pad [data-direction]'))b.addEventListener('click',e=>move(b.dataset.direction,{running:e.shiftKey}));

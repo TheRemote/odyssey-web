@@ -5,7 +5,7 @@ import {SharedAccounts} from './shared-accounts.mjs';
 import {SharedWorld} from './shared-world.mjs';
 // Source-wide authoritative monster/world facade. No map/species allowlists.
 import {randomUUID} from 'node:crypto';
-import {MonsterSimulation} from './monster-simulation.mjs';
+import {MonsterSimulation,hitFloat} from './monster-simulation.mjs';
 import {MonsterScripts} from './monster-scripts.mjs';
 import {MonsterServices,pvpRefusal} from './monster-services.mjs';
 import {createGameRegistry} from './script-runtime.mjs';
@@ -214,7 +214,7 @@ export class SourceCombat {
     this.sync(c);
     const {own,others}=this.fanout(c);
     const notices=own.map(({text,color,sound})=>sound?{sound}:{text,color}),deliveries=others;
-    return {present:true,value,notices,deliveries,floatTexts:(c.floatTexts??[]).filter(f=>f.text?.length>1),visualEffects:c.visualEffects??[],projectiles:c.projectileRequests??[]};
+    return {present:true,value,notices,deliveries,floatTexts:(c.floatTexts??[]).filter(f=>f.kind==='number'||f.text?.length>1),visualEffects:c.visualEffects??[],projectiles:c.projectileRequests??[]};
   }
   inspectPlayer(session,targetId){
     const reject=message=>({ok:false,event:'blocked',message});
@@ -234,7 +234,8 @@ export class SourceCombat {
     const c=this.context(session);this.enter(c);if(session.state.mapId!==map.id)return this.output(c,reject('Map changed.'));
     const {state}=this.mapState(c,map.id),m=state.monsters.find(m=>m.instanceId===instanceId||instanceId===`${map.id}:${m.instanceId.split(':').at(-1)}`);
     if(!m)return this.output(c,reject('Unknown monster instance.'));
-    const player={index:c.playerId,session,nextAttack:session.combat.nextAttack},result=this.fork(c).playerMelee(map,state,player,m.index,c.now);
+    const at={x:m.x,y:m.y},player={index:c.playerId,session,nextAttack:session.combat.nextAttack},result=this.fork(c).playerMelee(map,state,player,m.index,c.now);
+    const f=hitFloat(map.id,at.x,at.y,result);if(f)(c.floatTexts??=[]).push(f);
     session.combat.nextAttack=player.nextAttack;return this.output(c,result);
   }
   // modProcess.bas Case 25: friendly maps refuse; 850 ms attack timer; the
@@ -304,7 +305,8 @@ export class SourceCombat {
     const {state}=this.mapState(c,map.id),actor=state.monsters.find(m=>m===monster);if(!actor)return this.output(c,reject());
     if(this.invoke(c,`ATTACKMONSTER${actor.monsterId}`,[c.playerId])!==0)return this.output(c,reject());
     const def=this.monsters.get(actor.monsterId),damage=Math.max(0,Math.min(255,rawDamage+this.characters.config.world.StatConcentration-def.magicDefense));
-    return this.output(c,this.fork(c).playerHit(map,state,{index:c.playerId,session},actor,damage));
+    const at={x:actor.x,y:actor.y},result=this.fork(c).playerHit(map,state,{index:c.playerId,session},actor,damage);
+    const f=hitFloat(map.id,at.x,at.y,result);if(f)(c.floatTexts??=[]).push(f);return this.output(c,result);
   }
   // Non-magic projectile impact (arrows, thrown weapons): armour, not magic defence.
   physicalHit(session,map,monster,rawDamage){
@@ -314,7 +316,8 @@ export class SourceCombat {
     const {state}=this.mapState(c,map.id),actor=state.monsters.find(m=>m===monster);if(!actor)return this.output(c,reject());
     if(this.invoke(c,`ATTACKMONSTER${actor.monsterId}`,[c.playerId])!==0)return this.output(c,reject());
     const def=this.monsters.get(actor.monsterId),damage=Math.max(0,Math.min(255,rawDamage)-def.armor);
-    return this.output(c,this.fork(c).playerHit(map,state,{index:c.playerId,session},actor,damage));
+    const at={x:actor.x,y:actor.y},result=this.fork(c).playerHit(map,state,{index:c.playerId,session},actor,damage);
+    const f=hitFloat(map.id,at.x,at.y,result);if(f)(c.floatTexts??=[]).push(f);return this.output(c,result);
   }
   capabilities(c){return {stateAt:id=>this.mapState(c,id),playerAt:(_c,p)=>c.players[p],draw:this.rng,invoke:(name,args)=>this.invoke(c,name,args)};}
   sync(c){
@@ -379,6 +382,8 @@ export class SourceCombat {
       for(const event of frame){
         const target=event.targetPlayer?{kind:'player',player:event.targetPlayer,mapId:c.players[event.targetPlayer].state.mapId,x:c.players[event.targetPlayer].state.x,y:c.players[event.targetPlayer].state.y}:{kind:'monster',index:event.targetIndex,instanceId:event.targetInstanceId};
         (c.monsterAttacks??=[]).push({...event,id:`${book.runtimeId}:${++book.attackSerial}`,mapId:current.map.id,target});
+        // modMonsters.bas: the map sees the damage (packet 111) over the player hit, or "Miss!" (117).
+        if(event.kind==='monster-attack'&&target.kind==='player')(c.floatTexts??=[]).push(event.outcome==='miss'?{mapId:target.mapId,x:target.x,y:target.y,color:14,text:'Miss!'}:{mapId:target.mapId,x:target.x,y:target.y,color:12,text:String(event.damage),kind:'number'});
       }
       events.push(...frame);
     }

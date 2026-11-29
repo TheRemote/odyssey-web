@@ -1,3 +1,4 @@
+import {tmpdir as osTmpdir} from 'node:os';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtemp,rm,readFile,rename,mkdir} from 'node:fs/promises';
@@ -13,7 +14,7 @@ async function start(t,saveFile,options={}){
   const state=async id=>{const r=await fetch(`${origin}/api/state?sessionId=${id}`);return {status:r.status,data:await r.json()};};
   return {origin,post,state,close};
 }
-async function save(t){const dir=await mkdtemp(path.join(process.env.TMPDIR,'account-lifecycle-'));t.after(()=>rm(dir,{recursive:true,force:true}));return path.join(dir,'save.json');}
+async function save(t){const dir=await mkdtemp(path.join(osTmpdir(),'account-lifecycle-'));t.after(()=>rm(dir,{recursive:true,force:true}));return path.join(dir,'save.json');}
 const credentials={username:'TravelerQA',password:'Password123'};
 
 test('password controls and their validator module are served together',async t=>{
@@ -52,6 +53,8 @@ test('authenticated password change revokes the old token and preserves the enti
  assert.equal((await api.state(id)).status,404);assert.equal((await api.post('/api/account',{action:'login',...credentials})).status,401);
  const controller2=new AbortController();t.after(()=>controller2.abort());const streamResp=await fetch(`${api.origin}/api/events?sessionId=${id}`,{signal:controller2.signal});assert.ok([404,409].includes(streamResp.status));
  const login=await api.post('/api/account',{action:'login',username:credentials.username,password:'newpassword456'});assert.equal(login.status,200);
- const after=(await api.state(login.data.sessionId)).data;for(const key of ['state','character','inventory','bank','appearance','identity'])assert.deepEqual(after[key],before[key],key);
+ const after=(await api.state(login.data.sessionId)).data;for(const key of ['state','character','inventory','bank','appearance'])assert.deepEqual(after[key],before[key],key);
+ // Identity is kept; only the new-adventurer status (2) ends with the old session, as in the original.
+ assert.deepEqual(after.identity,{...before.identity,status:0});assert.equal(before.identity.status,2);
  await api.close();const resumed=await start(t,file);assert.equal((await resumed.post('/api/account',{action:'login',...credentials})).status,401);assert.equal((await resumed.post('/api/account',{action:'login',username:credentials.username,password:'NewPassword456'})).status,200);
 });

@@ -1,5 +1,19 @@
 # Odyssey Classic web port roadmap
 
+## Status update — 2026-11-28, tenth pass (combat feedback, status, test accounts)
+
+- **Monsters never showed their attack frame.** Their attack events lacked the monster number and direction, so the client (which checks both against the monster it draws) dropped every one. The events now carry both, and the client animates hits on every screen on the map (misses don't animate, as in the original).
+- **No damage numbers when attacking monsters.** Packet 44 (melee, magic, projectiles and the `AttackMonster`/`MagicAttackMonster` natives) now puts the damage in bright red, or "Miss!" in yellow, over the monster for everyone on the map. A monster's blows show over its victim (packets 111/117). One-digit numbers get through; script float text still needs two characters, as in the original.
+- **Monster HP bars** show only once the monster is below full health (for whoever hit it, or for staff).
+- **`/god setmystatus` had no visible effect:** the client ignored status. Names now use the original StatusColors table (`modOdyssey.bas CreateStatusColors`, `DrawNextFrame`):
+  - status 0 keeps the guild colour; murderers (1) flash dark red; 24 is rainbow;
+  - 9 shows no name; 25 hides the player entirely (and they can't be clicked or attacked);
+  - your own name follows the same rules: grey, or cyan in a guild, instead of the fixed pale yellow.
+  - Your own status is part of `identity`, so its changes are streamed to you. `SETMYSTATUS` follows `frmMain.frm`: any staff level, above 0, capped at 25.
+- **Housekeeping:** the 17 unnamed level-1 `test…` accounts were removed from the 8091 save (only `theremote` remains). Several tests built temp folders from `process.env.TMPDIR` and crashed when it was unset; they now use `os.tmpdir()`.
+- **Verified:** in a browser with two players (damage over the rat for both, the rat's attack frame, no bar at full health, the green status-21 name on both screens). All 2,826 original scripts still run (2,719 ok, 0 errors, 107 skipped).
+- **Tests:** 614/614 (twice).
+
 ## Status update — 2026-11-28, ninth pass (top-to-bottom check before fundamental changes)
 
 - **Verified:** a fresh clone passes (606 + 1 skipped without `originalsource/`; Python map tests pass); the suite passed 4 times in a row (parallel and serial, no flakiness); every source file parses; every export (11 JSON exports, the script corpus, all 1,520 maps and decoded binaries) regenerates byte-identical from `data/source` (the corpus only had a stale provenance path, now refreshed); the live 8091 save loads; static serving rejects every traversal probe; security headers (CSP, nosniff, frame-ancestors) are set; the API fuzzer finds no 5xx; all 2,826 scripts run with zero errors; soaks of 5–60 bots (up to 90 s, with restart) show no server errors and stable memory; the browser monkey test shows no client errors.

@@ -4,6 +4,14 @@
 import {randomUUID} from 'node:crypto';
 import {MonsterMotion} from './monster-motion.mjs';
 const integer=(n,lo,hi)=>Number.isInteger(n)&&n>=lo&&n<=hi;
+// DirectXClient modProcess.bas packet 44 (player hit monster) and 111/117
+// (floating number / "Miss!"): everyone on the map sees the damage in bright red
+// over the one hit, or "Miss!" in yellow. kind 'number' lets a one-digit number
+// through (script float text shorter than two characters is dropped, as in the original).
+export function hitFloat(mapId,x,y,result){
+  if(!result?.ok)return null;
+  return result.event==='miss'?{mapId,x,y,color:14,text:'Miss!'}:{mapId,x,y,color:12,text:String(result.damage??0),kind:'number'};
+}
 export class MonsterSimulation {
   constructor(catalog,{rng=Math.random,hook=null,characters=null,playerDied=null,ground=null,sharedGround=null}={}) {
     this.definitions=new Map(catalog.monsters.map(m=>[m.id,structuredClone(m)]));
@@ -94,7 +102,7 @@ export class MonsterSimulation {
     if(!m.targetIsMonster){
       const player=players.find(p=>p.index===m.target);
       if(Math.floor(this.rng()*100)<=Math.max(30-def.agility,0)){
-        events.push({kind:'monster-attack',index:m.index,instanceId:m.instanceId,targetPlayer:player.index,damage:0,outcome:'miss',at:tick});return;
+        events.push({kind:'monster-attack',index:m.index,instanceId:m.instanceId,monsterId:m.monsterId,direction:m.direction,targetPlayer:player.index,damage:0,outcome:'miss',at:tick});return;
       }
       if(!this.characters)throw new Error('Monster player-defense context unavailable');
       const damage=Math.max(0,Math.min(255,this.characters.playerArmor(player.session,def.strength,this.rng)));
@@ -107,7 +115,7 @@ export class MonsterSimulation {
           this.playerDied(player,-1,{map,state:s,tick,monsterId:m.monsterId});m.target=0;m.targetIsMonster=false;outcome='death';
         }
       }else victim.hp-=damage;
-      events.push({kind:'monster-attack',index:m.index,instanceId:m.instanceId,targetPlayer:player.index,damage,outcome,at:tick});return;
+      events.push({kind:'monster-attack',index:m.index,instanceId:m.instanceId,monsterId:m.monsterId,direction:m.direction,targetPlayer:player.index,damage,outcome,at:tick});return;
     }
     if(!this.hook)throw new Error('Monster script context unavailable');
     const parameters=[map.id,m.index,m.target];
