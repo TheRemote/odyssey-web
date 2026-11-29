@@ -5,7 +5,7 @@ import {SharedAccounts} from '../accounts/accounts.mjs';
 import {SharedWorld} from '../world/vacancy.mjs';
 // Source-wide authoritative monster/world facade. No map/species allowlists.
 import {randomUUID} from 'node:crypto';
-import {MonsterSimulation,hitFloat} from '../monsters/simulation.mjs';
+import {MonsterSimulation,hitFloat,experienceFloat} from '../monsters/simulation.mjs';
 import {LEASH} from '../monsters/motion.mjs';
 import {MonsterScripts} from '../monsters/scripts.mjs';
 import {MonsterServices,pvpRefusal} from '../monsters/services.mjs';
@@ -309,7 +309,7 @@ export class SourceCombat {
     const found=this.findMonster(c,map,m=>m.instanceId===instanceId);
     if(!found)return this.output(c,reject('Unknown monster instance.'));
     const {area,state,monster:m}=found,at={x:m.x,y:m.y},player={index:c.playerId,session,nextAttack:session.combat.nextAttack},result=this.fork(c).playerMelee(area,state,player,m.index,c.now);
-    const f=hitFloat(map.id,at.x,at.y,result);if(f)(c.floatTexts??=[]).push(f);
+    for(const f of [hitFloat(map.id,at.x,at.y,result),experienceFloat(map.id,result)])if(f)(c.floatTexts??=[]).push(f);
     session.combat.nextAttack=player.nextAttack;return this.output(c,result);
   }
   // modProcess.bas Case 25: friendly maps refuse; 850 ms attack timer; the
@@ -382,7 +382,7 @@ export class SourceCombat {
     if(this.invoke(c,`ATTACKMONSTER${actor.monsterId}`,[c.playerId])!==0)return this.output(c,reject());
     const def=this.monsters.get(actor.monsterId),damage=Math.max(0,Math.min(255,rawDamage+this.characters.config.world.StatConcentration-def.magicDefense));
     const at={x:actor.x,y:actor.y},result=this.fork(c).playerHit(area,state,{index:c.playerId,session},actor,damage);
-    const f=hitFloat(map.id,at.x,at.y,result);if(f)(c.floatTexts??=[]).push(f);return this.output(c,result);
+    for(const f of [hitFloat(map.id,at.x,at.y,result),experienceFloat(map.id,result)])if(f)(c.floatTexts??=[]).push(f);return this.output(c,result);
   }
   // Non-magic projectile impact (arrows, thrown weapons): armour, not magic defence.
   physicalHit(session,map,monster,rawDamage){
@@ -393,7 +393,7 @@ export class SourceCombat {
     if(this.invoke(c,`ATTACKMONSTER${actor.monsterId}`,[c.playerId])!==0)return this.output(c,reject());
     const def=this.monsters.get(actor.monsterId),damage=Math.max(0,Math.min(255,rawDamage)-def.armor);
     const at={x:actor.x,y:actor.y},result=this.fork(c).playerHit(area,state,{index:c.playerId,session},actor,damage);
-    const f=hitFloat(map.id,at.x,at.y,result);if(f)(c.floatTexts??=[]).push(f);return this.output(c,result);
+    for(const f of [hitFloat(map.id,at.x,at.y,result),experienceFloat(map.id,result)])if(f)(c.floatTexts??=[]).push(f);return this.output(c,result);
   }
   capabilities(c){return {stateAt:id=>this.mapState(c,id),playerAt:(_c,p)=>c.players[p],draw:this.rng,invoke:(name,args)=>this.invoke(c,name,args)};}
   sync(c){

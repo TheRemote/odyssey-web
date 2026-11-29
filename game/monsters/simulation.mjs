@@ -19,6 +19,11 @@ const integer=(n,lo,hi)=>Number.isInteger(n)&&n>=lo&&n<=hi;
 // (floating number / "Miss!"): everyone on the map sees the damage in bright red
 // over the one hit, or "Miss!" in yellow. kind 'number' lets a one-digit number
 // through (script float text shorter than two characters is dropped, as in the original).
+// modServer.bas GainExp: the experience gained floats over the player in colour 13
+// (light magenta), seen by everyone on the map.
+export function experienceFloat(mapId,result){
+  return result?.ok&&result.gained>0&&result.at?{mapId,x:result.at.x,y:result.at.y,color:13,text:String(result.gained),kind:'number'}:null;
+}
 export function hitFloat(mapId,x,y,result){
   if(!result?.ok)return null;
   return result.event==='miss'?{mapId,x,y,color:14,text:'Miss!'}:{mapId,x,y,color:12,text:String(result.damage??0),kind:'number'};
@@ -96,7 +101,9 @@ export class MonsterSimulation {
     m.target=player.index;m.targetIsMonster=false;
     if(m.hp>damage){m.hp-=damage;return {ok:true,event:miss?'miss':'hit',damage};}
     const level=session.inventory.level,max=this.characters.config.world.MaxLevel;
+    let gained=0;
     if(def.flags&16?level<max:level<80){
+      gained=def.experience;
       session.character.experience=Math.min(2147483647,session.character.experience+def.experience);
       if(session.character.experience>=Math.floor(1000*level**1.3)&&level<max){session.inventory.level++;session.character.experience=0;this.characters.apply(session);}
     }
@@ -107,7 +114,7 @@ export class MonsterSimulation {
     }
     this.hook(`MONSTERDIE${m.monsterId}`,[player.index],{map,state:s});
     this.remove(map,s,m.index);
-    return {ok:true,event:'kill',damage,experience:def.experience};
+    return {ok:true,event:'kill',damage,experience:def.experience,...(gained>0?{gained,at:{x:session.state.x,y:session.state.y}}:{})};
   }
   // MonsterAttack:419-538, including the deliberately separate MvM path.
   attack(map,s,players,m,tick,events) {

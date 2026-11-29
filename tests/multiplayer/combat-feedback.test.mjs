@@ -78,3 +78,19 @@ test('/god setmystatus changes your status for you and everyone on the map; the 
   me.session.access=2;assert.equal((await god('setstatus Onlooker 3')).data.ok,true);assert.equal(other.session.status,3);
   me.session.access=0;assert.equal((await god('setmystatus 4')).data.ok,false,'players cannot');
 });
+
+test('a kill shows the experience gained over the killer, in light magenta, to everyone on the map',async t=>{
+  const {api,hitter,watcher,rat,attack,home}=await arena(t,{random:()=>0.99});
+  // A rat with 1 HP left: the next hit kills it.
+  const {combatEngine}=api.internals;
+  for(const s of Object.values(combatEngine.shared.maps))for(const m of s.monsters??[])if(m.instanceId===rat.instanceId)m.hp=1;
+  const before=hitter.session.character.experience;
+  const r=await attack();assert.equal(r.status,200);assert.equal(r.data.event,'kill');await settle();
+  const gained=hitter.session.character.experience-before;assert.ok(gained>0,'experience was gained');
+  for(const p of [hitter,watcher]){
+    const f=floats(p).find(f=>f.color===13);
+    assert.ok(f,`${p.session.name} sees the experience float`);
+    assert.deepEqual([f.x,f.y,f.text],[home.x,home.y,String(gained)]);
+    const shown=new FloatTexts();shown.accept([f],home.mapId,0);assert.equal(shown.items.length,1,'shown even when one digit');
+  }
+});
