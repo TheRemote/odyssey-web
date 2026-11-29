@@ -30,6 +30,11 @@ test('every original map is one 12x12 block of exactly one world map; single roo
   }
   assert.equal(seen.size,maps.size);
   for(const [old,now] of SUPERSEDED){assert.ok(!seen.has(old));assert.deepEqual(legacy[old],legacy[now],`map ${old} lands where ${now} is`);}
+  // The Crags (500): the passage block 2999 sits between 508 and 506, so Small Clearing 516
+  // joins 513 and 518 and Under the Water Fall 540 joins 518, all seamless.
+  const at=n=>[legacy[n].map,legacy[n].x/CHUNK,legacy[n].y/CHUNK];
+  assert.deepEqual([508,2999,506,513,516,503,518,540].map(at),[[500,5,1],[500,6,1],[500,7,1],[500,5,2],[500,6,2],[500,7,2],[500,6,3],[500,7,3]]);
+  assert.ok(!world.get(500).edges.some(e=>[516,540].includes(e.to?.map)),'no edges to 516 or 540');
   // Shadecall Bog 384/395/396 sit in the overworld's Calindori column, joined seamlessly.
   assert.deepEqual([384,395,396].map(n=>legacy[n]),[{map:1,x:60,y:132},{map:1,x:60,y:144},{map:1,x:60,y:156}]);
   const overworld=world.get(1);

@@ -28,9 +28,28 @@ const sha=text=>createHash('sha256').update(text).digest('hex');
 // finished maps take their place; every exit to an old one leads to its replacement, and
 // the old numbers keep the same position in legacy.json (old warps and scripts land there).
 export const SUPERSEDED=new Map([[358,384],[438,395],[439,396]]);
+// Blocks the original never had, added so a world map fits together. The Crags (world map
+// 500): Small Clearing 516 belongs east of 513 and above 518 (both join it both ways), but
+// that square went to The Lost City 503 (below 506), so 516 was split off and reached
+// through edges, as was Under the Water Fall 540 (east of 518, where 505 sat). A passage
+// block between 508 and 506 (a copy of 506, the same straight cave passage, joining both)
+// shifts The Crags' eastern part one column east: 516 and 540 then take their own squares.
+export const FILLERS=[{id:2999,copyOf:506,name:'The Crags',between:[508,'right',506]}];
+// Exits the layout must not join seamlessly (they stay edges): The Lost City 525/707/708 is
+// its own map reached from 503's west side, as before; joined, it would take the squares
+// the passage block needs.
+export const APART=new Set(['503:left','525:right']);
+const KEEP_ATTS=new Set([0,1,5,6,9,10,13,14,15,16,17,19,20,22]); // no warps, doors, scripts or objects
 export function supersede(maps){
   for(const old of SUPERSEDED.keys())maps.delete(old);
   for(const m of maps.values())if(m.exits)for(const [dir,to] of Object.entries(m.exits))if(SUPERSEDED.has(to))m.exits[dir]=SUPERSEDED.get(to);
+  for(const f of FILLERS){
+    const from=maps.get(f.copyOf),[a,dir,b]=f.between;if(!from||maps.has(f.id))continue;
+    const back=OPPOSITE[dir],tiles=structuredClone(from.tiles).map(t=>KEEP_ATTS.has(t.att)?t:{...t,att:0,attData:[0,0,0,0]});
+    maps.set(f.id,{...structuredClone(from),id:f.id,name:f.name,npc:0,monsterSpawns:[],tiles,
+      exits:{up:0,down:0,[back]:a,[dir]:b}});
+    maps.get(a).exits[dir]=f.id;maps.get(b).exits[back]=f.id;
+  }
   return maps;
 }
 export function loadOriginalMaps(dir=path.join(ROOT,'data/source/game/maps')){
@@ -44,7 +63,7 @@ export function loadOriginalMaps(dir=path.join(ROOT,'data/source/game/maps')){
 // wins; the loser starts its own area later and is reached through edge warps.
 export function layout(maps){
   const target=(id,dir)=>{const t=maps.get(id)?.exits?.[dir]??0;return maps.has(t)?t:0;};
-  const joined=(id,dir)=>{const b=target(id,dir);return b&&b!==id&&target(b,OPPOSITE[dir])===id?b:0;};
+  const joined=(id,dir)=>{if(APART.has(`${id}:${dir}`))return 0;const b=target(id,dir);return b&&b!==id&&target(b,OPPOSITE[dir])===id?b:0;};
   const placed=new Map(),areas=[];
   for(const start of [...maps.keys()].sort((a,b)=>a-b)){
     if(placed.has(start))continue;
