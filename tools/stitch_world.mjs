@@ -3,6 +3,7 @@
 // Deterministic: the same inputs always give byte-identical outputs.
 //   node tools/stitch_world.mjs           write data/game/
 //   node tools/stitch_world.mjs --check   fail if data/game/ differs from a fresh build
+import {convertShop} from './shop_display_objects.mjs';
 import {readFileSync,writeFileSync,mkdirSync,readdirSync,rmSync,existsSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import path from 'node:path';
@@ -110,7 +111,9 @@ function buildMap(area,maps,legacy,target){
   }
   const first=maps.get(area.id);
   matchSeamTrees(chunks);
-  return {id:area.id,name:first.name??'',version:1,width:area.cols*CHUNK,height:area.rows*CHUNK,grid,chunks,zones,npcs,spawns,edges};
+  const map={id:area.id,name:first.name??'',version:1,width:area.cols*CHUNK,height:area.rows*CHUNK,grid,chunks,zones,npcs,spawns,edges};
+  convertShop(map); // shop stock shown with display objects (tools/shop_display_objects.mjs)
+  return map;
 }
 
 // Original positions in the other data files -> world positions.

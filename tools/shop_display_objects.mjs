@@ -2,12 +2,12 @@
 // spawns a real object anyone can pick up) into display objects (attribute 21: the same
 // picture, nothing to take). Reward and treasure rooms keep their real objects.
 //
-//   node tools/shop_display_objects.mjs                 the game data (data/game/maps)
-//   node tools/shop_display_objects.mjs SAVE-content.json   a server's inspector map edits
+// tools/stitch_world.mjs applies it when it builds data/game. For a server's inspector
+// map edits (which replace whole maps), with the server stopped:
+//   node tools/shop_display_objects.mjs SAVE-content.json
 //
 // Attribute 21 reads the object number from the same AttData bytes as attribute 7.
 import {readFileSync,writeFileSync} from 'node:fs';
-import path from 'node:path';
 
 // Map id -> the shop's zone name (a map can hold more than one area).
 export const SHOPS=new Map([
@@ -35,17 +35,10 @@ export function convertShop(map){
 if(import.meta.url===`file://${process.argv[1]}`){
   const report=(id,n)=>{if(n)console.log(`map ${id} ${SHOPS.get(id)}: ${n} tile(s)`);return n;};
   let total=0;
-  if(process.argv[2]){
-    const file=process.argv[2],data=JSON.parse(readFileSync(file,'utf8'));
-    for(const record of Object.values(data.maps??{}))total+=report(record?.id,convertShop(record));
-    if(total)writeFileSync(file,JSON.stringify(data)+'\n');
-  }else{
-    const dir=path.join(path.dirname(new URL(import.meta.url).pathname),'..','data','game','maps');
-    for(const id of SHOPS.keys()){
-      const file=path.join(dir,`map_${String(id).padStart(4,'0')}.json`),map=JSON.parse(readFileSync(file,'utf8'));
-      const n=report(id,convertShop(map));
-      if(n){writeFileSync(file,JSON.stringify(map)+'\n');total+=n;}
-    }
-  }
+  const file=process.argv[2];
+  if(!file){console.error('usage: node tools/shop_display_objects.mjs SAVE-content.json');process.exit(2);}
+  const data=JSON.parse(readFileSync(file,'utf8'));
+  for(const record of Object.values(data.maps??{}))total+=report(record?.id,convertShop(record));
+  if(total)writeFileSync(file,JSON.stringify(data)+'\n');
   console.log(`${total} display object tile(s)`);
 }
