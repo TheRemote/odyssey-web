@@ -1,3 +1,4 @@
+import {inBounds} from './world-map.mjs';
 import { parse, ScriptDiagnostic } from './script-language.mjs';
 import {registerExpansion} from './script-native-expansion.mjs';
 // Shared by authoritative adapters staging more than one script callback.
@@ -250,7 +251,7 @@ export function createGameRegistry(catalog,{affixes=null,world=null,maps=null,ch
   // Single-player delivery only; effects are transactional output, never saves.
   add('CreatePlayerFloatText',([p,text,color],c,vm)=>{
     authority(c,p);const state=c.session?.state;
-    if(!state||state.mapId!==c.mapId||!Number.isInteger(c.mapId)||c.mapId<1||c.mapId>3000||![state.x,state.y].every(v=>Number.isInteger(v)&&v>=0))throw new Error('Invalid float text position/map context');
+    if(!state||state.mapId!==c.mapId||!Number.isInteger(c.mapId)||c.mapId<1||c.mapId>3000||!(maps?.get(c.mapId)?inBounds(maps.get(c.mapId),state.x,state.y):[state.x,state.y].every(v=>Number.isInteger(v)&&v>=0&&v<=11)))throw new Error('Invalid float text position/map context');
     if(text.length>4096||/[^\x00-\x7f]/.test(text))throw new Error('Float text ANSI context unavailable or text bounds');
     if(color<0)throw new Error('Float text color bounds');
     if(vm.floatTexts.length>=20)throw new Error('Float text output budget exceeded');

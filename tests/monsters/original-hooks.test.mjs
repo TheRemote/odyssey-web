@@ -74,7 +74,7 @@ test('the sixteenth pending timer warns actual same-world staff, not normal play
   const receipt=scripts.execute('MONSTERDIE406',context);assert.equal(receipt.messages.length,1);assert.equal(receipt.messages[0].player,2);assert.equal(receipt.messages[0].color,7);assert.match(receipt.messages[0].text,/16 timers running/);
 });
 test('original monster announcements deliver to actual world/map recipients without treating remote maps as unsupported',()=>{
-  const scripts=new MonsterScripts(scriptRuntime.registry),session={state:{mapId:30}},remote={state:{mapId:1572}},third={state:{mapId:1}};
+  const scripts=new MonsterScripts(scriptRuntime.registry),session={state:{mapId:30}},remote={state:{mapId:1572,x:5,y:17}} /* old map 1572 is the block at (0,12) of world map 1572 */,third={state:{mapId:1}};
   const context={playerId:1,mapId:30,session,players:{1:session,2:remote,3:third},parameters:[1,0,0,0,0,0],now:1000,runtimeTimers:Array(20).fill(null)};
   const receipt=scripts.execute('MONSTERDIE220',context);
   assert.deepEqual(receipt.messages.map(m=>m.player),[2,1,2,3]);

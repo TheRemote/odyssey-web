@@ -4,7 +4,8 @@
 export const SOURCE_FRAME_MS = 26;
 const TILE = 32;
 const integer = (n, min, max) => Number.isInteger(n) && n >= min && n <= max;
-const tilePosition = actor => actor && integer(actor.x, 0, 11) && integer(actor.y, 0, 11);
+// World maps (docs/world-merge.md): any tile of the map (the largest is under 300 tiles across).
+const tilePosition = actor => actor && integer(actor.x, 0, 65535) && integer(actor.y, 0, 65535);
 function time(value) {
   if (!Number.isFinite(value)) throw new RangeError('Animation time must be finite.');
   return value;

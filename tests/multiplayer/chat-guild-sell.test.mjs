@@ -37,9 +37,9 @@ async function player(t,api,name,mapId){
 }
 const settle=()=>new Promise(r=>setTimeout(r,250));
 
-test('say reaches the speaker and same-map players only, with original wording fields',async t=>{
+test('say reaches the speaker and the players who can see them only, with original wording fields',async t=>{
   const api=await start(t);
-  const a=await player(t,api,'Alpha One',2),b=await player(t,api,'Bravo Two',2),c=await player(t,api,'Charlie Three',12);
+  const a=await player(t,api,'Alpha One',3),b=await player(t,api,'Bravo Two',3),c=await player(t,api,'Charlie Three',8); // two in Lord Bob's House, one in the inn
   const r=await api.post('/api/chat',{sessionId:a.id,channel:'say',text:'hello there'});
   assert.equal(r.status,200);assert.equal(r.data.ok,true);await settle();
   assert.deepEqual(a.chats().map(m=>[m.channel,m.direction,m.text]),[['say','outgoing','hello there']]);
@@ -49,7 +49,7 @@ test('say reaches the speaker and same-map players only, with original wording f
 
 test('MAPSAY runs the unchanged map script: a Stop result keeps the line private and returns its messages',async t=>{
   const api=await start(t);
-  // MAPSAY3 (Lord Bob's House): "knight" asks for 50000 gold; a new character cannot pay.
+  // ZONESAY3 (Lord Bob's House; MAPSAY3 in the original): "knight" asks for 50000 gold; a new character cannot pay.
   const a=await player(t,api,'Quester',3),b=await player(t,api,'Listener',3);
   const r=await api.post('/api/chat',{sessionId:a.id,channel:'say',text:'knight'});
   assert.equal(r.data.ok,true);await settle();

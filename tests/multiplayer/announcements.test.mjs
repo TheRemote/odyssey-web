@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {SourceLife} from '../../game/source-life.mjs';
-import {start,player,settle} from '../helpers/live-world.mjs';
+import {start,player,settle,at} from '../helpers/live-world.mjs';
 
 const CRLF=lines=>lines.join('\r\n');
 const seen=(p,text)=>p.notices().includes(text);
@@ -29,12 +29,13 @@ test('joining and leaving the game is announced to everyone else; a new characte
 
 test('death announcements: monster, player (murder and justice) and damage tile',()=>{
   const life=new SourceLife({});life.monsterName=id=>({56:'Rat'})[id];
-  const players={1:{name:'Ann',status:0,state:{mapId:2,x:3,y:4}},2:{name:'Bob',status:1,state:{mapId:2,x:5,y:5}}};
+  const players={1:{name:'Ann',status:0,state:{...at(2,3,4)}},2:{name:'Bob',status:1,state:{...at(2,5,5)}}};
   const run=(p,opts)=>{const c={playerId:1,players,session:players[1]};life.announceDeath(c,p,opts);return c;};
   let c=run(1,{monsterId:56});
   assert.deepEqual(c.messages,[{player:1,text:'The Rat has killed you!',color:12}]);
-  assert.deepEqual(c.broadcasts,[{map:null,text:'Ann has been killed by a Rat!',color:12,except:[1]},{map:2,sound:8,except:[1]}]);
-  assert.deepEqual(c.floatTexts,[{mapId:2,x:3,y:4,color:12,text:'Dead!'}]);
+  // The death sound reaches everyone who can see the victim (the original: the victim's map).
+  assert.deepEqual(c.broadcasts,[{map:null,text:'Ann has been killed by a Rat!',color:12,except:[1]},{map:null,near:at(2,3,4),sound:8,except:[1]}]);
+  assert.deepEqual(c.floatTexts,[{...at(2,3,4),color:12,text:'Dead!'}]);
   c=run(1,{killer:2}); // Ann was not a murderer
   assert.deepEqual(c.messages.map(m=>[m.player,m.text]),[[1,'Bob has murdered you in cold blood!'],[2,'You have murdered Ann in cold blood!']]);
   assert.equal(c.broadcasts.find(b=>b.text).text,'Bob has murdered Ann in cold blood!');assert.deepEqual(c.broadcasts.find(b=>b.text).except,[1,2]);
@@ -49,7 +50,9 @@ test('live: a monster kill and a damage-tile death reach the victim and everyone
   const api=await start(t);
   const victim=await player(t,api,'Unlucky'),watcher=await player(t,api,'Watcher');victim.session.access=2;
   const engine=api.internals.combatEngine;
-  api.internals.commit(victim.id,()=>{Object.assign(victim.session.state,{mapId:2,x:5,y:5});return {ok:true};});
+  // A single room (Lord Bob's House), so monster slots 0-20 are this map's (on a merged map
+  // they would be another area's; docs/world-merge.md).
+  api.internals.commit(victim.id,()=>{Object.assign(victim.session.state,{...at(3,5,5)});return {ok:true};});
   // A spawned monster strikes; the first blow kills (MonsterAttackPlayer, script-driven).
   const source=CRLF(['Sub Main(Player As Long)','  Dim A As Long','  A = SpawnMonster(GetPlayerMap(Player), 56, 6, 5)','  For A = 0 To 20','    MonsterAttackPlayer(GetPlayerMap(Player), A, Player, 255)','  Next A','End Sub']);
   assert.equal((await api.post('/api/inspector/script-save',{sessionId:victim.id,name:'KILLTEST',source})).status,200);
@@ -64,7 +67,7 @@ test('live: a monster kill and a damage-tile death reach the victim and everyone
 
   // Damage tile: map 90, a 10-damage tile above (3,3).
   const other=await player(t,api,'Clumsy');
-  api.internals.commit(other.id,()=>{Object.assign(other.session.state,{mapId:90,x:3,y:3,hp:5});return {ok:true};});
+  api.internals.commit(other.id,()=>{Object.assign(other.session.state,{...at(90,3,3),hp:5});return {ok:true};});
   await settle();
   assert.equal((await api.post('/api/move',{sessionId:other.id,direction:'up'})).status,200);await settle();
   assert.ok(other.session.death,'the step was lethal');
@@ -96,14 +99,14 @@ test('logging in again while online leaves the game properly; a wrong password c
 test('a reconnect within the grace period keeps the player in the game: no leave/join, no JOINGAME warp',async t=>{
   const api=await start(t,{joinGame:true,reconnectGrace:1500});
   const watcher=await player(t,api,'Watcher'),a=await player(t,api,'Flaky');await settle();
-  api.internals.commit(a.id,()=>{Object.assign(a.session.state,{mapId:2,x:5,y:5});return {ok:true};});
+  api.internals.commit(a.id,()=>{Object.assign(a.session.state,{...at(2,5,5)});return {ok:true};});
   const slot=api.internals.liveRuntime.slot(a.session),before=watcher.notices().length;
   a.disconnect();await settle(300);
   const controller=new AbortController();t.after(()=>controller.abort());
   const again=await fetch(`${api.origin}/api/events?sessionId=${a.id}`,{signal:controller.signal});assert.equal(again.status,200);await settle(400);
   assert.equal(api.internals.liveRuntime.slot(a.session),slot,'same slot');
   assert.deepEqual(watcher.notices().slice(before),[],'no left/joined announcements');
-  assert.equal(a.session.state.mapId,2,'JOINGAME did not run again (it would send a new player to map 677)');
+  assert.equal(a.session.state.mapId,at(2,5,5).mapId,'JOINGAME did not run again (it would send a new player to map 677)');
   // A real disconnect still leaves once the grace period is over.
   controller.abort();await settle(2000);
   assert.ok(watcher.notices().includes('Flaky has left the game!'));

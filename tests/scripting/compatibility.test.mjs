@@ -5,7 +5,7 @@ import {execFileSync} from 'node:child_process';
 const policy=()=>JSON.parse(readFileSync('data/game/hook-policy.json'));
 test('private hook metadata deterministically regenerates; audited source pin is checked',()=>{
  const text=execFileSync('python',['tools/export_hook_policy.py','--stdout'],{encoding:'utf8'});
- assert.equal(text,readFileSync('data/game/hook-policy.json','utf8'));
+ assert.equal(text,readFileSync('data/source/game/hook-policy.json','utf8'));
  const p=policy();assert.equal(p.present.length,2826);assert.ok(p.present.includes('USEOBJ1'));
  assert.deepEqual(Object.keys(p.translations),[]);
  assert.deepEqual(Object.keys(p.genericSources),['USEOBJ1','GETOBJ7','GETOBJ48','ENERGYRATION','RATION','GETOBJ407','USEOBJ56']);

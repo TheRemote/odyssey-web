@@ -422,7 +422,8 @@ export class SourceCombat {
     const elapsed=Math.min(250,Math.max(0,tick-previousTick)),steps=Math.floor(elapsed/50),start=tick-elapsed,events=[];
     for(let step=1;step<=steps;step++){
       c.now=start+step*50;const current=this.mapState(c,areaId),area=current.map;
-      const frame=this.fork(c).step(area,current.state,Object.entries(c.players).map(([id,s])=>({index:Number(id),session:s,playing:true})),c.now);
+      const occupied=Object.values(c.players).some(s=>this.services.mapSlots.of(s)?.id===areaId);
+      const frame=this.fork(c).step(area,current.state,Object.entries(c.players).map(([id,s])=>({index:Number(id),session:s,playing:true})),c.now,{spawn:occupied});
       for(const event of frame){
         const target=event.targetPlayer?{kind:'player',player:event.targetPlayer,mapId:c.players[event.targetPlayer].state.mapId,x:c.players[event.targetPlayer].state.x,y:c.players[event.targetPlayer].state.y}:{kind:'monster',index:monsterIndex(area,event.targetIndex),instanceId:event.targetInstanceId};
         (c.monsterAttacks??=[]).push({...event,index:monsterIndex(area,event.index),id:`${book.runtimeId}:${++book.attackSerial}`,mapId:area.mapId,target});

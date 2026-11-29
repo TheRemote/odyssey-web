@@ -15,7 +15,7 @@ function fixture(random=null){let clock=1000;const tile=load('data/source/game/m
 test('source facade melee uses real monster death source instead of the old encounter translation',()=>{
  const f=fixture(()=>.99);Object.assign(f.session.state,{mapId:30,x:4,y:4,direction:3});const map=f.maps.get(30);f.combat.advance(f.session,map);
  const state=f.session.combat.maps[30],m=f.combat.simulation.spawn(map,state,20,1,5,4);m.hp=1;f.combat.sync(f.combat.context(f.session));
- const r=f.combat.attack(f.session,map,`30:${m.instanceId.split(':').at(-1)}`);
+ const r=f.combat.attack(f.session,map,m.instanceId);
  assert.equal(r.event,'kill');assert.equal(state.monsters.length,0);assert.equal(f.session.character.experience,monsters.monsters.find(m=>m.id===1).experience);assert.equal(f.session.combat.nextAttack,1850);
  assert.ok(f.session.combat.sourceReceipts.some(r=>r.some(s=>s.name.toUpperCase()==='RAREDROP')));
 });
@@ -46,11 +46,11 @@ test('source movement acquires numeric targets and retains map cache and player 
  assert.equal(f.session.combat.maps[61],state);assert.equal(m.target,0);assert.deepEqual(state.occupants,[]);assert.equal(f.session.combat.playerTick,1000);
  f.session.state.mapId=61;f.setClock(3000);f.combat.playerMoved(f.session,map);assert.equal(state.monsters[0].instanceId,m.instanceId);assert.deepEqual(state.occupants,[1]);
 });
-test('external map transition uses old coordinates and preserves part-handler state changes',()=>{
- const f=fixture(()=>.99);f.combat.advance(f.session,f.maps.get(61));const before={...f.session.state};let observed;
- const part=f.combat.services.part.bind(f.combat.services);f.combat.services.part=(c,p,caps)=>{observed={...c.session.state};part(c,p,caps);c.session.state.hp=1;};
+test('an external move leaves the old area (by area, not a rewound position) and keeps part-handler state changes',()=>{
+ const f=fixture(()=>.99);f.combat.advance(f.session,f.maps.get(61));let observed;
+ const part=f.combat.services.part.bind(f.combat.services);f.combat.services.part=(c,p,caps,area)=>{observed=area;part(c,p,caps,area);c.session.state.hp=1;};
  Object.assign(f.session.state,{mapId:119,x:2,y:3,direction:1});f.combat.playerMoved(f.session,f.maps.get(119));
- assert.deepEqual([observed.mapId,observed.x,observed.y,observed.direction],[61,before.x,before.y,before.direction]);assert.equal(f.session.state.hp,1);assert.deepEqual([f.session.state.mapId,f.session.state.x,f.session.state.y,f.session.state.direction],[119,2,3,1]);
+ assert.equal(observed.id,61,'the area left is the old map\'s');assert.equal(f.session.state.hp,1);assert.deepEqual([f.session.state.mapId,f.session.state.x,f.session.state.y,f.session.state.direction],[119,2,3,1]);
 });
 test('unchanged MONSTERDIE230 can reset an unloaded source slot without poisoning the facade cache',()=>{
  const f=fixture(()=>.99);f.session.state.mapId=30;f.combat.advance(f.session,f.maps.get(30));const c=f.combat.context(f.session);f.combat.invoke(c,'MONSTERDIE230',[1]);f.combat.sync(c);

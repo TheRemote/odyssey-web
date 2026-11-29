@@ -6,7 +6,7 @@ const corpus=JSON.parse(readFileSync('data/game/scripts.json'));
 const catalog=JSON.parse(readFileSync('data/game/catalog.json'));
 const registry=createGameRegistry(catalog);
 const runtime=new ScriptRuntime(corpus,registry);
-const ctx=()=>({playerId:1,mapId:678,session:{state:{mapId:678,hp:2,maxHp:51,mana:3,maxMana:35,energy:4,maxEnergy:41},inventory:{items:[]}},parameters:[1,0,0,0,0,0]});
+const ctx=()=>({playerId:1,mapId:677,session:{state:{mapId:677,x:5,y:17,/* old map 678 = block (0,12) of map 677 */hp:2,maxHp:51,mana:3,maxMana:35,energy:4,maxEnergy:41},inventory:{items:[]}},parameters:[1,0,0,0,0,0]});
 function testOnly(source,extra=[]) {return new ScriptRuntime({...corpus,rows:[{name:'test-only',source},...extra]},registry);}
 test('unchanged tutorial executes conditional native message and original Continue',()=>{
  const c=ctx(),r=runtime.execute('useobj1',c);

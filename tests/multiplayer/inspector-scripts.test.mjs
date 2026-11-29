@@ -41,25 +41,25 @@ test('a script that fails the check is not saved; a valid one runs immediately, 
   const saveFile=path.join(mkdtempSync(path.join(tmpdir(),'inspector-scripts-')),'save.json');
   let api=await start(t,{saveFile});
   const gm=await player(t,api,'Script God');gm.session.access=2;
-  const engine=api.internals.combatEngine,original=engine.scripts.runtime.rows.get('MAPSAY3').source;
-  const bad=await api.post('/api/inspector/script-save',{sessionId:gm.id,name:'MAPSAY3',source:CRLF(['Function Main(Player As Long, Message As String) As Long','  PlayerMessage(Player, "x")','End Function'])});
+  const engine=api.internals.combatEngine,original=engine.scripts.runtime.rows.get('ZONESAY3').source;
+  const bad=await api.post('/api/inspector/script-save',{sessionId:gm.id,name:'ZONESAY3',source:CRLF(['Function Main(Player As Long, Message As String) As Long','  PlayerMessage(Player, "x")','End Function'])});
   assert.equal(bad.status,400);assert.equal(bad.data.errors[0].line,2);
-  assert.equal(engine.scripts.runtime.rows.get('MAPSAY3').source,original,'nothing changed');
+  assert.equal(engine.scripts.runtime.rows.get('ZONESAY3').source,original,'nothing changed');
   const source=CRLF(['Function Main(Player As Long, Message As String) As Long','  PlayerMessage(Player, StrCat("Edited: ", Message), Yellow)','  Main = Continue','End Function','']);
-  const saved=await api.post('/api/inspector/script-save',{sessionId:gm.id,name:'mapsay3',source});
-  assert.equal(saved.status,200,JSON.stringify(saved.data));assert.equal(saved.data.name,'MAPSAY3');assert.equal(saved.data.edited,true);
-  const run=engine.runHook(gm.session,'MAPSAY3',['hello']);
+  const saved=await api.post('/api/inspector/script-save',{sessionId:gm.id,name:'zonesay3',source});
+  assert.equal(saved.status,200,JSON.stringify(saved.data));assert.equal(saved.data.name,'ZONESAY3');assert.equal(saved.data.edited,true);
+  const run=engine.runHook(gm.session,'ZONESAY3',['hello']);
   assert.deepEqual(run.notices.map(n=>n.text),['Edited: hello'],'the edited script runs at once');
   const stored=JSON.parse(readFileSync(saveFile.replace(/\.json$/,'-content.json'),'utf8'));
-  assert.equal(stored.scripts.MAPSAY3.source,source);
+  assert.equal(stored.scripts.ZONESAY3.source,source);
   await api.stop();
   api=await start(t,{saveFile});
   const back=await player(t,api,'Script God',{username:gm.username,register:false});back.session.access=2;
-  assert.equal(api.internals.combatEngine.scripts.runtime.rows.get('MAPSAY3').source,source,'loaded from the content overlay');
-  const listed=await get(api,`/api/inspector/content?sessionId=${back.id}`);assert.ok(listed.data.edited.scripts.includes('MAPSAY3'));
-  const reverted=await api.post('/api/inspector/script-revert',{sessionId:back.id,name:'MAPSAY3'});
+  assert.equal(api.internals.combatEngine.scripts.runtime.rows.get('ZONESAY3').source,source,'loaded from the content overlay');
+  const listed=await get(api,`/api/inspector/content?sessionId=${back.id}`);assert.ok(listed.data.edited.scripts.includes('ZONESAY3'));
+  const reverted=await api.post('/api/inspector/script-revert',{sessionId:back.id,name:'ZONESAY3'});
   assert.equal(reverted.status,200);assert.equal(reverted.data.edited,false);
-  assert.equal(api.internals.combatEngine.scripts.runtime.rows.get('MAPSAY3').source,original);
+  assert.equal(api.internals.combatEngine.scripts.runtime.rows.get('ZONESAY3').source,original);
 });
 
 test('new scripts become live hooks, and saving an empty script deletes it',async t=>{

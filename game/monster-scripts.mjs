@@ -128,7 +128,7 @@ export class MonsterScripts {
     // SpawnMonster: into the area at (x, y) of the world map.
     bindings.set('SPAWNMONSTER',([id,type,x,y],c)=>{
       if(!Number.isInteger(id)||id<1||id>3000||!Number.isInteger(type)||type<1||type>1000||![x,y].every(Number.isInteger))return 0;
-      const area=services?services.mapSlots.at(id,x,y):(x>=0&&y>=0&&x<=11&&y<=11?{id}:null);if(!area)return 0;
+      const area=services?services.mapSlots.at(id,x,y):{id};if(!area)return 0;
       const {map,state}=stateAt(c,area.id),index=Array.from({length:21},(_,i)=>i).find(i=>!state.monsters.some(m=>m.index===i));
       if(index===undefined)return 0;
       spawnSimulation.spawn(map,state,index,type,x,y);return 1;

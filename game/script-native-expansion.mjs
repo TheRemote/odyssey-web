@@ -332,10 +332,11 @@ export function registerExpansion(bindings,{maps=null,objects,affixes=null,chara
  // (Map/X/Y) + per-map transient reset on cross-map; the network broadcast (MapWarp/SendToMap) and
  // the JOINMAP/PARTMAP script hooks are out of scope (single-player, no recursion).
  add('PlayerWarp',([p,map,x,y],c)=>{
-  if(p<1||p>80||map<1||map>3000||!maps?.get(map)||!validXY(x,y,map))return 0;
+  if(p<1||p>80||map<1||map>3000||!Number.isInteger(x)||!Number.isInteger(y))return 0;
   if(p!==c.playerId)return 0;
   playingOwner(c);
-  readMap(map);
+  readMap(map); // an unloaded map fails closed
+  if(!validXY(x,y,map))return 0;
   const s=c.session.state;
   if(s.mapId!==map){
    s.mapId=map;s.x=x;s.y=y;const se=c.session;
@@ -345,7 +346,8 @@ export function registerExpansion(bindings,{maps=null,objects,affixes=null,chara
  });
  // include98 -> modScript.bas:575-593, modServer.bas:1552-1564.
  add('SpawnMonster',([id,type,x,y],c)=>{
-  if(id<1||id>3000||type<1||type>1000||!maps?.get(id)||!validXY(x,y,id))return 0;
+  if(id<1||id>3000||type<1||type>1000||!Number.isInteger(x)||!Number.isInteger(y))return 0;
+  readMap(id);if(!validXY(x,y,id))return 0; // an unloaded map fails closed
   const actors=liveActors(c,id),def=monsterDefs.get(type);
   if(!def)throw new Error('Missing monster definition context');
   const index=Array.from({length:21},(_,i)=>i).find(i=>!actors.some(m=>m.index===i));

@@ -30,8 +30,8 @@ test('SetPlayerClass does not use one-time selection, preserves worn compatible 
  const h=fixture();h.registry=createGameRegistry(catalog,{...h.options,characters:null});rollback('SetPlayerClass(p,2)',h,/class configuration/);
  const k=fixture();delete k.c.session.character;rollback('SetPlayerClass(p,2)',k,/character.*context/i);
 });
-test('unchanged MAPSAY3 receives its STRING message; an empty (NULL BSTR) slot matches nothing and changes nothing',()=>{
- const f=fixture();const before=structuredClone(f.c);const r=scriptRuntime.execute('MAPSAY3',f.c);assert.equal(r.value,0);assert.deepEqual(f.c,before);
- f.c.parameters[1]='knight';const said=scriptRuntime.execute('MAPSAY3',f.c);assert.ok(said.messages.some(m=>/unequip|gold/.test(m.text)),JSON.stringify(said.messages));
+test('unchanged MAPSAY3 (now ZONESAY3) receives its STRING message; an empty (NULL BSTR) slot matches nothing and changes nothing',()=>{
+ const f=fixture();const before=structuredClone(f.c);const r=scriptRuntime.execute('ZONESAY3',f.c);assert.equal(r.value,0);assert.deepEqual(f.c,before);
+ f.c.parameters[1]='knight';const said=scriptRuntime.execute('ZONESAY3',f.c);assert.ok(said.messages.some(m=>/unequip|gold/.test(m.text)),JSON.stringify(said.messages));
 });
 // NEXT_PAIR

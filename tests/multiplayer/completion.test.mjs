@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import {mkdtempSync} from 'node:fs';
 import {tmpdir} from 'node:os';
-import {start,player,settle} from '../helpers/live-world.mjs';
+import {start,player,settle,at} from '../helpers/live-world.mjs';
 
 const CRLF=lines=>lines.join('\r\n');
 const lines=r=>(r.notices??[]).map(n=>n.text);
@@ -15,26 +15,28 @@ const lines=r=>(r.notices??[]).map(n=>n.text);
 test('clicking a tile describes it as the original did, and attribute-12 tiles run MAPCLICK',async t=>{
   const api=await start(t);const a=await player(t,api,'Looker'),b=await player(t,api,'Stander');a.session.access=2;
   const {commit,combatEngine:engine,maps}=api.internals;
-  commit(a.id,()=>{Object.assign(a.session.state,{mapId:2,x:4,y:4});return {ok:true};});
-  commit(b.id,()=>{Object.assign(b.session.state,{mapId:2,x:6,y:6});return {ok:true};});
-  await api.post('/api/click',{sessionId:a.id,x:6,y:6});await settle();
+  commit(a.id,()=>{Object.assign(a.session.state,{...at(2,4,4)});return {ok:true};});
+  commit(b.id,()=>{Object.assign(b.session.state,{...at(2,6,6)});return {ok:true};});
+  const xy=(x,y)=>{const p=at(2,x,y);return {x:p.x,y:p.y};}; // old map 2 positions in world coordinates
+  await api.post('/api/click',{sessionId:a.id,...xy(6,6)});await settle();
   assert.ok(a.notices().includes('You see Stander!'),a.notices().join('|'));
-  await api.post('/api/click',{sessionId:a.id,x:1,y:9});await settle();
+  await api.post('/api/click',{sessionId:a.id,...xy(1,9)});await settle();
   assert.ok(a.notices().includes('You see nothing special.'));
   // Ground objects: money shows its amount, a weapon its condition.
-  const map=maps.get(2);
-  engine.shared.ground.place(map,{objectId:6,value:25,prefix:0,suffix:0},3,3);
-  engine.shared.ground.place(map,{objectId:14,value:780,prefix:0,suffix:0},3,3);
-  await api.post('/api/click',{sessionId:a.id,x:3,y:3});await settle();
+  const spot=at(2,3,3),area=engine.services.mapSlots.at(spot.mapId,spot.x,spot.y); // ground items are per area
+  engine.shared.ground.place(area,{objectId:6,value:25,prefix:0,suffix:0},spot.x,spot.y);
+  engine.shared.ground.place(area,{objectId:14,value:780,prefix:0,suffix:0},spot.x,spot.y);
+  await api.post('/api/click',{sessionId:a.id,...xy(3,3)});await settle();
   const name=n=>api.internals.catalog.objects.find(o=>o.id===n).name;
   assert.ok(a.notices().includes(`You see 25 ${name(6)}!`),a.notices().join('|'));
   assert.ok(a.notices().includes(`You see a ${name(14)}!  Condition: Excellent (100%)`),a.notices().join('|'));
-  for(const body of [{x:12,y:0},{x:-1,y:0},{x:'1',y:2},{x:1,y:2,extra:1}])assert.equal((await api.post('/api/click',{sessionId:a.id,...body})).status,400,JSON.stringify(body));
+  // Off the map, out of sight (more than a screen away) and malformed clicks are refused.
+  for(const body of [{x:-1,y:0},xy(-20,0),{x:'1',y:2},{x:1,y:2,extra:1}])assert.equal((await api.post('/api/click',{sessionId:a.id,...body})).status,400,JSON.stringify(body));
   // Map 1541 has the only attribute-12 tiles; a staff-written MAPCLICK script runs there.
-  const tile=maps.get(1541).tiles.find(t=>t.att===12||t.att2===12);
-  const script=`MAPCLICK1541_${tile.x}_${tile.y}`;
+  const tile=maps.get(at(1541).mapId).tiles.find(t=>t.att===12||t.att2===12);
+  const script=`MAPCLICK${at(1541).mapId}_${tile.x}_${tile.y}`;
   assert.equal((await api.post('/api/inspector/script-save',{sessionId:a.id,name:script,source:CRLF(['Sub Main(Player As Long)','  PlayerMessage(Player, "Clicked!", White)','End Sub'])})).status,200);
-  commit(a.id,()=>{Object.assign(a.session.state,{mapId:1541,x:tile.x===0?1:0,y:tile.y});return {ok:true};});
+  commit(a.id,()=>{Object.assign(a.session.state,{mapId:at(1541).mapId,x:tile.x===0?1:0,y:tile.y});return {ok:true};});
   assert.equal((await api.post('/api/click',{sessionId:a.id,x:tile.x,y:tile.y})).status,200);await settle();
   assert.ok(a.notices().includes('Clicked!'),a.notices().join('|'));
 });
@@ -42,14 +44,14 @@ test('clicking a tile describes it as the original did, and attribute-12 tiles r
 test('SetPlayerIsDead: a cleric resurrects a fallen player in place through CLICKPLAYER',async t=>{
   const api=await start(t);const healer=await player(t,api,'Healer',{classId:2}),fallen=await player(t,api,'Fallen');
   const {commit,combatEngine:engine,maps}=api.internals;
-  commit(healer.id,()=>{Object.assign(healer.session.state,{mapId:2,x:4,y:4});healer.session.flags={90:1};
+  commit(healer.id,()=>{Object.assign(healer.session.state,{...at(2,4,4)});healer.session.flags={90:1};
     healer.session.inventory.items.push({slot:5,objectId:411,value:0,quantity:1,durability:null,equipped:false,prefix:0,suffix:0});return {ok:true};});
-  commit(fallen.id,()=>{Object.assign(fallen.session.state,{mapId:2,x:5,y:4});return {ok:true};});
-  commit(fallen.id,()=>engine.killPlayer(fallen.session,maps.get(2),null));
+  commit(fallen.id,()=>{Object.assign(fallen.session.state,{...at(2,5,4)});return {ok:true};});
+  commit(fallen.id,()=>engine.killPlayer(fallen.session,maps.get(at(2).mapId),null));
   assert.ok(fallen.session.death);
   await api.post('/api/look',{sessionId:healer.id,playerId:api.internals.liveRuntime.slot(fallen.session)});await settle();
   assert.equal(fallen.session.death,undefined,'alive again');
-  assert.ok(fallen.session.state.hp>0);assert.deepEqual([fallen.session.state.mapId,fallen.session.state.x],[2,5],'where they fell, no respawn warp');
+  assert.ok(fallen.session.state.hp>0);assert.deepEqual([fallen.session.state.mapId,fallen.session.state.x],[at(2,5,4).mapId,at(2,5,4).x],'where they fell, no respawn warp');
   assert.ok(!healer.session.inventory.items.some(i=>i.objectId===411),'the Living Essence is used');
   assert.ok(fallen.notices().includes('Fallen has been resurrected by Healer'));
 });
@@ -114,7 +116,7 @@ test('every map number 1–3000 exists: scripts and staff warp onto blank maps a
   assert.equal(maps.stored(1988),false);assert.equal(maps.has(1988),true);assert.equal(maps.has(3001),false);
   const blank=maps.get(1988);
   assert.equal(blank.name,'');assert.equal(blank.tiles.length,144);assert.ok(blank.tiles.every(t=>t.att===0&&t.ground===0));
-  assert.deepEqual(blank.exits,{up:0,down:0,left:0,right:0});
+  assert.deepEqual(blank.edges,[],'no edge warps');assert.deepEqual([blank.width,blank.height],[12,12]);
   assert.equal([...maps.keys()].includes(1988),false,'blank maps are not listed');
   // The original MAP1988_5_5-style warps: a script warp lands on the blank map.
   const source=CRLF(['Sub Main(Player As Long)','  PlayerWarp(Player, 1988, 5, 6)','  PlayerMessage(Player, GetMapName(GetPlayerMap(Player)), White)','End Sub']);
@@ -167,11 +169,11 @@ test('sprite changes never corrupt the saved class look: uniforms, costumes on o
 test('a session idle past its 30-day lifetime keeps its progress: it goes to the account on the next start',async t=>{
   const saveFile=path.join(mkdtempSync(path.join(tmpdir(),'idle-')),'save.json');
   let api=await start(t,{saveFile});const a=await player(t,api,'Wanderer');
-  api.internals.commit(a.id,()=>{a.session.inventory.level=33;Object.assign(a.session.state,{mapId:2,x:4,y:4});a.session.touched=Date.now()-31*24*3600*1000;return {ok:true};});
+  api.internals.commit(a.id,()=>{a.session.inventory.level=33;Object.assign(a.session.state,{...at(2,4,4)});a.session.touched=Date.now()-31*24*3600*1000;return {ok:true};});
   await api.stop();api=await start(t,{saveFile});
   assert.equal(api.internals.sessions.has(a.id),false,'the old session is gone');
   const back=await player(t,api,'Wanderer',{username:a.username,register:false});
-  assert.equal(back.session.inventory.level,33);assert.equal(back.session.state.mapId,2,'progress kept');
+  assert.equal(back.session.inventory.level,33);assert.equal(back.session.state.mapId,at(2).mapId,'progress kept');
 });
 
 test('BootPlayer (staff COMMAND and CTF scripts) disconnects the player with the reason; access 4 cannot be booted',async t=>{
@@ -189,7 +191,7 @@ test('BootPlayer (staff COMMAND and CTF scripts) disconnects the player with the
 
 test('position natives work on blank maps above the highest saved map (2152–3000)',async t=>{
   const api=await start(t);const gm=await player(t,api,'Far Walker');gm.session.access=2;
-  api.internals.commit(gm.id,()=>{Object.assign(gm.session.state,{mapId:2500,x:3,y:4});return {ok:true};});
+  api.internals.commit(gm.id,()=>{Object.assign(gm.session.state,{...at(2500,3,4)});return {ok:true};});
   const source=CRLF(['Sub Main(Player As Long)','  SetPlayerDirection(Player, 2)','  CreatePlayerFloatText(Player, "Here", White)','  PlayerMessage(Player, Str(GetPlayerMap(Player)), White)','End Sub']);
   assert.equal((await api.post('/api/inspector/script-save',{sessionId:gm.id,name:'FARMAP',source})).status,200);
   const r=api.internals.combatEngine.runHook(gm.session,'FARMAP',[]);

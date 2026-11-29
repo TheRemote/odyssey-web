@@ -1,4 +1,5 @@
 import {tmpdir as osTmpdir} from 'node:os';
+import {at} from '../helpers/live-world.mjs'; // original map positions in world coordinates
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createServer} from '../../server.mjs';
@@ -43,9 +44,10 @@ test('two live clients share one monster population and receive each other’s m
   assert.notEqual(first.self,other.self);assert.equal(first.players[0].id,other.self);
   assert.equal(JSON.stringify(first.players).includes(b),false,'peer view must never expose session credentials');
   for(const direction of ['right','right','down','down']){await new Promise(r=>setTimeout(r,110));const moved=await api.post('/api/move',{sessionId:a,direction});assert.equal(moved.status,200);assert.equal(moved.data.ok,true);}
-  const seen=await until(sb,s=>s.players?.some(p=>p.id===first.self&&p.x===7&&p.y===7));assert.equal(seen.players.length,1);
+  const origin=at(119,5,5); // both jumped to original map 119 (5,5); two steps right and down make (7,7)
+  const seen=await until(sb,s=>s.players?.some(p=>p.id===first.self&&p.x===origin.x+2&&p.y===origin.y+2));assert.equal(seen.players.length,1);
   const actor=(await(await fetch(api.origin+`/api/state?sessionId=${a}`)).json()).combat.monsters[0];
-  const hit=await api.post('/api/combat',{sessionId:a,action:'attack',instanceId:Number(actor.instanceId.split(':').at(-1))});assert.equal(hit.status,200);assert.equal(hit.data.event,'hit');
+  const hit=await api.post('/api/combat',{sessionId:a,action:'attack',instanceId:actor.instanceId});assert.equal(hit.status,200);assert.equal(hit.data.event,'hit');
   const damaged=await until(sb,s=>s.combat?.monsters.some(m=>m.instanceId===actor.instanceId&&m.hp<actor.hp));
   assert.equal(damaged.combat.monsters.find(m=>m.instanceId===actor.instanceId).hp,(await(await fetch(api.origin+`/api/state?sessionId=${a}`)).json()).combat.monsters.find(m=>m.instanceId===actor.instanceId).hp);
   sa.close();
@@ -104,7 +106,7 @@ test('live save corruption recovers state without leaking shared actor runtimes'
   assert.ok(saved.sessions.every(([,s])=>!Object.hasOwn(s,'combat')),'shared actor runtimes must not leak into player saves');
   // Both players still have valid sessions
   const afterA=await get(a);const afterB=await get(b);
-  assert.ok(afterA.state.mapId===119 && afterB.state.mapId===119);
+  assert.ok(afterA.state.mapId===at(119).mapId && afterB.state.mapId===at(119).mapId);
   assert.deepEqual(afterA.inventory,beforeA.inventory);
 });
 
@@ -125,7 +127,7 @@ test('unchanged rare-drop helper publishes with ordinary loot only after a durab
   const first=await until(sa,s=>s.combat?.monsters.length>0),actorId=first.combat.monsters[0].instanceId;
   const get=async id=>await(await fetch(api.origin+`/api/state?sessionId=${id}`)).json();
   await api.post('/api/move',{sessionId:a,direction:'right'});
-  const attack=()=>api.post('/api/combat',{sessionId:a,action:'attack',instanceId:Number(actorId.split(':').at(-1))});
+  const attack=()=>api.post('/api/combat',{sessionId:a,action:'attack',instanceId:actorId});
   assert.equal((await attack()).data.event,'hit');await new Promise(r=>setTimeout(r,900));force=true;
   const before=await get(a);await rename(file,backup);await mkdir(file);
   const savedLog=console.error;console.error=error=>{if(error?.code!=='EISDIR'||error.dest!==file)savedLog(error);};
@@ -161,7 +163,7 @@ test('ordinary kill loot publishes to both peers, rolls back on save failure, an
   const first=await until(sa,s=>s.combat?.monsters.length>0),actorId=first.combat.monsters[0].instanceId;
   const get=async id=>await(await fetch(api.origin+`/api/state?sessionId=${id}`)).json();
   await api.post('/api/move',{sessionId:a,direction:'right'});
-  const attack=()=>api.post('/api/combat',{sessionId:a,action:'attack',instanceId:Number(actorId.split(':').at(-1))});
+  const attack=()=>api.post('/api/combat',{sessionId:a,action:'attack',instanceId:actorId});
   assert.equal((await attack()).data.event,'hit');
   await new Promise(r=>setTimeout(r,900));
   const beforeA=await get(a),beforeB=await get(b);
@@ -217,7 +219,7 @@ test('a failed durable shared kill rolls back both observers and succeeds on ret
   const initial=await until(sa,s=>s.combat?.monsters.length>0),actorId=initial.combat.monsters[0].instanceId;
   const get=async id=>(await(await fetch(api.origin+`/api/state?sessionId=${id}`)).json());
   for(const direction of ['right','right','down','down']){await new Promise(r=>setTimeout(r,110));assert.equal((await api.post('/api/move',{sessionId:a,direction})).data.ok,true);}
-  const attack=()=>api.post('/api/combat',{sessionId:a,action:'attack',instanceId:Number(actorId.split(':').at(-1))});
+  const attack=()=>api.post('/api/combat',{sessionId:a,action:'attack',instanceId:actorId});
   let damage=0;
   for(let i=0;i<30;i++){
     const state=await get(a),actor=state.combat.monsters.find(m=>m.instanceId===actorId);
@@ -280,8 +282,9 @@ test('live clock advances monsters without client ticks and streams changes with
   const jump=await api.post('/api/jump',{sessionId:id,mapId:119});assert.equal(jump.status,200);
   const events=await stream(t,api.origin,id);
   let event=await events.next();assert.ok(event.snapshot);assert.equal(Object.hasOwn(event.snapshot,'map'),false);
-  assert.equal(event.snapshot.mapRef.id,119);
-  const map=await(await fetch(api.origin+`/api/map?id=119&version=${event.snapshot.mapRef.version}`)).json();assert.equal(map.tiles.length,144);
+  const home=at(119);assert.equal(event.snapshot.mapRef.id,home.mapId);
+  // World maps travel compactly: 12x12 chunks of packed tiles (docs/world-merge.md).
+  const map=await(await fetch(api.origin+`/api/map?id=${home.mapId}&version=${event.snapshot.mapRef.version}`)).json();assert.ok(map.chunks.length>=1&&map.chunks.every(c=>c.tiles.length===144));
   let state=events.state,frames=0;
   while(!(state.combat?.monsters.length>0)&&frames++<20){event=await events.next();assert.equal(Object.hasOwn(event,'snapshot'),false);assert.equal(JSON.stringify(event).includes('\"tiles\"'),false);state=events.state;}
   assert.ok(state.combat.monsters.length>0,'server must populate the map without POST /api/tick');
@@ -412,9 +415,9 @@ test('shared key doors: opened by one player with key is visible and openable by
   assert.equal(use.data.ok,true);
   assert.equal(use.data.event,'unlock');
   await new Promise(r=>setTimeout(r,200)); // Allow door event to propagate through SSE
-  const opened=await until(sa,s=>s.unlockedDoors?.some(d=>d==='426:5:1'));
-  assert.ok(opened.unlockedDoors.some(d=>d==='426:5:1'));
-  const peerOpened=await until(sb,s=>s.unlockedDoors?.some(d=>d==='426:5:1'));
-  assert.ok(peerOpened.unlockedDoors.some(d=>d==='426:5:1'));
+  const opened=await until(sa,s=>s.unlockedDoors?.some(d=>d===`${at(426).mapId}:5:1`));
+  assert.ok(opened.unlockedDoors.some(d=>d===`${at(426).mapId}:5:1`));
+  const peerOpened=await until(sb,s=>s.unlockedDoors?.some(d=>d===`${at(426).mapId}:5:1`));
+  assert.ok(peerOpened.unlockedDoors.some(d=>d===`${at(426).mapId}:5:1`));
   sa.close();sb.close();
 });

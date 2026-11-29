@@ -6,7 +6,7 @@ import path from 'node:path';
 import {readFileSync,mkdtempSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {Skills,SKILL_OBJECTS,nextSkillLevel,validSkills,readSkill,giveSkillExp,setSkillLevel,validMagic,readMagic,giveMagicExp,setMagicLevel} from '../../game/skills.mjs';
-import {start,player,settle} from '../helpers/live-world.mjs';
+import {start,player,settle,at} from '../helpers/live-world.mjs';
 
 const ROOT=new URL('../../',import.meta.url);
 const catalog=JSON.parse(readFileSync(new URL('data/game/catalog.json',ROOT),'utf8'));
@@ -38,7 +38,7 @@ function setup({att=13,energy=20,level=0,access=0}={}){
   const tiles=new Map([['1,4',{x:1,y:4,att}]]);
   const world={tile:(mapId,x,y)=>mapId===7?tiles.get(`${x},${y}`):undefined};
   const skills=new Skills({world,objects,rng:()=>{assert.ok(draws.length,'unexpected draw');return draws.shift();},now:()=>now});
-  const session={access,state:{mapId:7,x:1,y:5,direction:0,hp:10,energy},inventory:{capacity:20,items:[]},...(level?{skills:{1:{level,experience:0},2:{level,experience:0},3:{level,experience:0}}}:{})};
+  const session={access,state:{...at(7,1,5),direction:0,hp:10,energy},inventory:{capacity:20,items:[]},...(level?{skills:{1:{level,experience:0},2:{level,experience:0},3:{level,experience:0}}}:{})};
   const hooks=[],runHook=(name,params)=>{hooks.push([name,params]);return {present:true,value:0,notices:[{text:`${name} ran`,color:10}]};};
   return {skills,session,hooks,use:n=>skills.use(session,n,{runHook}),draw:(...v)=>draws.push(...v),tick:ms=>{now+=ms;},draws};
 }
@@ -70,7 +70,7 @@ test('success: experience, reward roll, the original script with Parameter(1), G
   assert.deepEqual(lines(r),['Your fishing skill has increased to level 1!'],'level 0 levels up on the first catch');
   assert.deepEqual(s.hooks,[['CATCHFISH',[SKILL_OBJECTS.largeFish]]]);
   assert.deepEqual(r.after,[{text:'You caught a Big Fish!',color:15}]);
-  assert.deepEqual(r.floatTexts,[{mapId:7,x:1,y:5,color:11,text:'Caught Big Fish'}]);
+  assert.deepEqual(r.floatTexts,[{...at(7,1,5),color:11,text:'Caught Big Fish'}]);
   assert.equal(r.actorEvent,'player-skill');
   assert.deepEqual(s.session.inventory.items.map(i=>[i.objectId,i.value]),[[148,1]]);
   assert.deepEqual(readSkill(s.session,1),{level:1,experience:0});assert.equal(s.session.state.energy,15);
@@ -124,8 +124,8 @@ test('live: /api/skill chops lumber in Crendale, other players see the swing and
   const saveFile=path.join(mkdtempSync(path.join(tmpdir(),'skills-')),'save.json');
   let api=await start(t,{saveFile});
   const a=await player(t,api,'Woodcutter'),b=await player(t,api,'Onlooker');
-  api.internals.commit(a.id,()=>{Object.assign(a.session.state,{mapId:1,x:1,y:1,direction:0,energy:20});return {ok:true};});
-  api.internals.commit(b.id,()=>{Object.assign(b.session.state,{mapId:1,x:3,y:3});return {ok:true};});
+  api.internals.commit(a.id,()=>{Object.assign(a.session.state,{...at(1,1,1),direction:0,energy:20});return {ok:true};});
+  api.internals.commit(b.id,()=>{Object.assign(b.session.state,{...at(1,3,3)});return {ok:true};});
   await settle();
   for(const body of [{},{skillId:0},{skillId:11},{skillId:'3'},{skillId:3,amount:5}])assert.equal((await api.post('/api/skill',{sessionId:a.id,...body})).status,400,JSON.stringify(body));
   const queue=[0,0.5],skills=api.internals.skills;skills.rng=()=>queue.length?queue.shift():0.99;

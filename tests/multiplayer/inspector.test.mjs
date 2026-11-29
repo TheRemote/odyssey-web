@@ -32,7 +32,7 @@ test('the inspector page is served and its API refuses non-staff accounts',async
   const r=await api.call(`/api/inspector/content?sessionId=${player}`);
   assert.equal(r.status,403);
   const gm=await staff(api,1),ok=await api.call(`/api/inspector/content?sessionId=${gm}`);
-  assert.equal(ok.status,200);assert.ok(ok.data.objects.length>500);assert.ok(ok.data.maps.length>=1520);assert.ok(ok.data.scripts.includes('MAP603_4_2'));
+  assert.equal(ok.status,200);assert.ok(ok.data.objects.length>500);assert.ok(ok.data.maps.length>=700,'the stitched world maps (docs/world-merge.md)');assert.ok(ok.data.scripts.includes('MAP603_4_2'));
   const script=await api.call(`/api/inspector/script?sessionId=${gm}&name=MAP603_4_2`);assert.match(script.data.source,/PlayerWarp/);
 });
 

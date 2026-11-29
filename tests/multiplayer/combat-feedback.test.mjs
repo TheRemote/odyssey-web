@@ -4,7 +4,7 @@
 // /god setmystatus / setstatus name colours (packet 91).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {start,player,settle} from '../helpers/live-world.mjs';
+import {start,player,settle,at} from '../helpers/live-world.mjs';
 import {monsterAttackPose} from '../../public/animation.mjs';
 import {FloatTexts} from '../../public/float-text.mjs';
 
@@ -17,55 +17,55 @@ async function arena(t,options){
   const api=await start(t,options);
   const hitter=await player(t,api,'Hitter'),watcher=await player(t,api,'Watcher');hitter.session.access=2;
   const {commit,combatEngine}=api.internals;
-  commit(hitter.id,()=>{Object.assign(hitter.session.state,{mapId:2,x:5,y:5,direction:3,hp:250,maxHp:250});return {ok:true};});
-  commit(watcher.id,()=>{Object.assign(watcher.session.state,{mapId:2,x:2,y:2});return {ok:true};});
-  await api.post('/api/inspector/script-save',{sessionId:hitter.id,name:'SPAWNRAT',source:CRLF(['Sub Main(Player As Long)','  Dim A As Long','  A = SpawnMonster(GetPlayerMap(Player), 2, 6, 5)','End Sub'])});
+  commit(hitter.id,()=>{Object.assign(hitter.session.state,{...at(2,5,5),direction:3,hp:250,maxHp:250});return {ok:true};});
+  commit(watcher.id,()=>{Object.assign(watcher.session.state,{...at(2,2,2)});return {ok:true};});
+  await api.post('/api/inspector/script-save',{sessionId:hitter.id,name:'SPAWNRAT',source:CRLF(['Sub Main(Player As Long)','  Dim A As Long','  A = SpawnMonster(GetPlayerMap(Player), 2, GetPlayerX(Player) + 1, GetPlayerY(Player))','End Sub'])});
   commit(hitter.id,()=>{combatEngine.runHook(hitter.session,'SPAWNRAT',[]);return {ok:true,event:'test'};});
   await settle();
   const monsters=(await view(api,hitter)).combat.monsters,rat=monsters.find(m=>m.monsterId===2);
   assert.ok(rat,`the rat spawned: ${JSON.stringify(monsters)}`);
-  const attack=()=>api.post('/api/combat',{sessionId:hitter.id,action:'attack',instanceId:Number(rat.instanceId.split(':').pop())});
-  return {api,hitter,watcher,rat,attack};
+  const attack=()=>api.post('/api/combat',{sessionId:hitter.id,action:'attack',instanceId:rat.instanceId});
+  return {api,hitter,watcher,rat,attack,home:at(2,5,5)};
 }
 
 test('a hit shows its damage over the monster to everyone on the map, even a one-digit number',async t=>{
-  const {hitter,watcher,rat,attack}=await arena(t);
+  const {hitter,watcher,rat,attack,home}=await arena(t);
   const r=await attack();assert.equal(r.status,200);assert.equal(r.data.event,'hit');await settle();
   for(const p of [hitter,watcher]){
     const f=floats(p).find(f=>f.x===rat.x&&f.y===rat.y);
     assert.ok(f,`${p.session.name} sees the damage`);
     assert.equal(f.color,12);assert.match(f.text,/^\d+$/);
     // The client keeps a damage number even when it is a single digit.
-    const shown=new FloatTexts();shown.accept([{...f,text:'7'}],2,0);assert.equal(shown.items.length,1);
+    const shown=new FloatTexts();shown.accept([{...f,text:'7'}],home.mapId,0);assert.equal(shown.items.length,1);
   }
   // Script float text still needs two characters, as in the original.
-  const shown=new FloatTexts();shown.accept([{mapId:2,x:1,y:1,color:12,text:'7'}],2,0);assert.equal(shown.items.length,0);
+  const shown=new FloatTexts();shown.accept([{...at(2,1,1),color:12,text:'7'}],home.mapId,0);assert.equal(shown.items.length,0);
 });
 
 test('a miss shows "Miss!" in yellow over the monster',async t=>{
-  const {watcher,rat,attack}=await arena(t,{random:()=>0});
+  const {watcher,rat,attack,home}=await arena(t,{random:()=>0});
   const r=await attack();assert.equal(r.data.event,'miss');await settle();
   // (The rat may have wandered a tile; the text is where it stood when missed.)
-  assert.ok(floats(watcher).some(f=>f.text==='Miss!'&&f.color===14&&Math.hypot(f.x-5,f.y-5)<=2&&!(f.x===5&&f.y===5)),JSON.stringify(floats(watcher)));
+  assert.ok(floats(watcher).some(f=>f.text==='Miss!'&&f.color===14&&Math.hypot(f.x-home.x,f.y-home.y)<=2&&!(f.x===home.x&&f.y===home.y)),JSON.stringify(floats(watcher)));
 });
 
 test('a monster striking a player animates on every client and shows the damage over the player',async t=>{
-  const {api,hitter,watcher,attack}=await arena(t);
+  const {api,hitter,watcher,attack,home}=await arena(t);
   await attack(); // it fights back (Target = the player who hit it)
   await attack_until(hitter,4000);
   const event=hitter.events.find(e=>e.type==='monster.attack'&&e.event.outcome==='hit')?.event;
   assert.ok(event,'the rat struck');
   assert.equal(event.monsterId,2);assert.ok(Number.isInteger(event.direction));
   const actor=(await view(api,watcher)).combat.monsters.find(m=>m.instanceId===event.instanceId);
-  assert.ok(monsterAttackPose(event,{...actor,mapId:2},1000,new Set()),'the client accepts the attack and plays the attack frame');
-  assert.ok(floats(watcher).some(f=>f.x===5&&f.y===5&&f.color===12&&f.text===String(event.damage)),'the damage shows over the player');
+  assert.ok(monsterAttackPose(event,{...actor,mapId:home.mapId},1000,new Set()),'the client accepts the attack and plays the attack frame');
+  assert.ok(floats(watcher).some(f=>f.x===home.x&&f.y===home.y&&f.color===12&&f.text===String(event.damage)),'the damage shows over the player');
 });
 async function attack_until(p,ms){for(const end=Date.now()+ms;Date.now()<end&&!p.events.some(e=>e.type==='monster.attack');)await settle(200);}
 
 test('/god setmystatus changes your status for you and everyone on the map; the original limits apply',async t=>{
   const api=await start(t);
   const me=await player(t,api,'Status Seeker'),other=await player(t,api,'Onlooker');me.session.access=1;
-  for(const p of [me,other])api.internals.commit(p.id,()=>{Object.assign(p.session.state,{mapId:2,x:p===me?3:4,y:3});return {ok:true};});
+  for(const p of [me,other])api.internals.commit(p.id,()=>{Object.assign(p.session.state,at(2,p===me?3:4,3));return {ok:true};});
   const god=text=>api.post('/api/god',{sessionId:me.id,text});
   assert.equal((await god('setmystatus 21')).data.ok,true);await settle();
   assert.equal((await view(api,me)).identity.status,21,'your own view');

@@ -1,4 +1,5 @@
 import {reduceWorldEvents} from './world-protocol.mjs';
+import {expandMap} from './world-map.mjs';
 // Commands carry intent/commit receipts. Only the stream updates renderer state.
 export class WorldConnection {
   constructor({loadMap,accept,status=()=>{},open=url=>new EventSource(url),recover=null,ackTimeout=5000}){
@@ -10,9 +11,11 @@ export class WorldConnection {
     if(data.worldEpoch===this.epoch&&data.revision<=this.revision)return false;
     const ref=data.mapRef;if(!ref||data.state?.mapId!==ref.id)throw new Error('Invalid authoritative map reference.');
     const key=`${ref.id}:${ref.version}`;
-    if(!this.maps.has(key))this.maps.set(key,this.loadMap(ref).catch(error=>{this.maps.delete(key);throw error;}));
+    // World maps arrive compactly (12x12 chunks of packed tiles; docs/world-merge.md)
+    // and are expanded once per version.
+    const valid=raw=>raw?.id===ref.id&&Number.isInteger(raw.width)&&Number.isInteger(raw.height)&&raw.width%12===0&&raw.height%12===0&&Array.isArray(raw.chunks);
+    if(!this.maps.has(key))this.maps.set(key,this.loadMap(ref).then(raw=>{if(!valid(raw))throw new Error('Invalid map content.');return expandMap(raw);}).catch(error=>{this.maps.delete(key);throw error;}));
     const map=await this.maps.get(key);
-    if(map.id!==ref.id||map.tiles?.length!==144)throw new Error('Invalid map content.');
     this.accept({...data,map});this.wire=structuredClone(data);this.epoch=data.worldEpoch;this.revision=data.revision;this.status('connected');return true;
   }
   snapshot(data){return this.enqueue(()=>this.apply(data));}

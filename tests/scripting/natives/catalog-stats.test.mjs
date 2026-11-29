@@ -50,7 +50,7 @@ test('GetPlayerStrength reads the live server world Byte (editable World options
    assert.equal(r.trace.some(t=>t.name==='PlayerWarp'),false);
    const high=context();high.session.inventory.level=11;
    const h=scriptRuntime.execute('MONSTERDIE130',high);
-   assert.equal(h.value,0);assert.equal(high.session.state.mapId,679);assert.equal(high.session.state.x,5);assert.equal(high.session.state.y,11);
+   assert.equal(h.value,0);/* original 679 (5,11) in world coordinates */const at=JSON.parse(readFileSync(new URL('../../../data/game/legacy.json',import.meta.url))).maps[679];assert.equal(high.session.state.mapId,at.map);assert.equal(high.session.state.x,at.x+5);assert.equal(high.session.state.y,at.y+11);
    assert.ok(h.trace.some(t=>t.name==='PlayerWarp'));
  });
 test('SetPlayerDirection mutates only facing and preserves original invalid-direction no-change branch',()=>{
@@ -68,10 +68,10 @@ test('SetPlayerDirection and preceding consumption roll back aliases on later na
  assert.throws(()=>run('TakeObj(p, 48, 1)\nSetPlayerDirection(p, 0)\nMain = ReadIniInt("blocked-test.ini","test","value",0)',c),/Unsupported native ReadIniInt/);
  assert.deepEqual(c,before);assert.deepEqual(stateAlias,before.session.state);assert.deepEqual(bagAlias,before.session.inventory.items);
 });
-test('unchanged map177_8_5 sets original Up without moving or consuming items',()=>{
+test('unchanged map177_8_5 (now MAP1_128_137) sets original Up without moving or consuming items',()=>{
  for(const direction of [0,1,2,3]){
   const c=context();c.session.state.direction=direction;const expected=structuredClone(c);expected.session.state.direction=0;
-  const rt=new ScriptRuntime(corpus,registry),r=rt.execute('map177_8_5',c);
+  const rt=new ScriptRuntime(corpus,registry),r=rt.execute('MAP1_128_137',c) /* map177_8_5 in world coordinates */;
   assert.equal(r.value,0);assert.deepEqual(c,expected);assert.deepEqual(r.trace.find(t=>t.name==='SetPlayerDirection').args,[1,0]);
  }
 });

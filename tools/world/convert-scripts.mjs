@@ -87,7 +87,8 @@ export function convertScripts({root,legacy,worldMaps}){
     parse(source,name);
     rows.push({...row,name,source,sourceSha256:sha(source),...(source!==row.source?{originalName:row.name,worldConversion:status}:name!==row.name?{originalName:row.name}:{})});
   }
-  const renamed=new Map(corpus.rows.map((r,i)=>[r.name.toUpperCase(),rows[i].name]));
+  // Only hooks whose name carries an original map are renamed; other names keep their spelling.
+  const renamed=new Map(corpus.rows.filter((r,i)=>rows[i].name!==r.name).map(r=>[r.name.toUpperCase(),worldHookName(r.name,legacy)]));
   const rename=n=>renamed.get(n.toUpperCase())??n;
   const hooks=src('hook-policy.json'),spells=src('spell-policy.json');
   const renameKeys=o=>Object.fromEntries(Object.entries(o).map(([k,v])=>[rename(k),v]));

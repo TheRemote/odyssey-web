@@ -38,6 +38,8 @@ const PUBLIC = new Map([
   ['/music.mjs',['public/music.mjs','text/javascript; charset=utf-8']],
   ['/lighting.mjs',['public/lighting.mjs','text/javascript; charset=utf-8']],
   ['/windows.mjs',['public/windows.mjs','text/javascript; charset=utf-8']],
+  ['/world-map.mjs',['public/world-map.mjs','text/javascript; charset=utf-8']],
+  ['/viewport.mjs',['public/viewport.mjs','text/javascript; charset=utf-8']],
   ['/character.mjs',['public/character.mjs','text/javascript; charset=utf-8']],
   ['/combat.mjs',['public/combat.mjs','text/javascript; charset=utf-8']],
   ['/app.mjs',['public/app.mjs','text/javascript; charset=utf-8']],
@@ -754,7 +756,9 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
           for(const sid of revoked){const s=sessions.get(sid);if(s){const slot=liveRuntime.clients.get(sid)?.slot;if(slot)combatEngine.disconnect(s,slot);sharedAccounts.accounts.get(s.accountUsername).player=structuredClone(stripRuntime(s));}}
           if(sessions.size-revoked.length>=MAX_SESSIONS)throw new HttpError(503,'Session limit reached.');
           const saved=sharedAccounts.getByUsername(data.username).player;
-          const session=saved?structuredClone(saved):{state:world.createState(),inventory:inventoryEngine.createState(),bank:bankEngine.createState()};
+          // A new session starts where the original did: map 1 (5,5), now a block of the overworld.
+          const origin=legacy[1]??{map:1,x:0,y:0};
+          const session=saved?structuredClone(saved):{state:world.createState(origin.map,origin.x+5,origin.y+5),inventory:inventoryEngine.createState(),bank:bankEngine.createState()};
           const account=sharedAccounts.accounts.get(data.username.toLowerCase());
           // ODYSSEY_ADMINS bootstraps staff access (Accounts.Access in the original database).
           const granted=admins[account.username.toLowerCase()];if(Number.isInteger(granted))account.access=granted;
@@ -1037,7 +1041,9 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
               case 'warploc':{const name=String(words[0]??'').toLowerCase();if(!name)return {ok:false,event:'blocked',message:'You must specify a warp location.'};
                 const w=session.savedWarps?.[name];if(!w||!warp(session,w.map,w.x,w.y))return {ok:false,event:'blocked',message:'No such warp location.'};return {ok:true,event:'warp',message:'You have been warped.'};}
               case 'nextmap':case 'prevmap':{const step=sub==='nextmap'?1:-1;let id=session.state.mapId+step;while(id>=1&&id<=3000&&!maps.has(id))id+=step;
-                if(!maps.has(id))return {ok:false,event:'blocked',message:'There is no map that way.'};warp(session,id,session.state.x,session.state.y);return {ok:true,event:'warp'};}
+                if(!maps.has(id))return {ok:false,event:'blocked',message:'There is no map that way.'};
+                // The same position, kept inside the next map (world maps differ in size).
+                const next=maps.get(id);warp(session,id,Math.min(session.state.x,next.width-1),Math.min(session.state.y,next.height-1));return {ok:true,event:'warp'};}
               case 'resetmap':return need(2,()=>{
                 const map=maps.get(session.state.mapId);combatEngine.resetMap(session,map);
                 console.log(`[god] ${session.name} (ResetMap) Map: ${map.id} - ${online.filter(o=>o.s.state.mapId===map.id).map(o=>o.s.name).join(', ')}`);
@@ -1132,7 +1138,8 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
         }
         if (url.pathname==='/api/pickup') {
           if (typeof data.key!=='string' || data.key.length>64) throw new HttpError(400,'Invalid ground object key.');
-          const map=maps.get(session.state.mapId);
+          // Ground items belong to the area under the player (docs/world-merge.md).
+          const map=combatEngine.services.mapSlots.of(session);if(!map)throw new HttpError(400,'Nothing to pick up here.');
           const ground=combatEngine.shared.ground;
           const result=execute(()=>ground.pickup(session,map,data.key));
           return reply(result);
@@ -1145,7 +1152,7 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
           const map=maps.get(session.state.mapId);
           const ground=combatEngine.shared.ground;
           const result=execute(()=>{
-            if(data.action==='drop')return ground.playerDrop(session,map,{slot:data.slot,...(Object.hasOwn(data,'amount')?{amount:data.amount}:{})});
+            if(data.action==='drop')return ground.playerDrop(session,combatEngine.services.mapSlots.of(session)??map,{slot:data.slot,...(Object.hasOwn(data,'amount')?{amount:data.amount}:{})});
             if(data.action==='give'){
               const obj=catalog.objects.find(o=>o.id===data.objectId);
               if(!obj)throw new HttpError(400,'Unknown object.');
@@ -1167,10 +1174,13 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
         if (url.pathname==='/api/jump') {
           if(!devJump)throw new HttpError(403,'Map jumping is a developer tool and is disabled on this server.');
           if(session.death)throw new HttpError(400,'Await resurrection before exploration jump.');
-          if (!Number.isInteger(data.mapId) || !maps.has(data.mapId)) throw new HttpError(400,'Unknown map ID.');
+          // An original map number lands in its block of the world map it became
+          // (docs/world-merge.md); any other number is a map of its own.
+          const block=Number.isInteger(data.mapId)?legacy[data.mapId]:null,target=block?{mapId:block.map,x:block.x+5,y:block.y+5}:{mapId:data.mapId,x:5,y:5};
+          if (!Number.isInteger(target.mapId) || !maps.has(target.mapId)) throw new HttpError(400,'Unknown map ID.');
           const oldMapId=session.state.mapId;
           execute(()=>{
-            session.state=world.createState(data.mapId);
+            session.state=world.createState(target.mapId,target.x,target.y);
             delete session.projectile;
             delete session.effect;
             // Jumping re-derives vitals for classed characters instead of

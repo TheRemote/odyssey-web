@@ -32,8 +32,15 @@ export class World {
     // scripts/plates and directional enclosures as well as collision tiles.
     const safe = t => !this.blocked(t) && ![2, 4, 8, 9, 11, 17].includes(t.att) && ![4, 11].includes(t.att2);
     if (safe(this.tile(mapId, x, y))) return { mapId, x, y };
-    // The nearest safe tile, ring by ring (world maps are large; stay close).
-    for (let r = 1; r < Math.max(map.width, map.height); r++) {
+    // As the original's row-by-row scan of the map: the 12x12 block (an original map)
+    // holding the start, from its corner. A start off the map uses the first block.
+    if (!inBounds(map, x, y)) { x = 0; y = 0; }
+    const bx = Math.floor(x / 12) * 12, by = Math.floor(y / 12) * 12;
+    for (let yy = by; yy < by + 12; yy++) for (let xx = bx; xx < bx + 12; xx++) {
+      if (safe(this.tile(mapId, xx, yy))) return { mapId, x: xx, y: yy };
+    }
+    // Otherwise the nearest safe tile, ring by ring (world maps are large; stay close).
+    for (let r = 1; r < Math.max(map.width ?? 12, map.height ?? 12); r++) {
       for (let yy = y - r; yy <= y + r; yy++) for (let xx = x - r; xx <= x + r; xx++) {
         if (Math.max(Math.abs(xx - x), Math.abs(yy - y)) !== r) continue;
         if (safe(this.tile(mapId, xx, yy))) return { mapId, x: xx, y: yy };
@@ -52,7 +59,8 @@ export class World {
   // other combat/account logic. Returns false when no candidate is safe.
   respawn(state, map) {
     const zone = zoneAt(map, state.x, state.y);
-    const candidates = [zone.boot, { map: 1, x: 5, y: 5 }, { map: state.mapId, x: state.x, y: state.y }];
+    // An original-format map's own death location (world maps keep it as the zone's boot).
+    const candidates = [map.death?.map > 0 ? map.death : null, zone.boot, { map: 1, x: 5, y: 5 }, { map: state.mapId, x: state.x, y: state.y }];
     for (const location of candidates) {
       if (!location || !this.maps.has(location.map)) continue;
       let spawn;

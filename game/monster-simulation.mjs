@@ -208,7 +208,9 @@ export class MonsterSimulation {
     if(s.occupants.length===0)s.resetAt=tick;
   }
   // Source MoveMonsters visits all 21 live slots but replenishes only 0..9.
-  step(map,s,players,tick) {
+  // spawn: false for an area that is only in sight (nobody inside): its monsters act,
+  // but only areas with players spawn, as only maps with players did (MapTimer).
+  step(map,s,players,tick,{spawn=true}={}) {
     if(!this.validate(map,s)||!Number.isFinite(tick)||tick<0)throw new Error('Invalid monster simulation state/tick');
     const events=[];
     for(let index=0;index<=20;index++){
@@ -217,7 +219,7 @@ export class MonsterSimulation {
         this.update(map,s,players,m,tick,events);
         continue;
       }
-      if(index>9)continue;
+      if(index>9||!spawn)continue;
       const slot=Math.floor(index/2),def=map.monsterSpawns[slot];
       if(def?.monster>0&&tick>s.spawnTimers[slot]){
         if(Math.floor(this.rng()*def.rate)===0)this.naturalSpawn(map,s,index);
@@ -257,7 +259,9 @@ export class MonsterSimulation {
     const id=map.monsterSpawns[Math.floor(index/2)]?.monster;
     if(!id)return null;
     if(!this.definitions.has(id))throw new Error(`Undefined original monster reference ${id} on map ${map.id}`);
-    const draw=()=>[map.x1+Math.floor(this.rng()*map.width),map.y1+Math.floor(this.rng()*map.height)];
+    // An area's rectangle; a plain map (original format) is one 12x12 block.
+    const r=map.world?{x:map.x1,y:map.y1,w:map.width,h:map.height}:{x:0,y:0,w:map.width??12,h:map.height??12};
+    const draw=()=>[r.x+Math.floor(this.rng()*r.w),r.y+Math.floor(this.rng()*r.h)];
     let [x,y]=draw(),tries=20;
     const blocked=()=>{const t=tileAt(map,x,y);return !t||t.att>0||t.att2>0;};
     while(tries>0&&blocked()){[x,y]=draw();tries--;}

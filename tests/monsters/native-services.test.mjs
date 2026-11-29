@@ -49,7 +49,7 @@ test('corrected MONSTERDIE254 uses the strict four-argument ABI and records both
 });
 test('source ResetMap clears actors, dropped loot and doors on that map only, keeping protected (TimeStamp 1) objects',()=>{
  const f=fixture(),money=catalog.objects.find(o=>o.type===6),doors=new SharedDoors({now:()=>1000});
- f.services.resetDoors=id=>doors.maps.delete(id);
+ f.services.resetDoors=area=>doors.maps.delete(area.mapId);
  assert.equal(f.ground.drop(f.maps.get(119),{objectId:money.id,value:1,x:0,y:0}).ok,true);
  assert.equal(f.ground.drop(f.maps.get(30),{objectId:money.id,value:1,x:0,y:0}).ok,true);
  assert.equal(f.ground.place(f.maps.get(119),{objectId:money.id,value:3},2,2),true);

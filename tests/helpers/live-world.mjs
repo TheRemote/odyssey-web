@@ -1,6 +1,12 @@
 // Shared harness for tests against the real live server: accounts, characters
 // and an open event stream per player, as the browser client uses them.
 import {createServer} from '../../server.mjs';
+import {readFileSync} from 'node:fs';
+
+// World merge (docs/world-merge.md): an original map position in world coordinates,
+// as {mapId, x, y}. Tests written against the original maps place players with it.
+const legacy=JSON.parse(readFileSync(new URL('../../data/game/legacy.json',import.meta.url),'utf8')).maps;
+export function at(map,x=0,y=0){const l=legacy[map];return l?{mapId:l.map,x:l.x+x,y:l.y+y}:{mapId:map,x,y};} // other numbers: blank maps
 
 export async function start(t,options={}){
   const server=await createServer({random:()=>0.9,exposeInternals:true,joinGame:false,...options});

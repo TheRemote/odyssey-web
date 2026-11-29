@@ -130,8 +130,9 @@ export class MonsterServices {
     bindings.set('RESETMAP',([id],c)=>resetAreas(c,this.mapSlots.all(id)));
     bindings.set('RESETMAPAREA',([id,x1,y1,x2,y2],c)=>resetAreas(c,this.mapSlots.all(id).filter(a=>a.x1<=x2&&a.x2>=x1&&a.y1<=y2&&a.y2>=y1)));
     bindings.set('PLAYERWARP',([p,id,x,y],c,vm)=>{
-      if(!playerIndex(p))return 0;
-      const destination=this.maps.get(id);if(!destination||!inBounds(destination,x,y))return 0;
+      if(!playerIndex(p)||!Number.isInteger(id)||id<1||id>3000)return 0;
+      const destination=this.maps.get(id);if(!destination)throw new Error('Unavailable original warp map');
+      if(!inBounds(destination,x,y))return 0;
       const session=playerAt(c,p);if(!session)return 0;
       const caps={stateAt:id=>stateAt(c,id),playerAt,draw,invoke:(name,args)=>this.call(vm,c,name,args)};
       const from=this.mapSlots.of(session);
