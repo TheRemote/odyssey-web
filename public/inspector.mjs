@@ -31,7 +31,8 @@ const img=src=>new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i
 function blackKey(image){const c=document.createElement('canvas');c.width=image.naturalWidth;c.height=image.naturalHeight;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(image,0,0);const p=x.getImageData(0,0,c.width,c.height);for(let i=0;i<p.data.length;i+=4)if(!p.data[i]&&!p.data[i+1]&&!p.data[i+2])p.data[i+3]=0;x.putImageData(p,0,0);return c;}
 async function loadSheets(){
   const [tiles,sprites,objects,atts]=await Promise.all(['tiles','sprites','objects','atts'].map(n=>img(`/assets/${n}_rsc.png`)));
-  return {tiles,overlay:blackKey(tiles),sprites:blackKey(sprites),objects:blackKey(objects),atts};
+  // Attribute icons are drawn over the map, so their black background is keyed out like the overlays'.
+  return {tiles,overlay:blackKey(tiles),sprites:blackKey(sprites),objects:blackKey(objects),atts:blackKey(atts)};
 }
 function icon(kind,number,size=24){
   const c=h('canvas',{width:32,height:32});c.style.width=c.style.height=size+'px';const x=c.getContext('2d');
