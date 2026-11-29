@@ -71,7 +71,9 @@ export function drawInventory(ctx,{background,objects},inventory,catalog,selecte
     if(!item)return;const {x,y}=slotOrigin(21+i);drawObject(ctx,objects,catalog.get(item.objectId)?.sprite,x,y);
   });
   if(selected){
-    const {x,y}=slotOrigin(selected);
+    // modInterface.bas DrawSelection: the equipment row's square sits 1 px lower (the items
+    // 2 px), so its bottom edge stays inside the 181 px inventory.
+    const {x}=slotOrigin(selected),y=2+36*Math.floor((selected-1)/5)+(selected>20?1:0);
     ctx.fillStyle='#fff';
     ctx.fillRect(x-1,y-1,34,1);ctx.fillRect(x-1,y+33,34,1);ctx.fillRect(x-1,y-1,1,34);ctx.fillRect(x+33,y-1,1,34);
   }
