@@ -565,6 +565,7 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
     const names=Object.values(liveRuntime.players()).filter(o=>o!==session&&o.name&&o.status!==25).map(o=>o.name);
     return {text:names.length?`Welcome to the Odyssey Online Classic!  There are ${names.length} other players online: ${names.join(', ')}`:'Welcome to the Odyssey Online Classic!  There are no other users currently online.',color:15};
   }
+  function greeting(session){return [welcome(session),...(worldOptions.MOTD?[{text:`MOTD: ${worldOptions.MOTD}`,color:14}]:[])];}
   function getSession(id) {
     const session=sessions.get(id),tick=Date.now();
     if(!session)throw new HttpError(404,'Session expired. Please log in again.');
@@ -616,7 +617,9 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
     return {...base,...merged,monsterAttacks:combat.monsterAttacks??[]};
   }
   {
-      liveRuntime=new LiveServer({leaveGrace:reconnectGrace,hpVisible:(viewer,target)=>target.guild>0&&((viewer.access??0)>0||(viewer.guild>0&&(viewer.guild===target.guild||(combatEngine.shared.guilds.get(target.guild)?.declarations??[]).some(d=>d.type===0&&d.guild===viewer.guild)))),spriteFor:s=>{const g=guildService.lookup(s);return g?.guild.sprite>0?g.guild.sprite:null;},session:id=>sessions.get(id),view:(id,extra)=>snapshot(id,sessions.get(id),extra),onJoin:(id)=>{const s=sessions.get(id);if(s)commit(id,()=>({ok:true,event:'join',notices:[welcome(s),...(worldOptions.MOTD?[{text:`MOTD: ${worldOptions.MOTD}`,color:14}]:[])]}));enterGame(id);},onLeave:(id,slot)=>{try{leaveGame(id);commit(id,()=>combatEngine.disconnect(sessions.get(id),slot));}finally{combatEngine.release(slot);}},onEvict:id=>leaveGame(id),advance:()=>{
+      liveRuntime=new LiveServer({leaveGrace:reconnectGrace,hpVisible:(viewer,target)=>target.guild>0&&((viewer.access??0)>0||(viewer.guild>0&&(viewer.guild===target.guild||(combatEngine.shared.guilds.get(target.guild)?.declarations??[]).some(d=>d.type===0&&d.guild===viewer.guild)))),spriteFor:s=>{const g=guildService.lookup(s);return g?.guild.sprite>0?g.guild.sprite:null;},session:id=>sessions.get(id),view:(id,extra)=>snapshot(id,sessions.get(id),extra),onJoin:(id)=>{const s=sessions.get(id);if(s)commit(id,()=>({ok:true,event:'join',notices:greeting(s)}));enterGame(id);},
+        // A refreshed page resumes its session without rejoining: greet it again (only it).
+        onResume:(id,slot,req)=>{const s=sessions.get(id);if(s&&new URL(req.url,'http://local').searchParams.get('greet')==='1')commit(id,()=>({ok:true,event:'join',notices:greeting(s)}));},onLeave:(id,slot)=>{try{leaveGame(id);commit(id,()=>combatEngine.disconnect(sessions.get(id),slot));}finally{combatEngine.release(slot);}},onEvict:id=>leaveGame(id),advance:()=>{
         const tick=Date.now(),groups=new Map();
         // frmMain.frm: once per calendar day, "A new day dawns…", DAYTIMER and guild upkeep.
         const today=Math.floor((tick-new Date(tick).getTimezoneOffset()*60000)/86400000);

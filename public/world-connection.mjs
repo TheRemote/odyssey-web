@@ -50,7 +50,10 @@ export class WorldConnection {
   }
   connect(sessionId){
     this.source?.close();this.sessionId=sessionId;this.sequence=0;const generation=++this.generation;
-    const source=this.open(`/api/events?sessionId=${encodeURIComponent(sessionId)}`);this.source=source;this.status('connecting');
+    // The first connection of a page load asks for the greeting (who is online, MOTD):
+    // a refresh resumes the session without rejoining the game. Automatic reconnects don't.
+    const greet=!this.greeted;this.greeted=true;
+    const source=this.open(`/api/events?sessionId=${encodeURIComponent(sessionId)}${greet?'&greet=1':''}`);this.source=source;this.status('connecting');
     for(const type of ['snapshot','events'])source.addEventListener(type,event=>{
       if(this.source!==source)return;
       this.event(JSON.parse(event.data),generation).catch(error=>this.status('error',error.message));

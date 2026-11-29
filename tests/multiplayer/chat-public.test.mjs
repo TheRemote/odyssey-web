@@ -87,3 +87,13 @@ test('joining the game greets the player with the other players online, before t
   assert.ok(at>=0,notices.join('|'));
   const motd=notices.findIndex(n=>n.startsWith('MOTD: '));if(motd>=0)assert.ok(at<motd,'the greeting comes before the MOTD');
 });
+
+test('a refreshed page (resumed session) is greeted again; an automatic reconnect is not',async t=>{
+  const {start,player,settle}=await import('../helpers/live-world.mjs');
+  const api=await start(t);const a=await player(t,api,'Refresher');await settle(300);
+  const greetings=()=>a.events.filter(e=>JSON.stringify(e).includes('Welcome to the Odyssey Online Classic!')).length;
+  const before=greetings();
+  const open=async q=>{const c=new AbortController();t.after(()=>c.abort());await fetch(`${api.origin}/api/events?sessionId=${a.id}${q}`,{signal:c.signal});await settle(400);c.abort();await settle(100);};
+  await open('');assert.equal(greetings(),before,'an automatic reconnect is not greeted');
+  await open('&greet=1');assert.equal(greetings(),before+1,'a page load resuming the session is');
+});

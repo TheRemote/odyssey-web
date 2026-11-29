@@ -8,8 +8,8 @@ export class LiveServer {
   // leaveGrace: a player whose last stream closes stays in the world this long (ms), so
   // a reconnect (network blip, resynchronisation) keeps its slot without leaving and
   // rejoining the game.
-  constructor({view,advance,session,onLeave=()=>{},onJoin=()=>{},onEvict=()=>{},onError=console.error,world=null,spriteFor=()=>null,hpVisible=()=>false,leaveGrace=5000}){
-    Object.assign(this,{view,advance,session,onLeave,onJoin,onEvict,onError,world,spriteFor,hpVisible,leaveGrace});
+  constructor({view,advance,session,onLeave=()=>{},onJoin=()=>{},onResume=()=>{},onEvict=()=>{},onError=console.error,world=null,spriteFor=()=>null,hpVisible=()=>false,leaveGrace=5000}){
+    Object.assign(this,{view,advance,session,onLeave,onJoin,onResume,onEvict,onError,world,spriteFor,hpVisible,leaveGrace});
     this.clients=new Map();this.faults=new Set();this.revision=0;this.timer=null;this.heartbeat=null;
   }
   players(){return Object.fromEntries([...this.clients].map(([id,c])=>[c.slot,this.session(id)]).filter(([,s])=>s));}
@@ -37,6 +37,8 @@ export class LiveServer {
     this.revision++;this.publish();
     // Original JOINGAME runs once the player is in the world (modServer.bas:494).
     if(joining)try{this.onJoin(id,client.slot);}catch(error){this.onError(error);}
+    // A stream for a player already in the game (a refreshed page within the leave grace).
+    else try{this.onResume(id,client.slot,req);}catch(error){this.onError(error);}
   }
   // message: shown to the player on the sign-in screen (booted, banned…).
   evict(id,message='This session has ended. Log in again.'){
