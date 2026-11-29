@@ -49,17 +49,8 @@ export class MonsterSimulation {
     const def=this.definitions.get(m.monsterId);m.moveTimer=tick+(def.flags&4?240:440);
     const ctx={state:s,players,map};
     if(m.target===0&&!m.targetIsMonster){
-      const x=m.x,y=m.y,blocked=this.motion.wander(ctx,map,m);
+      const x=m.x,y=m.y;this.motion.wander(ctx,map,m);
       if(x!==m.x||y!==m.y)this.noticeMonster(map,s,m);
-      // A wandering monster that tries to step onto a player turns on them, as the user
-      // remembers the original doing (not in this source: there a blocked step was simply
-      // skipped). The original's noticing rules apply: friendly monsters (flag 3) never,
-      // guards (flag 0) only criminals (status 1), staff and the dead never.
-      if(blocked){
-        const def=this.definitions.get(m.monsterId);
-        const p=players.find(p=>p.playing!==false&&p.session.state.mapId===hookMap(map)&&p.session.state.x===blocked.x&&p.session.state.y===blocked.y&&!p.session.death&&p.session.state.hp>0);
-        if(p&&!(def.flags&8)&&(!(def.flags&1)||p.session.status===1)&&(p.session.access??0)===0){m.target=p.index;m.targetIsMonster=false;}
-      }
       return;
     }
     const player=players.find(p=>p.index===m.target),victim=m.targetIsMonster?s.monsters.find(a=>a.index===m.target):null;

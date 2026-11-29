@@ -71,8 +71,6 @@ export class MonsterMotion {
     if((gx||gy)&&this.rng()<0.75)m.direction=Math.abs(gx)>=Math.abs(gy)?(gx>0?3:2):(gy>0?1:0);
     else m.direction=Math.floor(this.rng()*4);
     const [dx,dy]=[[0,-1],[0,1],[-1,0],[1,0]][m.direction];
-    if(!this.walls(map,m.x,m.y,m.direction))return null;
-    if(this.isVacant(ctx,map,m.x+dx,m.y+dy)){m.x+=dx;m.y+=dy;return null;}
-    return {x:m.x+dx,y:m.y+dy}; // the step was blocked there (by a wall, monster or player)
+    if(this.walls(map,m.x,m.y,m.direction)&&this.isVacant(ctx,map,m.x+dx,m.y+dy)){m.x+=dx;m.y+=dy;}
   }
 }

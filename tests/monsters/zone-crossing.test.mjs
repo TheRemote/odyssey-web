@@ -60,23 +60,3 @@ test('a spawn of a monster missing from the original table spawns nothing instea
   assert.equal(sim.naturalSpawn(area,s,index),null);
   assert.equal(s.monsters.length,0);
 });
-
-test('a wandering monster that tries to step onto a player turns on them (not friendly monsters, guards only for criminals, never staff)',()=>{
-  const world=expandMap(JSON.parse(readFileSync(new URL('../../data/game/maps/map_0001.json',import.meta.url),'utf8')));
-  const area=areas(world).find(a=>a.id===1);
-  let spot=null;for(let y=area.y1;y<=area.y2&&!spot;y++)for(let x=area.x1;x<area.x2&&!spot;x++){const a=tileAt(world,x,y),b=tileAt(world,x+1,y);if(a&&b&&a.att===0&&b.att===0&&a.att2===0&&b.att2===0)spot={x,y};}
-  // rng: 0.1 -> wander this tick, 0.8 -> direction 3 (right), into the player.
-  const bump=(flags,{status=0,access=0}={})=>{
-    const defs=structuredClone(monsters);const def=defs.monsters.find(m=>m.id===plain.id);def.flags=flags;
-    const seq=[0,0.1,0.8];let i=0;const sim=new MonsterSimulation(defs,{rng:()=>seq[i++]??0.99}),s=sim.create(area);
-    const m=sim.spawn(area,s,0,plain.id,spot.x,spot.y);
-    const player={index:3,playing:true,session:{status,access,state:{mapId:1,x:spot.x+1,y:spot.y,hp:10,direction:0}}};
-    sim.update(area,s,[player],m,1000,[]);
-    return [m.x,m.target];
-  };
-  assert.deepEqual(bump(plain.flags&~(1|8)),[spot.x,3],'an ordinary monster stays put and targets the player');
-  assert.equal(bump(8)[1],0,'a friendly monster does not');
-  assert.equal(bump(1)[1],0,'a guard ignores a non-criminal');
-  assert.equal(bump(1,{status:1})[1],3,'but turns on a criminal');
-  assert.equal(bump(0,{access:2})[1],0,'staff are left alone');
-});
