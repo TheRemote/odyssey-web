@@ -62,3 +62,17 @@ test('behind a trusted local proxy the client address is the last X-Forwarded-Fo
   const b=await login(plain.origin,'203.0.113.9','proxyuser2');
   assert.equal(plain.server.internals.sessions.get(b).ip,'127.0.0.1','without trustProxy the header is ignored');
 });
+
+test('map music streams byte ranges and is cached',async t=>{
+  const {createServer}=await import('../../server.mjs');
+  const server=await createServer({joinGame:false});await new Promise(r=>server.listen(0,'127.0.0.1',r));
+  t.after(()=>new Promise(r=>{server.closeAllConnections();server.close(r);}));
+  const origin=`http://127.0.0.1:${server.address().port}`;
+  const whole=await fetch(origin+'/music/mus2.mp3');assert.equal(whole.status,200);assert.equal(whole.headers.get('accept-ranges'),'bytes');assert.match(whole.headers.get('cache-control'),/max-age=604800/);
+  const size=Number(whole.headers.get('content-length'));await whole.arrayBuffer();
+  const part=await fetch(origin+'/music/mus2.mp3',{headers:{Range:'bytes=100-199'}});
+  assert.equal(part.status,206);assert.equal(part.headers.get('content-range'),`bytes 100-199/${size}`);assert.equal((await part.arrayBuffer()).byteLength,100);
+  const tail=await fetch(origin+'/music/mus2.mp3',{headers:{Range:'bytes=-10'}});assert.equal(tail.status,206);assert.equal((await tail.arrayBuffer()).byteLength,10);
+  assert.equal((await fetch(origin+'/music/mus2.mp3',{headers:{Range:`bytes=${size+5}-`}})).status,416);
+  assert.equal((await fetch(origin+'/music/mus99.mp3')).status,404);
+});

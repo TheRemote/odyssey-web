@@ -963,12 +963,6 @@ async function start(){
     connection?.close();connection=createConnection();
     $('login-screen').hidden=true;$('game-screen').hidden=false;
     await connection.snapshot(snapshot);ready=false;connection.connect(snapshot.sessionId);
-    // modProcess.bas (entering the game): the original greeting with who is online
-    // (players hidden by status 25 are not counted), in white.
-    if(!$('chat-log').children.length&&snapshot.identity?.name){
-      const r=await api('/api/info',{sessionId,topic:'who'}).catch(()=>null),names=r?.names??[];
-      chat(names.length?`Welcome to the Odyssey Online Classic!  There are ${names.length} other players online: ${names.join(', ')}`:'Welcome to the Odyssey Online Classic!  There are no other users currently online.',15);
-    }
     canvas.focus();
   }catch(error){
     showLogin(error.message||'Could not connect to the server.',true);

@@ -77,3 +77,13 @@ test('yell reaches a neighbouring block (twice the sight range), but not another
  assert.equal(own.state.mapChat[0].direction,'outgoing');assert.equal(peer.state.mapChat[0].direction,'incoming');assert.equal(peer.state.mapChat[0].sender.name,'Yell Red');
  assert.equal((await api.state(a)).state.mana,before.state.mana);await sc.expectNoChat();
 });
+
+test('joining the game greets the player with the other players online, before the MOTD',async t=>{
+  const {start,player,settle}=await import('../helpers/live-world.mjs');
+  const api=await start(t);const first=await player(t,api,'Firstcomer');await settle(300);
+  assert.ok(first.notices().includes('Welcome to the Odyssey Online Classic!  There are no other users currently online.'),first.notices().join('|'));
+  const second=await player(t,api,'Secondcomer');await settle(300);
+  const notices=second.notices(),at=notices.indexOf('Welcome to the Odyssey Online Classic!  There are 1 other players online: Firstcomer');
+  assert.ok(at>=0,notices.join('|'));
+  const motd=notices.findIndex(n=>n.startsWith('MOTD: '));if(motd>=0)assert.ok(at<motd,'the greeting comes before the MOTD');
+});

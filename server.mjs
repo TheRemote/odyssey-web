@@ -1,8 +1,8 @@
 import http from 'node:http';
 import { randomUUID,createHash } from 'node:crypto';
 import {LiveServer} from './game/live/live-server.mjs';
-import { readFile } from 'node:fs/promises';
-import { readFileSync } from 'node:fs';
+import { readFile, stat } from 'node:fs/promises';
+import { readFileSync, createReadStream } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -559,6 +559,12 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
     revision=Math.max(revision,liveRuntime?.revision??0)+1;if(liveRuntime){liveRuntime.revision=revision;liveRuntime.publish(id,id===null?{}:result,id===null&&result instanceof Map?result:null,commandId);}
     return result;
   }
+  // modProcess.bas (entering the game): the original greeting with the other players
+  // online (staff hidden by status 25 are not counted), in white, before the MOTD.
+  function welcome(session){
+    const names=Object.values(liveRuntime.players()).filter(o=>o!==session&&o.name&&o.status!==25).map(o=>o.name);
+    return {text:names.length?`Welcome to the Odyssey Online Classic!  There are ${names.length} other players online: ${names.join(', ')}`:'Welcome to the Odyssey Online Classic!  There are no other users currently online.',color:15};
+  }
   function getSession(id) {
     const session=sessions.get(id),tick=Date.now();
     if(!session)throw new HttpError(404,'Session expired. Please log in again.');
@@ -610,7 +616,7 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
     return {...base,...merged,monsterAttacks:combat.monsterAttacks??[]};
   }
   {
-      liveRuntime=new LiveServer({leaveGrace:reconnectGrace,hpVisible:(viewer,target)=>target.guild>0&&((viewer.access??0)>0||(viewer.guild>0&&(viewer.guild===target.guild||(combatEngine.shared.guilds.get(target.guild)?.declarations??[]).some(d=>d.type===0&&d.guild===viewer.guild)))),spriteFor:s=>{const g=guildService.lookup(s);return g?.guild.sprite>0?g.guild.sprite:null;},session:id=>sessions.get(id),view:(id,extra)=>snapshot(id,sessions.get(id),extra),onJoin:(id)=>{const s=sessions.get(id);if(worldOptions.MOTD&&s)commit(id,()=>({ok:true,event:'join',notices:[{text:`MOTD: ${worldOptions.MOTD}`,color:14}]}));enterGame(id);},onLeave:(id,slot)=>{try{leaveGame(id);commit(id,()=>combatEngine.disconnect(sessions.get(id),slot));}finally{combatEngine.release(slot);}},onEvict:id=>leaveGame(id),advance:()=>{
+      liveRuntime=new LiveServer({leaveGrace:reconnectGrace,hpVisible:(viewer,target)=>target.guild>0&&((viewer.access??0)>0||(viewer.guild>0&&(viewer.guild===target.guild||(combatEngine.shared.guilds.get(target.guild)?.declarations??[]).some(d=>d.type===0&&d.guild===viewer.guild)))),spriteFor:s=>{const g=guildService.lookup(s);return g?.guild.sprite>0?g.guild.sprite:null;},session:id=>sessions.get(id),view:(id,extra)=>snapshot(id,sessions.get(id),extra),onJoin:(id)=>{const s=sessions.get(id);if(s)commit(id,()=>({ok:true,event:'join',notices:[welcome(s),...(worldOptions.MOTD?[{text:`MOTD: ${worldOptions.MOTD}`,color:14}]:[])]}));enterGame(id);},onLeave:(id,slot)=>{try{leaveGame(id);commit(id,()=>combatEngine.disconnect(sessions.get(id),slot));}finally{combatEngine.release(slot);}},onEvict:id=>leaveGame(id),advance:()=>{
         const tick=Date.now(),groups=new Map();
         // frmMain.frm: once per calendar day, "A new day dawns…", DAYTIMER and guild upkeep.
         const today=Math.floor((tick-new Date(tick).getTimezoneOffset()*60000)/86400000);
@@ -1408,7 +1414,10 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
         // Original client WAVs (DirectXClient/sound1-9.wav, modSound.bas PlayWav).
         if (!file && /^\/sounds\/sound[1-9]\.wav$/.test(url.pathname)) file=[`assets${url.pathname}`,'audio/wav'];
         // Original map music (DirectXClient/mus<N>.mid, modMusic.bas PlayMidi).
-        if (!file && /^\/music\/mus[0-9]{1,2}\.mp3$/.test(url.pathname)) file=[`assets${url.pathname}`,'audio/mpeg'];
+        // Streamed with byte ranges (the audio element asks for ranges, so a 6-8 MB
+        // track plays as it downloads instead of being fetched whole on every zone
+        // change) and cached for a week: the URL carries ?bank=, the render version.
+        if (!file && /^\/music\/mus[0-9]{1,2}\.mp3$/.test(url.pathname)) return sendRange(req,res,path.join(ROOT,`assets${url.pathname}`),'audio/mpeg');
         if (file) {
           const bytes=publicBundle.get(url.pathname) || await readFile(path.join(ROOT,file[0]));
           res.writeHead(200,{'Content-Type':file[1],'Content-Length':bytes.length,'Cache-Control':file[0].startsWith('assets/')?'public, max-age=3600':'no-cache'});
@@ -1426,6 +1435,22 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
   // Test/tooling only: never enabled by the production entry point.
   if(exposeInternals)server.internals={combatEngine,sessions,skills:skillsEngine,bank:bankEngine,guildService:guildService,get liveRuntime(){return liveRuntime;},maps,catalog,commit,guildService,sharedAccounts,runMinuteTimer,saveWorldNow};
   return server;
+}
+
+// A static file with HTTP byte-range support (RFC 9110 single ranges), streamed from disk.
+async function sendRange(req,res,file,type){
+  let size;try{size=(await stat(file)).size;}catch{res.writeHead(404,{'Content-Type':'application/json'});return res.end('{"error":"Not found."}');}
+  const headers={'Content-Type':type,'Accept-Ranges':'bytes','Cache-Control':'public, max-age=604800'};
+  const m=/^bytes=(\d*)-(\d*)$/.exec(req.headers.range??'');
+  let start=0,end=size-1,status=200;
+  if(m&&(m[1]||m[2])){
+    if(m[1]){start=Number(m[1]);if(m[2])end=Math.min(size-1,Number(m[2]));}else{start=Math.max(0,size-Number(m[2]));}
+    if(start>end||start>=size){res.writeHead(416,{'Content-Range':`bytes */${size}`});return res.end();}
+    status=206;headers['Content-Range']=`bytes ${start}-${end}/${size}`;
+  }
+  headers['Content-Length']=end-start+1;res.writeHead(status,headers);
+  if(req.method==='HEAD')return res.end();
+  createReadStream(file,{start,end}).on('error',()=>res.destroy()).pipe(res);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
