@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Export guild halls (data/source/tables/Halls.csv, schema [Halls]) to data/game/halls.json."""
+"""Export guild halls (data/source/tables/Halls.csv, schema [Halls]) to data/source/game/halls.json."""
 import json
 import sys
 from export_catalog import ROOT, table_rows
@@ -14,7 +14,7 @@ def main():
     if '--stdout' in sys.argv:
         sys.stdout.write(text)
     else:
-        (ROOT / 'data/game/halls.json').write_text(text, encoding='utf-8')
+        (ROOT / 'data/source/game/halls.json').write_text(text, encoding='utf-8')
 
 if __name__ == '__main__':
     main()

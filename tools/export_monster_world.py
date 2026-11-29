@@ -33,4 +33,4 @@ if __name__ == '__main__':
     if args.stdout:
         print(text, end='')
     else:
-        (ROOT/'data/game/monster-world.json').write_text(text, encoding='utf-8')
+        (ROOT/'data/source/game/monster-world.json').write_text(text, encoding='utf-8')

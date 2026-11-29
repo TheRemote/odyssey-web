@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Validate existing CSV Source text against independently copied raw Jet memos.
 No numeric script ID exists: rowOrdinal is export order, Name is the actual key.
-Never exports compiled Data. Writes data/game/scripts.json (never an HTTP route).
+Never exports compiled Data. Writes data/source/game/scripts.json (never an HTTP route).
 """
 import csv
 import hashlib
@@ -12,7 +12,7 @@ from export_catalog import ROOT, table_rows
 
 ORIGINAL = Path(os.environ.get('ODYSSEY_ORIGINAL', ROOT / 'originalsource/OdysseyClassic-master'))
 MEMOS = ROOT / 'data/source/script-memos'
-OUT = ROOT / 'data/game/scripts.json'
+OUT = ROOT / 'data/source/game/scripts.json'
 
 def decode_memo(raw):
     if not raw.startswith(b'\xff\xfe'):

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Export the original World options (the Data table row the server's
-frmOptions edited) to data/game/world-options.json, field names unchanged.
+frmOptions edited) to data/source/game/world-options.json, field names unchanged.
 
 LastUpdate (the day counter), ObjectData (saved map objects) and Flags (World.Flag,
 kept in the world save) are world state, not options, and are left out.
@@ -38,7 +38,7 @@ def main():
     if args.stdout:
         print(text, end='')
     else:
-        (ROOT / 'data/game/world-options.json').write_text(text, encoding='utf-8')
+        (ROOT / 'data/source/game/world-options.json').write_text(text, encoding='utf-8')
 
 
 if __name__ == '__main__':

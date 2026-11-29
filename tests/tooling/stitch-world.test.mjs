@@ -1,0 +1,86 @@
+// tools/stitch_world.mjs: the original 12x12 maps stitched on their two-way joins
+// (docs/world-merge.md). The checked-in data/game/ must be exactly a fresh build.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {build,loadOriginalMaps,CHUNK,DIRS,OPPOSITE} from '../../tools/stitch_world.mjs';
+
+const ROOT=new URL('../../',import.meta.url);
+const {out,legacy}=build();
+const maps=loadOriginalMaps();
+const world=new Map([...out].filter(([f])=>/^maps\/map_\d+\.json$/.test(f)).map(([,t])=>{const m=JSON.parse(t);return [m.id,m];}));
+
+test('data/game is exactly what the stitch tool builds',()=>{
+  for(const [file,text] of out)assert.equal(readFileSync(new URL(`data/game/${file}`,ROOT),'utf8'),text,file);
+});
+
+test('every original map is one 12x12 block of exactly one world map; single rooms keep their number and coordinates',()=>{
+  const seen=new Map();
+  for(const m of world.values()){
+    assert.equal(m.width%CHUNK,0);assert.equal(m.height%CHUNK,0);
+    assert.equal(m.id,Math.min(...m.chunks.map(c=>c.source)),'a world map is numbered after its lowest original map');
+    for(const c of m.chunks){
+      assert.ok(!seen.has(c.source));seen.set(c.source,m.id);
+      assert.deepEqual(legacy[c.source],{map:m.id,x:c.x*CHUNK,y:c.y*CHUNK});
+      assert.equal(m.grid[c.y][c.x],c.source);assert.equal(c.tiles.length,144);
+    }
+    if(m.chunks.length===1)assert.deepEqual(legacy[m.id],{map:m.id,x:0,y:0});
+  }
+  assert.equal(seen.size,maps.size);
+  const overworld=world.get(1);
+  assert.ok(overworld.chunks.length>250,'the overworld');
+  for(const id of [1,2,11,97,54])assert.equal(legacy[id].map,1,`map ${id} is in the overworld`);
+  // Crendale: 2 sits right of 1 and above 97, as their exits say.
+  assert.deepEqual([legacy[2].x-legacy[1].x,legacy[2].y-legacy[1].y],[12,0]);
+  assert.deepEqual([legacy[97].x-legacy[2].x,legacy[97].y-legacy[2].y],[0,12]);
+});
+
+test('joins: seamless where both maps agree; every other original exit warps, and unjoined neighbours are walled off',()=>{
+  const exit=(id,d)=>{const t=maps.get(id).exits[d];return maps.has(t)?t:0;};
+  for(const m of world.values()){
+    const strip=(x,y,dir)=>m.edges.find(e=>e.dir===dir&&e.x===x&&e.y===y);
+    for(const c of m.chunks){
+      for(const [dir,[dx,dy]] of Object.entries(DIRS)){
+        const neighbour=m.grid[c.y+dy]?.[c.x+dx]??0,to=exit(c.source,dir);
+        const x=c.x*CHUNK+(dir==='right'?CHUNK-1:0),y=c.y*CHUNK+(dir==='down'?CHUNK-1:0),e=strip(x,y,dir);
+        if(neighbour&&to===neighbour){assert.equal(e,undefined,`seamless ${c.source} ${dir}`);continue;}
+        if(to){
+          const t=legacy[to],vertical=dir==='left'||dir==='right';
+          assert.deepEqual(e?.to,{map:t.map,x:t.x+(dir==='left'?CHUNK-1:0)*vertical,y:t.y+(dir==='up'?CHUNK-1:0)*!vertical},`warp ${c.source} ${dir} -> ${to}`);
+        }else if(neighbour)assert.equal(e?.block,true,`wall ${c.source} ${dir}`);
+        else assert.equal(e,undefined);
+      }
+    }
+  }
+  // Two-way joins are seamless, except the few that cannot fit a grid (those warp, above).
+  let joins=0,misfits=0;
+  for(const [id] of maps)for(const dir of Object.keys(DIRS)){
+    const b=exit(id,dir);if(!b||b===id||exit(b,OPPOSITE[dir])!==id)continue;joins++;
+    const fits=legacy[id].map===legacy[b].map&&legacy[b].x-legacy[id].x===DIRS[dir][0]*CHUNK&&legacy[b].y-legacy[id].y===DIRS[dir][1]*CHUNK;
+    if(!fits)misfits++;
+  }
+  assert.ok(joins>2000&&misfits<100,`${misfits} of ${joins} two-way joins do not fit`);
+});
+
+test('warp tiles land on world tiles; touch plates point into their own block',()=>{
+  const tileAt=(id,x,y)=>{const m=world.get(id);const c=m?.chunks.find(c=>c.x===Math.floor(x/CHUNK)&&c.y===Math.floor(y/CHUNK));return c?.tiles[(y%CHUNK)*CHUNK+x%CHUNK];};
+  let warps=0;
+  for(const m of world.values())for(const c of m.chunks)for(const t of c.tiles){
+    if(t[6]===2){const target=t[7]*256+t[8];if(!world.has(target))continue;warps++;assert.ok(tileAt(target,t[9],t[10]),`warp to ${target} ${t[9]},${t[10]}`);}
+    if(t[6]===8){assert.ok(t[7]>=c.x*CHUNK&&t[7]<c.x*CHUNK+CHUNK&&t[8]>=c.y*CHUNK&&t[8]<c.y*CHUNK+CHUNK);}
+  }
+  assert.ok(warps>3000);
+});
+
+test('defaults from the original maps: a zone and a spawn area per block, NPCs where a map had one; data files moved to world positions',()=>{
+  for(const m of world.values()){
+    assert.equal(m.zones.length,m.chunks.length);assert.equal(m.spawns.length,m.chunks.length);
+    for(const z of m.zones){const o=maps.get(z.id),at=legacy[z.id];
+      assert.deepEqual([z.name,z.music,z.flags,z.flags2,z.x1,z.y1,z.x2,z.y2],[o.name,o.midi,o.flags,o.flags2,at.x,at.y,at.x+11,at.y+11]);}
+    for(const n of m.npcs)assert.equal(maps.get(n.id).npc,n.npc);
+  }
+  assert.equal([...world.values()].reduce((n,m)=>n+m.npcs.length,0),[...maps.values()].filter(m=>m.npc>0).length);
+  const options=JSON.parse(out.get('world-options.json')).options,at=legacy[8];
+  assert.deepEqual([options.StartLocationMap2,options.StartLocationX2,options.StartLocationY2],[at.map,at.x+2,at.y+7]);
+  const halls=JSON.parse(out.get('halls.json'));assert.equal(halls[0].start.map,legacy[251].map);
+});

@@ -2,10 +2,9 @@
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {ScriptRuntime,commitScriptContext} from './script-runtime.mjs';
-import {correctedMonsterCorpus} from './monster-script-corrections.mjs';
 const corpus=JSON.parse(readFileSync(new URL('../data/game/scripts.json',import.meta.url),'utf8'));
 for(const row of corpus.rows)if(createHash('sha256').update(row.source).digest('hex')!==row.sourceSha256)throw new Error('Private monster script provenance mismatch');
-const executableCorpus=correctedMonsterCorpus(corpus);
+const executableCorpus=corpus; // corrections and world conversion are applied at build time
 const NPCS=new Map(JSON.parse(readFileSync(new URL('../data/game/npcs.json',import.meta.url),'utf8')).npcs.map(n=>[n.id,n]));
 const STRING_RESULT=new Set(corpus.natives.filter(n=>n.result==='STRING').map(n=>n.name.toUpperCase()));
 export class MonsterScripts {

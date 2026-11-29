@@ -59,7 +59,7 @@ def parse_map(map_id, data):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('raw', type=Path, help='directory with manifest.json and map_NNNN.memo')
-    parser.add_argument('output', type=Path, help='runtime maps (data/game/maps)')
+    parser.add_argument('output', type=Path, help='original-format maps (data/source/game/maps; tools/stitch_world.mjs builds data/game/maps)')
     parser.add_argument('binaries', type=Path, nargs='?', help='decoded map bytes for round-trip checks (data/source/decoded-maps)')
     args = parser.parse_args()
     manifest = json.loads((args.raw/'manifest.json').read_text())

@@ -4,9 +4,11 @@
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {parse,lex} from './script-language.mjs';
-const approved=JSON.parse(readFileSync(new URL('../data/game/monster-script-corrections.json',import.meta.url),'utf8'));
+// Applied at build time by tools/stitch_world.mjs (before the world conversion); the
+// runtime corpus (data/game/scripts.json) already carries the corrected sources.
+const approved=()=>JSON.parse(readFileSync(new URL('../data/world/monster-script-corrections.json',import.meta.url),'utf8'));
 const hash=text=>createHash('sha256').update(text).digest('hex');
-export function correctedMonsterCorpus(corpus,manifest=approved){
+export function correctedMonsterCorpus(corpus,manifest=approved()){
   if(manifest.version!==1||!Array.isArray(manifest.patches))throw new Error('Invalid script correction manifest');
   const pending=new Map(manifest.patches.map(p=>[p.script.toUpperCase(),p]));
   if(pending.size!==manifest.patches.length)throw new Error('Duplicate script correction');

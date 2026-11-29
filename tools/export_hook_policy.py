@@ -61,4 +61,4 @@ if __name__ == '__main__':
     if args.stdout:
         print(text, end='')
     else:
-        (ROOT / 'data/game/hook-policy.json').write_text(text, encoding='utf-8')
+        (ROOT / 'data/source/game/hook-policy.json').write_text(text, encoding='utf-8')

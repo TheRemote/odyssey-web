@@ -32,4 +32,4 @@ if __name__ == '__main__':
     if args.stdout:
         print(text, end='')
     else:
-        (ROOT / 'data/game/spell-policy.json').write_text(text)
+        (ROOT / 'data/source/game/spell-policy.json').write_text(text)
