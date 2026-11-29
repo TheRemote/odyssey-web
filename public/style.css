@@ -118,7 +118,10 @@ legend{color:var(--accent);padding:0 4px}
 .spell-list li.quest.done span:first-child{color:#8c8;text-decoration:line-through}
 .spell-list li.quest.waypoint span:first-child::before{content:"\25C6 ";color:#4da3ff}
 .title-button{position:absolute;top:3px;width:24px;height:18px;padding:0;background:transparent;border:0}
-.title-button:hover{background:#ffffff18}
+/* The icons are part of the interface art: hover and press only tint over them (the generic
+   button:hover/:active rules are more specific and painted a solid grey brick). */
+.title-button:hover:not(:disabled){background:#ffffff18}
+.title-button:active:not(:disabled){background:#ffffff28;border:0}
 .title-button.fullscreen{left:727px}
 .title-button.close{left:770px}
 
