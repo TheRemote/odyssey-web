@@ -213,7 +213,11 @@ function accept(data){
   // modProcess.bas packet 51 (you killed the monster) plays sound 9 with the new experience.
   if(previous?.character&&data.character&&(data.character.experience>previous.character.experience||data.character.level>previous.character.level))playSound(9);
   if(previous?.character&&data.character&&data.character.level>previous.character.level)chat(`Level Up!  You are now Level ${data.character.level}!`,12); // modProcess.bas packet 59
-  if(previousMap!==undefined&&previousMap!==state.mapId)playSound(data.moveStep?1:6);
+  // modOdyssey.bas Transition: walking off a map's edge plays 1, a warp plays 6. On the
+  // stitched world maps a warp tile can land on the same map, so the move's own result
+  // decides ('warp' or 'exit'); other map changes (script and staff warps) play 6.
+  if(previous&&data.event==='warp')playSound(6);
+  else if(previousMap!==undefined&&previousMap!==state.mapId)playSound(data.event==='exit'?1:6);
   receiveChat(data);
   sessionId=data.sessionId;saveSession(sessionId);
   current=data;
