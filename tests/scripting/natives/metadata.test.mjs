@@ -30,6 +30,6 @@ test('GetPlayerStatus reads signed Integer storage, distinct from setter bounds,
 });
 test('unchanged carndie and MAP1_8_1 set real status and appearance through configured runtime',()=>{
  const f=fixture(1),before=structuredClone(f.c);assert.equal(scriptRuntime.execute('carndie',f.c).value,0);before.session.status=9;assert.deepEqual(f.c,before);
- const r=scriptRuntime.execute('MAP1_8_1',f.c);assert.equal(r.value,0);assert.equal(f.c.session.sprite,255);assert.equal(f.c.session.status,9);
+ const r=scriptRuntime.execute('MAP1_8_1',f.c);assert.equal(r.value,0);assert.equal(f.c.session.spriteOverride,255);assert.equal(f.c.session.status,9);
  assert.deepEqual(r.trace.map(t=>t.name),['SetPlayerStatus','SetPlayerSprite']);
 });

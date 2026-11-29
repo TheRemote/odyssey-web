@@ -15,8 +15,15 @@ export class Appearance {
     return validClass(s)&&validGender(s.gender)&&s.sprite===sprite(s,s.gender);
   }
   describe(s){
-    if(!this.validate(s))throw new Error('Invalid appearance state.');
+    if(!this.validate(s)&&!this.repair(s))throw new Error('Invalid appearance state.');
     return has(s,'gender')?{gender:s.gender,sprite:s.sprite}:null;
+  }
+  // A stored sprite that is not the class look (an old save, or a class change
+  // that forgot it) is put back to the class look; costumes live in spriteOverride.
+  repair(s){
+    if(!s||typeof s!=='object'||!validClass(s)||!validGender(s.gender))return false;
+    if(s.sprite!==sprite(s,s.gender))s.sprite=sprite(s,s.gender);
+    return true;
   }
   choose(s,gender){
     const reject=()=>({ok:false,message:'Choose an original appearance once, on a living selected character.'});

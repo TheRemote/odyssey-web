@@ -9,7 +9,7 @@ const CRLF=lines=>lines.join('\r\n');
 const seen=(p,text)=>p.notices().includes(text);
 
 test('joining and leaving the game is announced to everyone else; a new character is hailed',async t=>{
-  const api=await start(t);
+  const api=await start(t,{reconnectGrace:100});
   const a=await player(t,api,'Old Timer');
   const b=await player(t,api,'New Blood');await settle();
   assert.ok(seen(a,'All hail New Blood, a new adventurer in this land!'),a.notices().join('|'));
@@ -80,4 +80,31 @@ test('live: a worn-out weapon breaks with "Your <object> breaks!"',async t=>{
   assert.equal(r.error,undefined);
   assert.deepEqual(r.notices.map(n=>[n.text,n.color]),[['Your Kitchen Knife breaks!',14]]);
   assert.ok(!p.session.inventory.items.some(i=>i.objectId===14));
+});
+
+test('logging in again while online leaves the game properly; a wrong password changes nothing',async t=>{
+  const api=await start(t);const watcher=await player(t,api,'Onlooker'),a=await player(t,api,'Twice');await settle();
+  const before=watcher.notices().length;
+  assert.equal((await api.post('/api/account',{action:'login',username:a.username,password:'wrong'})).status,401);await settle();
+  assert.equal(watcher.notices().length,before,'a failed login does not touch the online player');
+  assert.ok(api.internals.liveRuntime.clients.has(a.id));
+  const again=await player(t,api,'Twice',{username:a.username,register:false});await settle();
+  assert.ok(watcher.notices().includes('Twice has left the game!'));assert.ok(watcher.notices().includes('Twice has joined the game!'));
+  assert.equal(api.internals.liveRuntime.clients.has(a.id),false);assert.equal(again.session.name,'Twice');
+});
+
+test('a reconnect within the grace period keeps the player in the game: no leave/join, no JOINGAME warp',async t=>{
+  const api=await start(t,{joinGame:true,reconnectGrace:1500});
+  const watcher=await player(t,api,'Watcher'),a=await player(t,api,'Flaky');await settle();
+  api.internals.commit(a.id,()=>{Object.assign(a.session.state,{mapId:2,x:5,y:5});return {ok:true};});
+  const slot=api.internals.liveRuntime.slot(a.session),before=watcher.notices().length;
+  a.disconnect();await settle(300);
+  const controller=new AbortController();t.after(()=>controller.abort());
+  const again=await fetch(`${api.origin}/api/events?sessionId=${a.id}`,{signal:controller.signal});assert.equal(again.status,200);await settle(400);
+  assert.equal(api.internals.liveRuntime.slot(a.session),slot,'same slot');
+  assert.deepEqual(watcher.notices().slice(before),[],'no left/joined announcements');
+  assert.equal(a.session.state.mapId,2,'JOINGAME did not run again (it would send a new player to map 677)');
+  // A real disconnect still leaves once the grace period is over.
+  controller.abort();await settle(2000);
+  assert.ok(watcher.notices().includes('Flaky has left the game!'));
 });

@@ -18,10 +18,10 @@ test('SetPlayerClass replaces class, recalculates real stats and clamps vitals, 
  assert.equal(run(`SetPlayerClass(p,${id})`,f).value,0);assert.deepEqual(f.c,expected);assert.equal(f.c.session.character.experience,123);assert.equal(f.c.session.inventory.level,10);
  }
  const f=fixture();f.c.session.gender=1;run('SetPlayerClass(p,2)',f);assert.equal(f.c.session.sprite,4);
- f.c.session.guild=42;f.registry=createGameRegistry(catalog,{...f.options,guilds:new Map([[42,{sprite:17}]])});run('SetPlayerClass(p,3)',f);assert.equal(f.c.session.sprite,17);assert.equal(f.c.session.character.classId,3);
+ f.c.session.guild=42;f.registry=createGameRegistry(catalog,{...f.options,guilds:new Map([[42,{sprite:17}]])});run('SetPlayerClass(p,3)',f);assert.equal(f.c.session.sprite,6,'the stored look follows the new class');assert.equal(run('Main = GetPlayerSprite(p)',f).value,17,'the guild uniform is shown');assert.equal(f.c.session.character.classId,3);
  for(const id of [0,-1,5]){const before=structuredClone(f.c);run(`SetPlayerClass(p,${id})`,f);assert.deepEqual(f.c,before);}
  rollback('SetPlayerClass(2,2)',f,/authority/);rollback('SetPlayerClass(p,2)\nMain = ReadIniInt("x","x","x",0)',f,/Unsupported native/);
- const missing=fixture();delete missing.c.session.gender;rollback('SetPlayerClass(p,2)',missing,/class.*gender.*context/i);
+ const missing=fixture();delete missing.c.session.gender;const look=missing.c.session.sprite;run('SetPlayerClass(p,2)',missing);assert.equal(missing.c.session.character.classId,2);assert.equal(missing.c.session.sprite,look,'no appearance chosen yet: no look to reset');
 });
 test('SetPlayerClass does not use one-time selection, preserves worn compatible gear and rejects unrepresentable equipment',()=>{
  const f=fixture();f.c.session.inventory.items=[{slot:1,objectId:27,value:48,quantity:1,durability:48,equipped:true}];characters.apply(f.c.session);run('SetPlayerClass(p,2)',f);

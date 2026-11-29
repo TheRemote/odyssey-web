@@ -29,6 +29,7 @@ const statsCtx=$('stats').getContext('2d'),invCtx=$('inventory').getContext('2d'
 let sheets=null,catalog=new Map(),characterConfig=null,mapIndex=[],guildList=[];
 let sessionId=null,current=null,connection=null;
 let ready=false,busy=false,startupRunning=false;
+const attackedMonsters=new Set(); // monsters you have attacked (their HP bar shows)
 let nextMoveAt=0,lastDrawAt=0,selectedSlot=0,selectedSpell=null,openWindow=null,sidePanel='inventory';
 let creatorChoice={classId:null,gender:null};
 const animations=new Map(),seenMonsterAttacks=new Set(),floatTexts=new FloatTexts(),visualEffects=new VisualEffects();
@@ -197,6 +198,7 @@ function accept(data){
   current=data;
   if(previousMap!==state.mapId){
     if(previousMap!==undefined)closeWindow();
+    attackedMonsters.clear(); // HP bars are per monster instance on this map
     const flags=data.map.flags??0;
     $('location').textContent=`[${data.map.name||'Unnamed'}]`;
     $('location').className=`location${flags&1?' safe':flags&64?' pk':''}`;
@@ -480,7 +482,6 @@ function facingMonster(){
   return null;
 }
 let ctrlHeld=false,lastAttackAt=0;
-const attackedMonsters=new Set();
 function attack(monster){
   if(!monster)return;
   const id=Number(String(monster.instanceId).slice(String(monster.instanceId).indexOf(':')+1));

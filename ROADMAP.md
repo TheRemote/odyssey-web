@@ -1,5 +1,15 @@
 # Odyssey Classic web port roadmap
 
+## Status update — 2026-11-28, eighth pass (bug hunt)
+
+Found with an API fuzzer (every POST route, malformed and edge inputs: no 5xx), a multi-bot soak test (random play on a live server with ticks, monsters, PvP, shops, bank, bows, skills, spells; then a save/reload) and a browser monkey test:
+- **Sprites corrupted the saved class look.** `SetPlayerSprite` (the original `Sprite` script runs it on every respawn) and `SetPlayerGuild` wrote costumes/uniforms into the stored sprite; every view of that player then failed ("Invalid appearance state") and a save made then would refuse to load. `/god setclass` did the same by changing class without the sprite. Now the stored sprite is always the class look; costumes and script sprites are an override (for any target player, not only the script's own), a member set to their own guild's uniform simply wears the live uniform, `GetPlayerSprite` returns what is shown, and an old mismatched sprite is repaired on load. `/god setclass` also restores HP/energy/mana as the original did.
+- **The script natives never saw the guild store** (guild sprites read as 0 in the live world); now wired.
+- **A reconnect made a player leave and rejoin the game** (left/joined announcements, `PARTGAME`/`JOINGAME`; `JOINGAME` sends players under level 10 to map 677). Editing the map a player stood on could trigger it. A closed stream now has a 5 s grace period: a reconnect keeps the slot silently.
+- **Logging in again while online, or changing the password,** dropped the old session without `PARTGAME` or "has left the game!"; it now leaves properly once the password is verified (a wrong password still changes nothing).
+- A player's description is white text, as in the original; a client set of attacked monsters no longer grows forever.
+- **Tests:** 607/607.
+
 ## Status update — 2026-11-28, seventh pass (World options and flags in the inspector)
 
 - **World tab in `/inspector`:** the original server's options form (the `Data` row; `tools/export_world_options.py` → `data/game/world-options.json`, field names unchanged) and the 256 world flags.

@@ -23,7 +23,7 @@ export class SourceCombat {
     this.sharedAccounts=new SharedAccounts({now:this.now});
     this.sharedWorld=new SharedWorld({now:this.now,rng:this.rng,resetTime:this.ground.resetTime});
     const objects={objects:[...this.characters.objects.values()]};
-    const registry=createGameRegistry(objects,{affixes:this.characters.affixes,world:this.characters.config.world,maps,characters:this.characters,monsterCatalog:catalog,ground:this.ground,bank:options.bank,magicName:options.magicName});
+    const registry=createGameRegistry(objects,{affixes:this.characters.affixes,world:this.characters.config.world,maps,characters:this.characters,monsterCatalog:catalog,ground:this.ground,bank:options.bank,magicName:options.magicName,guilds:this.sharedGuilds});
     this.scripts=new MonsterScripts(registry,{rng:this.rng,simulation:this.simulation,maps,services:this.services});
     this.shared={maps:{},parameters:[0,0,0,0,0,0],guilds:this.sharedGuilds,mapTicks:{},ground:this.sharedGround,doors:this.sharedDoors,accounts:this.sharedAccounts,world:this.sharedWorld};
     this.simulation.sharedGround=this.sharedGround;
@@ -120,14 +120,6 @@ export class SourceCombat {
         const m=liveMonster(c,id,index);return Number.isInteger(m?.[field])?m[field]:0;
       },{routesPlayers:true}));
     }
-    // SetPlayerSprite: a non-zero sprite (team colours, costumes) is shown in place
-    // of the guild uniform or class look until SetPlayerSprite(p, 0) restores it.
-    const setSprite=registry.get('SETPLAYERSPRITE');
-    if(setSprite)registry.set('SETPLAYERSPRITE',(args,c,vm)=>{
-      const r=setSprite(args,c,vm),[p,sprite]=args;
-      if(p===c.playerId&&c.session&&Number.isInteger(sprite)&&sprite>=0&&sprite<=643){if(sprite===0)delete c.session.spriteOverride;else c.session.spriteOverride=sprite;}
-      return r;
-    });
     registry.set('GETGUILDHALL',Object.assign(([id])=>guild(id)?.hall??0,{routesPlayers:true}));
     // modScript.bas CanAttackPlayer: same map, both alive, not a friendly map, guilds or a PK map.
     registry.set('CANATTACKPLAYER',Object.assign(([p1,p2],c)=>{
@@ -222,7 +214,10 @@ export class SourceCombat {
     // CLICKPLAYER also casts the targeted click spells (cleric resurrect 90 and
     // damnation 208/196, mage telepathy 94, sacrifice 96, evil eye 204).
     const c=this.context(session);this.invoke(c,'CLICKPLAYER',[c.playerId,targetId]);
-    return this.output(c,{ok:true,event:'inspected',message:`${target.name}'s Description:  ${target.description??''}`,inspection:{id:targetId,name:target.name,description:target.description??'',notices:(c.messages??[]).filter(m=>m.player===c.playerId).map(({text,color})=>({text,color}))}});
+    // modProcess.bas Case 27: CLICKPLAYER, then the description as white text (packet 56, colour 15).
+    const said=(c.messages??[]).filter(m=>m.player===c.playerId).map(({text,color})=>({text,color}));
+    (c.messages??=[]).push({player:c.playerId,text:`${target.name}'s Description:  ${target.description??''}`,color:15});
+    return this.output(c,{ok:true,event:'inspected',message:'',inspection:{id:targetId,name:target.name,description:target.description??'',notices:said}});
   }
   attack(session,map,instanceId){
     const reject=message=>({ok:false,event:'blocked',message});if(!this.supported(session,map)||this.ready(session)||session.death)return reject(this.ready(session)||'Invalid living combat context.');

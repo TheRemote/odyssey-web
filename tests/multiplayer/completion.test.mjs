@@ -4,6 +4,9 @@
 // resurrection through CLICKPLAYER), and who may see a player's HP (SendHPUpdate).
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import path from 'node:path';
+import {mkdtempSync} from 'node:fs';
+import {tmpdir} from 'node:os';
 import {start,player,settle} from '../helpers/live-world.mjs';
 
 const CRLF=lines=>lines.join('\r\n');
@@ -127,4 +130,46 @@ test('every map number 1–3000 exists: scripts and staff warp onto blank maps a
   // Staff warps and /god nextmap (CMap + 1, no skipping) reach blank maps too.
   assert.equal((await api.post('/api/god',{sessionId:gm.id,text:'warp 2999 1 1'})).status,200);assert.equal(gm.session.state.mapId,2999);
   await api.post('/api/god',{sessionId:gm.id,text:'nextmap'});assert.equal(gm.session.state.mapId,3000);
+});
+
+test('sprite changes never corrupt the saved class look: uniforms, costumes on other players and /god setclass (soak regression)',async t=>{
+  const saveFile=path.join(mkdtempSync(path.join(tmpdir(),'sprites-')),'save.json');
+  let api=await start(t,{saveFile});const a=await player(t,api,'Uniformed'),b=await player(t,api,'Costumed');
+  const {combatEngine:engine}=api.internals;
+  engine.shared.guilds.guilds.set(9,{id:9,name:'Greens',bank:0,sprite:200,members:{0:{name:'Uniformed',rank:3}},declarations:[]});
+  a.session.guild=9;a.session.guildRank=3;
+  const base=a.session.sprite;
+  // The original Sprite script (run on every respawn) puts non-staff guild members in the uniform.
+  assert.equal(engine.runHook(a.session,'Sprite',[]).error,undefined);a.session.access=4;
+  assert.equal(a.session.sprite,base,'the saved sprite stays the class look');
+  assert.equal(a.session.spriteOverride,undefined,'a member simply wears the live uniform');
+  assert.equal(api.internals.liveRuntime.peers(b.session).find(p=>p.name==='Uniformed').sprite,200);
+  const state=await fetch(`${api.origin}/api/state?sessionId=${a.id}`);assert.equal(state.status,200,'the player view still works');
+  // A script can dress another player; GetPlayerSprite reports what is shown.
+  const slotB=api.internals.liveRuntime.slot(b.session);
+  assert.equal((await api.post('/api/inspector/script-save',{sessionId:a.id,name:'DRESSUP',source:CRLF(['Sub Main(Player As Long)',`  SetPlayerSprite(${slotB}, 250)`,`  PlayerMessage(Player, Str(GetPlayerSprite(${slotB})), White)`,'End Sub'])})).status,200);
+  assert.deepEqual(engine.runHook(a.session,'DRESSUP',[]).notices.map(n=>n.text),['250']);
+  assert.equal(b.session.spriteOverride,250);assert.equal(api.internals.liveRuntime.peers(a.session).find(p=>p.id===slotB).sprite,250);
+  // /god setclass: new class look, full HP, still a valid save.
+  b.session.state.hp=1;
+  assert.equal((await api.post('/api/god',{sessionId:a.id,text:'setclass Costumed 3'})).status,200);
+  assert.equal(b.session.sprite,3*2+b.session.gender-1);assert.equal(b.session.spriteOverride,undefined);assert.equal(b.session.state.hp,b.session.state.maxHp);
+  await api.post('/api/account',{action:'logout',sessionId:a.id});await api.post('/api/account',{action:'logout',sessionId:b.id});
+  await api.stop();api=await start(t,{saveFile});
+  const back=await player(t,api,'Uniformed',{username:a.username,register:false});assert.equal(back.session.spriteOverride,undefined);
+  // The uniform follows the guild: clearing it (opcode 101) takes it off members at once.
+  const watcher=await player(t,api,'Onlooker');
+  assert.equal(api.internals.liveRuntime.peers(watcher.session).find(p=>p.name==='Uniformed').sprite,200);
+  api.internals.combatEngine.shared.guilds.guilds.get(9).sprite=0;
+  assert.equal(api.internals.liveRuntime.peers(watcher.session).find(p=>p.name==='Uniformed').sprite,base);
+});
+
+test('a session idle past its 30-day lifetime keeps its progress: it goes to the account on the next start',async t=>{
+  const saveFile=path.join(mkdtempSync(path.join(tmpdir(),'idle-')),'save.json');
+  let api=await start(t,{saveFile});const a=await player(t,api,'Wanderer');
+  api.internals.commit(a.id,()=>{a.session.inventory.level=33;Object.assign(a.session.state,{mapId:2,x:4,y:4});a.session.touched=Date.now()-31*24*3600*1000;return {ok:true};});
+  await api.stop();api=await start(t,{saveFile});
+  assert.equal(api.internals.sessions.has(a.id),false,'the old session is gone');
+  const back=await player(t,api,'Wanderer',{username:a.username,register:false});
+  assert.equal(back.session.inventory.level,33);assert.equal(back.session.state.mapId,2,'progress kept');
 });

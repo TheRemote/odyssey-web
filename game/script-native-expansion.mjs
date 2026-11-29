@@ -348,7 +348,7 @@ export function registerExpansion(bindings,{maps=null,objects,affixes=null,chara
  const guildSprite=id=>{
   const g=guilds?.get(id);
   // An unused guild record has Sprite 0 (minigame team guilds such as 30/31 rely on this).
-  if(!g)return 0;
+  if(!g||g.sprite==null)return 0;
   if(!Number.isInteger(g.sprite)||g.sprite<0||g.sprite>643)throw new Error('Missing/invalid guild sprite context');
   return g.sprite;
  };
@@ -357,10 +357,19 @@ export function registerExpansion(bindings,{maps=null,objects,affixes=null,chara
   if(!Number.isInteger(id)||id<1||id>4||![0,1].includes(gender))throw new Error('Missing class/gender appearance context');
   return id*2+gender-1;
  };
+ // modScript.bas SetPlayerSprite. The saved sprite stays the class look (see
+ // appearance.mjs); a costume, team colour or uniform set by a script is shown
+ // through spriteOverride, and 0 goes back to the guild uniform or class look.
  add('SetPlayerSprite',([p,sprite],c)=>{
   if(p<1||p>80||sprite<0||sprite>643)return 0;authority(c,p);
-  if(sprite===0){const guild=c.session?.guild??0;if(!Number.isInteger(guild)||guild<0||guild>255)throw new Error('Invalid guild membership context');sprite=guild>0?guildSprite(guild):0;if(sprite===0)sprite=baseSprite(c);}
-  c.session.sprite=sprite;return 0;
+  const s=c.session;
+  if(sprite===0){delete s.spriteOverride;if(Number.isInteger(s.character?.classId)&&[0,1].includes(s.gender))s.sprite=baseSprite(c);return 0;}
+  // A member set to their own guild's uniform simply wears it: no override, so a later
+  // change of uniform, or leaving the guild, shows at once (the Sprite script does this).
+  const g=s.guild>0?guilds?.get(s.guild):null,name=String(s.name??'').toUpperCase();
+  const member=!!g&&!!name&&Object.values(g.members??{}).some(m=>String(m?.name??'').toUpperCase()===name);
+  if(member&&sprite===g.sprite)delete s.spriteOverride;else s.spriteOverride=sprite;
+  return 0;
  });
  // include76 -> modScript.bas:948-974; rank/roster are not changed here.
  add('SetPlayerGuild',([p,id],c)=>{
@@ -368,8 +377,9 @@ export function registerExpansion(bindings,{maps=null,objects,affixes=null,chara
   const s=c.session,old=s?.guild??0;
   if(!Number.isInteger(old)||old<0||old>255)throw new Error('Invalid guild membership context');
   if(old===id)return 0;
-  if(id>0){const sprite=guildSprite(id);s.guild=id;if(sprite>0)s.sprite=sprite;}
-  else {if(old>0&&guildSprite(old)>0)s.sprite=baseSprite(c);s.guild=0;}
+  // Joining shows the guild's uniform (if any); leaving takes it off again.
+  if(id>0){const sprite=guildSprite(id);s.guild=id;if(sprite>0)s.spriteOverride=sprite;}
+  else {const sprite=old>0?guildSprite(old):0;if(sprite>0&&s.spriteOverride===sprite)delete s.spriteOverride;s.guild=0;}
   return 0;
  });
  // include5 -> modScript.bas:675-679. Never infer privilege from client values.
@@ -407,8 +417,9 @@ export function registerExpansion(bindings,{maps=null,objects,affixes=null,chara
   engine.apply(s);bindings.get('SETPLAYERSPRITE')([p,0],c);return 0;
  });
  // include9 -> modScript.bas:782-786, Player.Sprite As Integer (modArrays123).
+ // The sprite others see: a script/staff override, else the guild uniform, else the class look.
  add('GetPlayerSprite',([p],c)=>{
-  if(p<1||p>80)return 0;authority(c,p);const sprite=c.session?.sprite;
+  if(p<1||p>80)return 0;authority(c,p);const s=c.session,uniform=s?.guild>0?guildSprite(s.guild):0,sprite=s?.spriteOverride||uniform||s?.sprite;
   if(!Number.isInteger(sprite)||sprite < -32768||sprite>32767)throw new Error('Missing/invalid sprite context');
   return sprite;
  });

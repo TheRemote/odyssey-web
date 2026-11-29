@@ -68,7 +68,7 @@ async function body(req,limit=4096) {
   return parsed;
 }
 
-export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'public'),random=()=>Math.random(),testGrants=false,devJump=true,exposeInternals=false,joinGame=true,admins={}}={}) {
+export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'public'),random=()=>Math.random(),testGrants=false,devJump=true,exposeInternals=false,joinGame=true,admins={},reconnectGrace=5000}={}) {
   let liveRuntime=null,revision=0,commandSerial=0,worldDay=null,lastMinute=Date.now();const worldEpoch=randomUUID();
   let worldSaveInterval=null;
   const randomReplay=[];
@@ -414,7 +414,7 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
   const objects=new Set(catalog.objects.map(o=>o.id));
   // Every player belongs to an account (login with a username and password).
   const validatePlayer=s=>{
-    clampLevel(s);
+    clampLevel(s);if(s&&Object.hasOwn(s,'gender'))appearance.repair(s);
     const p=s.state,bag=s.inventory;
     return typeof s.accountUsername==='string' && s.accountUsername.length>0
       && p && maps.has(p.mapId) && [p.x,p.y].every(n=>Number.isInteger(n)&&n>=0&&n<12)
@@ -447,7 +447,12 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
   combatEngine.outdoorLight=(combatEngine.scriptFlags[71]??0)&255;
   for(const [id,s] of sessions)if((!sharedAccounts.accounts.has(s.accountUsername)||sharedAccounts.getSession(id)?.accountUsername!==s.accountUsername))throw new Error('Invalid saved account ownership.');
   for(const s of sessions.values())s.user=sharedAccounts.getByUsername(s.accountUsername).username;
-  for(const [id,s] of sessions){if(Date.now()-s.touched>TTL)sessions.delete(id);else s.lastMove=0;}
+  // Sessions idle past the TTL end here (their progress is already in the account:
+  // every commit mirrors sessions into it); the account's session is retired too.
+  for(const [id,s] of sessions){
+    if(Date.now()-s.touched>TTL){sharedAccounts.logout(id);sessions.delete(id);}
+    else s.lastMove=0;
+  }
   // Derived stats are recomputed on load, never trusted from disk.
   for(const s of sessions.values()) if(s.character!==undefined) charactersEngine.apply(s);
   function stripRuntime(s){const{stats,combat,regenAt,projectile,effect,tellFloodAt,ip,...rest}=s;return rest;}
@@ -530,7 +535,7 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
     return {...base,...merged,monsterAttacks:combat.monsterAttacks??[]};
   }
   {
-      liveRuntime=new LiveServer({hpVisible:(viewer,target)=>target.guild>0&&((viewer.access??0)>0||(viewer.guild>0&&(viewer.guild===target.guild||(combatEngine.shared.guilds.get(target.guild)?.declarations??[]).some(d=>d.type===0&&d.guild===viewer.guild)))),spriteFor:s=>{const g=guildService.lookup(s);return g?.guild.sprite>0?g.guild.sprite:null;},session:id=>sessions.get(id),view:(id,extra)=>snapshot(id,sessions.get(id),extra),onJoin:(id)=>{const s=sessions.get(id);if(worldOptions.MOTD&&s)commit(id,()=>({ok:true,event:'join',notices:[{text:`MOTD: ${worldOptions.MOTD}`,color:14}]}));enterGame(id);},onLeave:(id,slot)=>{try{leaveGame(id);commit(id,()=>combatEngine.disconnect(sessions.get(id),slot));}finally{combatEngine.release(slot);}},onEvict:id=>leaveGame(id),advance:()=>{
+      liveRuntime=new LiveServer({leaveGrace:reconnectGrace,hpVisible:(viewer,target)=>target.guild>0&&((viewer.access??0)>0||(viewer.guild>0&&(viewer.guild===target.guild||(combatEngine.shared.guilds.get(target.guild)?.declarations??[]).some(d=>d.type===0&&d.guild===viewer.guild)))),spriteFor:s=>{const g=guildService.lookup(s);return g?.guild.sprite>0?g.guild.sprite:null;},session:id=>sessions.get(id),view:(id,extra)=>snapshot(id,sessions.get(id),extra),onJoin:(id)=>{const s=sessions.get(id);if(worldOptions.MOTD&&s)commit(id,()=>({ok:true,event:'join',notices:[{text:`MOTD: ${worldOptions.MOTD}`,color:14}]}));enterGame(id);},onLeave:(id,slot)=>{try{leaveGame(id);commit(id,()=>combatEngine.disconnect(sessions.get(id),slot));}finally{combatEngine.release(slot);}},onEvict:id=>leaveGame(id),advance:()=>{
         const tick=Date.now(),groups=new Map();
         // frmMain.frm: once per calendar day, "A new day dawns…", DAYTIMER and guild upkeep.
         const today=Math.floor((tick-new Date(tick).getTimezoneOffset()*60000)/86400000);
@@ -644,6 +649,9 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
           const s=getSession(data.sessionId);
           if(!s.accountUsername)throw new HttpError(409,'Attach this traveler to an account before changing its password.');
           if(sharedAccounts.validatePassword(data.currentPassword)||sharedAccounts.validatePassword(data.newPassword))throw new HttpError(400,'Passwords must contain 1–15 characters.');
+          // Changing the password logs every session out: leave the game properly first.
+          const holder=sharedAccounts.accounts.get(s.accountUsername);
+          if(holder&&sharedAccounts.verifyPassword(data.currentPassword,holder.passwordHash))for(const id of [...(holder.activeSessions??[])])try{leaveGame(id);}catch(error){console.error(error);}
           const changed=commit(null,()=>{
             const result=sharedAccounts.changePassword(data.sessionId,data.currentPassword,data.newPassword);if(!result.ok)throw new HttpError(401,result.message);
             for(const id of result.revoked){
@@ -689,6 +697,12 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
           return json(201,{ok:true,...result,message:'Account created. You may now log in.'});
         }
         const revoked=[...(sharedAccounts.getByUsername(data.username)?.activeSessions??[])];
+        // Logging in again while online: once the password is verified, the old
+        // session leaves the game first (PARTGAME, "has left the game!"), then its
+        // state is kept for the new one.
+        const existing=sharedAccounts.accounts.get(data.username.toLowerCase());
+        if(revoked.length&&existing&&!sharedAccounts.validatePassword(data.password)&&sharedAccounts.verifyPassword(data.password,existing.passwordHash))
+          for(const sid of revoked)try{leaveGame(sid);}catch(error){console.error(error);}
         const result=commit(null,()=>{
           const login=sharedAccounts.login(data.username,data.password);if(!login.ok)throw new HttpError(401,login.message);
           // Disconnect hooks run only after credentials are verified, inside rollback.
@@ -1000,7 +1014,9 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
               case 'setname':return need(onSelf?2:3,()=>{const t=find(words[0]),name=words.slice(1).join(' ');if(!t||identity.normalize(name)===null)return {ok:false,event:'blocked',message:'Usage: /god setname <player> <new name>'};t.s.name=identity.normalize(name);return {ok:true,event:'god',message:`Renamed to ${t.s.name}.`};});
               case 'setsprite':return need(2,()=>{const t=find(words[0]),n=Number(words[1]);if(!t||!Number.isInteger(n)||n<1||n>643)return {ok:false,event:'blocked',message:'Usage: /god setsprite <player> <sprite>'};t.s.spriteOverride=n;return {ok:true,event:'god',message:`${t.s.name}'s sprite is now ${n}.`};});
               case 'setstatus':return need(2,()=>{const t=find(words[0]),n=Number(words[1]);if(!t||!Number.isInteger(n)||n<0||n>100)return {ok:false,event:'blocked',message:'Usage: /god setstatus <player> <status>'};t.s.status=n;return {ok:true,event:'god',message:`${t.s.name}'s status is now ${n}.`};});
-              case 'setclass':return need(2,()=>{const t=find(words[0]),n=Number(words[1]);if(!t?.s.character||!Number.isInteger(n)||n<1||n>4)return {ok:false,event:'blocked',message:'Usage: /god setclass <player> <1-4>'};t.s.character.classId=n;charactersEngine.apply(t.s);return {ok:true,event:'god',message:`${t.s.name} is now a ${characterConfig.classes[n-1].name}.`};});
+              case 'setclass':return need(2,()=>{const t=find(words[0]),n=Number(words[1]);if(!t?.s.character||!Number.isInteger(n)||n<1||n>4)return {ok:false,event:'blocked',message:'Usage: /god setclass <player> <1-4>'};// modProcess.bas Set Class: class, full HP/energy/mana, sprite back to the class look, CalculateStats.
+                t.s.character.classId=n;appearance.repair(t.s);delete t.s.spriteOverride;charactersEngine.apply(t.s);Object.assign(t.s.state,{hp:t.s.state.maxHp,energy:t.s.state.maxEnergy,mana:t.s.state.maxMana});
+                return {ok:true,event:'god',message:`${t.s.name} is now a ${characterConfig.classes[n-1].name}.`};});
               default:return {ok:false,event:'blocked',message:'Staff commands: global, chat, warp, warpme, warptome, boot, ban, unban, editban, bans, motd, setname, setsprite, setstatus, setclass.'};
             }
           }));

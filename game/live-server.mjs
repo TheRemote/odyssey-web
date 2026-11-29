@@ -1,8 +1,11 @@
 import {worldEvents,resultEvents} from './world-events.mjs';
 // One server clock and bounded, same-origin push connections. No client clock input.
 export class LiveServer {
-  constructor({view,advance,session,onLeave=()=>{},onJoin=()=>{},onEvict=()=>{},onError=console.error,world=null,spriteFor=()=>null,hpVisible=()=>false}){
-    Object.assign(this,{view,advance,session,onLeave,onJoin,onEvict,onError,world,spriteFor,hpVisible});
+  // leaveGrace: a player whose last stream closes stays in the world this long (ms), so
+  // a reconnect (network blip, resynchronisation) keeps its slot without leaving and
+  // rejoining the game.
+  constructor({view,advance,session,onLeave=()=>{},onJoin=()=>{},onEvict=()=>{},onError=console.error,world=null,spriteFor=()=>null,hpVisible=()=>false,leaveGrace=5000}){
+    Object.assign(this,{view,advance,session,onLeave,onJoin,onEvict,onError,world,spriteFor,hpVisible,leaveGrace});
     this.clients=new Map();this.faults=new Set();this.revision=0;this.timer=null;this.heartbeat=null;
   }
   players(){return Object.fromEntries([...this.clients].map(([id,c])=>[c.slot,this.session(id)]).filter(([,s])=>s));}
@@ -11,18 +14,29 @@ export class LiveServer {
   effects(session,engine){return Object.values(this.players()).filter(s=>s.state.mapId===session.state.mapId).flatMap(s=>{const effect=engine.describe(s);return effect?[{...effect,owner:this.slot(s)}]:[];});}
   open(id,req,res){
     let client=this.clients.get(id);const joining=!client;
+    if(client?.leaveTimer){clearTimeout(client.leaveTimer);client.leaveTimer=null;}
     if(!client){const used=new Set([...this.clients.values()].map(c=>c.slot)),slot=Array.from({length:80},(_,i)=>i+1).find(n=>!used.has(n));if(!slot){const e=new Error('The world is full.');e.status=503;throw e;}this.clients.set(id,client={slot,streams:new Set()});}
     if(client.streams.size>=2){const e=new Error('Too many connections for this session.');e.status=429;throw e;}
     const stream={res,last:null,sequence:0};client.streams.add(stream);
     res.writeHead(200,{'Content-Type':'text/event-stream; charset=utf-8','Cache-Control':'no-store','X-Accel-Buffering':'no','Connection':'keep-alive'});
     res.flushHeaders();
-    res.on('close',()=>{client.streams.delete(stream);if(!client.streams.size&&this.clients.get(id)===client){try{this.onLeave(id,client.slot);}catch(error){this.onError(error);}if(this.world && this.session(id))this.world.leave(this.session(id),this.session(id).state.mapId);this.clients.delete(id);this.revision++;this.publish();}});
+    const leave=()=>{
+      client.leaveTimer=null;if(client.streams.size||this.clients.get(id)!==client)return;
+      try{this.onLeave(id,client.slot);}catch(error){this.onError(error);}
+      if(this.world && this.session(id))this.world.leave(this.session(id),this.session(id).state.mapId);
+      this.clients.delete(id);this.revision++;this.publish();
+    };
+    res.on('close',()=>{
+      client.streams.delete(stream);if(client.streams.size||this.clients.get(id)!==client||client.leaveTimer)return;
+      if(this.leaveGrace>0){client.leaveTimer=setTimeout(leave,this.leaveGrace);client.leaveTimer.unref?.();}else leave();
+    });
     this.revision++;this.publish();
     // Original JOINGAME runs once the player is in the world (modServer.bas:494).
     if(joining)try{this.onJoin(id,client.slot);}catch(error){this.onError(error);}
   }
   evict(id){
     const client=this.clients.get(id);if(!client)return;
+    if(client.leaveTimer){clearTimeout(client.leaveTimer);client.leaveTimer=null;}
     // Boot, ban, logout and revoked sessions leave the game like a closed socket.
     try{this.onEvict(id,client.slot);}catch(error){this.onError(error);}
     this.clients.delete(id);
@@ -87,5 +101,5 @@ export class LiveServer {
     this.timer=setInterval(()=>{try{this.advance();}catch(error){this.fault(error);}},50);this.timer.unref();
     this.heartbeat=setInterval(()=>{for(const c of this.clients.values())for(const s of c.streams){if(s.res.writableLength>262144)s.res.destroy();else s.res.write(': heartbeat\n\n');}},15000);this.heartbeat.unref();
   }
-  stop(){clearInterval(this.timer);clearInterval(this.heartbeat);this.timer=null;for(const c of this.clients.values())for(const s of c.streams)s.res.end();this.clients.clear();}
+  stop(){clearInterval(this.timer);clearInterval(this.heartbeat);this.timer=null;for(const c of this.clients.values()){if(c.leaveTimer)clearTimeout(c.leaveTimer);for(const s of c.streams)s.res.end();}this.clients.clear();}
 }
