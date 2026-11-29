@@ -1393,7 +1393,10 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
         // energy); holding Shift they move like players (the original used Alt, which is
         // the browser's Back shortcut). Players can't ask for it.
         const free=data.free===true&&(session.access??0)>0;
-        if (Date.now()-session.lastMove<(free?40:90)) return reply({ok:false,event:'cooldown',message:''});
+        // The wait follows the previous step: a staff step (about 50 ms on screen) allows the
+        // next step 40 ms later whatever it is, so pressing Shift mid-run isn't refused (a
+        // refused step snaps the client back a tile).
+        if (Date.now()-session.lastMove<(session.lastMoveFree?40:90)) return reply({ok:false,event:'cooldown',message:''});
         // IsVacant (modServer.bas) counts live monsters as occupied, and the
         // aggro scan (modMovement.bas:76-104) runs only after a tile move.
         const result=execute(()=>{
@@ -1403,7 +1406,7 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
             session.state.direction={up:0,down:1,left:2,right:3}[data.direction];
             return {ok:false,event:'blocked',message:'A monster is in the way.'};
           }
-          session.lastMove=Date.now();
+          session.lastMove=Date.now();session.lastMoveFree=free;
           const moveStep=free?16:playerMovementStep(session.state,data.running);
           const oldMapId=session.state.mapId;
           const moved=world.move(session.state,data.direction,{running:!free&&data.running===true,free,onLethal:(map,position)=>combatEngine.killPlayer(session,map,position)});

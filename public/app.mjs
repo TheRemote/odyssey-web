@@ -322,6 +322,10 @@ function drawDisplays(map,cam){
     else if(d.sprite>=1&&d.sprite*32<=sheets.sprites.height)ctx.drawImage(sheets.sprites,(d.direction*3+d.frame)*32,(d.sprite-1)*32,32,32,tx*32,ty*32-16,32,32);
   }
 }
+// modOdyssey.bas DrawNextFrame: a dead player is drawn as a body, tile 623 of the tile
+// sheet (column 0, row 89) on the player's own tile (no 16 px lift), with no name or
+// health bar, instead of the character sprite.
+function drawBody(tx,ty){ctx.drawImage(sheets.overlays,0,89*32,32,32,tx*32,ty*32,32,32);}
 function drawActor(actor,id){
   const p=animations.get(id)??{walkFrame:0},frame=sampleActor(actor,performance.now(),p);
   if(!frame)return null;
@@ -389,7 +393,8 @@ function render(){
   const drawn=new Map();
   for(const p of current.players??[]){
     if(p.status===25)continue; // modOdyssey.bas: hidden staff are not drawn; 9 has no name
-    const b=drawActor(p,`player:${p.id}`);if(b)drawn.set(p.id,b);if(b&&p.name&&p.status!==9)names.push([p.name,b,p.dead?'#808080':nameColor(p,frame)]);
+    if(p.dead){drawBody(p.x,p.y);continue;}
+    const b=drawActor(p,`player:${p.id}`);if(b)drawn.set(p.id,b);if(b&&p.name&&p.status!==9)names.push([p.name,b,nameColor(p,frame)]);
     // An injured guildmate/ally (or anyone guilded, for staff): 2×26 bar at (XO+3, YO-16).
     if(b&&!p.dead&&p.hp>0&&p.maxHp>0&&p.hp<p.maxHp){
       ctx.drawImage(sheets.hpbar,0,4,2,26,b.x+3,b.y,2,26);
@@ -397,7 +402,7 @@ function render(){
     }
   }
   // A guild uniform (guild sprite) replaces the class look, as in the original.
-  const me=drawActor(self,'player');
+  const me=current.state.hp<=0||current.death?(drawBody(self.x,self.y),null):drawActor(self,'player');
   if(me&&current.identity?.name)names.push([current.identity.name,me,ownNameColor(current.identity.status??0,!!current.guild?.guild,frame)]);
   for(const e of current.projectiles??[])if(e.owner!==current.self)drawEffect(ctx,sheets.effects,e,Date.now());
   if(current.projectileEffect)drawEffect(ctx,sheets.effects,current.projectileEffect,Date.now());

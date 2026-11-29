@@ -31,3 +31,22 @@ test('staff walk through walls unless holding Shift; players never do',async t=>
   assert.deepEqual((await tryMove(pc,{free:true})).slice(0,2),[200,0],'a player asking for it is still blocked');
   assert.equal((await api.post('/api/move',{sessionId:pc.id,direction:'right',free:'yes'})).status,400);
 });
+
+test('pressing Shift mid-run: the normal step right after a staff step is not refused',async t=>{
+  const api=await start(t);
+  const staff=await player(t,api,'Runner');staff.session.access=1;
+  // Open ground: two free tiles to the right of the start.
+  const map=api.internals.maps.get(1);let spot=null;
+  for(const t2 of map.tiles){const a=tileAt(map,t2.x+1,t2.y),b=tileAt(map,t2.x+2,t2.y);if(t2.att===0&&a?.att===0&&b?.att===0&&!a.att2&&!b.att2&&!t2.att2){spot={x:t2.x,y:t2.y};break;}}
+  api.internals.commit(staff.id,()=>{Object.assign(staff.session.state,{mapId:1,...spot,direction:3});return {ok:true};});staff.session.lastMove=0;
+  const first=await api.post('/api/move',{sessionId:staff.id,direction:'right',free:true});
+  assert.equal(first.data.event,'move');
+  await settle(45);
+  const second=await api.post('/api/move',{sessionId:staff.id,direction:'right',running:true});
+  assert.equal(second.data.event,'move','not a cooldown');assert.equal(staff.session.state.x,spot.x+2);
+  // A player's steps keep the normal wait.
+  const pc=await player(t,api,'Walker');
+  api.internals.commit(pc.id,()=>{Object.assign(pc.session.state,{mapId:1,...spot,direction:3});return {ok:true};});pc.session.lastMove=0;
+  await api.post('/api/move',{sessionId:pc.id,direction:'right'});await settle(45);
+  assert.equal((await api.post('/api/move',{sessionId:pc.id,direction:'right'})).data.event,'cooldown');
+});
