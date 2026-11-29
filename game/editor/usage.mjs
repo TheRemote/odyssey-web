@@ -55,3 +55,14 @@ export function monsterUsage(id,{maps,rows}){
   }
   return [...out,...scriptUses(rows,id,MONSTER_CALLS)];
 }
+
+// NPCs are placed on maps ({npc, x, y, radius}); no script native takes an NPC number
+// (NPCSay/NPCTell speak for the NPC of the map), so placements are the whole story.
+export function npcUsage(id,{maps}){
+  const out=[];
+  for(const [mapId,map] of maps)for(const n of map.npcs??[]){
+    if(n.npc!==id)continue;
+    out.push({kind:'place',map:mapId,mapName:map.name??'',area:zoneName(map,n.x,n.y),at:[[n.x,n.y]],radius:n.radius});
+  }
+  return out;
+}

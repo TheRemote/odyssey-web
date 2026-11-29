@@ -324,7 +324,7 @@ function renderRecord(isNew=false){
       h('p',{class:'muted'},'A map belongs to a hall when it has a touch plate whose third value is this hall number.')];
   }
   const extras=rest().filter(Boolean);
-  const usage=(tab==='objects'||tab==='monsters')&&!isNew?h('div',{class:'usage'},h('h3',{},'Used in'),h('p',{class:'muted'},'Looking…')):null;
+  const usage=(tab==='objects'||tab==='monsters'||tab==='npcs')&&!isNew?h('div',{class:'usage'},h('h3',{},'Used in'),h('p',{class:'muted'},'Looking…')):null;
   ed.replaceChildren(...[...header(`${isNew?'New ':''}${nameOf(tab,draft)||'(unnamed)'} · #${id}`,tab,id,isNew),...body,usage,extras.length?h('h3',{},'Other fields'):null,extras.length?h('div',{class:'form'},extras):null].filter(Boolean));
   if(usage)showUsage(usage,tab,id);
 }
@@ -339,6 +339,7 @@ async function showUsage(box,kind,id){
   const groups=[
     ['On maps',used.filter(u=>u.kind==='map'),u=>h('li',{},link(`${u.mapName||'Map'} #${u.map}${u.area&&u.area!==u.mapName?` › ${u.area}`:''}`,()=>goToTile(u.map,...u.at[0])),
       ` — ${u.as} ×${u.count}: `,...u.at.flatMap(([x,y],i)=>[i?', ':'',link(`${x},${y}`,()=>goToTile(u.map,x,y))]),u.count>u.at.length?' …':'')],
+    ['Placed on maps',used.filter(u=>u.kind==='place'),u=>h('li',{},link(`${u.mapName||'Map'} #${u.map}${u.area&&u.area!==u.mapName?` › ${u.area}`:''}`,()=>goToTile(u.map,...u.at[0])),` — at ${u.at[0][0]},${u.at[0][1]}, talks within ${u.radius} tiles`)],
     ['Monster spawn areas',used.filter(u=>u.kind==='spawn'),u=>h('li',{},link(`${u.mapName||'Map'} #${u.map}${u.area&&u.area!==u.mapName?` › ${u.area}`:''}`,()=>goToTile(u.map,...u.at[0])),` — ${u.slots} spawn slot${u.slots>1?'s':''}`)],
     ['NPC trades',used.filter(u=>u.kind==='npc'),u=>h('li',{},link(u.name||`NPC ${u.id}`,open('npcs',u.id)),` ${u.as}`)],
     ['Monster loot',used.filter(u=>u.kind==='loot'),u=>h('li',{},link(u.name||`Monster ${u.id}`,open('monsters',u.id)))],
@@ -346,7 +347,7 @@ async function showUsage(box,kind,id){
     ['Scripts (calls with this number written in)',used.filter(u=>u.kind==='script'),u=>h('li',{},link(u.name,()=>{switchTab('scripts');openScript(u.name);}),` — ${u.lines.map(l=>`${l.call} line ${l.line}`).join(', ')}${u.count>u.lines.length?' …':''}`)],
   ].filter(([,list])=>list.length);
   box.replaceChildren(h('h3',{},'Used in'),...(groups.length?groups.flatMap(([title,list,row])=>[h('h4',{},`${title} (${list.length})`),h('ul',{class:'plain'},list.slice(0,200).map(row)),list.length>200?h('p',{class:'muted'},`…and ${list.length-200} more.`):null].filter(Boolean))
-    :[h('p',{class:'muted'},'Not used anywhere (scripts are only searched for calls with the number written in).')]));
+    :[h('p',{class:'muted'},kind==='npcs'?'Not placed on any map.':'Not used anywhere (scripts are only searched for calls with the number written in).')]));
 }
 
 /* ---------------------------------------------------------------- scripts (original EDITSCRIPT) */
