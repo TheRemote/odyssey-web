@@ -37,12 +37,12 @@ export class MonsterServices {
   // Monster areas (docs/world-merge.md): occupancy and the reset timer are per area, as
   // they were per map. `area` defaults to the one at the player's position.
   occupantsOf(c,playerAt,area){return Array.from({length:80},(_,i)=>i+1).filter(i=>{const s=playerAt(c,i);return s&&this.mapSlots.of(s)?.id===area.id;});}
-  part(c,p,{stateAt,playerAt},area=null) {
+  part(c,p,{stateAt,playerAt},area=null,options={}) {
     const session=playerAt(c,p);area??=session&&this.mapSlots.of(session);if(!area)return;
     const {map,state}=stateAt(area.id);
     state.occupants=this.occupantsOf(c,playerAt,area);
     if(!state.occupants.includes(p))state.occupants.push(p);
-    this.simulation.part(map,state,p,c.now);
+    this.simulation.part(map,state,p,c.now,options);
   }
   join(c,p,{stateAt,playerAt,draw},area=null) {
     const session=playerAt(c,p);area??=session&&this.mapSlots.of(session);if(!area)return;

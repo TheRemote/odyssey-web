@@ -9,6 +9,7 @@ import {tileAt} from './world-map.mjs';
 export const LEASH=10;
 const bounds=m=>m.world?{x1:Math.max(0,m.x1-LEASH),y1:Math.max(0,m.y1-LEASH),x2:Math.min((m.world.width??12)-1,m.x2+LEASH),y2:Math.min((m.world.height??12)-1,m.y2+LEASH)}
   :{x1:0,y1:0,x2:(m.width??12)-1,y2:(m.height??12)-1};
+export const leashBounds=m=>bounds(m);
 const home=m=>m.world?{x1:m.x1,y1:m.y1,x2:m.x2,y2:m.y2}:bounds(m);
 export class MonsterMotion {
   constructor(rng=Math.random){this.rng=rng;}

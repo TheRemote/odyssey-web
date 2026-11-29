@@ -390,7 +390,8 @@ export class SourceCombat {
   enter(c){
     const b=c.session.combat,session=c.session,area=this.services.mapSlots.of(session),areaId=area?.id??null,caps=this.capabilities(c);
     if(b.areaId!==areaId||b.areaId===undefined){
-      if(b.areaId!==null&&b.areaId!==undefined){const old=this.services.mapSlots.get(b.areaId);if(old)this.services.part(c,c.playerId,caps,old);}
+      // Walking into another area of the same world map keeps the monsters chasing you.
+      if(b.areaId!==null&&b.areaId!==undefined){const old=this.services.mapSlots.get(b.areaId);if(old)this.services.part(c,c.playerId,caps,old,{keepTargets:!!area&&old.mapId===area.mapId});}
       if(area)this.services.join(c,c.playerId,caps,area);
       b.areaId=areaId;b.lastTick=c.now;b.playerTick??=c.now;if(areaId!==null)this.shared.mapTicks[areaId]??=c.now;
     }

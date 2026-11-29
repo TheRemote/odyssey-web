@@ -2,7 +2,9 @@
 // until script/combat/lifecycle integration passes the completion contract.
 // Server/modConstants.bas:21-22; modServer.bas:1552-1564.
 import {randomUUID} from 'node:crypto';
-import {MonsterMotion,LEASH} from './monster-motion.mjs';
+import {MonsterMotion,LEASH,leashBounds} from './monster-motion.mjs';
+// Double Monsters (flags bit 4, 16): set on the spawn area, or on the zone at its centre.
+const doubleMonsters=map=>!!((map.flags??0)&16)||(!!map.world&&!!(zoneAt(map.world,Math.floor((map.x1+map.x2)/2),Math.floor((map.y1+map.y2)/2)).flags&16));
 // A monster may roam up to LEASH tiles outside its area (game/monster-motion.mjs).
 const withinLeash=(map,x,y)=>map.world?x>=map.x1-LEASH&&x<=map.x2+LEASH&&y>=map.y1-LEASH&&y<=map.y2+LEASH&&x>=0&&y>=0&&x<(map.world.width??12)&&y<(map.world.height??12):inArea(map,x,y);
 import {tileAt,zoneAt,inArea,monsterIndex} from './world-map.mjs';
@@ -41,7 +43,9 @@ export class MonsterSimulation {
     }
     const player=players.find(p=>p.index===m.target),victim=m.targetIsMonster?s.monsters.find(a=>a.index===m.target):null;
     const target=m.targetIsMonster?victim:player?.session.state;
-    const valid=m.targetIsMonster?!!victim:!!player&&player.playing!==false&&target.mapId===hookMap(map)&&!player.session.death;
+    // A target beyond the monster's leash cannot be reached: it gives up and wanders home.
+    const b=leashBounds(map),reachable=t=>t.x>=b.x1&&t.x<=b.x2&&t.y>=b.y1&&t.y<=b.y2;
+    const valid=m.targetIsMonster?!!victim:!!player&&player.playing!==false&&target.mapId===hookMap(map)&&!player.session.death&&reachable(target);
     // Invalid target clears only. Source does NOT wander in this same tick.
     if(!valid){m.target=0;m.targetIsMonster=false;return;}
     const F=(target.x-m.x)**2,G=(target.y-m.y)**2,I=target.x,J=target.y;
@@ -204,10 +208,12 @@ export class MonsterSimulation {
     const at=s.monsters.findIndex(m=>m.index===index);if(at<0)return 0;
     const m=s.monsters[at];m.monsterId=0;s.remnants[index]=structuredClone(m);s.monsters.splice(at,1);return 1;
   }
-  part(map,s,player,tick) {
+  // keepTargets: the player only crossed into another area of the same world map, so
+  // monsters chasing them keep going (up to their leash; see update()).
+  part(map,s,player,tick,{keepTargets=false}={}) {
     const at=s.occupants.indexOf(player);if(at<0)throw new Error('Player is not on this map');
     s.occupants.splice(at,1);
-    for(const m of s.monsters)if(m.target===player&&!m.targetIsMonster){m.target=0;m.targetIsMonster=false;}
+    if(!keepTargets)for(const m of s.monsters)if(m.target===player&&!m.targetIsMonster){m.target=0;m.targetIsMonster=false;}
     if(s.occupants.length===0)s.resetAt=tick;
   }
   // Source MoveMonsters visits all 21 live slots but replenishes only 0..9.
@@ -256,9 +262,10 @@ export class MonsterSimulation {
   // no player/monster occupancy test, unlike the old encounter facade.
   naturalSpawn(map,s,index) {
     if(!integer(index,0,9))throw new Error('Invalid natural monster index');
-    // ExamineBit returns Byte 0/255; numeric '= True' compares to -1.
-    // Thus the source's odd-slot override is never true, even for bit4.
-    if(index%2)return null;
+    // modServer.bas:973 meant odd slots to spawn only with Double Monsters (flags bit 4),
+    // but ExamineBit returns Byte 0/255 and '= True' compares to -1, so it never did.
+    // The flag works here: an area's own flags or those of the zone over it.
+    if(index%2&&!doubleMonsters(map))return null;
     const id=map.monsterSpawns[Math.floor(index/2)]?.monster;
     if(!id)return null;
     if(!this.definitions.has(id))throw new Error(`Undefined original monster reference ${id} on map ${map.id}`);
