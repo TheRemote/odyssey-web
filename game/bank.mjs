@@ -1,3 +1,4 @@
+import {inBounds} from './world-map.mjs';
 import {slotAllowed} from './inventory.mjs';
 // Source: Server/modProcess.bas:2577-2640 (map NPC flags bit 0),
 // modServer.bas:3072-3309 (balance and 30 stable item slots).
@@ -56,7 +57,7 @@ export class Bank {
     const fail=message=>({ok:false,message});
     const state=session?.state;
     const npc=this.npcs.get(map?.npc);
-    if(!state||state.mapId!==map?.id||!Number.isFinite(state.hp)||state.hp<=0||![state.x,state.y].every(n=>Number.isInteger(n)&&n>=0&&n<12)||!npc||!(npc.flags&1))return fail('You must be alive on a bank NPC’s map.');
+    if(!state||state.mapId!==map?.id||!Number.isFinite(state.hp)||state.hp<=0||!inBounds(map,state.x,state.y)||!npc||!(npc.flags&1))return fail('You must be alive on a bank NPC’s map.');
     if(!request||!['depositMoney','withdrawMoney','depositItem','withdrawItem'].includes(request.action))return fail('Unknown bank action.');
     const currentBank=session.bank===undefined?this.createState():session.bank;
     if(!this.validate(currentBank))return fail('Invalid bank state.');

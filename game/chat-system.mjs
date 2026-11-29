@@ -2,6 +2,7 @@
 // (unchanged MAPSAY<map>/BROADCAST scripts); there is no GUILDCHAT script.
 // Original behavior: Server/modProcess.bas Say/Broadcast/GuildChat, modServer.bas Guild commands.
 import {chatGate} from './flood.mjs';
+import {zoneAt} from './world-map.mjs';
 
 export class ChatSystem {
   constructor({hooks=null, now=Date.now}={}) {
@@ -12,15 +13,20 @@ export class ChatSystem {
 
   // Server/modProcess.bas Case 6: MAPSAY<map> runs first; a nonzero (Stop)
   // result suppresses the public line. Script messages go to the speaker.
+  // World merge: ZONESAY<zone> for each zone the speaker stands in (the original
+  // map's MAPSAY became its zone's), and the line reaches everyone in sight.
   say(session,request,players,map){
     const blocked=message=>({ok:false,event:'blocked',message});
     if(!this.valid(request.text))return blocked('Invalid chat text.');
     if(!this.canChat(session))return blocked('Choose a class and public name before public chat.');
     const gate=chatGate(session,'say',players,this.now());if(gate)return gate;
     if(!map||map.id!==session.state.mapId)return blocked('Chat map context unavailable.');
-    const hook=this.hooks?this.hooks.run(session,`MAPSAY${map.id}`,[request.text]):{value:0,notices:[]};
-    if(hook.value!==0)return {ok:true,event:'say',notices:hook.notices};
-    return {ok:true,event:'say',notices:hook.notices,chat:{channel:'say',sender:{id:session.id,name:session.name},text:request.text,mapIds:[map.id]}};
+    const notices=[];
+    for(const zone of zoneAt(map,session.state.x,session.state.y).ids){
+      const hook=this.hooks?this.hooks.run(session,`ZONESAY${zone}`,[request.text]):{value:0,notices:[]};
+      notices.push(...(hook.notices??[]));if(hook.value!==0)return {ok:true,event:'say',notices};
+    }
+    return {ok:true,event:'say',notices,chat:{channel:'say',sender:{id:session.id,name:session.name},text:request.text,near:{mapId:map.id,x:session.state.x,y:session.state.y}}};
   }
   broadcast(session,request,players,map){
     const blocked=message=>({ok:false,event:'blocked',message});

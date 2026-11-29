@@ -3,6 +3,13 @@
 // Server/modConstants.bas:21-22; modServer.bas:1552-1564.
 import {randomUUID} from 'node:crypto';
 import {MonsterMotion} from './monster-motion.mjs';
+import {tileAt,zoneAt,inArea,monsterIndex} from './world-map.mjs';
+// Hooks get the world map and the script monster index (area ordinal * 21 + slot).
+const hookIndex=(map,slot)=>map.world?monsterIndex(map,slot):slot;
+const hookMap=map=>map.mapId??map.id; // an area's world map, or a plain map's own id
+// World merge: `map` here is a monster area (game/world-map.mjs areas()): its id is
+// the area id (the state's mapId), map.mapId is its world map, and monsters stay
+// inside its rectangle. Players are on the area's world map.
 const integer=(n,lo,hi)=>Number.isInteger(n)&&n>=lo&&n<=hi;
 // DirectXClient modProcess.bas packet 44 (player hit monster) and 111/117
 // (floating number / "Miss!"): everyone on the map sees the damage in bright red
@@ -18,12 +25,12 @@ export class MonsterSimulation {
     this.rng=rng;this.hook=hook;this.characters=characters;this.playerDied=playerDied;this.ground=ground;this.sharedGround=sharedGround;
     this.motion=new MonsterMotion(rng);
     this.motion.occupied=(ctx,x,y)=>ctx.state.monsters.some(m=>m.x===x&&m.y===y)
-      ||ctx.players.some(p=>p.session.state.mapId===ctx.state.mapId&&!p.session.death&&p.session.state.x===x&&p.session.state.y===y);
+      ||ctx.players.some(p=>p.session.state.mapId===hookMap(ctx.map)&&!p.session.death&&p.session.state.x===x&&p.session.state.y===y);
   }
   update(map,s,players,m,tick,events) {
     if(tick<=m.moveTimer)return;
     const def=this.definitions.get(m.monsterId);m.moveTimer=tick+(def.flags&4?240:440);
-    const ctx={state:s,players};
+    const ctx={state:s,players,map};
     if(m.target===0&&!m.targetIsMonster){
       const x=m.x,y=m.y;this.motion.wander(ctx,map,m);
       if(x!==m.x||y!==m.y)this.noticeMonster(map,s,m);
@@ -31,7 +38,7 @@ export class MonsterSimulation {
     }
     const player=players.find(p=>p.index===m.target),victim=m.targetIsMonster?s.monsters.find(a=>a.index===m.target):null;
     const target=m.targetIsMonster?victim:player?.session.state;
-    const valid=m.targetIsMonster?!!victim:!!player&&player.playing!==false&&target.mapId===map.id&&!player.session.death;
+    const valid=m.targetIsMonster?!!victim:!!player&&player.playing!==false&&target.mapId===hookMap(map)&&!player.session.death;
     // Invalid target clears only. Source does NOT wander in this same tick.
     if(!valid){m.target=0;m.targetIsMonster=false;return;}
     const F=(target.x-m.x)**2,G=(target.y-m.y)**2,I=target.x,J=target.y;
@@ -60,11 +67,11 @@ export class MonsterSimulation {
   playerMelee(map,s,player,index,tick) {
     const m=s.monsters.find(m=>m.index===index),p=player.session.state;
     const reject=()=>({ok:false,event:'blocked'});
-    if(!m||player.session.death||p.mapId!==map.id||map.flags&32||tick<=(player.nextAttack??0)
+    if(!m||player.session.death||p.mapId!==hookMap(map)||zoneAt(map,p.x,p.y).flags&32||tick<=(player.nextAttack??0)
       ||Math.hypot(p.x-m.x,p.y-m.y)>2||!this.motion.walls(map,p.x,p.y,p.direction))return reject();
     if(!this.hook||!this.characters)throw new Error('Monster player-combat context unavailable');
     if(this.hook(`ATTACKMONSTER${m.monsterId}`,[player.index],{map,state:s})!==0)return reject();
-    if(this.hook('ATTACKMONSTER',[player.index,player.session.state.mapId,index],{map,state:s})!==0)return reject();
+    if(this.hook('ATTACKMONSTER',[player.index,player.session.state.mapId,hookIndex(map,index)],{map,state:s})!==0)return reject();
     player.nextAttack=tick+850;
     const def=this.definitions.get(m.monsterId),miss=Math.floor(this.rng()*100)<=Math.max(def.agility-30,0);
     const damage=miss?0:Math.max(0,Math.min(255,this.characters.playerDamage(player.session)-def.armor));
@@ -109,7 +116,7 @@ export class MonsterSimulation {
       if(!this.hook)throw new Error('Monster script context unavailable');
       let outcome='hit';
       if(damage>=victim.hp){
-        if(this.hook(`MONSTERKILL${m.monsterId}`,[m.monsterId,m.index,player.index],{map,state:s})!==0)outcome='veto';
+        if(this.hook(`MONSTERKILL${m.monsterId}`,[m.monsterId,hookIndex(map,m.index),player.index],{map,state:s})!==0)outcome='veto';
         else{
           if(!this.playerDied)throw new Error('Monster player-death context unavailable');
           this.playerDied(player,-1,{map,state:s,tick,monsterId:m.monsterId});m.target=0;m.targetIsMonster=false;outcome='death';
@@ -118,7 +125,7 @@ export class MonsterSimulation {
       events.push({kind:'monster-attack',index:m.index,instanceId:m.instanceId,monsterId:m.monsterId,direction:m.direction,targetPlayer:player.index,damage,outcome,at:tick});return;
     }
     if(!this.hook)throw new Error('Monster script context unavailable');
-    const parameters=[map.id,m.index,m.target];
+    const parameters=[hookMap(map),hookIndex(map,m.index),hookIndex(map,m.target)];
     if(this.hook(`MVMATTACK${victim.monsterId}`,parameters,{map,state:s})!==0)return;
     const other=this.definitions.get(victim.monsterId);
     const damage=Math.max(0,Math.min(255,def.strength-other.armor));
@@ -142,14 +149,14 @@ export class MonsterSimulation {
       const distance=f<0.5?lo:f>0.5?lo+1:lo%2===0?lo:lo+1;
       if(distance<=def.sight){
         if(!this.hook)throw new Error('Monster script context unavailable');
-        if(this.hook(`MVMSEE${moving.monsterId}`,[map.id,moving.index,index],{map,state:s})===0){hunter.target=moving.index;hunter.targetIsMonster=true;}
+        if(this.hook(`MVMSEE${moving.monsterId}`,[hookMap(map),hookIndex(map,moving.index),hookIndex(map,index)],{map,state:s})===0){hunter.target=moving.index;hunter.targetIsMonster=true;}
       }
     }
   }
   // Server/modMovement.bas:76-104. H is LONG, not raw Euclidean distance.
   playerMoved(map,s,player) {
     const p=player.session;
-    if((p.access??0)!==0||p.state.mapId!==map.id)return false;
+    if((p.access??0)!==0||p.state.mapId!==hookMap(map))return false;
     let acquired=false;
     for(let index=0;index<=20;index++){
       const m=s.monsters.find(m=>m.index===index);if(!m)continue;
@@ -174,7 +181,7 @@ export class MonsterSimulation {
     return !!s&&s.mapId===map.id&&Number.isSafeInteger(s.serial)&&s.serial>=0
       &&Array.isArray(s.spawnTimers)&&s.spawnTimers.length===5&&s.spawnTimers.every(t=>Number.isFinite(t)&&t>=0)
       &&Array.isArray(s.monsters)&&s.monsters.length<=21&&s.monsters.every(m=>
-        this.definitions.has(m.monsterId)&&integer(m.index,0,20)&&integer(m.x,0,11)&&integer(m.y,0,11)
+        this.definitions.has(m.monsterId)&&integer(m.index,0,20)&&Number.isInteger(m.x)&&Number.isInteger(m.y)&&inArea(map,m.x,m.y)
         &&integer(m.direction,0,3)&&integer(m.hp,0,65535)&&integer(m.target,0,m.targetIsMonster?20:255)
         &&typeof m.targetIsMonster==='boolean'&&typeof m.instanceId==='string'
         &&[m.moveTimer,m.attackTimer].every(t=>Number.isFinite(t)&&t>=0))
@@ -229,7 +236,7 @@ export class MonsterSimulation {
       let best=current?Math.hypot(current.session.state.x-m.x,current.session.state.y-m.y):1000;
       for(const p of players){
         const ps=p.session;
-        if(p.index===m.target||!p.playing||ps.death||ps.state.mapId!==map.id||(ps.access??0)!==0)continue;
+        if(p.index===m.target||!p.playing||ps.death||ps.state.mapId!==hookMap(map)||(ps.access??0)!==0)continue;
         if((def.flags&1)&&ps.status!==1)continue;
         const d=Math.hypot(ps.state.x-m.x,ps.state.y-m.y);
         if(d<=def.sight&&d<best){
@@ -250,15 +257,16 @@ export class MonsterSimulation {
     const id=map.monsterSpawns[Math.floor(index/2)]?.monster;
     if(!id)return null;
     if(!this.definitions.has(id))throw new Error(`Undefined original monster reference ${id} on map ${map.id}`);
-    let x=Math.floor(this.rng()*12),y=Math.floor(this.rng()*12),tries=20;
-    const blocked=()=>{const t=map.tiles.find(t=>t.x===x&&t.y===y);return !t||t.att>0||t.att2>0;};
-    while(tries>0&&blocked()){x=Math.floor(this.rng()*12);y=Math.floor(this.rng()*12);tries--;}
+    const draw=()=>[map.x1+Math.floor(this.rng()*map.width),map.y1+Math.floor(this.rng()*map.height)];
+    let [x,y]=draw(),tries=20;
+    const blocked=()=>{const t=tileAt(map,x,y);return !t||t.att>0||t.att2>0;};
+    while(tries>0&&blocked()){[x,y]=draw();tries--;}
     return tries>0?this.spawn(map,s,index,id,x,y):null;
   }
   spawn(map,s,index,monsterId,x,y) {
     if(!integer(index,0,20))throw new Error('Invalid monster instance index');
     if(!this.definitions.has(monsterId))throw new Error('Undefined original monster definition');
-    if(!integer(x,0,11)||!integer(y,0,11)||s.mapId!==map.id)throw new Error('Invalid monster spawn position/map');
+    if(!Number.isInteger(x)||!Number.isInteger(y)||!inArea(map,x,y)||s.mapId!==map.id)throw new Error('Invalid monster spawn position/map');
     const actor={index,instanceId:`${s.runtimeId}:${++s.serial}`,monsterId,x,y,direction:Math.floor(this.rng()*4),hp:this.definitions.get(monsterId).hp,target:0,targetIsMonster:false,moveTimer:0,attackTimer:0};
     const old=s.monsters.findIndex(m=>m.index===index);
     if(old<0)s.monsters.push(actor);else s.monsters[old]=actor;

@@ -13,7 +13,7 @@ const corpus=load('data/game/scripts.json'),catalog=load('data/game/catalog.json
 const affixes=new Affixes(load('data/game/extended-catalog.json')),bank=new Bank(load('data/game/npcs.json'),catalog,affixes);
 function fixture(){
  const map={id:119,name:'Native fixture',flags:0,boot:{map:677,x:2,y:2},tiles:Array.from({length:144},(_,n)=>({x:n%12,y:Math.floor(n/12),att:0,att2:0,attData:[0,0,0,0]}))};
- const maps=new Map([[119,map],[1,load('data/game/maps/map_0001.json')],[677,load('data/game/maps/map_0677.json')]]);
+ const maps=new Map([[119,map],[1,load('data/source/game/maps/map_0001.json')],[677,load('data/source/game/maps/map_0677.json')]]);
  const c={playerId:1,mapId:119,now:1000,parameters:[1,0,0,0,0,0],session:{state:{mapId:119,x:5,y:5,direction:1,hp:20,maxHp:51,mana:10,maxMana:35,energy:10,maxEnergy:41},character:{classId:1,experience:0},inventory:{capacity:20,level:1,items:[{slot:1,objectId:48,value:0,quantity:1,durability:null,equipped:false}]}}};
  return {c,map,maps,registry:createGameRegistry(catalog,{maps,world:config.world,affixes,bank})};
 }

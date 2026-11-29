@@ -15,7 +15,7 @@ const load=p=>JSON.parse(readFileSync(new URL('../../'+p,import.meta.url)));
 const catalog=load('data/game/catalog.json'),monsters=load('data/game/monsters.json'),config=load('data/game/character-config.json');
 function fixture(rng=()=>.99){
   const affixes=new Affixes(load('data/game/extended-catalog.json')),characters=new Characters(config,catalog,affixes),objects=new GroundItems(catalog,{rng,affixes}),ground=new SharedGroundItems(catalog,{rng,affixes});
-  const maps=new Map([1,8,30,119,226,355,677,2117].map(id=>[id,load(`data/game/maps/map_${String(id).padStart(4,'0')}.json`)]));
+  const maps=new Map([1,8,30,119,226,355,677,2117].map(id=>[id,load(`data/source/game/maps/map_${String(id).padStart(4,'0')}.json`)]));
   const simulation=new MonsterSimulation(monsters,{rng,characters,sharedGround:ground}),services=new MonsterServices({simulation,characters,ground:objects,sharedGround:ground,maps}),scripts=new MonsterScripts(scriptRuntime.registry,{rng,simulation,maps,services});
   const session={character:{classId:1,experience:0},inventory:{capacity:20,level:1,items:[]},state:{mapId:119,x:4,y:4,direction:3},gender:0,sprite:1,status:0,guild:0,access:0};characters.apply(session,{initialize:true});
   const state=simulation.create(maps.get(119)),actor=simulation.spawn(maps.get(119),state,20,2,5,4);

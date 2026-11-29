@@ -7,7 +7,7 @@ import { Affixes } from '../../../game/affixes.mjs';
 const load=p=>JSON.parse(readFileSync(p));
 const corpus=load('data/game/scripts.json');
 const catalog=load('data/game/catalog.json');
-const map=load('data/game/maps/map_0001.json');
+const map=load('data/source/game/maps/map_0001.json');
 const registry=createGameRegistry(catalog,{maps:new Map([[1,map]]),affixes:new Affixes(load('data/game/extended-catalog.json'))});
 const runtime=new ScriptRuntime(corpus,registry);
 const ctx=()=>({playerId:1,mapId:1,parameters:[1,0,0,0,0,0],session:{state:{mapId:1,x:3,y:7,direction:2},inventory:{items:[{slot:1,objectId:56,quantity:1,value:50,durability:50,equipped:false,suffix:9},{slot:20,objectId:56,quantity:1,value:50,durability:50,equipped:true,suffix:9}]}}});

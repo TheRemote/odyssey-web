@@ -1,6 +1,7 @@
 // Original PlayerDied / PlayerTimer lifecycle, operating on VM-staged state.
 export class SourceLife {
-  constructor({characters,ground,maps,worldConfig}) {Object.assign(this,{characters,ground,maps,worldConfig});this.monsterName=()=>'';}
+  // areaAt(mapId, x, y): the ground-item area at a world position (set by the services).
+  constructor({characters,ground,maps,worldConfig}) {Object.assign(this,{characters,ground,maps,worldConfig});this.monsterName=()=>'';this.areaAt=null;}
   // Death announcements, sent once a death is allowed (after MONSTERKILL /
   // KILLPLAYER) and before PlayerDied, as the original client printed them:
   // victim 52/53, killer 45, everyone else 61/62 (the victim's map also sees
@@ -11,7 +12,8 @@ export class SourceLife {
     const name=victim.name??'',state=victim.state;
     const tell=(player,text)=>(c.messages??=[]).push({player,text,color:12});
     const others=(text,except)=>(c.broadcasts??=[]).push({map:null,text,color:12,except});
-    const fall=except=>{(c.floatTexts??=[]).push({mapId:state.mapId,x:state.x,y:state.y,color:12,text:'Dead!'});(c.broadcasts??=[]).push({map:state.mapId,sound:8,except});};
+    // "The victim's map" is everyone who can see the victim (docs/world-merge.md).
+    const fall=except=>{(c.floatTexts??=[]).push({mapId:state.mapId,x:state.x,y:state.y,color:12,text:'Dead!'});(c.broadcasts??=[]).push({map:null,near:{mapId:state.mapId,x:state.x,y:state.y},sound:8,except});};
     if(monsterId){
       const monster=this.monsterName(monsterId);
       tell(p,`The ${monster} has killed you!`);others(`${name} has been killed by a ${monster}!`,[p]);fall([p]);return;
@@ -43,8 +45,8 @@ export class SourceLife {
       if(destination?.message)(c.messages??=[]).push({player:p,text:destination.message,color:15});
     }
     if(!destination)throw new Error('Unavailable original resurrection destination');
-    const mapId=Math.max(1,Math.min(3000,destination.mapId));if(!this.maps.has(mapId))throw new Error('Undecoded original resurrection map');
-    Object.assign(session.state,{mapId,x:Math.min(11,destination.x),y:Math.min(11,destination.y)});if(p===c.playerId)c.mapId=mapId;
+    const mapId=Math.max(1,Math.min(3000,destination.mapId)),map=this.maps.get(mapId);if(!map)throw new Error('Undecoded original resurrection map');
+    Object.assign(session.state,{mapId,x:Math.min(map.width-1,destination.x),y:Math.min(map.height-1,destination.y)});if(p===c.playerId)c.mapId=mapId;
     join(p);
     if(session.death)session.death.sourceHp=session.state.maxHp;else session.state.hp=session.state.maxHp;
     session.state.mana=session.state.maxMana;session.state.energy=session.state.maxEnergy;
@@ -76,7 +78,8 @@ export class SourceLife {
         }
       }
       // Otherwise it falls to the shared map ground where the player died.
-      if(!transferred)this.groundFor(c,draw)?.place(map,item,session.state.x,session.state.y);
+      const area=this.areaAt?.(map.id,session.state.x,session.state.y)??map;
+      if(!transferred)this.groundFor(c,draw)?.place(area,item,session.state.x,session.state.y);
       session.inventory.items.splice(session.inventory.items.indexOf(item),1);
     };
     // Native selected ammo cursor is an Inv slot, not an object definition.

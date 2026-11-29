@@ -3,6 +3,7 @@ import { randomUUID,createHash } from 'node:crypto';
 import {LiveServer} from './game/live-server.mjs';
 import { readFile } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
+import { gzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import {validateScriptFlags} from './game/script-flags.mjs';
@@ -16,6 +17,8 @@ import {GuildService} from './game/guilds.mjs';
 import {normalizeEquipment} from './game/inventory.mjs';
 import {ContentStore,KINDS,overlay,sameShape,validateMap,blankMap,blankLike} from './game/content-editor.mjs';
 import {MapTable} from './game/map-table.mjs';
+import {expandMap,packMap,tileAt,inBounds,zoneAt,npcNear} from './game/world-map.mjs';
+import {inSight} from './public/viewport.mjs';
 import {WORLD_FIELDS,WORLD_GROUPS,validateWorldOptions,startLocations,startingObjects} from './game/world-options.mjs';
 import {checkScript,SCRIPT_NAME,MAX_SCRIPT_SOURCE} from './game/script-check.mjs';
 
@@ -117,21 +120,34 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
   const {Repairs}=await import('./game/repairs.mjs');
   const repairs=new Repairs(npcCatalog,catalog,{bank:bankEngine});
   const index=JSON.parse(await readFile(path.join(ROOT,'data/game/maps/index.json'),'utf8'));
+  // World maps (docs/world-merge.md): the original maps stitched by tools/stitch_world.mjs.
+  // legacy.json maps each original map number to its world map and block offset; the
+  // numbers merged into a bigger map are no longer maps of their own.
+  const legacy=JSON.parse(await readFile(path.join(ROOT,'data/game/legacy.json'),'utf8')).maps;
+  const retired=new Map(Object.entries(legacy).filter(([old,at])=>Number(old)!==at.map).map(([old,at])=>[Number(old),at]));
   // Every map number 1–3000 exists; unsaved numbers are blank maps (game/map-table.mjs).
   const maps=new MapTable(await Promise.all(index.map(async entry=>[
-    entry.id, JSON.parse(await readFile(path.join(ROOT,`data/game/maps/map_${String(entry.id).padStart(4,'0')}.json`),'utf8')),
-  ])));
+    entry.id, expandMap(JSON.parse(await readFile(path.join(ROOT,`data/game/maps/map_${String(entry.id).padStart(4,'0')}.json`),'utf8'))),
+  ])),{retired});
   if (maps.size!==index.length) throw new Error('Duplicate map IDs.');
   for(const [id,edited] of Object.entries(contentEdits.maps)){
-    const n=Number(id);maps.set(n,structuredClone(edited));
-    const entry={id:n,name:edited.name,exits:{...edited.exits},sha256:edited.sha256??null};
+    // Inspector edits are stored compactly; edits from before the world merge (12x12
+    // original-format maps) no longer apply and are ignored.
+    if(!Array.isArray(edited?.chunks)){console.error(`Map ${id} edit predates the world merge; ignored.`);continue;}
+    const n=Number(id);maps.set(n,expandMap(edited));
+    const entry={id:n,name:edited.name,width:edited.width,height:edited.height,sources:edited.chunks.map(c=>c.source??0),sha256:edited.sha256??null};
     const at=index.findIndex(e=>e.id===n);if(at>=0)index[at]=entry;else{index.push(entry);index.sort((a,b)=>a.id-b.id);}
   }
+  // An original position (map, x, y) in world coordinates; unchanged if the map is not an original one.
+  const toWorld=p=>{const at=legacy[p.mapId];if(at&&p.mapId!==undefined){p.mapId=at.map;p.x+=at.x;p.y+=at.y;}return p;};
   const mapHash=map=>createHash('sha256').update(JSON.stringify(map)).digest('hex');
   const mapVersions=new Map([...maps].map(([id,map])=>[id,mapHash(map)]));
   // Blank maps get their version the first time a player is there.
   const versionOf=id=>{if(!mapVersions.has(id)&&maps.has(id))mapVersions.set(id,mapHash(maps.get(id)));return mapVersions.get(id);};
   const world=new World(maps);
+  const mapBodies=new Map();
+  const mapBody=id=>{const version=versionOf(id),cached=mapBodies.get(id);if(cached?.version===version)return cached;
+    const text=JSON.stringify(packMap(maps.get(id))),body={version,text,gzip:gzipSync(text)};mapBodies.set(id,body);return body;};
   const characterConfig=JSON.parse(await readFile(path.join(ROOT,'data/game/character-config.json'),'utf8'));
   const monsterCatalog=JSON.parse(await readFile(path.join(ROOT,'data/game/monsters.json'),'utf8'));
   overlay(monsterCatalog.monsters,contentEdits.monsters);
@@ -166,6 +182,9 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
   const worldStore=new (await import('./game/world-store.mjs')).WorldStore(saveFile?saveFile.replace(/\.json$/,'-world.json'):null);
   // Load shared world state
   const worldData=worldStore.load();
+  // A world save from before the world merge positions ground items, doors and map
+  // vacancy in original coordinates: those reset (items and monsters respawn).
+  if(Object.keys(worldData).length&&!worldData.worldMerge){for(const key of ['ground','doors','world','monsters'])delete worldData[key];}
   // ---- World options (the original Data row / frmOptions) -----------------------
   // data/game/world-options.json with the inspector's edits over it. The MOTD
   // used to live only in the world save (/god motd); that value is kept until the
@@ -325,7 +344,7 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
       guilds:combatEngine.shared.guilds.serialize(),
       day:worldDay,motd:worldOptions.MOTD,scriptFlags:combatEngine.scriptFlags??{},scriptIni:combatEngine.scriptIni??{},
       // Monster actors respawn from original map definitions after restart.
-      monsters:{}
+      monsters:{},worldMerge:1
     };
     try{worldStore.save(worldData);}catch(error){console.error('World save failed:',error);}
   }
@@ -415,10 +434,12 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
   const objects=new Set(catalog.objects.map(o=>o.id));
   // Every player belongs to an account (login with a username and password).
   const validatePlayer=s=>{
+    // A save from before the world merge: original positions -> world coordinates.
+    if(!store.metadata.worldMerge&&s?.state)toWorld(s.state);
     clampLevel(s);if(s&&Object.hasOwn(s,'gender'))appearance.repair(s);
     const p=s.state,bag=s.inventory;
     return typeof s.accountUsername==='string' && s.accountUsername.length>0
-      && p && maps.has(p.mapId) && [p.x,p.y].every(n=>Number.isInteger(n)&&n>=0&&n<12)
+      && p && maps.has(p.mapId) && inBounds(maps.get(p.mapId),p.x,p.y)
       && Number.isInteger(p.direction)&&p.direction>=0&&p.direction<4
       && Number.isFinite(p.hp)&&Number.isFinite(p.maxHp)&&p.hp>=0&&p.hp<=p.maxHp&&p.maxHp>0
       && bag && bag.capacity===20 && Number.isInteger(bag.level)&&bag.level>=1&&bag.level<=255
@@ -442,6 +463,8 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
   for(const s of sessions.values())normalizeEquipment(s.inventory,inventoryEngine.objects);
   // World.Flag used to be stored per session by mistake: seed the shared table once from them.
   if(Object.hasOwn(store.metadata,'accounts')){sharedAccounts.deserialize(store.metadata.accounts);for(const acc of sharedAccounts.accounts.values())if(acc.player)normalizeEquipment(acc.player.inventory,inventoryEngine.objects);for(const [name,acc] of sharedAccounts.accounts)if(acc.player&&(!validatePlayer(acc.player)||acc.player.accountUsername!==name))throw new Error('Invalid saved account player.');}
+  // Every position is now in world coordinates (validatePlayer migrated older saves).
+  store.metadata.worldMerge=1;
   combatEngine.scriptFlags=worldData.scriptFlags&&typeof worldData.scriptFlags==='object'?{...worldData.scriptFlags}:{};
   combatEngine.scriptIni=worldData.scriptIni&&typeof worldData.scriptIni==='object'?structuredClone(worldData.scriptIni):{};
   // LIGHTTIMER keeps the light level in flag 71; resume from it rather than full daylight.
@@ -514,16 +537,26 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
     session.touched=tick;
     return session;
   }
+  // The player's map as the NPC services see it: `npc` is the NPC placement within
+  // reach of the player (docs/world-merge.md), not a map-wide NPC.
+  function placeOf(session){
+    const map=maps.get(session.state.mapId);if(!map)return map;
+    const n=npcNear(map,session.state.x,session.state.y);
+    return Object.assign(Object.create(map),{npc:n?.npc??0,npcPlacement:n??null});
+  }
   function snapshot(sessionId,session,extra={}) {
-    const map=maps.get(session.state.mapId);
+    const map=maps.get(session.state.mapId),place=placeOf(session),{x,y}=session.state;
     let combat=combatEngine.describe(session,map);
     combat={...combat,monsters:combat.monsters.map(({moveTimer,attackTimer,target,targetIsMonster,...actor})=>actor)};
     const inventory={...session.inventory,items:session.inventory.items.map(i=>({...i,...(i.prefix || i.suffix ? {displayName:affixes.name(i,inventoryEngine.objects.get(i.objectId)),modifierEffects:affixes.effects(i)}:{})}))};
-    const ground=combatEngine.shared.ground.list(map);
+    // Ground items of every area within sight, then only the visible ones.
+    const ground=combatEngine.areasInSight(map.id,x,y).flatMap(area=>combatEngine.shared.ground.list(area)).filter(i=>inSight(x,y,i.x,i.y));
+    const zone=zoneAt(map,x,y),npcName=id=>npcCatalog.npcs.find(n=>n.id===id)?.name??'';
     const open=combatEngine.shared.doors.listOpen(session.state.mapId);
     const ordinaryDoors=open.filter(d=>d.type==='ordinary').map(d=>d.key),unlockedDoors=open.filter(d=>d.type==='key').map(d=>d.key);
     const worldState=combatEngine.shared.world.getState(session.state.mapId);
-    return {identity:{...identity.describe(session),status:session.status??0},...({account:session.accountUsername?{username:sharedAccounts.getByUsername(session.accountUsername)?.username}:null,ok:true,event:'state',inspection:null,tells:[],mapChat:[],floatTexts:[],visualEffects:[],monsterAttacks:[],actorEvent:null,moveStep:null}),sessionId,...({revision:Math.max(revision,liveRuntime?.revision??0),worldEpoch,self:liveRuntime?.slot(session),players:liveRuntime?.peers(session)??[],projectiles:liveRuntime?.effects(session,projectiles)??[],mapRef:{id:map.id,version:versionOf(map.id)},worldState,guild:guildService.describe(session),outdoorLight:combatEngine.outdoorLight??0,spriteOverride:session.spriteOverride||0}),state:session.state,ordinaryDoors,projectileEffect:projectiles.describe(session),repair:repairs.describe(session,map),unlockedDoors,spells:spells.describe(session),skills:skillsEngine.describe(session),access:session.access??0,death:session.death??null,inventory,groundItems:ground,shop:shops.describe(map),bank:bankEngine.describe(session,map),character:charactersEngine.describe(session),appearance:appearance.describe(session),combat,persistence:saveFile?'local':'memory',message:'',...extra};
+    return {identity:{...identity.describe(session),status:session.status??0},...({account:session.accountUsername?{username:sharedAccounts.getByUsername(session.accountUsername)?.username}:null,ok:true,event:'state',inspection:null,tells:[],mapChat:[],floatTexts:[],visualEffects:[],monsterAttacks:[],actorEvent:null,moveStep:null}),sessionId,...({revision:Math.max(revision,liveRuntime?.revision??0),worldEpoch,self:liveRuntime?.slot(session),players:liveRuntime?.peers(session)??[],projectiles:liveRuntime?.effects(session,projectiles)??[],mapRef:{id:map.id,version:versionOf(map.id)},worldState,guild:guildService.describe(session),outdoorLight:combatEngine.outdoorLight??0,spriteOverride:session.spriteOverride||0}),state:session.state,ordinaryDoors,projectileEffect:projectiles.describe(session),repair:repairs.describe(session,place),unlockedDoors,spells:spells.describe(session),skills:skillsEngine.describe(session),access:session.access??0,death:session.death??null,inventory,groundItems:ground,shop:shops.describe(place),bank:bankEngine.describe(session,place),
+      zone:{name:zone.name,music:zone.music,flags:zone.flags,flags2:zone.flags2},npcs:(map.npcs??[]).filter(n=>inSight(x,y,n.x,n.y)).map(n=>({id:n.id,npc:n.npc,name:npcName(n.npc),x:n.x,y:n.y,radius:n.radius})),character:charactersEngine.describe(session),appearance:appearance.describe(session),combat,persistence:saveFile?'local':'memory',message:'',...extra};
   }
   function advanceSession(session,tick=Date.now(),frameCombat=null){
     const shot=projectiles.advance(session,maps.get(session.state.mapId));
@@ -620,7 +653,10 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
       if(req.method==='GET'&&url.pathname==='/api/map'){
         const id=Number(url.searchParams.get('id')),map=maps.get(id);if(!map)throw new HttpError(404,'Unknown map.');
         const version=url.searchParams.get('version');if(version&&version!==versionOf(id))throw new HttpError(409,'Map version changed. Reconnect.');
-        return json(200,map);
+        // Compact (12x12 chunks of packed tiles), gzipped and cached per map version.
+        const body=mapBody(id),gzip=/\bgzip\b/.test(req.headers['accept-encoding']??'');
+        res.writeHead(200,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store',...(gzip?{'Content-Encoding':'gzip'}:{})});
+        return res.end(gzip?body.gzip:body.text);
       }
       if(req.method==='GET'&&url.pathname==='/api/events'){
         if(req.headers.origin){let origin;try{origin=new URL(req.headers.origin).host;}catch{throw new HttpError(403,'Invalid origin.');}if(origin!==req.headers.host)throw new HttpError(403,'Cross-origin connections are not permitted.');}
@@ -861,7 +897,7 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
         if(!['/api/character','/api/identity','/api/appearance','/api/jump'].includes(url.pathname)&&!liveRuntime.clients.has(data.sessionId))throw new HttpError(409,'Refresh/reconnect to join the live world before gameplay.');
         if(url.pathname==='/api/repair') {
           if(Object.keys(data).some(k=>k!=='sessionId'))throw new HttpError(400,'Repair costs and owned items are server-selected.');
-          const result=execute(()=>repairs.repairAll(session,maps.get(session.state.mapId)));
+          const result=execute(()=>repairs.repairAll(session,placeOf(session)));
           return reply(result);
         }
         if(url.pathname==='/api/cast') {
@@ -880,7 +916,8 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
           }));
         }
         if(url.pathname==='/api/click') {
-          if(Object.keys(data).some(k=>!['sessionId','x','y'].includes(k))||![data.x,data.y].every(n=>Number.isInteger(n)&&n>=0&&n<=11))throw new HttpError(400,'Click a tile (x and y 0–11).');
+          if(Object.keys(data).some(k=>!['sessionId','x','y'].includes(k))||![data.x,data.y].every(Number.isInteger))throw new HttpError(400,'Click a tile.');
+          {const here=maps.get(session.state.mapId);if(!here||!inBounds(here,data.x,data.y)||!inSight(session.state.x,session.state.y,data.x,data.y))throw new HttpError(400,'Click a tile you can see.');}
           // frmMain picViewport_MouseDown (left button): what is on the tile, and
           // packet 91 (MAPCLICK<map>_<x>_<y>) on an attribute-12 tile.
           return reply(execute(()=>{
@@ -890,8 +927,16 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
               const guild=guildService.lookup(s)?.guild;void slot;
               lines.push(guild?`You see ${s.name}, member of the guild "${guild.name}"!`:`You see ${s.name}!`);
             }
-            for(const m of combatEngine.shared.maps[map.id]?.monsters??[])if(m.monsterId>0&&m.x===x&&m.y===y)lines.push(`You see a ${combatEngine.monsters.get(m.monsterId)?.name??''}!`);
-            for(const item of combatEngine.shared.ground.list(map)){
+            // World merge: clicking an NPC's tile opens its menu when the player is within reach.
+            const npc=(map.npcs??[]).find(n=>n.x===x&&n.y===y);
+            if(npc){
+              const def=npcCatalog.npcs.find(n=>n.id===npc.npc),near=npcNear(map,session.state.x,session.state.y);
+              if(def&&near?.id===npc.id)return {ok:true,event:'npc',notices:[{text:`${def.name} says, "${def.greeting??''}"`,color:15}],npcMenu:{id:npc.id,name:def.name,shop:(def.offers??[]).some(o=>o.giveObjectId>0),bank:!!(def.flags&1),repair:!!(def.flags&2),sell:!!(def.flags&4)}};
+              if(def)return {ok:true,event:'look',notices:[{text:`${def.name} is too far away.`,color:7}]};
+            }
+            const monster=combatEngine.monsterOn(session,x,y);if(monster?.monsterId>0)lines.push(`You see a ${combatEngine.monsters.get(monster.monsterId)?.name??''}!`);
+            const area=combatEngine.services.mapSlots.at(map.id,x,y);
+            for(const item of area?combatEngine.shared.ground.list(area):[]){
               if(item.x!==x||item.y!==y)continue;
               const object=inventoryEngine.objects.get(item.objectId);if(!object)continue;
               const named=affixes.name(item,object);
@@ -900,7 +945,7 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
               else if(object.type===7)lines.push(`You see a ${named}!!`);
               else lines.push(`You see a ${object.name}!`);
             }
-            const tile=map.tiles.find(t=>t.x===x&&t.y===y);
+            const tile=tileAt(map,x,y);
             let result={ok:true,event:'look',notices:lines.map(text=>({text,color:7}))};
             if(tile&&(tile.att===12||tile.att2===12))return withHook(result,runLiveHook(session,`MAPCLICK${map.id}_${x}_${y}`,[]));
             if(!lines.length)result.notices.push({text:'You see nothing special.',color:7});
@@ -930,7 +975,7 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
           }
           // Client frmMain.frm:3671-3679; server opcode56:2629-2640.
           // This opens an authorized view, never transfers money or items.
-          const allowed=session.state.hp>0 && bankEngine.describe(session,maps.get(session.state.mapId))!==null;
+          const allowed=session.state.hp>0 && bankEngine.describe(session,placeOf(session))!==null;
           return reply({ok:allowed,event:allowed?'openBank':'blocked',message:allowed?'Bank vault opened.':'This is not a bank!'});
         }
         if (url.pathname==='/api/bank') {
@@ -941,12 +986,12 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
           const request={action:data.action};
           if(item)request.slot=data.slot;
           if(Object.hasOwn(data,'amount'))request.amount=data.amount;
-          const result=execute(()=>bankEngine.action(session,maps.get(session.state.mapId),request));
+          const result=execute(()=>bankEngine.action(session,placeOf(session),request));
           return reply(result);
         }
         if (url.pathname==='/api/trade') {
           if(!Number.isInteger(data.offerIndex) || data.offerIndex<0 || data.offerIndex>9) throw new HttpError(400,'Invalid NPC offer index.');
-          const result=execute(()=>shops.trade(session,maps.get(session.state.mapId),data.offerIndex));
+          const result=execute(()=>shops.trade(session,placeOf(session),data.offerIndex));
           return reply(result);
         }
         if(url.pathname==='/api/god'){
@@ -963,7 +1008,7 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
           const find=name=>online.find(o=>o.s.name&&o.s.name.toUpperCase()===String(name??'').toUpperCase())??online.find(o=>o.s.name&&o.s.name.toUpperCase().startsWith(String(name??'').toUpperCase())&&name);
           const need=(level,run)=>access>=level?run():{ok:false,event:'blocked',message:'You do not have access to that command.'};
           const toAll=(text,color)=>online.map(o=>({player:o.slot,text,color}));
-          const warp=(s,mapId,x,y)=>{if(!maps.has(mapId)||![x,y].every(n=>Number.isInteger(n)&&n>=0&&n<=11))return false;const old=s.state.mapId;Object.assign(s.state,{mapId,x,y});if(old!==mapId){combatEngine.shared.world.leave(s,old);combatEngine.shared.world.enter(s,mapId);}return true;};
+          const warp=(s,mapId,x,y)=>{if(!maps.has(mapId)||!inBounds(maps.get(mapId),x,y))return false;const old=s.state.mapId;Object.assign(s.state,{mapId,x,y});if(old!==mapId){combatEngine.shared.world.leave(s,old);combatEngine.shared.world.enter(s,mapId);}return true;};
           const self=liveRuntime.slot(session);
           return reply(execute(()=>{
             const deliver=(list,own)=>({ok:true,event:'god',notices:own?[own]:[],deliveries:list.filter(d=>d.player!==self)});
@@ -972,7 +1017,7 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
               case 'chat':{const note={text:`${session.name} (god): ${rest}`,color:13};return deliver(online.filter(o=>(o.s.access??0)>0).map(o=>({player:o.slot,...note})),note);}
               // FLOAT (access 3): /god float <color> <x> <y> <text>; FLOATME (2): at your own tile.
               case 'float':return need(3,()=>{const [color,x,y]=words.map(Number),text=words.slice(3).join(' ');
-                if(!text||![color,x,y].every(Number.isInteger)||x<0||x>11||y<0||y>11)return {ok:false,event:'blocked',message:'Usage: /god float <color> <x> <y> <text>'};
+                if(!text||![color,x,y].every(Number.isInteger)||!inBounds(maps.get(session.state.mapId),x,y))return {ok:false,event:'blocked',message:'Usage: /god float <color> <x> <y> <text>'};
                 return {ok:true,event:'god',floatTexts:[{mapId:session.state.mapId,x,y,text,color:((color%16)+16)%16}]};});
               case 'floatme':return need(2,()=>{const color=Number(words[0]),text=words.slice(1).join(' ');
                 if(!text||!Number.isInteger(color))return {ok:false,event:'blocked',message:'Usage: /god floatme <color> <text>'};
@@ -997,7 +1042,10 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
                 const map=maps.get(session.state.mapId);combatEngine.resetMap(session,map);
                 console.log(`[god] ${session.name} (ResetMap) Map: ${map.id} - ${online.filter(o=>o.s.state.mapId===map.id).map(o=>o.s.name).join(', ')}`);
                 return {ok:true,event:'god',message:`Map ${map.id} has been reset.`};});
-              case 'warp':{const [m,x,y]=words.map(Number);return warp(session,m,x??5,y??5)?{ok:true,event:'warp'}:{ok:false,event:'blocked',message:'Usage: /god warp <map> <x> <y>'};}
+              case 'warp':{const [m,x,y]=words.map(Number);
+                // An original map number merged into a bigger map: say where it went.
+                const moved=maps.retiredTo(m);if(moved)return {ok:false,event:'blocked',message:`Map ${m} is now part of map ${moved.map} (its corner is at ${moved.x}, ${moved.y}).`};
+                return warp(session,m,x??5,y??5)?{ok:true,event:'warp'}:{ok:false,event:'blocked',message:'Usage: /god warp <map> <x> <y>'};}
               case 'warpme':{const t=find(words[0]);if(!t||t.s===session)return {ok:false,event:'blocked',message:'No such player.'};warp(session,t.s.state.mapId,t.s.state.x,t.s.state.y);return {ok:true,event:'warp'};}
               case 'warptome':{const t=find(words[0]);if(!t||t.s===session)return {ok:false,event:'blocked',message:'No such player.'};warp(t.s,session.state.mapId,session.state.x,session.state.y);return {ok:true,event:'warp',message:`${t.s.name} has been warped to you.`};}
               case 'boot':{const t=find(words[0]);if(!t)return {ok:false,event:'blocked',message:'No such player.'};if((t.s.access??0)>=4)return {ok:false,event:'blocked',message:'You cannot boot that player.'};
@@ -1080,7 +1128,7 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
         }
         if (url.pathname==='/api/sell') {
           if(Object.keys(data).some(k=>!['sessionId','slot','mode'].includes(k))||!Number.isInteger(data.slot)||data.slot<1||data.slot>20||!['one','all'].includes(data.mode??'one'))throw new HttpError(400,'Invalid sale request.');
-          return reply(execute(()=>shops.sell(session,maps.get(session.state.mapId),data.slot,data.mode??'one')));
+          return reply(execute(()=>shops.sell(session,placeOf(session),data.slot,data.mode??'one')));
         }
         if (url.pathname==='/api/pickup') {
           if (typeof data.key!=='string' || data.key.length>64) throw new HttpError(400,'Invalid ground object key.');
@@ -1225,10 +1273,11 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
             if(Object.keys(data).some(k=>!['sessionId','action','playerId'].includes(k))||!Number.isInteger(data.playerId)||data.playerId<1||data.playerId>80)throw new HttpError(400,'Invalid combat request.');
             return reply(execute(()=>combatEngine.attackPlayer(session,maps.get(session.state.mapId),data.playerId)));
           }
-          if (Object.keys(data).some(k=>!['sessionId','action','instanceId'].includes(k)) || data.action!=='attack' || !Number.isInteger(data.instanceId) || data.instanceId<0) throw new HttpError(400,'Invalid combat request.');
+          // instanceId: the monster's "<area runtime>:<serial>" (unique across the areas in sight).
+          if (Object.keys(data).some(k=>!['sessionId','action','instanceId'].includes(k)) || data.action!=='attack' || typeof data.instanceId!=='string' || !/^[0-9a-f-]{36}:\d{1,15}$/.test(data.instanceId)) throw new HttpError(400,'Invalid combat request.');
           const map=maps.get(session.state.mapId);
           const result=execute(()=>{
-            const result=combatEngine.attack(session,map,`${map.id}:${data.instanceId}`);
+            const result=combatEngine.attack(session,map,data.instanceId);
             if(result.ok && ['hit','kill'].includes(result.event))result.actorEvent='player-hit-monster';
             if(result.ok && session.character)charactersEngine.apply(session);
             return result;
@@ -1254,13 +1303,13 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
           if (moved.ok && moved.event==='move') combatEngine.playerMoved(session,map);
           let stepped={...moved};
           if(moved.ok&&['move','door'].includes(moved.event)&&session.state.mapId===oldMapId){
-            const tile=map.tiles.find(t=>t.x===session.state.x&&t.y===session.state.y);
+            const tile=tileAt(map,session.state.x,session.state.y);
             // modMovement.bas Case 8: a touch plate opens the tile at AttData(0..1);
             // AttData(2)>0 restricts it to rank>=1 members of the guild owning that hall.
             if(tile?.att===8){
               const [tx,ty,hall]=tile.attData,guild=guildService.lookup(session);
               const allowed=!(hall>0)||(guild&&guild.rank>=1&&guild.guild.hall===hall);
-              const target=map.tiles.find(t=>t.x===tx&&t.y===ty);
+              const target=tileAt(map,tx,ty);
               if(allowed&&target&&target.att>0)combatEngine.shared.doors.openOrdinaryDoor(map.id,tx,ty,Date.now());
             }
             // modMovement.bas Case 11: script tiles run MAP<map>_<x>_<y>.
@@ -1312,7 +1361,7 @@ if (process.argv[1] && path.resolve(process.argv[1])===fileURLToPath(import.meta
     // ODYSSEY_ADMINS="alice:4,bob:2" grants staff access levels (1–4) to those accounts.
     admins:Object.fromEntries((process.env.ODYSSEY_ADMINS??'').split(',').map(e=>e.trim().split(':')).filter(([n,l])=>n&&Number.isInteger(Number(l))).map(([n,l])=>[n.toLowerCase(),Math.max(0,Math.min(4,Number(l)))]))});
   const port=Number(process.env.PORT||8091), host=process.env.HOST||'127.0.0.1';
-  server.listen(port,host,()=>console.log(`Odyssey exploration: http://${host}:${server.address().port} (1520 maps)`));
+  server.listen(port,host,()=>console.log(`Odyssey exploration: http://${host}:${server.address().port} (world maps)`));
   // Save the shared world before exiting (restarts, Ctrl+C).
   for(const signal of ['SIGTERM','SIGINT'])process.once(signal,()=>{server.closeAllConnections?.();server.close(()=>process.exit(0));setTimeout(()=>process.exit(0),3000).unref();});
 }

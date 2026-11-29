@@ -133,8 +133,8 @@
     {
       "rowOrdinal": 12,
       "name": "carn",
-      "source": "Sub Main(Player as Long)\r\n\r\nIf GetFlag(82) = 0 Then\r\n\tPlayerMessage(Player, \"Carnage warp has ended.\", Yellow)\r\n\tExit Sub\r\nEnd If\r\nIf GetPlayerAccess(Player) = 0 Then\r\nIf GetPlayerMap(Player) = 666 | PlayerInArea(Player, 301, 12, 0, 23, 11) | GetPlayerMap(Player) = 68 | GetPlayerFlag(Player, 10) = 1 Then\r\n\tPlayerMessage(Player, \"You cannot warp to Carnage from jail, hell or waiting room.\", Yellow)\r\n\tExit Sub\r\nEnd If\r\nIf GetPlayerGuild(Player) > 0 Then\r\n\tIf GetZoneIsFriendly(GetPlayerMap(Player), GetPlayerX(Player), GetPlayerY(Player)) = False Then\r\n\t\tPlayerMessage(Player, \"You must be on a friendly map to warp to Carnage.\", Yellow)\r\n\t\tExit Sub\r\n\tEnd If\r\nElse\r\n\tIf GetZoneIsPK(GetPlayerMap(Player), GetPlayerX(Player), GetPlayerY(Player)) = True Then\r\n\t\tPlayerMessage(Player, \"You must be on a friendly map to warp to Carnage.\", Yellow)\r\n\t\tExit Sub\r\n\tEnd If\r\nEnd If\r\nIf GetTileAtt(GetPlayerMap(Player), GetPlayerX(Player), GetPlayerY(Player)) = 5 | GetTileAtt2(GetPlayerMap(Player), GetPlayerX(Player), GetPlayerY(Player)) = 5 Then\r\n\tPlayerMessage(Player, \"You may not warp to Carnage from vaults.\", Yellow)\r\n\tExit Sub\r\nEnd If\r\nEnd If\r\n\r\nSetPlayerFlag(Player, 210, GetPlayerMap(Player))\r\nSetPlayerFlag(Player, 211, GetPlayerX(Player))\r\nSetPlayerFlag(Player, 212, GetPlayerY(Player))\r\nPlayerWarp(Player, 68, 5, 5)\r\nPlayerMessage(Player, \"You have been warped to Carnage!\", Yellow)\r\n\r\nEnd Sub",
-      "sourceSha256": "e0eb73c2992ec466c286742a3d6f40c6a4d0376b176e91d4982c378df0388fbf",
+      "source": "Sub Main(Player as Long)\r\n\r\nIf GetFlag(82) = 0 Then\r\n\tPlayerMessage(Player, \"Carnage warp has ended.\", Yellow)\r\n\tExit Sub\r\nEnd If\r\nIf GetPlayerAccess(Player) = 0 Then\r\nIf GetPlayerMap(Player) = 666 | PlayerInArea(Player, 301, 12, 0, 23, 11) | GetPlayerMap(Player) = 68 | GetPlayerFlag(Player, 10) = 1 Then\r\n\tPlayerMessage(Player, \"You cannot warp to Carnage from jail, hell or waiting room.\", Yellow)\r\n\tExit Sub\r\nEnd If\r\nIf GetPlayerGuild(Player) > 0 Then\r\n\tIf GetMapIsFriendly(GetPlayerMap(Player)) = False Then\r\n\t\tPlayerMessage(Player, \"You must be on a friendly map to warp to Carnage.\", Yellow)\r\n\t\tExit Sub\r\n\tEnd If\r\nElse\r\n\tIf GetMapIsPK(GetPlayerMap(Player)) = True Then\r\n\t\tPlayerMessage(Player, \"You must be on a friendly map to warp to Carnage.\", Yellow)\r\n\t\tExit Sub\r\n\tEnd If\r\nEnd If\r\nIf GetTileAtt(GetPlayerMap(Player), GetPlayerX(Player), GetPlayerY(Player)) = 5 | GetTileAtt2(GetPlayerMap(Player), GetPlayerX(Player), GetPlayerY(Player)) = 5 Then\r\n\tPlayerMessage(Player, \"You may not warp to Carnage from vaults.\", Yellow)\r\n\tExit Sub\r\nEnd If\r\nEnd If\r\n\r\nSetPlayerFlag(Player, 210, GetPlayerMap(Player))\r\nSetPlayerFlag(Player, 211, GetPlayerX(Player))\r\nSetPlayerFlag(Player, 212, GetPlayerY(Player))\r\nPlayerWarp(Player, 68, 5, 5)\r\nPlayerMessage(Player, \"You have been warped to Carnage!\", Yellow)\r\n\r\nEnd Sub",
+      "sourceSha256": "627fae5fabeb1cb6a9124f9d794e92f6ff3cc16a8744391d5f1321e60328364f",
       "memoSha256": "fc5d5540c034d3bfc95a461116d685138d840c9958cc8768778fac7f4aae87f0",
       "memoBytes": 1303,
       "chars": 1301,
@@ -9283,14 +9283,12 @@
     {
       "rowOrdinal": 833,
       "name": "tournament",
-      "source": "Sub Main(Player as Long)\r\n\r\nIf GetFlag(80) = 0 Then\r\n\tPlayerMessage(Player, \"Tournament Arena is closed.\", Yellow)\r\n\tExit Sub\r\nEnd If\r\n\r\nIf GetZoneIsFriendly(GetPlayerMap(Player), GetPlayerX(Player), GetPlayerY(Player)) = False Then\r\n\tPlayerMessage(Player, \"You must be on a friendly map to warp to the Tournament Arena.\", Yellow)\r\n\tExit Sub\r\nEnd If\r\n\r\nIf GetTileAtt(GetPlayerMap(Player), GetPlayerX(Player), GetPlayerY(Player)) = 5 | GetTileAtt2(GetPlayerMap(Player), GetPlayerX(Player), GetPlayerY(Player)) = 5 Then\r\n\tPlayerMessage(Player, \"You may not warp to the Tournament Arena from vaults.\", Yellow)\r\n\tExit Sub\r\nEnd If\r\n\r\nSetPlayerFlag(Player, 210, GetPlayerMap(Player))\r\nSetPlayerFlag(Player, 211, GetPlayerX(Player))\r\nSetPlayerFlag(Player, 212, GetPlayerY(Player))\r\nPlayerWarp(Player, 1883, 5, 11)\r\n\r\nEnd Sub",
-      "sourceSha256": "14c3a62e11da999cf407eda94a838c73742f42890ce2e713f9d27f8fb190e8c0",
+      "source": "Sub Main(Player as Long)\r\n\r\nIf GetFlag(80) = 0 Then\r\n\tPlayerMessage(Player, \"Tournament Arena is closed.\", Yellow)\r\n\tExit Sub\r\nEnd If\r\n\r\nIf GetMapIsFriendly(GetPlayerMap(Player)) = False Then\r\n\tPlayerMessage(Player, \"You must be on a friendly map to warp to the Tournament Arena.\", Yellow)\r\n\tExit Sub\r\nEnd If\r\n\r\nIf GetTileAtt(GetPlayerMap(Player), GetPlayerX(Player), GetPlayerY(Player)) = 5 | GetTileAtt2(GetPlayerMap(Player), GetPlayerX(Player), GetPlayerY(Player)) = 5 Then\r\n\tPlayerMessage(Player, \"You may not warp to the Tournament Arena from vaults.\", Yellow)\r\n\tExit Sub\r\nEnd If\r\n\r\nSetPlayerFlag(Player, 210, GetPlayerMap(Player))\r\nSetPlayerFlag(Player, 211, GetPlayerX(Player))\r\nSetPlayerFlag(Player, 212, GetPlayerY(Player))\r\nPlayerWarp(Player, 1883, 5, 11)\r\n\r\nEnd Sub",
+      "sourceSha256": "0b56503fe3dd334e75618bf08c33be0983919ce606bcb540f51555d1d92b91e9",
       "memoSha256": "c3ff0cc8a646d21cd54e62c6f0be5951c878d825fe058d948815783510faa818",
       "memoBytes": 778,
       "chars": 776,
-      "lines": 23,
-      "originalName": "tournament",
-      "worldConversion": "converted"
+      "lines": 23
     },
     {
       "rowOrdinal": 834,
@@ -17706,8 +17704,8 @@
     {
       "rowOrdinal": 1576,
       "name": "TOF",
-      "source": "Sub Main(Player as Long)\r\n\r\nIf GetFlag(85) = 0 Then\r\n\tPlayerMessage(Player, \"ToF Run is closed.\", Yellow)\r\n\tExit Sub\r\nEnd If\r\n\r\nIf GetZoneIsFriendly(GetPlayerMap(Player), GetPlayerX(Player), GetPlayerY(Player)) = False Then\r\n\tPlayerMessage(Player, \"You must be on a friendly map to warp to ToF.\", Yellow)\r\n\tExit Sub\r\nEnd If\r\n\r\nIf GetTileAtt(GetPlayerMap(Player), GetPlayerX(Player), GetPlayerY(Player)) = 5 | GetTileAtt2(GetPlayerMap(Player), GetPlayerX(Player), GetPlayerY(Player)) = 5 Then\r\n\tPlayerMessage(Player, \"You may not warp to ToF from vaults.\", Yellow)\r\n\tExit Sub\r\nEnd If\r\n\r\nRunScript1(\"GameWarpSet\", Player)\r\nPlayerWarp(Player, 66, 5, 59)\r\n\r\nEnd Sub",
-      "sourceSha256": "ec2de45f8a2067f5cb112d2143c3cb3f1d0f370ea8a95a90c8b3aaddbaf82d47",
+      "source": "Sub Main(Player as Long)\r\n\r\nIf GetFlag(85) = 0 Then\r\n\tPlayerMessage(Player, \"ToF Run is closed.\", Yellow)\r\n\tExit Sub\r\nEnd If\r\n\r\nIf GetMapIsFriendly(GetPlayerMap(Player)) = False Then\r\n\tPlayerMessage(Player, \"You must be on a friendly map to warp to ToF.\", Yellow)\r\n\tExit Sub\r\nEnd If\r\n\r\nIf GetTileAtt(GetPlayerMap(Player), GetPlayerX(Player), GetPlayerY(Player)) = 5 | GetTileAtt2(GetPlayerMap(Player), GetPlayerX(Player), GetPlayerY(Player)) = 5 Then\r\n\tPlayerMessage(Player, \"You may not warp to ToF from vaults.\", Yellow)\r\n\tExit Sub\r\nEnd If\r\n\r\nRunScript1(\"GameWarpSet\", Player)\r\nPlayerWarp(Player, 66, 5, 59)\r\n\r\nEnd Sub",
+      "sourceSha256": "02c5a0619da8413d5b38720e0bc9720eb3cee3493b101746302240b908a87e28",
       "memoSha256": "7fb3e76605a9ec2488ec8c33827321674bb9bd5170df112e142b77c9a2a9280a",
       "memoBytes": 622,
       "chars": 620,
@@ -17718,14 +17716,12 @@
     {
       "rowOrdinal": 1577,
       "name": "CHAMP",
-      "source": "Sub Main(Player as Long)\r\n\r\nIf GetPlayerMap(Player) = 1352 Then\r\n\tBanPlayer(Player, 5, \"\")\r\n\tExit Sub\r\nEnd If\r\n\r\nIf GetPlayerFlag(Player, 101) > 0 Then\r\n\tPlayerMessage(Player, \"You have been banned from Solo the Champ.\", Yellow)\r\n\tExit Sub\r\nEnd If\r\nIf GetFlag(89) < 11 Then\r\n\tPlayerMessage(Player, \"Solo the Champ is closed.\", Yellow)\r\n\tExit Sub\r\nEnd If\r\nIf GetPlayerFlag(Player, 109) > 0 Then\r\n\tPlayerMessage(Player, \"You cannot join Solo the Champ yet.\", Yellow)\r\n\tExit Sub\r\nEnd If\r\n\r\nIf GetZoneIsFriendly(GetPlayerMap(Player), GetPlayerX(Player), GetPlayerY(Player)) = False Then\r\n\tPlayerMessage(Player, \"You must be on a friendly map to warp to Solo the Champ.\", Yellow)\r\n\tExit Sub\r\nEnd If\r\n\r\nIf GetTileAtt(GetPlayerMap(Player), GetPlayerX(Player), GetPlayerY(Player)) = 5 | GetTileAtt2(GetPlayerMap(Player), GetPlayerX(Player), GetPlayerY(Player)) = 5 Then\r\n\tPlayerMessage(Player, \"You may not warp to Solo the Champ from vaults.\", Yellow)\r\n\tExit Sub\r\nEnd If\r\n\r\nRunScript1(\"GameWarpSet\", Player)\r\n\tIf GetMapPlayerCount(1828) <= GetMapPlayerCount(1829) Then\r\n\t\tPlayerWarp(Player, 1828, 1, 1)\r\n\tElse\r\n\t\tPlayerWarp(Player, 1829, 1, 1)\r\n\tEnd If\t\r\nSetPlayerFlag(Player, 109, 1)\r\nTimer(Player, 5, \"PushTimer\")\r\n\r\nEnd Sub",
-      "sourceSha256": "6c4c2b74eb57fc3a541dda962605c834d079ac85d417f4c6ac356fe2d49f8fff",
+      "source": "Sub Main(Player as Long)\r\n\r\nIf GetPlayerMap(Player) = 1352 Then\r\n\tBanPlayer(Player, 5, \"\")\r\n\tExit Sub\r\nEnd If\r\n\r\nIf GetPlayerFlag(Player, 101) > 0 Then\r\n\tPlayerMessage(Player, \"You have been banned from Solo the Champ.\", Yellow)\r\n\tExit Sub\r\nEnd If\r\nIf GetFlag(89) < 11 Then\r\n\tPlayerMessage(Player, \"Solo the Champ is closed.\", Yellow)\r\n\tExit Sub\r\nEnd If\r\nIf GetPlayerFlag(Player, 109) > 0 Then\r\n\tPlayerMessage(Player, \"You cannot join Solo the Champ yet.\", Yellow)\r\n\tExit Sub\r\nEnd If\r\n\r\nIf GetMapIsFriendly(GetPlayerMap(Player)) = False Then\r\n\tPlayerMessage(Player, \"You must be on a friendly map to warp to Solo the Champ.\", Yellow)\r\n\tExit Sub\r\nEnd If\r\n\r\nIf GetTileAtt(GetPlayerMap(Player), GetPlayerX(Player), GetPlayerY(Player)) = 5 | GetTileAtt2(GetPlayerMap(Player), GetPlayerX(Player), GetPlayerY(Player)) = 5 Then\r\n\tPlayerMessage(Player, \"You may not warp to Solo the Champ from vaults.\", Yellow)\r\n\tExit Sub\r\nEnd If\r\n\r\nRunScript1(\"GameWarpSet\", Player)\r\n\tIf GetMapPlayerCount(1828) <= GetMapPlayerCount(1829) Then\r\n\t\tPlayerWarp(Player, 1828, 1, 1)\r\n\tElse\r\n\t\tPlayerWarp(Player, 1829, 1, 1)\r\n\tEnd If\t\r\nSetPlayerFlag(Player, 109, 1)\r\nTimer(Player, 5, \"PushTimer\")\r\n\r\nEnd Sub",
+      "sourceSha256": "e568079d089a5f24f9c63f4eefd05f5bd167cccf4b34094469d4696d8e1a7a13",
       "memoSha256": "bfa42551682651fdde5ee802efd2108253426da4c9401a791e0cf2f4e7f1d97e",
       "memoBytes": 1180,
       "chars": 1178,
-      "lines": 40,
-      "originalName": "CHAMP",
-      "worldConversion": "converted"
+      "lines": 40
     },
     {
       "rowOrdinal": 1578,
@@ -30835,14 +30831,12 @@
     {
       "rowOrdinal": 2746,
       "name": "useobj605",
-      "source": "FUNCTION Main(Player AS LONG) AS LONG\r\n\r\n\r\nIf GetZoneIsFriendly(GetPlayerMap(Player), GetPlayerX(Player), GetPlayerY(Player)) = False Then\r\n\tPlayerMessage(Player, \"This item must be used on friendly maps.\", Grey)\r\n\r\nmain = stop\r\n\r\nelse\r\n\r\n\r\ntakeobj(player, 605, 1)\r\nSetGuildBank((GetPlayerGuild(Player)), (GetGuildBank(GetPlayerGuild(Player)) + 15000))\r\nPlayerMessage(player, \"Your guild has earned 15000 gold!\", yellow)\r\n\r\n\r\nend if\r\n\r\nEND FUNCTION\r\n\r\n\r\n",
-      "sourceSha256": "6e4cce28fe0a83d780c71adf670f032a08c96b450c9dfc1287d77ab45d1236db",
+      "source": "FUNCTION Main(Player AS LONG) AS LONG\r\n\r\n\r\nIf GetMapIsFriendly(GetPlayerMap(Player)) = False Then\r\n\tPlayerMessage(Player, \"This item must be used on friendly maps.\", Grey)\r\n\r\nmain = stop\r\n\r\nelse\r\n\r\n\r\ntakeobj(player, 605, 1)\r\nSetGuildBank((GetPlayerGuild(Player)), (GetGuildBank(GetPlayerGuild(Player)) + 15000))\r\nPlayerMessage(player, \"Your guild has earned 15000 gold!\", yellow)\r\n\r\n\r\nend if\r\n\r\nEND FUNCTION\r\n\r\n\r\n",
+      "sourceSha256": "e8875f445f217940cb2d0e753cf2957b7b6940c8552cc22c0540620b48eb0f8e",
       "memoSha256": "ae3caffcfd9d1cb50e5d454bdf0fe6576084e6001c9e7cd3d823c1a5997c7b07",
       "memoBytes": 415,
       "chars": 413,
-      "lines": 21,
-      "originalName": "useobj605",
-      "worldConversion": "converted"
+      "lines": 21
     },
     {
       "rowOrdinal": 2747,
@@ -30891,8 +30885,8 @@
     {
       "rowOrdinal": 2751,
       "name": "useobj606",
-      "source": "\r\nFUNCTION Main(Player AS LONG) AS LONG\r\n\r\nIf GetZoneIsFriendly(GetPlayerMap(Player), GetPlayerX(Player), GetPlayerY(Player)) = False Then\r\n\tPlayerMessage(Player, \"This item must be used on friendly maps.\", yellow)\r\n\r\nmain = stop\r\n\r\nelse\r\n\r\nif getplayerguild(player) = getflag(186) & getflag(185) > 0 then\r\n\ttakeobj(player, 606, 1)\r\n\tPlayerwarp(player, 2113,22,23)  \r\n\tCreatePlayerFloatText(Player, \"Darkcone Fort!\", BrightGreen)\r\nelse\r\nPlayerMessage(Player, \"You must have temporary access to Darkcone Fort to use this item.\", yellow)\r\n\r\n\r\nend if\r\nend if\r\nEND FUNCTION\r\n",
-      "sourceSha256": "000b6393f3d2fe41b6107fb9901205409e2d00369012b48a6f19506631683f7d",
+      "source": "\r\nFUNCTION Main(Player AS LONG) AS LONG\r\n\r\nIf GetMapIsFriendly(GetPlayerMap(Player)) = False Then\r\n\tPlayerMessage(Player, \"This item must be used on friendly maps.\", yellow)\r\n\r\nmain = stop\r\n\r\nelse\r\n\r\nif getplayerguild(player) = getflag(186) & getflag(185) > 0 then\r\n\ttakeobj(player, 606, 1)\r\n\tPlayerwarp(player, 2113,22,23)  \r\n\tCreatePlayerFloatText(Player, \"Darkcone Fort!\", BrightGreen)\r\nelse\r\nPlayerMessage(Player, \"You must have temporary access to Darkcone Fort to use this item.\", yellow)\r\n\r\n\r\nend if\r\nend if\r\nEND FUNCTION\r\n",
+      "sourceSha256": "2eb5c03a1c9da00ca485d918fc6ae1e18e8e49cd8fb377366f523c1a91000286",
       "memoSha256": "3231b09445f3aa97ec0c9fe9b66be0a7ce601b25a5b9f356cdfa77a771e64b23",
       "memoBytes": 532,
       "chars": 530,
@@ -34760,6 +34754,331 @@
       ],
       "result": "VOID",
       "index": 164
+    },
+    {
+      "name": "PlayerInArea",
+      "kind": "FUNCTION",
+      "params": [
+        {
+          "name": "Player",
+          "type": "LONG"
+        },
+        {
+          "name": "Map",
+          "type": "LONG"
+        },
+        {
+          "name": "X1",
+          "type": "LONG"
+        },
+        {
+          "name": "Y1",
+          "type": "LONG"
+        },
+        {
+          "name": "X2",
+          "type": "LONG"
+        },
+        {
+          "name": "Y2",
+          "type": "LONG"
+        }
+      ],
+      "result": "LONG",
+      "index": 196,
+      "world": true
+    },
+    {
+      "name": "GetAreaPlayerCount",
+      "kind": "FUNCTION",
+      "params": [
+        {
+          "name": "Map",
+          "type": "LONG"
+        },
+        {
+          "name": "X1",
+          "type": "LONG"
+        },
+        {
+          "name": "Y1",
+          "type": "LONG"
+        },
+        {
+          "name": "X2",
+          "type": "LONG"
+        },
+        {
+          "name": "Y2",
+          "type": "LONG"
+        }
+      ],
+      "result": "LONG",
+      "index": 197,
+      "world": true
+    },
+    {
+      "name": "MapAreaMessage",
+      "kind": "SUB",
+      "params": [
+        {
+          "name": "Map",
+          "type": "LONG"
+        },
+        {
+          "name": "X1",
+          "type": "LONG"
+        },
+        {
+          "name": "Y1",
+          "type": "LONG"
+        },
+        {
+          "name": "X2",
+          "type": "LONG"
+        },
+        {
+          "name": "Y2",
+          "type": "LONG"
+        },
+        {
+          "name": "Message",
+          "type": "STRING"
+        },
+        {
+          "name": "MsgColor",
+          "type": "LONG"
+        }
+      ],
+      "result": "VOID",
+      "index": 198,
+      "world": true
+    },
+    {
+      "name": "MapAreaMessageAllBut",
+      "kind": "SUB",
+      "params": [
+        {
+          "name": "Map",
+          "type": "LONG"
+        },
+        {
+          "name": "X1",
+          "type": "LONG"
+        },
+        {
+          "name": "Y1",
+          "type": "LONG"
+        },
+        {
+          "name": "X2",
+          "type": "LONG"
+        },
+        {
+          "name": "Y2",
+          "type": "LONG"
+        },
+        {
+          "name": "Player",
+          "type": "LONG"
+        },
+        {
+          "name": "Message",
+          "type": "STRING"
+        },
+        {
+          "name": "MsgColor",
+          "type": "LONG"
+        }
+      ],
+      "result": "VOID",
+      "index": 199,
+      "world": true
+    },
+    {
+      "name": "ResetMapArea",
+      "kind": "SUB",
+      "params": [
+        {
+          "name": "Map",
+          "type": "LONG"
+        },
+        {
+          "name": "X1",
+          "type": "LONG"
+        },
+        {
+          "name": "Y1",
+          "type": "LONG"
+        },
+        {
+          "name": "X2",
+          "type": "LONG"
+        },
+        {
+          "name": "Y2",
+          "type": "LONG"
+        }
+      ],
+      "result": "VOID",
+      "index": 200,
+      "world": true
+    },
+    {
+      "name": "NearbyMessage",
+      "kind": "SUB",
+      "params": [
+        {
+          "name": "Player",
+          "type": "LONG"
+        },
+        {
+          "name": "Message",
+          "type": "STRING"
+        },
+        {
+          "name": "MsgColor",
+          "type": "LONG"
+        }
+      ],
+      "result": "VOID",
+      "index": 201,
+      "world": true
+    },
+    {
+      "name": "NearbyMessageAllBut",
+      "kind": "SUB",
+      "params": [
+        {
+          "name": "Player",
+          "type": "LONG"
+        },
+        {
+          "name": "Except",
+          "type": "LONG"
+        },
+        {
+          "name": "Message",
+          "type": "STRING"
+        },
+        {
+          "name": "MsgColor",
+          "type": "LONG"
+        }
+      ],
+      "result": "VOID",
+      "index": 202,
+      "world": true
+    },
+    {
+      "name": "GetZoneName",
+      "kind": "FUNCTION",
+      "params": [
+        {
+          "name": "Map",
+          "type": "LONG"
+        },
+        {
+          "name": "X",
+          "type": "LONG"
+        },
+        {
+          "name": "Y",
+          "type": "LONG"
+        }
+      ],
+      "result": "STRING",
+      "index": 203,
+      "world": true
+    },
+    {
+      "name": "GetZoneIsFriendly",
+      "kind": "FUNCTION",
+      "params": [
+        {
+          "name": "Map",
+          "type": "LONG"
+        },
+        {
+          "name": "X",
+          "type": "LONG"
+        },
+        {
+          "name": "Y",
+          "type": "LONG"
+        }
+      ],
+      "result": "LONG",
+      "index": 204,
+      "world": true
+    },
+    {
+      "name": "GetZoneIsPK",
+      "kind": "FUNCTION",
+      "params": [
+        {
+          "name": "Map",
+          "type": "LONG"
+        },
+        {
+          "name": "X",
+          "type": "LONG"
+        },
+        {
+          "name": "Y",
+          "type": "LONG"
+        }
+      ],
+      "result": "LONG",
+      "index": 205,
+      "world": true
+    },
+    {
+      "name": "GetZoneIsArena",
+      "kind": "FUNCTION",
+      "params": [
+        {
+          "name": "Map",
+          "type": "LONG"
+        },
+        {
+          "name": "X",
+          "type": "LONG"
+        },
+        {
+          "name": "Y",
+          "type": "LONG"
+        }
+      ],
+      "result": "LONG",
+      "index": 206,
+      "world": true
+    },
+    {
+      "name": "GetMapWidth",
+      "kind": "FUNCTION",
+      "params": [
+        {
+          "name": "Map",
+          "type": "LONG"
+        }
+      ],
+      "result": "LONG",
+      "index": 207,
+      "world": true
+    },
+    {
+      "name": "GetMapHeight",
+      "kind": "FUNCTION",
+      "params": [
+        {
+          "name": "Map",
+          "type": "LONG"
+        }
+      ],
+      "result": "LONG",
+      "index": 208,
+      "world": true
     }
   ],
   "constants": {

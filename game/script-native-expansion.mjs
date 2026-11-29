@@ -2,19 +2,22 @@
 import {validFlags} from './script-flags.mjs';
 import {giveObject} from './inventory.mjs';
 import {readSkill,setSkillLevel,giveSkillExp,readMagic,setMagicLevel,giveMagicExp} from './skills.mjs';
+import {tileAt as worldTile,inBounds,zoneAt} from './world-map.mjs';
 const KEYS={8:'maxHp',9:'maxEnergy',10:'maxMana',11:'physicalAttack',12:'totalDefense',13:'magicDefense'};
 export function registerExpansion(bindings,{maps=null,objects,affixes=null,characters=null,monsterCatalog=null,bank=null,ground=null,guilds=null,magicName=()=>''}={}){
  const add=(name,fn)=>{const k=name.toUpperCase();if(!bindings.has(k))bindings.set(k,fn);};
  const authority=(c,p)=>{if(!Number.isInteger(p)||p<1||p!==c.playerId)throw new Error('Player authority/context unavailable');};
  const readMap=id=>{
   const map=maps?.get(id);
-  if(!map||map.id!==id||typeof map.name!=='string'||!Number.isInteger(map.flags)||map.flags<0||map.flags>255||!Array.isArray(map.tiles))throw new Error('Invalid/missing map capability context');
+  if(!map||map.id!==id||typeof map.name!=='string'||!Array.isArray(map.tiles))throw new Error('Invalid/missing map capability context');
   return map;
  };
- const validXY=(x,y)=>Number.isInteger(x)&&Number.isInteger(y)&&x>=0&&x<=11&&y>=0&&y<=11;
+ // World maps (docs/world-merge.md): positions are inside the map's size; warp tiles
+ // hold world coordinates, so AttData values may exceed a byte.
+ const validXY=(x,y,id)=>Number.isInteger(x)&&Number.isInteger(y)&&x>=0&&y>=0&&(id===undefined||inBounds(readMap(id),x,y));
  const tileAt=(id,x,y)=>{
-  const tile=readMap(id).tiles.find(t=>t.x===x&&t.y===y);
-  if(!tile||![tile.att,tile.att2].every(v=>Number.isInteger(v)&&v>=0&&v<=255)||!Array.isArray(tile.attData)||tile.attData.length!==4||tile.attData.some(v=>!Number.isInteger(v)||v<0||v>255))throw new Error('Invalid tile context');
+  const tile=worldTile(readMap(id),x,y);
+  if(!tile||![tile.att,tile.att2].every(v=>Number.isInteger(v)&&v>=0&&v<=255)||!Array.isArray(tile.attData)||tile.attData.length!==4||tile.attData.some(v=>!Number.isInteger(v)||v<0||v>65535))throw new Error('Invalid tile context');
   return tile;
  };
  // An open door slot (Map.Door, shared by every player) clears the tile's primary
@@ -30,7 +33,7 @@ export function registerExpansion(bindings,{maps=null,objects,affixes=null,chara
   const seen=new Set(),instances=new Set();
   for(const m of combat.monsters){
    const def=monsterDefs.get(m?.monsterId);
-   if(!def||!Number.isInteger(m.index)||m.index<0||m.index>9||seen.has(m.index)||typeof m.instanceId!=='string'||!m.instanceId||instances.has(m.instanceId)||!validXY(m.x,m.y)||!Number.isInteger(m.direction)||m.direction<0||m.direction>3||!Number.isInteger(m.hp)||m.hp<1||m.hp>def.hp)throw new Error('Invalid live actor context');
+   if(!def||!Number.isInteger(m.index)||m.index<0||m.index>9||seen.has(m.index)||typeof m.instanceId!=='string'||!m.instanceId||instances.has(m.instanceId)||!validXY(m.x,m.y,id)||!Number.isInteger(m.direction)||m.direction<0||m.direction>3||!Number.isInteger(m.hp)||m.hp<1||m.hp>def.hp)throw new Error('Invalid live actor context');
    seen.add(m.index);instances.add(m.instanceId);
   }
   return combat.monsters;
@@ -52,7 +55,7 @@ export function registerExpansion(bindings,{maps=null,objects,affixes=null,chara
  };
  const characterEngine=c=>{
   const s=c.session,state=s?.state;
-  if(!characters||!s?.character||!characters.validate(s.character)||!state||state.mapId!==c.mapId||!validXY(state.x,state.y)||!Number.isInteger(state.direction)||state.direction<0||state.direction>3)throw new Error('Missing/invalid character capability context');
+  if(!characters||!s?.character||!characters.validate(s.character)||!state||state.mapId!==c.mapId||!validXY(state.x,state.y,c.mapId)||!Number.isInteger(state.direction)||state.direction<0||state.direction>3)throw new Error('Missing/invalid character capability context');
   bag(c);
   if(['hp','mana','energy'].some(k=>!Number.isInteger(state[k])||state[k]<0||state[k]>255)||['maxHp','maxMana','maxEnergy'].some(k=>!Number.isInteger(state[k])||state[k]<1||state[k]>255)||!characters.combatEquipmentSupported(s))throw new Error('Unsupported character stats/equipment context');
   return characters;
@@ -68,7 +71,7 @@ export function registerExpansion(bindings,{maps=null,objects,affixes=null,chara
  };
 
  const playingOwner=c=>{
-  if(!Number.isInteger(c.playerId)||c.playerId<1||!c.session?.state||c.session.state.mapId!==c.mapId||!validXY(c.session.state.x,c.session.state.y))throw new Error('Missing playing owner context');
+  if(!Number.isInteger(c.playerId)||c.playerId<1||!c.session?.state||c.session.state.mapId!==c.mapId||!validXY(c.session.state.x,c.session.state.y,c.mapId))throw new Error('Missing playing owner context');
   readMap(c.mapId);return c.playerId;
  };
  const flagTable=(c,field,max)=>{
@@ -85,23 +88,25 @@ export function registerExpansion(bindings,{maps=null,objects,affixes=null,chara
  // modScript.bas:1723-1729 / include slot173.
  add('GetMapName',([id])=>readMap(id).name);
  // modScript.bas:52-62, slots95/170. Never mutate shared decoded maps.
- add('GetTileAtt',([id,x,y],c)=>validXY(x,y)?effectiveTile(id,x,y,c).att:0);
- add('GetTileAtt2',([id,x,y])=>validXY(x,y)?tileAt(id,x,y).att2:0);
+ add('GetTileAtt',([id,x,y],c)=>validXY(x,y,id)?effectiveTile(id,x,y,c).att:0);
+ add('GetTileAtt2',([id,x,y])=>validXY(x,y,id)?tileAt(id,x,y).att2:0);
  // modScript.bas:1755-1777 compare ExamineBit(Byte) = True numerically.
  // modServer.bas:1690-1692 returns Byte255, not Boolean-1. Preserve the bug.
- add('GetMapIsFriendly',([id])=>{const bit=(readMap(id).flags&1)?255:0;return bit===-1?-1:0;});
- add('GetMapIsPK',([id])=>{const bit=(readMap(id).flags&64)?255:0;return bit===-1?-1:0;});
+ // The bit is never "True", so these always return 0, whatever the map (or a map
+ // number merged into a bigger map). Converted scripts use GetZoneIs* instead.
+ add('GetMapIsFriendly',()=>0);
+ add('GetMapIsPK',()=>0);
  // modScript.bas:170-174 -> modServer.bas:3388-3465 (PRIMARY layer only).
  add('GetTileNoDirectionalWalls',([id,x,y,d])=>{
-  if(!validXY(x,y)||d<0||d>3)return 0;
+  if(!validXY(x,y,id)||d<0||d>3)return 0;
   const [dx,dy,enter,leave]=[[0,-1,3,1],[0,1,0,2],[-1,0,6,4],[1,0,5,7]][d],from=tileAt(id,x,y);
   if(from.att===17&&(from.attData[0]&(1<<leave)))return 0;
-  if(validXY(x+dx,y+dy)){const to=tileAt(id,x+dx,y+dy);if(to.att===17&&(to.attData[0]&(1<<enter)))return 0;}
+  if(validXY(x+dx,y+dy,id)){const to=tileAt(id,x+dx,y+dy);if(to.att===17&&(to.attData[0]&(1<<enter)))return 0;}
   return -1;
  });
  // modScript.bas:64-68 -> modServer.bas:353-416, nonguild single-player slice.
  add('GetTileIsVacant',([id,x,y],c)=>{
-  if(!validXY(x,y))return 0;
+  if(!validXY(x,y,id))return 0;
   const monsters=liveActors(c,id),state=c.session?.state;
   if(!state)throw new Error('Unsupported player occupancy context');
   const t=effectiveTile(id,x,y,c),walls=[1,2,3,13,14,15,16];
@@ -258,11 +263,11 @@ export function registerExpansion(bindings,{maps=null,objects,affixes=null,chara
  add('SetPlayerMaxMana',([p,value],c)=>{authority(c,p);const state=c.session?.state;if(!state||!Number.isInteger(state.maxMana)||state.maxMana<1||state.maxMana>255)throw new Error('Invalid maximum vital context');state.maxMana=Math.min(255,Math.max(1,value));return 0;});
  // GetPlayerStamina registered by the frozen world-stat binder in script-runtime.mjs.
  // modScript.bas:1731-1753 / slots189-191. Raw stored fields, no warp performed.
- add('GetBootLocationMap',([id])=>{const value=readMap(id).boot?.map;if(!Number.isInteger(value)||value<0||value>65535)throw new Error('Invalid boot location context');return value;});
+ add('GetBootLocationMap',([id])=>{const value=readMap(id).zones?.[0]?.boot?.map??0;if(!Number.isInteger(value)||value<0||value>65535)throw new Error('Invalid boot location context');return value;});
  // modScript.bas:1731-1753 / slots189-191. Raw stored fields, no warp performed.
- add('GetBootLocationX',([id])=>{const value=readMap(id).boot?.x;if(!Number.isInteger(value)||value<0||value>255)throw new Error('Invalid boot location context');return value;});
+ add('GetBootLocationX',([id])=>{const value=readMap(id).zones?.[0]?.boot?.x??0;if(!Number.isInteger(value)||value<0||value>65535)throw new Error('Invalid boot location context');return value;});
  // modScript.bas:1731-1753 / slots189-191. Raw stored fields, no warp performed.
- add('GetBootLocationY',([id])=>{const value=readMap(id).boot?.y;if(!Number.isInteger(value)||value<0||value>255)throw new Error('Invalid boot location context');return value;});
+ add('GetBootLocationY',([id])=>{const value=readMap(id).zones?.[0]?.boot?.y??0;if(!Number.isInteger(value)||value<0||value>65535)throw new Error('Invalid boot location context');return value;});
  // include48 -> modScript.bas:387-434. Original FUNCTION never assigns GiveObj: return0 even on grant.
  add('GiveObj',([p,id,amount],c)=>{
   authority(c,p);const items=bag(c);
@@ -272,7 +277,7 @@ export function registerExpansion(bindings,{maps=null,objects,affixes=null,chara
  // modScript.bas:167-177 / slot64. Predicate only; full attack handler has other gates.
  add('CanAttackMonster',([p,index],c)=>{
   authority(c,p);if(index<0||index>20)return 0;playingOwner(c);
-  const map=readMap(c.mapId),monster=monsterAt(c,c.mapId,index);return !(map.flags&32)&&monster?-1:0;
+  const map=readMap(c.mapId),monster=monsterAt(c,c.mapId,index),s=c.session.state;return !(zoneAt(map,s.x,s.y).flags&32)&&monster?-1:0;
  });
  // modScript.bas:595-610 / slot194: no kill hooks, loot or XP.
  add('DespawnMonster',([id,index],c)=>{
@@ -317,7 +322,7 @@ export function registerExpansion(bindings,{maps=null,objects,affixes=null,chara
  // In the port, tile effects are recorded for client rendering via floatTexts.
  add('CreateTileEffect',([id,x,y,sprite,speed,totalFrames,loopCount,endSound],c,vm)=>{
    if(id<1||id>3000)return 0;
-   if(!Number.isInteger(x)||x<0||x>11||!Number.isInteger(y)||y<0||y>11)return 0;
+   if(!validXY(x,y,c.mapId))return 0;
    if(!Number.isInteger(sprite)||!Number.isInteger(speed)||!Number.isInteger(totalFrames)||!Number.isInteger(loopCount)||!Number.isInteger(endSound))return 0;
    if(vm.floatTexts.length>=20)throw new Error('Tile effect output budget exceeded');
    vm.floatTexts.push({mapId:id,x,y,text:'',color:sprite,type:'tile-effect',speed,totalFrames,loopCount,endSound});
@@ -327,7 +332,7 @@ export function registerExpansion(bindings,{maps=null,objects,affixes=null,chara
  // (Map/X/Y) + per-map transient reset on cross-map; the network broadcast (MapWarp/SendToMap) and
  // the JOINMAP/PARTMAP script hooks are out of scope (single-player, no recursion).
  add('PlayerWarp',([p,map,x,y],c)=>{
-  if(p<1||p>80||map<1||map>3000||!validXY(x,y))return 0;
+  if(p<1||p>80||map<1||map>3000||!maps?.get(map)||!validXY(x,y,map))return 0;
   if(p!==c.playerId)return 0;
   playingOwner(c);
   readMap(map);
@@ -340,7 +345,7 @@ export function registerExpansion(bindings,{maps=null,objects,affixes=null,chara
  });
  // include98 -> modScript.bas:575-593, modServer.bas:1552-1564.
  add('SpawnMonster',([id,type,x,y],c)=>{
-  if(id<1||id>3000||type<1||type>1000||!validXY(x,y))return 0;
+  if(id<1||id>3000||type<1||type>1000||!maps?.get(id)||!validXY(x,y,id))return 0;
   const actors=liveActors(c,id),def=monsterDefs.get(type);
   if(!def)throw new Error('Missing monster definition context');
   const index=Array.from({length:21},(_,i)=>i).find(i=>!actors.some(m=>m.index===i));
@@ -461,6 +466,26 @@ export function registerExpansion(bindings,{maps=null,objects,affixes=null,chara
  add('GetPlayerX',([p],c)=>{if(p<1||p>80)return 0;authority(c,p);const x=c.session?.state?.x;if(x===undefined)throw new Error('Invalid position context');return x;});
  add('GetPlayerY',([p],c)=>{if(p<1||p>80)return 0;authority(c,p);const y=c.session?.state?.y;if(y===undefined)throw new Error('Invalid position context');return y;});
  add('SetPlayerHP',([p,value],c)=>{if(p<1||p>80)return 0;authority(c,p);if(!c.session?.state||!Number.isInteger(c.session.state.hp))throw new Error('Missing vital context');c.session.state.hp=Math.min(255,Math.max(1,value));return 0;});
+ // World-merge natives (docs/world-merge.md); the live world installs roster-wide
+ // versions (game/source-combat.mjs). Here: the players this context can see.
+ const rosterOf=c=>{const list=Object.entries(c.players??{}).map(([p,s])=>[Number(p),s]);if(c.session&&!list.some(([,s])=>s===c.session))list.push([c.playerId,c.session]);return list;};
+ const inRect=(s,id,x1,y1,x2,y2)=>s?.state?.mapId===id&&s.state.x>=x1&&s.state.x<=x2&&s.state.y>=y1&&s.state.y<=y2;
+ const say=(vm,player,text,color)=>{ansiText(text);if(vm.messages.length>=100)throw new Error('Message output budget exceeded');vm.messages.push({player,text,color:((color%16)+16)%16});};
+ add('PlayerInArea',([p,id,x1,y1,x2,y2],c)=>inRect(rosterOf(c).find(([n])=>n===p)?.[1],id,x1,y1,x2,y2)?-1:0);
+ add('GetAreaPlayerCount',([id,x1,y1,x2,y2],c)=>rosterOf(c).filter(([,s])=>inRect(s,id,x1,y1,x2,y2)).length);
+ add('MapAreaMessage',([id,x1,y1,x2,y2,text,color],c,vm)=>{for(const [p,s] of rosterOf(c))if(inRect(s,id,x1,y1,x2,y2))say(vm,p,text,color);return 0;});
+ add('MapAreaMessageAllBut',([id,x1,y1,x2,y2,but,text,color],c,vm)=>{for(const [p,s] of rosterOf(c))if(p!==but&&inRect(s,id,x1,y1,x2,y2))say(vm,p,text,color);return 0;});
+ const near=(a,b)=>a&&b&&a.state.mapId===b.state.mapId&&Math.abs(a.state.x-b.state.x)<=12&&Math.abs(a.state.y-b.state.y)<=12;
+ add('NearbyMessage',([q,text,color],c,vm)=>{const from=rosterOf(c).find(([n])=>n===q)?.[1];for(const [p,s] of rosterOf(c))if(near(from,s))say(vm,p,text,color);return 0;});
+ add('NearbyMessageAllBut',([q,but,text,color],c,vm)=>{const from=rosterOf(c).find(([n])=>n===q)?.[1];for(const [p,s] of rosterOf(c))if(p!==but&&near(from,s))say(vm,p,text,color);return 0;});
+ const zone=(id,x,y)=>{const map=maps?.get(id);return map&&inBounds(map,x,y)?zoneAt(map,x,y):null;};
+ add('GetZoneName',([id,x,y])=>zone(id,x,y)?.name??'');
+ add('GetZoneIsFriendly',([id,x,y])=>zone(id,x,y)?.flags&1?-1:0);
+ add('GetZoneIsPK',([id,x,y])=>zone(id,x,y)?.flags&64?-1:0);
+ add('GetZoneIsArena',([id,x,y])=>zone(id,x,y)?.flags&128?-1:0);
+ add('GetMapWidth',([id])=>maps?.get(id)?.width??(maps?.get(id)?12:0));
+ add('GetMapHeight',([id])=>maps?.get(id)?.height??(maps?.get(id)?12:0));
+ add('ResetMapArea',()=>0);
  add('ResetMap',([id],c)=>{if(id<1||id>3000)throw new Error('Invalid/missing map capability context');if(c.session.combat?.mapId===id)c.session.combat.monsters=[];if(c.session.groundLoot?.items)c.session.groundLoot.items=c.session.groundLoot.items.filter(i=>i.mapId!==id);return 0;});
  add('SetPlayerMana',([p,value],c)=>{if(p<1||p>80)return 0;authority(c,p);if(!c.session?.state||!Number.isInteger(c.session.state.mana))throw new Error('Missing vital context');c.session.state.mana=Math.min(255,Math.max(0,value));return 0;});
  add('GetPlayerMana',([p],c)=>{if(p<1||p>80)return 0;authority(c,p);return c.session?.state?.mana??0;});
@@ -490,7 +515,7 @@ export function registerExpansion(bindings,{maps=null,objects,affixes=null,chara
  add('SetGuildBank',([p,bank],c)=>{if(p<1||p>80)return 0;authority(c,p);if(bank<0||bank>2147483647)return 0;return 0;});
  add('GetPlayerConcentration',([p],c)=>{if(p<1||p>80)return 0;authority(c,p);return c.session?.state?.concentration??0;});
  add('GetPlayerWisdom',([p],c)=>{if(p<1||p>80)return 0;authority(c,p);return c.session?.state?.wisdom??0;});
- add('CreateMapStaticText',([map,x,y,message,color],c,vm)=>{if(map<1||map>3000)throw new Error('Map context');if(!Number.isInteger(x)||x<0||x>11||!Number.isInteger(y)||y<0||y>11)throw new Error('Map context');if(typeof message!=='string'||/[\x80-\xff]/.test(message))throw new Error('ANSI context');if(!Number.isInteger(color)||color<0||color>31)throw new Error('Float text color');vm.floatTexts.push({mapId:map,x,y,text:message,color,type:'static'});return 0;});
+ add('CreateMapStaticText',([map,x,y,message,color],c,vm)=>{if(map<1||map>3000||!maps?.get(map))throw new Error('Map context');if(!validXY(x,y,map))throw new Error('Map context');if(typeof message!=='string'||/[\x80-\xff]/.test(message))throw new Error('ANSI context');if(!Number.isInteger(color)||color<0||color>31)throw new Error('Float text color');vm.floatTexts.push({mapId:map,x,y,text:message,color,type:'static'});return 0;});
  add('CreateMonsterEffect',([map,player,monster,sprite,speed,totalFrames,endSound],c,vm)=>{if(map<1||map>3000||player<1||player>80||monster<0||monster>9)throw new Error('Monster effect context');const actors=liveActors(c,c.mapId);if(monster>=actors.length)throw new Error('Monster effect context');if(!Number.isInteger(sprite)||!Number.isInteger(speed)||!Number.isInteger(totalFrames)||!Number.isInteger(endSound))return 0;vm.floatTexts.push({mapId:c.mapId,x:actors[monster].x,y:actors[monster].y,text:'',color:sprite,type:'monster-effect',target:monster});return 0;});
  add('GetPlayerConstitution',([p],c)=>{if(p<1||p>80)return 0;authority(c,p);return c.session?.state?.constitution??0;});
  add('GetPlayerDesc',([p],c)=>{if(p<1||p>80)return 0;authority(c,p);return c.session?.name??'';});
@@ -511,13 +536,9 @@ export function registerExpansion(bindings,{maps=null,objects,affixes=null,chara
  add('SetPlayerStrength',([p,value],c)=>{if(p<1||p>80)return 0;authority(c,p);if(!Number.isInteger(value)||value<0||value>255)return 0;c.session.state.strength=value;return 0;});
  add('CreatePlayerProjectile',([index,direction,projectileType,damage],c)=>{if(index<1||index>80||direction<0||direction>3||projectileType<1||projectileType>255||damage<0||damage>255)throw new Error('Projectile context');(c.projectileRequests??=[]).push({player:index,direction,type:projectileType,damage,magic:false});return 0;});
  add('DisplayObjDur',([p,invSlot],c)=>{if(p<1||p>80)return 0;authority(c,p);if(invSlot<1||invSlot>20)return 0;const item=bag(c).find(i=>i.slot===invSlot);return item?.durability??0;});
- add('GetMapIsArena',([map],c)=>{
-  if(map<1||map>3000)return 0;
-  const m = maps?.get(map);
-  if(!m)return 0;
-  // Arena flag is bit 32 (0x20) in map flags.
-  return (m.flags & 32) ? -1 : 0;
-});
+ // modScript.bas GetMapIsArena: ExamineBit(.Flags, 7) = True is never true (Byte 255
+ // is not -1), so it always returns False, like GetMapIsFriendly/GetMapIsPK.
+ add('GetMapIsArena',()=>0);
  add('GetMapObjVal',([map,object],c)=>{
   if(map<1||map>3000||object<1||object>2000)return 0;
   // Single-player port: map object values not persisted; return 0.

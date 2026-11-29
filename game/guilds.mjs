@@ -1,3 +1,4 @@
+import {areaAt} from './world-map.mjs';
 // Guild rules ported from Server/modProcess.bas (opcodes 31-41, ProcessStartNewGuild)
 // and modServer.bas CheckGuild, on top of the SharedGuilds record store.
 // World limits come from Data.csv: GuildJoinLevel 30, GuildJoinPrice 1000,
@@ -49,7 +50,7 @@ export class GuildService {
         members:Object.entries(guild.members).map(([slot,m])=>({slot:Number(slot),name:m.name,rank:m.rank??0,rankName:this.rankName(m.rank??0)})).sort((a,b)=>b.rank-a.rank||a.slot-b.slot),
         declarations:(guild.declarations??[]).map(d=>({guild:d.guild,name:this.store.get(d.guild)?.name??'Disbanded guild',type:d.type}))}:null,
       invite:invitedTo?{id:invitedTo.id,name:invitedTo.name}:null,
-      hallHere:this.hallInfo(session.state.mapId),
+      hallHere:this.hallInfo(session.state),
       rules:this.rules,
     };
   }
@@ -171,9 +172,12 @@ export class GuildService {
   }
 
   // ---- Halls (modProcess.bas Case 43/44/47; a map's hall is its touch plate AttData(2)) ----
-  hallOfMap(mapId){const map=this.maps?.get(mapId);const plate=map?.tiles.find(t=>t.att===8&&t.attData[2]>0);return plate?plate.attData[2]:0;}
-  hallInfo(mapId){
-    const id=this.hallOfMap(mapId),hall=this.halls.get(id);if(!hall)return null;
+  // World merge: the hall a player stands in is the touch plate of their area (an
+  // original map) on the world map (docs/world-merge.md).
+  hallOfMap(state){const map=this.maps?.get(state?.mapId);if(!map)return 0;const area=areaAt(map,state.x,state.y);
+    const plate=(area?.tiles??map.tiles).find(t=>t.att===8&&t.attData[2]>0);return plate?plate.attData[2]:0;}
+  hallInfo(state){
+    const id=this.hallOfMap(state),hall=this.halls.get(id);if(!hall)return null;
     const owner=[...this.store.guilds.values()].find(g=>g.hall===id);
     return {id,name:hall.name,price:hall.price,upkeep:hall.upkeep,owner:owner?{id:owner.id,name:owner.name}:null};
   }
@@ -181,7 +185,7 @@ export class GuildService {
     const no=message=>({ok:false,event:'blocked',message});
     const guild=this.sync(session);if(!guild||session.guildRank<2)return no('Only lords and founders may buy a hall.');
     if(guild.hall>0)return no('Your guild already owns a hall.  You must move out of your old hall before you may purchase a new one.');
-    const info=this.hallInfo(session.state.mapId);if(!info)return no('You are not in a guild hall!');
+    const info=this.hallInfo(session.state);if(!info)return no('You are not in a guild hall!');
     if(info.owner)return no('This hall is already owned by another guild.');
     if(this.count(guild)<this.rules.hallMembers)return no(`You must have atleast ${this.rules.hallMembers} members in your guild before you may do that.`);
     if(guild.bank<info.price)return no('Your guild does not have enough money in its bank account to buy this hall.');
@@ -233,7 +237,7 @@ export class GuildService {
     return {ok:true,event:'guild',notices:[{text:`Your guild owes ${-guild.bank} gold.  This must be payed before ${due} or your guild will be disbanded.  Type '/guild pay <amount>' to pay toward the debt.`,color:15}]};
   }
   hallReport(session){
-    const info=this.hallInfo(session.state.mapId);if(!info)return {ok:false,event:'blocked',message:'You are not in a guild hall!'};
+    const info=this.hallInfo(session.state);if(!info)return {ok:false,event:'blocked',message:'You are not in a guild hall!'};
     return {ok:true,event:'guild',notices:[info.name,info.owner?`Owned By: ${info.owner.name}`:'This guild hall is not yet owned!',`Cost: ${info.price} gold coins`,`Upkeep: ${info.upkeep} gold coins per day`].map(text=>({text,color:15}))};
   }
   viewMotd(session){

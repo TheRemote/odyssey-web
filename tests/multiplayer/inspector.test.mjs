@@ -50,7 +50,7 @@ test('map edits validate, apply live with a new content version, persist as an o
   assert.equal(api.internals.maps.get(1).tiles[13].att,1);
   const overlayFile=saveFile.replace(/\.json$/,'-content.json');
   assert.ok(existsSync(overlayFile));assert.equal(JSON.parse(readFileSync(overlayFile,'utf8')).maps['1'].name,'Crendale Edited');
-  assert.equal(JSON.parse(readFileSync(new URL('../../data/game/maps/map_0001.json',import.meta.url),'utf8')).name,'City of Crendale','exported data untouched');
+  assert.equal(JSON.parse(readFileSync(new URL('../../data/source/game/maps/map_0001.json',import.meta.url),'utf8')).name,'City of Crendale','exported data untouched');
   // A restart loads the overlay.
   await api.stop();api=await start(t,saveFile);
   assert.equal(api.internals.maps.get(1).name,'Crendale Edited');

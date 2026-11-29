@@ -12,7 +12,7 @@ function fixture(){
   let clock=1000,rolls=[];
   const rng=()=>rolls.length?rolls.shift():.99,catalog=load('data/game/catalog.json'),affixes=new Affixes(load('data/game/extended-catalog.json'));
   const characters=new SourceCharacters(load('data/game/character-config.json'),catalog,affixes),ground=new GroundItems(catalog,{affixes,rng,now:()=>clock});
-  const maps=new Map([1,8,30,119,677,1427,1799].map(id=>[id,load(`data/game/maps/map_${String(id).padStart(4,'0')}.json`)]));
+  const maps=new Map([1,8,30,119,677,1427,1799].map(id=>[id,load(`data/source/game/maps/map_${String(id).padStart(4,'0')}.json`)]));
   const combat=new SourceCombat(load('data/game/monsters.json'),maps,{characters,ground,catalog,rng,now:()=>clock,bank:new Bank(load('data/game/npcs.json'),catalog,affixes)});
   const players=[0,1].map(i=>{const s={character:{classId:1,experience:0},inventory:{capacity:20,level:1,items:[]},gender:0,sprite:1,state:{mapId:30,x:5+i,y:5,direction:0}};characters.apply(s,{initialize:true});return s;});
   combat.sharedGround.now=()=>clock;

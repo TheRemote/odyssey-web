@@ -1,3 +1,4 @@
+import {inBounds} from './world-map.mjs';
 import {slotAllowed} from './inventory.mjs';
 // Source: Server/modDatabase.bas:450-466; modProcess.bas:2487-2575.
 // NPCs belong to maps, NOT positioned sprites: original trade checks Map.NPC
@@ -19,7 +20,7 @@ export class Shops {
   trade(session,map,offerIndex) {
     if(!Number.isInteger(offerIndex)||offerIndex<0||offerIndex>9)return {ok:false,message:'Offer index must be an integer from 0 to 9.'};
     const state=session?.state;
-    if(!state||state.mapId!==map?.id||!(state.hp>0)||![state.x,state.y].every(n=>Number.isInteger(n)&&n>=0&&n<12)) {
+    if(!state||state.mapId!==map?.id||!(state.hp>0)||!inBounds(map,state.x,state.y)) {
       return {ok:false,message:'You must be alive on this NPC’s map to trade.'};
     }
     const shop=this.describe(map),offer=shop?.offers.find(o=>o.index===offerIndex);

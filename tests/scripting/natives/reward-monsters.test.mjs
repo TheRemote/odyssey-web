@@ -11,7 +11,7 @@ const load=p=>JSON.parse(readFileSync(p));
 const corpus=load('data/game/scripts.json'),catalog=load('data/game/catalog.json'),config=load('data/game/character-config.json'),monsterCatalog=load('data/game/monsters.json');
 const affixes=new Affixes(load('data/game/extended-catalog.json')),characters=new Characters(config,catalog,affixes),bank=new Bank(load('data/game/npcs.json'),catalog,affixes);
 function fixture(){
- const map=load('data/game/maps/map_0119.json'),maps=new Map([[119,map]]);
+ const map=load('data/source/game/maps/map_0119.json'),maps=new Map([[119,map]]);
  const c={playerId:1,mapId:119,parameters:[1,0,0,0,0,0],session:{state:{mapId:119,x:5,y:5,direction:1,hp:1,mana:0,energy:0},character:{classId:1,experience:0},inventory:{capacity:20,level:1,items:[{slot:1,objectId:48,value:0,quantity:1,durability:null,equipped:false}]},combat:{runtimeId:'test-only',attackSerial:0,mapId:null,lastTick:null,nextAttack:0,lastPlayer:null,spawnTimers:[0,0,0,0,0],monsters:[],serial:0}}};
  Object.assign(c.session.combat,{mapId:119,lastTick:1000,serial:1});c.session.combat.monsters=[{index:7,instanceId:'119:1',monsterId:2,x:4,y:6,direction:3,hp:1,target:false,moveTimer:0,attackTimer:0}];characters.apply(c.session);
  return {c,map,maps,options:{maps,world:config.world,characters,affixes,bank,monsterCatalog},registry:createGameRegistry(catalog,{maps,world:config.world,characters,affixes,bank,monsterCatalog})};
@@ -121,7 +121,7 @@ test('PlayerWarp performs the source same-map reposition, no-ops on source bound
 });
 test('PlayerWarp cross-map resets per-map state and preserves character/inventory',()=>{
  const f=fixture();
- const map1=load('data/game/maps/map_0001.json');
+ const map1=load('data/source/game/maps/map_0001.json');
  const maps=new Map([[119,f.map],[1,map1]]);
  f.registry=createGameRegistry(catalog,{maps,world:config.world,characters,affixes,bank,monsterCatalog});
  fails('PlayerWarp(p,555,1,1)',f,/map.*context/i);

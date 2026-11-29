@@ -123,7 +123,7 @@ test('no safe respawn leaves zero HP rather than inventing a destination', () =>
 });
 
 const actualMaps = () => {
-  const dir = new URL('../../data/game/maps/', import.meta.url);
+  const dir = new URL('../../data/source/game/maps/', import.meta.url);
   return new Map(readdirSync(dir).filter(name => /^map_\d+\.json$/.test(name)).map(name => {
     const map = JSON.parse(readFileSync(new URL(name, dir), 'utf8'));
     return [map.id, map];

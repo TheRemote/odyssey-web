@@ -155,7 +155,7 @@ test('GetPlayerDamage performs native wear, destruction and actual attack recalc
 });
 test('configured gameplay registry supplies real map, actor and character capabilities',()=>{
  const f=fixture();f.registry=scriptRuntime.registry;
- const actual=load('data/game/maps/map_0119.json');
+ const actual=load('data/source/game/maps/map_0119.json');
  assert.equal(run('PlayerMessage(p,GetMapName(119),7)',f).messages[0].text,actual.name);
  assert.equal(run('Main = GetTileAtt(119,0,0)',f).value,actual.tiles.find(t=>t.x===0&&t.y===0).att);
  assert.equal(run('Main = GetMonsterHP(119,2)',f).value,1);

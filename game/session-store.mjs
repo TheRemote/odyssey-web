@@ -19,6 +19,8 @@ export class SessionStore {
     try{payload=JSON.parse(text);}catch{throw new Error('Invalid save JSON; original file preserved.');}
     if(payload?.version!==1 || !Array.isArray(payload.sessions) || payload.sessions.length>2048)throw new Error('Invalid or incompatible save format.');
     const sessions=new Map();
+    // Metadata first: validators may depend on it (e.g. the world-merge marker).
+    this.metadata=Object.hasOwn(payload,'metadata')?payload.metadata:{};
     for(const entry of payload.sessions){
       if(!Array.isArray(entry)||entry.length!==2||!ID.test(entry[0])||sessions.has(entry[0])||!entry[1]||!validate(entry[1]))throw new Error('Invalid saved session.');
       sessions.set(entry[0],entry[1]);

@@ -8,7 +8,7 @@ import {SourceCharacters as Characters} from '../../game/source-characters.mjs';
 import {Affixes} from '../../game/affixes.mjs';
 import {SharedGroundItems} from '../../game/shared-ground.mjs';
 const load=p=>JSON.parse(readFileSync(new URL('../../'+p,import.meta.url)));
-const monsters=load('data/game/monsters.json'),catalog=load('data/game/catalog.json'),config=load('data/game/character-config.json'),map=load('data/game/maps/map_0030.json');
+const monsters=load('data/game/monsters.json'),catalog=load('data/game/catalog.json'),config=load('data/game/character-config.json'),map=load('data/source/game/maps/map_0030.json');
 test('monster script capability fills all 21 original slots instead of the old ten-slot limit',()=>{
   const rng=()=>0.5,simulation=new MonsterSimulation(monsters,{rng}),state=simulation.create(map),maps=new Map([[map.id,map]]);
   const scripts=new MonsterScripts(scriptRuntime.registry,{rng,simulation,maps}),c={monsterMaps:{[map.id]:state}};
@@ -33,7 +33,7 @@ test('unchanged party XP helper operates on real same-world player records rathe
   const receipt=scripts.execute('MONSTERDIE1',context);assert.equal(other.character.experience,75);assert.ok(receipt.trace.some(t=>t.name.toUpperCase()==='GIVEPLAYEREXP'&&t.args[0]===2));
 });
 test('unchanged death timer dispatches the original watcher respawn at its inclusive deadline',()=>{
-  const rng=()=>0,simulation=new MonsterSimulation(monsters,{rng}),remote=load('data/game/maps/map_2117.json');
+  const rng=()=>0,simulation=new MonsterSimulation(monsters,{rng}),remote=load('data/source/game/maps/map_2117.json');
   const scripts=new MonsterScripts(scriptRuntime.registry,{rng,simulation,maps:new Map([[map.id,map],[remote.id,remote]])});
   const session={state:{mapId:30,x:4,y:4,direction:3}},context={playerId:1,mapId:30,session,parameters:[1,9,8,7,6,5],now:1000,runtimeTimers:Array(20).fill(null),monsterMaps:{}};
   const scheduled=scripts.execute('MONSTERDIE406',context);
@@ -52,14 +52,14 @@ test('original timer overflow is a silent discarded schedule, not a script failu
   const receipt=scripts.execute('MONSTERDIE406',context);assert.equal(receipt.value,0);assert.deepEqual(context.runtimeTimers,timers);
 });
 test('timer dispatch includes other registered players and leaves owner timers separate',()=>{
-  const rng=()=>0,simulation=new MonsterSimulation(monsters,{rng}),remote=load('data/game/maps/map_2117.json'),scripts=new MonsterScripts(scriptRuntime.registry,{rng,simulation,maps:new Map([[2117,remote]])});
+  const rng=()=>0,simulation=new MonsterSimulation(monsters,{rng}),remote=load('data/source/game/maps/map_2117.json'),scripts=new MonsterScripts(scriptRuntime.registry,{rng,simulation,maps:new Map([[2117,remote]])});
   const session={state:{mapId:30}},other={state:{mapId:30}},context={playerId:1,mapId:30,session,players:{1:session,2:other},parameters:[2,0,0,0,0,0],now:1000,runtimeTimers:Array(20).fill(null),monsterMaps:{}};
   scripts.execute('MONSTERDIE406',context);assert.ok(context.runtimeTimers.every(t=>t===null));assert.equal(context.playerTimers[2][0].player,2);
   context.now=21000;const results=scripts.runDueTimers(context);assert.equal(results.length,1);assert.equal(context.parameters[0],2);
   assert.equal(context.monsterMaps[2117].monsters[0].monsterId,406);assert.equal(context.playerTimers[2][0],null);
 });
 test('the timer frame shares one execution budget and rolls back every callback on exhaustion',()=>{
-  const rng=()=>0,simulation=new MonsterSimulation(monsters,{rng}),remote=load('data/game/maps/map_2117.json'),state=simulation.create(remote);
+  const rng=()=>0,simulation=new MonsterSimulation(monsters,{rng}),remote=load('data/source/game/maps/map_2117.json'),state=simulation.create(remote);
   const scripts=new MonsterScripts(scriptRuntime.registry,{rng,simulation,maps:new Map([[2117,remote]])}),session={state:{mapId:30}};
   const context={playerId:1,mapId:30,session,parameters:[1,0,0,0,0,0],now:21000,runtimeTimers:[{due:21000,name:'fortwatcher2',player:1},{due:21000,name:'fortwatcher2',player:1},...Array(18).fill(null)],monsterMaps:{2117:state}};
   const before=structuredClone(context),actorAlias=state.monsters,timerAlias=context.runtimeTimers;
@@ -108,7 +108,7 @@ test('monster hooks cannot silently fall back to experimental legacy native bodi
   }
 });
 test('script random choices and spawn facing share the same authoritative RNG stream',()=>{
-  const simulation=new MonsterSimulation(monsters,{rng:()=>{throw new Error('shared simulation RNG must not be mutated or used by script capability');}}),remote=load('data/game/maps/map_2117.json');
+  const simulation=new MonsterSimulation(monsters,{rng:()=>{throw new Error('shared simulation RNG must not be mutated or used by script capability');}}),remote=load('data/source/game/maps/map_2117.json');
   const draws=[0,0.75];let used=0;const scripts=new MonsterScripts(scriptRuntime.registry,{rng:()=>draws[used++],simulation,maps:new Map([[2117,remote]])});
   const context={playerId:1,mapId:30,session:{state:{mapId:30}},parameters:[1,0,0,0,0,0],monsterMaps:{}};
   scripts.execute('FORTWATCHER2',context);assert.equal(used,2);assert.equal(context.monsterMaps[2117].monsters[0].direction,3);

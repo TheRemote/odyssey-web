@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {readFileSync,existsSync} from 'node:fs';
 const read=path=>JSON.parse(readFileSync(new URL(`../../${path}`,import.meta.url)));
-const catalog=read('data/game/catalog.json'),npcs=read('data/game/npcs.json'),map=read('data/game/maps/map_0005.json');
+const catalog=read('data/game/catalog.json'),npcs=read('data/game/npcs.json'),map=read('data/source/game/maps/map_0005.json');
 const engine=async()=>new (await import('../../game/bank.mjs')).Bank(npcs,catalog);
 // Unit-only fixtures: never playable grants.
 const item=(slot=1,objectId=6,value=700)=>({slot,objectId,quantity:[6,42].includes(objectId)?value:1,value,durability:objectId===1?value:null,equipped:false});
@@ -25,7 +25,7 @@ test('money requests reject invalid context, amounts, insufficient funds, full b
   for(const amount of [undefined,null,0,-1,0.5,'1',NaN,Infinity,2147483648,701])reject(bank,session(),{action:'depositMoney',amount});
   for(const action of [null,{}, {action:'bad'}, {action:'withdrawMoney',amount:1}])reject(bank,session(),action);
   for(const state of [{hp:0},{hp:-1},{mapId:4},{x:12},{x:0.5}]){const s=session();Object.assign(s.state,state);reject(bank,s,{action:'depositMoney',amount:1});}
-  reject(bank,session(),{action:'depositMoney',amount:1},read('data/game/maps/map_0004.json'));
+  reject(bank,session(),{action:'depositMoney',amount:1},read('data/source/game/maps/map_0004.json'));
   const s=session();s.bank={balance:2147483647,capacity:30,items:[]};reject(bank,s,{action:'depositMoney',amount:1});
   s.bank.balance=1;s.inventory.items[0]=item(1,6,2147483647);reject(bank,s,{action:'withdrawMoney',amount:1});
   s.inventory.items=Array.from({length:20},(_,i)=>item(i+1,66,0));reject(bank,s,{action:'withdrawMoney',amount:1});
@@ -111,5 +111,5 @@ test('empty bank is isolated, validated and described only at original bank NPCs
   assert.deepEqual(a,{balance:0,items:[],capacity:30});assert.equal(bank.validate(a),true);a.items.push(item());assert.deepEqual(b.items,[]);
   const before=structuredClone(s),view=bank.describe(s,map);
   assert.equal(view.balance,0);assert.equal(view.capacity,30);assert.equal(view.moneyObjectId,6);assert.deepEqual(view.items,[]);assert.equal(view.npc.name,'Banker Tyler');
-  assert.deepEqual(s,before);assert.equal(bank.describe(s,read('data/game/maps/map_0004.json')),null);
+  assert.deepEqual(s,before);assert.equal(bank.describe(s,read('data/source/game/maps/map_0004.json')),null);
 });

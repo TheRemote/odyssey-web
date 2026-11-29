@@ -1,4 +1,8 @@
 import {worldEvents,resultEvents} from './world-events.mjs';
+import {inSight} from '../public/viewport.mjs';
+// World maps (docs/world-merge.md): a client sees the players, monsters and events
+// within sight on its map, not the whole map.
+const seen=(me,mapId,x,y)=>me.state.mapId===mapId&&(!Number.isInteger(x)||!Number.isInteger(y)||inSight(me.state.x,me.state.y,x,y));
 // One server clock and bounded, same-origin push connections. No client clock input.
 export class LiveServer {
   // leaveGrace: a player whose last stream closes stays in the world this long (ms), so
@@ -10,8 +14,8 @@ export class LiveServer {
   }
   players(){return Object.fromEntries([...this.clients].map(([id,c])=>[c.slot,this.session(id)]).filter(([,s])=>s));}
   slot(session){for(const [id,c] of this.clients)if(this.session(id)===session)return c.slot;return null;}
-  peers(session){const own=this.slot(session);return Object.entries(this.players()).filter(([slot,s])=>Number(slot)!==own&&s.state.mapId===session.state.mapId).map(([slot,s])=>({id:Number(slot),mapId:s.state.mapId,x:s.state.x,y:s.state.y,direction:s.state.direction,sprite:s.spriteOverride||this.spriteFor(s)||s.sprite||1,name:s.name??null,dead:!!s.death,guild:s.guild>0?s.guild:0,status:s.status??0,...(this.hpVisible(session,s)?{hp:s.state.hp,maxHp:s.state.maxHp}:{})}));}
-  effects(session,engine){return Object.values(this.players()).filter(s=>s.state.mapId===session.state.mapId).flatMap(s=>{const effect=engine.describe(s);return effect?[{...effect,owner:this.slot(s)}]:[];});}
+  peers(session){const own=this.slot(session);return Object.entries(this.players()).filter(([slot,s])=>Number(slot)!==own&&seen(session,s.state.mapId,s.state.x,s.state.y)).map(([slot,s])=>({id:Number(slot),mapId:s.state.mapId,x:s.state.x,y:s.state.y,direction:s.state.direction,sprite:s.spriteOverride||this.spriteFor(s)||s.sprite||1,name:s.name??null,dead:!!s.death,guild:s.guild>0?s.guild:0,status:s.status??0,...(this.hpVisible(session,s)?{hp:s.state.hp,maxHp:s.state.maxHp}:{})}));}
+  effects(session,engine){return Object.values(this.players()).filter(s=>seen(session,s.state.mapId,s.state.x,s.state.y)).flatMap(s=>{const effect=engine.describe(s);return effect?[{...effect,owner:this.slot(s)}]:[];});}
   open(id,req,res){
     let client=this.clients.get(id);const joining=!client;
     if(client?.leaveTimer){clearTimeout(client.leaveTimer);client.leaveTimer=null;}
@@ -62,9 +66,13 @@ export class LiveServer {
         for(const [source,r] of results){
           const me=this.session(id);
           if(r.chat&&me.character&&me.name){
-            const {mapIds=[],global=false,guildId=null,...message}=r.chat;
+            const {mapIds=[],global=false,guildId=null,near=null,...message}=r.chat;
             const base=`${value.worldEpoch}:${this.revision}:public:${message.sender.id}:${message.channel}`;
-            if(global||guildId!==null){
+            if(near){
+              // Say/emote/yell: everyone on the map within range of the speaker.
+              const range=near.range??null,inRange=me.state.mapId===near.mapId&&(range===null?inSight(me.state.x,me.state.y,near.x,near.y):Math.max(Math.abs(me.state.x-near.x),Math.abs(me.state.y-near.y))<=range);
+              if(source===id||inRange)transient.push({type:'chat.public',message:{id:`${base}:0`,...message,direction:source===id?'outgoing':'incoming'}});
+            }else if(global||guildId!==null){
               // Broadcast reaches everyone; guild chat reaches current members only.
               if(source===id||global||(guildId>0&&me.guild===guildId))transient.push({type:'chat.public',message:{id:`${base}:0`,...message,direction:source===id?'outgoing':'incoming'}});
             }else if(source===id||mapIds.includes(mapId)){
@@ -78,11 +86,12 @@ export class LiveServer {
             if(r.tell.recipient.id===client.slot)emit('incoming');
           }
           for(const d of r.deliveries??[])if(d.player===client.slot&&source!==id)transient.push({type:'notice',notice:d.sound?{sound:d.sound}:{text:d.text,color:d.color}});
-          for(const event of r.monsterAttacks??[])if(event.mapId===mapId&&!seenAttacks.has(event.id)){seenAttacks.add(event.id);transient.push({type:'monster.attack',event});}
-          for(const event of r.floatTexts??[])if(event.mapId===mapId)transient.push({type:'float.text',event});
-          for(const event of r.visualEffects??[])if(event.mapId===mapId||event.player===client.slot)transient.push({type:'visual.effect',event});
+          for(const event of r.monsterAttacks??[])if(seen(me,event.mapId,event.target?.x,event.target?.y)&&!seenAttacks.has(event.id)){seenAttacks.add(event.id);transient.push({type:'monster.attack',event});}
+          for(const event of r.floatTexts??[])if(seen(me,event.mapId,event.x,event.y))transient.push({type:'float.text',event});
+          for(const event of r.visualEffects??[])if(seen(me,event.mapId,event.x,event.y)||event.player===client.slot)transient.push({type:'visual.effect',event});
           // modSkills.bas sends the same Player Attack swing (packet 42) for a skill success.
-          if(['player-hit-monster','player-skill'].includes(r.actorEvent)&&this.session(source)?.state.mapId===mapId)transient.push({type:'actor.attack',id:this.clients.get(source)?.slot,kind:r.actorEvent==='player-skill'?'skill':'melee'});
+          const actor=this.session(source);
+          if(['player-hit-monster','player-skill'].includes(r.actorEvent)&&actor&&seen(me,actor.state.mapId,actor.state.x,actor.state.y))transient.push({type:'actor.attack',id:this.clients.get(source)?.slot,kind:r.actorEvent==='player-skill'?'skill':'melee'});
         }
         for(const stream of client.streams){
           if(updates?.has(id)&&stream.fault){stream.fault=null;stream.last=null;}

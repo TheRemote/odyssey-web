@@ -5,6 +5,7 @@ import { Affixes } from './affixes.mjs';
 import {SourceCharacters} from './source-characters.mjs';
 import {Bank} from './bank.mjs';
 import {GroundItems} from './ground-items.mjs';
+import {expandMap} from './world-map.mjs';
 const corpus=JSON.parse(readFileSync(new URL('../data/game/scripts.json',import.meta.url),'utf8'));
 for(const row of corpus.rows) {
   if(createHash('sha256').update(row.source).digest('hex')!==row.sourceSha256)throw new Error('Private script corpus provenance mismatch');
@@ -18,10 +19,14 @@ const monsterCatalog=JSON.parse(readFileSync(new URL('../data/game/monsters.json
 // Neither this lookup nor FS APIs are exposed to original script values.
 const mapIds=new Set(JSON.parse(readFileSync(new URL('../data/game/maps/index.json',import.meta.url),'utf8')).map(r=>r.id));
 const mapCache=new Map();
+// Test harness: an original map number merged into a world map falls back to the
+// original 12x12 map (data/source/game/maps), so unit tests can use original maps.
+const originalIds=new Set(JSON.parse(readFileSync(new URL('../data/source/game/maps/index.json',import.meta.url),'utf8')).map(r=>r.id));
 const maps={get(id){
- if(!mapIds.has(id))return undefined;
+ if(!mapIds.has(id)&&!originalIds.has(id))return undefined;
  if(!mapCache.has(id)){
-  const map=JSON.parse(readFileSync(new URL(`../data/game/maps/map_${String(id).padStart(4,'0')}.json`,import.meta.url),'utf8'));
+  const map=mapIds.has(id)?expandMap(JSON.parse(readFileSync(new URL(`../data/game/maps/map_${String(id).padStart(4,'0')}.json`,import.meta.url),'utf8')))
+    :JSON.parse(readFileSync(new URL(`../data/source/game/maps/map_${String(id).padStart(4,'0')}.json`,import.meta.url),'utf8'));
   if(map.id!==id)throw new Error('Decoded map identity mismatch');
   mapCache.set(id,map);
  }

@@ -13,8 +13,8 @@ const monsters = load('data/game/monsters.json');
 const catalog = load('data/game/catalog.json');
 const config = load('data/game/character-config.json');
 const extCatalog = load('data/game/extended-catalog.json');
-const map119 = load('data/game/maps/map_0119.json');
-const map2117 = load('data/game/maps/map_2117.json');
+const map119 = load('data/source/game/maps/map_0119.json');
+const map2117 = load('data/source/game/maps/map_2117.json');
 
 function makeSession(overrides = {}) {
   const s = {

@@ -100,15 +100,22 @@ export class MonsterScripts {
     });
     // These capabilities address actual source map runtimes, not array
     // positions or a fabricated current-map-only actor list.
+    // Monster state is per area (docs/world-merge.md); ids here are area ids.
     const stateAt=(c,id)=>{
-      const map=maps?.get(id)??services?.mapSlots.get(id);
+      const map=services?.mapSlots.get(id)??maps?.get(id);
       if(!simulation||!map||!c.monsterMaps||typeof c.monsterMaps!=='object')throw new Error('Monster map capability unavailable');
       const state=c.monsterMaps[id]??(c.monsterMaps[id]=simulation.create(map));
       if(!simulation.validate(map,state))throw new Error('Invalid monster map capability');
       return {map,state};
     };
-    const validActor=(id,index)=>Number.isInteger(id)&&id>=1&&id<=3000&&Number.isInteger(index)&&index>=0&&index<=20;
-    const actorAt=(c,id,index)=>{const {state}=stateAt(c,id);return state.monsters.find(m=>m.index===index)??state.remnants[index];};
+    // A script's (world map, monster index) -> (area id, slot); index = area ordinal * 21 + slot.
+    const resolve=(id,index)=>{
+      if(!Number.isInteger(id)||id<1||id>3000||!Number.isInteger(index)||index<0)return null;
+      if(!services)return index<=20?{area:id,slot:index}:null;
+      const at=services.mapSlots.monster(id,index);return at?{area:at.area.id,slot:at.slot}:null;
+    };
+    const validActor=(id,index)=>!!resolve(id,index);
+    const actorAt=(c,id,index)=>{const at=resolve(id,index),{state}=stateAt(c,at.area);return state.monsters.find(m=>m.index===at.slot)??state.remnants[at.slot];};
     for(const [native,field]of [['GETMONSTERTYPE','monsterId'],['GETMONSTERHP','hp'],['GETMONSTERX','x'],['GETMONSTERY','y'],['GETMONSTERDIRECTION','direction']])
       bindings.set(native,([id,index],c)=>validActor(id,index)?actorAt(c,id,index)[field]:0);
     bindings.set('SETMONSTERTARGET',([id,index,p],c)=>{
@@ -117,10 +124,12 @@ export class MonsterScripts {
     bindings.set('SETMONSTERHP',([id,index,hp],c)=>{
       if(validActor(id,index)&&hp>=1&&hp<=32000){const m=actorAt(c,id,index);if(m.monsterId)m.hp=Math.min(hp,simulation.definitions.get(m.monsterId).hp);}return 0;
     });
-    bindings.set('DESPAWNMONSTER',([id,index],c)=>{if(!validActor(id,index))return 0;const {map,state}=stateAt(c,id);return simulation.remove(map,state,index);});
+    bindings.set('DESPAWNMONSTER',([id,index],c)=>{const at=resolve(id,index);if(!at)return 0;const {map,state}=stateAt(c,at.area);return simulation.remove(map,state,at.slot);});
+    // SpawnMonster: into the area at (x, y) of the world map.
     bindings.set('SPAWNMONSTER',([id,type,x,y],c)=>{
-      if(!Number.isInteger(id)||id<1||id>3000||!Number.isInteger(type)||type<1||type>1000||![x,y].every(n=>Number.isInteger(n)&&n>=0&&n<=11))return 0;
-      const {map,state}=stateAt(c,id),index=Array.from({length:21},(_,i)=>i).find(i=>!state.monsters.some(m=>m.index===i));
+      if(!Number.isInteger(id)||id<1||id>3000||!Number.isInteger(type)||type<1||type>1000||![x,y].every(Number.isInteger))return 0;
+      const area=services?services.mapSlots.at(id,x,y):(x>=0&&y>=0&&x<=11&&y<=11?{id}:null);if(!area)return 0;
+      const {map,state}=stateAt(c,area.id),index=Array.from({length:21},(_,i)=>i).find(i=>!state.monsters.some(m=>m.index===i));
       if(index===undefined)return 0;
       spawnSimulation.spawn(map,state,index,type,x,y);return 1;
     });

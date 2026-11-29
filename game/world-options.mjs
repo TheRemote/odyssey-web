@@ -38,8 +38,9 @@ export const WORLD_FIELDS=Object.freeze([
   object('ObjHighOre','High ore','Money and skills','Mining reward, 10%.'),
   ...[0,1,2,3,4].flatMap(i=>[
     num(`StartLocationMap${i}`,`Location ${i}: map`,1,3000,'Start locations',i===0?'New characters start here.':i===2?'Players up to level 15 always wake here.':i===4?'Kept as in the original (respawns use locations 0–3).':''),
-    num(`StartLocationX${i}`,`Location ${i}: X`,0,11,'Start locations'),
-    num(`StartLocationY${i}`,`Location ${i}: Y`,0,11,'Start locations'),
+    // World coordinates (docs/world-merge.md): any position on the (stitched) map.
+    num(`StartLocationX${i}`,`Location ${i}: X`,0,65535,'Start locations'),
+    num(`StartLocationY${i}`,`Location ${i}: Y`,0,65535,'Start locations'),
     text(`StartLocationMessage${i}`,`Location ${i}: message`,'Start locations','Shown when a player wakes there.')]),
   ...[1,2,3,4,5,6,7,8].flatMap(i=>[
     object(`StartingObj${i}`,`Bag slot ${i}: object`,'Starting objects',i===1?'Given to every new character (0 = none).':''),

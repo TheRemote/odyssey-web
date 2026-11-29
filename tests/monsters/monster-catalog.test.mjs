@@ -69,7 +69,7 @@ test('source sprite indices fit the verified shared 12-frame sheet and loot refe
 });
 
 test('real test targets and unresolved map references remain explicit, never renumbered', () => {
-  const dir = new URL('../../data/game/maps/', import.meta.url);
+  const dir = new URL('../../data/source/game/maps/', import.meta.url);
   const maps = readdirSync(dir).filter(n => /^map_\d+\.json$/.test(n))
     .map(n => JSON.parse(readFileSync(new URL(n, dir), 'utf8')));
   assert.equal(maps.length, 1520);

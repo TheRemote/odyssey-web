@@ -5,7 +5,7 @@ import {SharedGroundItems} from '../../game/shared-ground.mjs';
 import {Affixes} from '../../game/affixes.mjs';
 const load=p=>JSON.parse(readFileSync(new URL('../../'+p,import.meta.url)));
 const catalog=load('data/game/catalog.json'),affixes=new Affixes(load('data/game/extended-catalog.json'));
-const map=id=>load(`data/game/maps/map_${String(id).padStart(4,'0')}.json`);
+const map=id=>load(`data/source/game/maps/map_${String(id).padStart(4,'0')}.json`);
 const ground=()=>new SharedGroundItems(catalog,{affixes,hooks:{present:new Set(),run:()=>({ok:true,message:''})}});
 
 test('real map 206 dagger: pickup needs the same tile, restores durability, and is gone for everyone afterwards',()=>{

@@ -1,14 +1,19 @@
 // Monster movement rules shared by the live monster simulation (modMonsters.bas
 // MonsterHasNoTarget / MonsterHasTarget chase block, modServer.bas IsVacant).
 // `ctx` is opaque here; callers supply occupied(ctx,x,y) for live actors.
+// World merge: `map` is a monster area (game/world-map.mjs areas()); monsters stay
+// inside their area's rectangle as they stayed on their own map. A plain world
+// map bounds them by its size.
+import {tileAt} from './world-map.mjs';
+const bounds=m=>m.world?{x1:m.x1,y1:m.y1,x2:m.x2,y2:m.y2}:{x1:0,y1:0,x2:(m.width??12)-1,y2:(m.height??12)-1};
 export class MonsterMotion {
   constructor(rng=Math.random){this.rng=rng;}
-  tile(map,x,y){return map.tiles.find(t=>t.x===x&&t.y===y);}
+  tile(map,x,y){return tileAt(map,x,y);}
   occupied(){return false;}
   // modServer.bas:301-348 IsVacant: walls/warps/doors/no-monster tiles, dampened
   // lights, att2 mirrors, then live actors.
   isVacant(ctx,map,x,y){
-    if(x<0||y<0||x>11||y>11)return false;
+    const b=bounds(map);if(x<b.x1||y<b.y1||x>b.x2||y>b.y2)return false;
     const tile=this.tile(map,x,y);
     if(!tile)return false;
     if([1,2,3,10,13,14,15,16].includes(tile.att))return false;
@@ -29,10 +34,10 @@ export class MonsterMotion {
   // vertical-first; side steps only when blocked toward the target, in the
   // source's Rnd<0.5 order.
   aiStep(ctx,map,m,H,I,J){
-    let C=m.x,D=m.y,E=m.direction;
+    let C=m.x,D=m.y,E=m.direction;const b=bounds(map);
     const vac=(x,y)=>this.isVacant(ctx,map,x,y),wall=d=>this.walls(map,m.x,m.y,d);
-    const hStep=d=>d===3&&C<11&&vac(C+1,D)&&wall(3)?(C+=1,E=3,true):d===2&&C>0&&vac(C-1,D)&&wall(2)?(C-=1,E=2,true):false;
-    const vStep=d=>d===1&&D<11&&vac(C,D+1)&&wall(1)?(D+=1,E=1,true):d===0&&D>0&&vac(C,D-1)&&wall(0)?(D-=1,E=0,true):false;
+    const hStep=d=>d===3&&C<b.x2&&vac(C+1,D)&&wall(3)?(C+=1,E=3,true):d===2&&C>b.x1&&vac(C-1,D)&&wall(2)?(C-=1,E=2,true):false;
+    const vStep=d=>d===1&&D<b.y2&&vac(C,D+1)&&wall(1)?(D+=1,E=1,true):d===0&&D>b.y1&&vac(C,D-1)&&wall(0)?(D-=1,E=0,true):false;
     if(H===1){
       if(C<I)hStep(3);else if(C>I)hStep(2);
       if(C===m.x&&D===m.y){

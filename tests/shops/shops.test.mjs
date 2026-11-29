@@ -5,7 +5,7 @@ import {execFileSync} from 'node:child_process';
 const root=new URL('../../',import.meta.url);
 const catalog=JSON.parse(readFileSync(new URL('data/game/catalog.json',root)));
 const npcs=()=>JSON.parse(readFileSync(new URL('data/game/npcs.json',root)));
-const load=id=>JSON.parse(readFileSync(new URL(`data/game/maps/map_${String(id).padStart(4,'0')}.json`,root)));
+const load=id=>JSON.parse(readFileSync(new URL(`data/source/game/maps/map_${String(id).padStart(4,'0')}.json`,root)));
 
 test('describe uses actual map NPC and returns detached offers with explicit unsupported reasons',async()=>{
   const {Shops}=await import('../../game/shops.mjs');const shops=new Shops(npcs(),catalog);

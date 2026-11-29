@@ -1,4 +1,5 @@
 import {SharedDoors} from './shared-doors.mjs';
+import {tileAt,inBounds,edgeAt,zoneAt,areaAt} from './world-map.mjs';
 const DIRECTIONS = Object.freeze({
   up: { number: 0, dx: 0, dy: -1, enterBit: 3, leaveBit: 1 },
   down: { number: 1, dx: 0, dy: 1, enterBit: 0, leaveBit: 2 },
@@ -12,8 +13,8 @@ export class World {
   constructor(maps, {now=Date.now,doors=null}={}) { this.maps = maps; this.now=now; this.doors=doors??new SharedDoors({now}); }
 
   tile(mapId, x, y) {
-    if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || x > 11 || y < 0 || y > 11) return undefined;
-    return this.maps.get(mapId)?.tiles.find(t => t.x === x && t.y === y);
+    const map=this.maps.get(mapId);
+    return map?tileAt(map,x,y):undefined;
   }
 
   // DirectXClient/modOdyssey.bas IsVacant, lines 805–825.
@@ -31,8 +32,12 @@ export class World {
     // scripts/plates and directional enclosures as well as collision tiles.
     const safe = t => !this.blocked(t) && ![2, 4, 8, 9, 11, 17].includes(t.att) && ![4, 11].includes(t.att2);
     if (safe(this.tile(mapId, x, y))) return { mapId, x, y };
-    for (let yy = 0; yy < 12; yy++) for (let xx = 0; xx < 12; xx++) {
-      if (safe(this.tile(mapId, xx, yy))) return { mapId, x: xx, y: yy };
+    // The nearest safe tile, ring by ring (world maps are large; stay close).
+    for (let r = 1; r < Math.max(map.width, map.height); r++) {
+      for (let yy = y - r; yy <= y + r; yy++) for (let xx = x - r; xx <= x + r; xx++) {
+        if (Math.max(Math.abs(xx - x), Math.abs(yy - y)) !== r) continue;
+        if (safe(this.tile(mapId, xx, yy))) return { mapId, x: xx, y: yy };
+      }
     }
     throw new Error(`No safe starting tile on map ${mapId}.`);
   }
@@ -46,7 +51,8 @@ export class World {
   // VB PlayerDied instead runs scripts, a death timer, equipment drops and
   // other combat/account logic. Returns false when no candidate is safe.
   respawn(state, map) {
-    const candidates = [map.death, map.boot, { map: 1, x: 5, y: 5 }, { map: state.mapId, x: 5, y: 5 }];
+    const zone = zoneAt(map, state.x, state.y);
+    const candidates = [zone.boot, { map: 1, x: 5, y: 5 }, { map: state.mapId, x: state.x, y: state.y }];
     for (const location of candidates) {
       if (!location || !this.maps.has(location.map)) continue;
       let spawn;
@@ -67,14 +73,18 @@ export class World {
     const x = state.x + d.dx, y = state.y + d.dy;
     const map = this.maps.get(state.mapId);
     if (!map || !this.tile(state.mapId, state.x, state.y)) return result(false, 'Invalid player location.', 'blocked');
-    // Server/modProcess.bas opcode 13, lines 1469–1532: exits bypass
-    // ordinary tile collision/events, preserve the other axis and wrap to 0/11.
-    if (x < 0 || x > 11 || y < 0 || y > 11) {
-      const target = map.exits[direction];
-      if (!target || !this.maps.has(target)) return result(false, 'No available map exit.', 'blocked');
-      Object.assign(state, { mapId: target, x: (x + 12) % 12, y: (y + 12) % 12 });
-      return result(true, `Entered ${this.maps.get(target).name || `map ${target}`}.`, 'exit');
+    // Server/modProcess.bas opcode 13, lines 1469–1532: an exit that is not a
+    // seamless join is an edge strip (docs/world-merge.md). Warping edges bypass
+    // ordinary tile collision/events and keep the other axis, like the exits did.
+    const edge = edgeAt(map, state.x, state.y, direction);
+    if (edge?.block) return result(false, 'The way is blocked.', 'blocked');
+    if (edge?.to) {
+      const target = edge.to;
+      if (!this.maps.has(target.map) || !this.tile(target.map, target.x, target.y)) return result(false, 'No available map exit.', 'blocked');
+      Object.assign(state, { mapId: target.map, x: target.x, y: target.y });
+      return result(true, `Entered ${this.maps.get(target.map).name || `map ${target.map}`}.`, 'exit');
     }
+    if (!inBounds(map, x, y) || !this.tile(state.mapId, x, y)) return result(false, 'No available map exit.', 'blocked');
     const from = this.tile(state.mapId, state.x, state.y);
     const original = this.tile(state.mapId, x, y);
     const key=`${state.mapId}:${x}:${y}`,opened=doors.isOpen(state.mapId,key);
@@ -126,7 +136,7 @@ export class World {
     }
     // Ordinary doors are passable on entry even closed/full; keys remain walls.
     // Native primary Att4 ->0 until strict >10000ms, no deadline refresh.
-    if (to.att === 4 && doors._capacity(map.id)<10) {
+    if (to.att === 4 && doors._capacity(map.id, x, y)<10) {
       doors.openOrdinaryDoor(map.id,x,y,this.now());
       return result(true, 'You open the door for ten seconds.', 'door');
     }

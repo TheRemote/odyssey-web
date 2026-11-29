@@ -19,6 +19,6 @@ test('a key cannot open an eleventh door slot',()=>{
  const catalog=JSON.parse(readFileSync(new URL('../../data/game/catalog.json',import.meta.url))),policy=JSON.parse(readFileSync(new URL('../../data/game/hook-policy.json',import.meta.url)));
  const k=new Keys(catalog,policy,{now:()=>1000}),doors=new SharedDoors({now:()=>1000});for(let i=0;i<10;i++)doors.openOrdinaryDoor(1021,i,0,1000);
  const s={state:{mapId:1021,x:5,y:9,direction:1,hp:20},inventory:{level:1,items:[{slot:1,objectId:133,equipped:false,quantity:1,value:0}]}};
- const map=JSON.parse(readFileSync(new URL('../../data/game/maps/map_1021.json',import.meta.url)));const before=structuredClone(s);
+ const map=JSON.parse(readFileSync(new URL('../../data/source/game/maps/map_1021.json',import.meta.url)));const before=structuredClone(s);
  assert.equal(k.use(s,map,1,doors).ok,false);assert.deepEqual(s,before);
 });

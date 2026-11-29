@@ -169,7 +169,8 @@ export function createGameRegistry(catalog,{affixes=null,world=null,maps=null,ch
     return 0;
   });
   // Server/modScript.bas:807-825; no synthetic default position.
-  for(const [name,field,max] of [['GetPlayerX','x',11],['GetPlayerY','y',11],['GetPlayerDirection','direction',3]])add(name,([p],c)=>{
+  // World coordinates (docs/world-merge.md): X/Y run to the world map's size.
+  for(const [name,field,max] of [['GetPlayerX','x',65535],['GetPlayerY','y',65535],['GetPlayerDirection','direction',3]])add(name,([p],c)=>{
     authority(c,p);const v=c.session?.state?.[field];
     if(!Number.isInteger(v)||v<0||v>max)throw new Error('Invalid/missing position context');return v;
   });
@@ -249,7 +250,7 @@ export function createGameRegistry(catalog,{affixes=null,world=null,maps=null,ch
   // Single-player delivery only; effects are transactional output, never saves.
   add('CreatePlayerFloatText',([p,text,color],c,vm)=>{
     authority(c,p);const state=c.session?.state;
-    if(!state||state.mapId!==c.mapId||!Number.isInteger(c.mapId)||c.mapId<1||c.mapId>3000||![state.x,state.y].every(v=>Number.isInteger(v)&&v>=0&&v<=11))throw new Error('Invalid float text position/map context');
+    if(!state||state.mapId!==c.mapId||!Number.isInteger(c.mapId)||c.mapId<1||c.mapId>3000||![state.x,state.y].every(v=>Number.isInteger(v)&&v>=0))throw new Error('Invalid float text position/map context');
     if(text.length>4096||/[^\x00-\x7f]/.test(text))throw new Error('Float text ANSI context unavailable or text bounds');
     if(color<0)throw new Error('Float text color bounds');
     if(vm.floatTexts.length>=20)throw new Error('Float text output budget exceeded');

@@ -21,7 +21,27 @@ const MAP_ONLY=new Set(['GETMAPNAME','GETMAPPLAYERCOUNT','GETMAPISFRIENDLY','GET
   'GETBOOTLOCATIONX','GETBOOTLOCATIONY','MAPMESSAGEALLBUT','MAPMESSAGE','NPCSAY','RESETMAP']);
 const CONTEXT={CREATECHARACTEREFFECT:0,CREATEPLAYEREFFECT:0};
 const WORLD_VALUED=new Set(['GETPLAYERX','GETPLAYERY','GETMONSTERX','GETMONSTERY','GETOBJX','GETOBJY']);
-const ZONE_QUERY={GETMAPNAME:'GetZoneName',GETMAPISFRIENDLY:'GetZoneIsFriendly',GETMAPISPK:'GetZoneIsPK',GETMAPISARENA:'GetZoneIsArena'};
+// GetMapIsFriendly/PK/Arena always return 0 in the original (ExamineBit's Byte 255 is
+// never "True"), whatever the map, so they need no conversion.
+const ZONE_QUERY={GETMAPNAME:'GetZoneName'};
+const ALWAYS_ZERO=new Set(['GETMAPISFRIENDLY','GETMAPISPK','GETMAPISARENA']);
+// Natives added by the world merge (game/source-combat.mjs, game/monster-services.mjs).
+const L=name=>({name,type:'LONG'}),S=name=>({name,type:'STRING'});
+export const WORLD_NATIVES=[
+  ['PlayerInArea','FUNCTION',[L('Player'),L('Map'),L('X1'),L('Y1'),L('X2'),L('Y2')],'LONG'],
+  ['GetAreaPlayerCount','FUNCTION',[L('Map'),L('X1'),L('Y1'),L('X2'),L('Y2')],'LONG'],
+  ['MapAreaMessage','SUB',[L('Map'),L('X1'),L('Y1'),L('X2'),L('Y2'),S('Message'),L('MsgColor')],'VOID'],
+  ['MapAreaMessageAllBut','SUB',[L('Map'),L('X1'),L('Y1'),L('X2'),L('Y2'),L('Player'),S('Message'),L('MsgColor')],'VOID'],
+  ['ResetMapArea','SUB',[L('Map'),L('X1'),L('Y1'),L('X2'),L('Y2')],'VOID'],
+  ['NearbyMessage','SUB',[L('Player'),S('Message'),L('MsgColor')],'VOID'],
+  ['NearbyMessageAllBut','SUB',[L('Player'),L('Except'),S('Message'),L('MsgColor')],'VOID'],
+  ['GetZoneName','FUNCTION',[L('Map'),L('X'),L('Y')],'STRING'],
+  ['GetZoneIsFriendly','FUNCTION',[L('Map'),L('X'),L('Y')],'LONG'],
+  ['GetZoneIsPK','FUNCTION',[L('Map'),L('X'),L('Y')],'LONG'],
+  ['GetZoneIsArena','FUNCTION',[L('Map'),L('X'),L('Y')],'LONG'],
+  ['GetMapWidth','FUNCTION',[L('Map')],'LONG'],
+  ['GetMapHeight','FUNCTION',[L('Map')],'LONG'],
+];
 
 // Hook names that carry an original map (and tile) -> their world names.
 export function hookHome(name){
@@ -78,7 +98,9 @@ export function convertScripts({root,legacy,worldMaps}){
   if(at)hooks.lifecycle.start={mapId:at.map,x:at.x+start.x,y:at.y+start.y};
   spells.present=spells.present.map(rename);spells.pins=renameKeys(spells.pins);
   const pretty=v=>JSON.stringify(v,null,2)+'\n';
-  const files=new Map([['scripts.json',pretty({...corpus,provenance:{...corpus.provenance,world:'Converted to world coordinates by tools/stitch_world.mjs (docs/world-merge.md).'},rows})],
+  const base=Math.max(...corpus.natives.map(n=>n.index));
+  const natives=[...corpus.natives,...WORLD_NATIVES.filter(([name])=>!corpus.natives.some(n=>n.name.toUpperCase()===name.toUpperCase())).map(([name,kind,params,result],i)=>({name,kind,params,result,index:base+1+i,world:true}))];
+  const files=new Map([['scripts.json',pretty({...corpus,natives,provenance:{...corpus.provenance,world:'Converted to world coordinates by tools/stitch_world.mjs (docs/world-merge.md).'},rows})],
     ['hook-policy.json',pretty(hooks)],['spell-policy.json',pretty(spells)]]);
   const summary=`scripts: ${report.unchanged} unchanged, ${report.converted.length} converted, ${report.handConverted.length} converted by hand, ${report.manual.length} still need hand conversion${report.stale.length?`, ${report.stale.length} stale hand conversions`:''}`;
   return {files,report:{...report,summary}};
@@ -217,6 +239,7 @@ export function convertSource(row,{legacy,single,spawnBase,monsterHomes=new Map(
     }
     if(MAP_ONLY.has(name)){
       const map=n.args[0];if(!map)return;const mk=kind(map),args=n.args.slice(1).map(text);
+      if(ALWAYS_ZERO.has(name))return;
       if(mk==='literal'){
         const m=Number(map.value),at=legacy[m];if(!at||single(m))return;
         if(ZONE_QUERY[name])return replace(n,`${ZONE_QUERY[name]}(${at.map}, ${at.x}, ${at.y})`);

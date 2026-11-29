@@ -14,7 +14,7 @@ function fixture(mapIds=[30,30]){
   let clock=1000;
   const catalog=load('data/game/catalog.json'),affixes=new Affixes(load('data/game/extended-catalog.json'));
   const characters=new SourceCharacters(load('data/game/character-config.json'),catalog,affixes);
-  const maps=new Map([1,8,30,119,677].map(id=>[id,load(`data/game/maps/map_${String(id).padStart(4,'0')}.json`)]));
+  const maps=new Map([1,8,30,119,677].map(id=>[id,load(`data/source/game/maps/map_${String(id).padStart(4,'0')}.json`)]));
   const ground=new GroundItems(catalog,{affixes,rng:()=>.99,now:()=>clock});
   const combat=new SourceCombat(load('data/game/monsters.json'),maps,{characters,ground,catalog,rng:()=>.99,now:()=>clock,bank:new Bank(load('data/game/npcs.json'),catalog,affixes)});
   const sessions=mapIds.map((mapId,i)=>{

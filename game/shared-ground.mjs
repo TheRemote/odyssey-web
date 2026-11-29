@@ -1,6 +1,11 @@
 // Shared ground items engine: map-scoped loot visible to all players on the same map.
 // Original behavior: modServer.bas NewMapObject/FreeMapObj, modProcess.bas opcode8/opcode9.
 import {GroundItems} from './ground-items.mjs';
+import {tileAt,inArea} from './world-map.mjs';
+// World merge: `map` is an area (game/world-map.mjs areas()): its id keys the state and
+// its 80 slots; items carry world coordinates and their world map (map.mapId).
+const worldId=map=>map.mapId??map.id;
+const inside=(map,x,y)=>Number.isInteger(x)&&Number.isInteger(y)&&(map.world?inArea(map,x,y):x>=0&&y>=0&&x<(map.width??12)&&y<(map.height??12));
 export class SharedGroundItems {
   constructor(catalog,{now=Date.now,rng=Math.random,resetTime=300000,hooks=null,affixes=null,world=null}={}) {
     this.ground=new GroundItems(catalog,{now,rng,resetTime,hooks,affixes});
@@ -42,7 +47,7 @@ export class SharedGroundItems {
   _occupied(state){return new Set([...state.items.map(i=>i.slot),...Object.entries(state.staticSlots).filter(([key])=>!state.removed.includes(key)).map(([,slot])=>slot)]);}
   _erase(state,item){
     if(item.mapGround){if(!state.removed.includes(item.key))state.removed.push(item.key);}
-    else state.items=state.items.filter(i=>i.id!==(item.id??Number(item.key.slice(5))));
+    else state.items=state.items.filter(i=>i.id!==(item.id??Number(item.key.split(':').at(-1))));
     state.remnants[item.slot]={x:item.x,y:item.y};
   }
   _cleanExpired(map){
@@ -61,21 +66,21 @@ export class SharedGroundItems {
     const reject=message=>({ok:false,message});
     const obj=this.ground.objects.get(objectId);
     if(!obj||[1,2,3,4,8].includes(obj.type)&&!this.affixes)return reject('Unsupported gear/affix loot roll suppressed (no reroll).');
-    if(!Number.isInteger(map.id)||map.id<1||map.id>3000||!Array.isArray(map.tiles)
-      ||![x,y].every(n=>Number.isInteger(n)&&n>=0&&n<12)||!Number.isInteger(value)||value>2147483647)return reject('Invalid loot.');
+    if(!Number.isInteger(map.id)||map.id<1||!Array.isArray(map.tiles)
+      ||!inside(map,x,y)||!Number.isInteger(value)||value>2147483647)return reject('Invalid loot.');
     const mapState=this._prepare(map);
     this._cleanExpired(mapState);
     const occupied=this._occupied(mapState);
     const slot=Array.from({length:80},(_,i)=>i).find(i=>!occupied.has(i));
     if(slot===undefined)return reject('Ground is full; loot cannot be created.');
     if(mapState.nextId>=2147483647)return reject('Loot identity limit reached.');
-    const tile=map.tiles.find(t=>t.x===x&&t.y===y);
+    const tile=tileAt(map,x,y);
     const expiresAt=(tile?.att===5||tile?.att2===5)?Number.MAX_SAFE_INTEGER
       :this.now()+this.resetTime+Math.floor(this.rng()*60000)-30000;
     const gear=[1,2,3,4,8].includes(obj.type),mods=gear?this.affixes.roll(this.rng):{};
     if(gear&&!this.affixes.valid(mods,obj))return reject('Unsupported source modifier roll; no replacement or reroll.');
     const normalized=gear?obj.data[obj.type===8?1:0]*10:[6,11].includes(obj.type)?Math.max(1,value):0;
-    const dropped={id:mapState.nextId++,mapId:map.id,slot,objectId,value:normalized,x,y,expiresAt,...mods};
+    const dropped={id:mapState.nextId++,mapId:worldId(map),slot,objectId,value:normalized,x,y,expiresAt,...mods};
     mapState.items.push(dropped);
     this._emitVersion(map.id);
     return {ok:true,item:dropped,message:`Dropped ${Math.max(1,value)} ${obj.name}.`};
@@ -86,14 +91,14 @@ export class SharedGroundItems {
     const mapState=this._prepare(map);this._cleanExpired(mapState);
     const occupied=this._occupied(mapState),slot=Array.from({length:80},(_,i)=>i).find(i=>!occupied.has(i));
     if(slot===undefined||mapState.nextId>=2147483647)return false;
-    mapState.items.push({id:mapState.nextId++,mapId:map.id,slot,objectId:item.objectId,value:item.value,x,y,expiresAt:Number.MAX_SAFE_INTEGER,
+    mapState.items.push({id:mapState.nextId++,mapId:worldId(map),slot,objectId:item.objectId,value:item.value,x,y,expiresAt:Number.MAX_SAFE_INTEGER,
       ...(item.prefix!==undefined?{prefix:item.prefix}:{}),...(item.suffix!==undefined?{suffix:item.suffix}:{})});
     this._emitVersion(map.id);return true;
   }
   playerDrop(session,map,request){
     const reject=message=>({ok:false,event:'blocked',message});
     const p=session.state;let bag=session.inventory?.items;
-    if(!p||p.hp<=0||session.death||p.mapId!==map?.id||![p.x,p.y].every(n=>Number.isInteger(n)&&n>=0&&n<12)
+    if(!p||p.hp<=0||session.death||!map||p.mapId!==worldId(map)||!inside(map,p.x,p.y)
       ||!Array.isArray(bag)||!Number.isInteger(request?.slot)||request.slot<1||request.slot>20)return reject('Invalid living drop context.');
     let item=bag.find(i=>i.slot===request.slot);const o=this.ground.objects.get(item?.objectId);
     if(!o||item.equipped)return reject('Unequip the owned item before dropping it.');
@@ -104,7 +109,7 @@ export class SharedGroundItems {
     if(Object.hasOwn(request,'amount')&&(!stack||!Number.isInteger(request.amount)||request.amount<1||request.amount>0x77ffffff))return reject('Only positive native-bounded stack quantities can be selected.');
     const amount=stack?Math.min(item.value,request.amount??item.value):1;
     if(stack&&amount>0x77ffffff)return reject('Stack exceeds native drop packet bounds; choose a smaller amount.');
-    const hook=this.hooks?.run(`DROPOBJ${o.id}`,{mapId:map.id,session});
+    const hook=this.hooks?.run(`DROPOBJ${o.id}`,{mapId:worldId(map),session});
     if(!hook?.ok)return reject(hook?.message??'Drop hook policy required.');
     // The script may have changed the bag; continue with the live records.
     bag=session.inventory.items;item=bag.find(i=>i.slot===request.slot&&i.objectId===o.id);
@@ -114,9 +119,9 @@ export class SharedGroundItems {
     const occupied=this._occupied(mapState);
     const slot=Array.from({length:80},(_,i)=>i).find(i=>!occupied.has(i));
     if(slot===undefined||mapState.nextId>=2147483647)return reject('Ground capacity or identity limit reached.');
-    const tile=map.tiles.find(t=>t.x===p.x&&t.y===p.y);
+    const tile=tileAt(map,p.x,p.y);
     const expiresAt=this.now()+this.resetTime+Math.floor(this.rng()*60000)-30000;
-    const dropped={id:mapState.nextId++,mapId:map.id,slot,objectId:o.id,value:stack?amount:item.value,x:p.x,y:p.y,
+    const dropped={id:mapState.nextId++,mapId:worldId(map),slot,objectId:o.id,value:stack?amount:item.value,x:p.x,y:p.y,
       expiresAt:tile?.att===5||tile?.att2===5?Number.MAX_SAFE_INTEGER:expiresAt,
       ...(Object.hasOwn(item,'prefix')?{prefix:item.prefix}:{}),...(Object.hasOwn(item,'suffix')?{suffix:item.suffix}:{})};
     mapState.items.push(dropped);
@@ -138,11 +143,11 @@ export class SharedGroundItems {
       else if(object.type===8)value=object.data[1]*10;
       else if([6,11].includes(object.type))value=Math.max(1,a*256+b);
       if(!Object.hasOwn(mapState.staticSlots,key)||mapState.removed.includes(key))continue;
-      items.push({key,slot:mapState.staticSlots[key],objectId:object.id,x:tile.x,y:tile.y,value,mapId:map.id,mapGround:true});
+      items.push({key,slot:mapState.staticSlots[key],objectId:object.id,x:tile.x,y:tile.y,value,mapId:worldId(map),mapGround:true});
       if(items.length===80)break;
     }
     for(const item of mapState.items){
-      items.push({key:`loot:${item.id}`,slot:item.slot,objectId:item.objectId,x:item.x,y:item.y,value:item.value,mapId:map.id,
+      items.push({key:`loot:${map.id}:${item.id}`,slot:item.slot,objectId:item.objectId,x:item.x,y:item.y,value:item.value,mapId:worldId(map),
         ...(Object.hasOwn(item,'prefix')?{prefix:item.prefix}:{}),...(Object.hasOwn(item,'suffix')?{suffix:item.suffix}:{}),mapGround:false});
     }
     return items;
@@ -161,12 +166,12 @@ export class SharedGroundItems {
   pickup(session,map,key){
     const items=this.list(map);
     const item=items.find(i=>i.key===key);
-    if(!item||session.state.mapId!==map.id||session.state.x!==item.x||session.state.y!==item.y||session.state.hp<=0){
+    if(!item||session.state.mapId!==worldId(map)||session.state.x!==item.x||session.state.y!==item.y||session.state.hp<=0){
       return {ok:false,message:'Stand on the object to pick it up.'};
     }
     const object=this.ground.objects.get(item.objectId);
     let scriptMessage='';
-    if(this.hooks){const hook=this.hooks.run(`GETOBJ${object.id}`,{mapId:map.id,session,value:item.value});if(!hook.ok)return {...hook,ok:hook.notices?true:false,event:'pickup'};scriptMessage=hook.message;}
+    if(this.hooks){const hook=this.hooks.run(`GETOBJ${object.id}`,{mapId:worldId(map),session,value:item.value});if(!hook.ok)return {...hook,ok:hook.notices?true:false,event:'pickup'};scriptMessage=hook.message;}
     const bag=session.inventory.items;
     const stackable=[6,11].includes(object.type);
     const stack=stackable&&bag.find(i=>i.objectId===item.objectId&&!i.equipped);
