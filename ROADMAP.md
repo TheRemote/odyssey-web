@@ -1,5 +1,21 @@
 # Odyssey Classic web port roadmap
 
+## Status update — 2026-11-29, sixteenth pass (Double Monsters, chasing across zones, frame spikes)
+
+- **Double Monsters** never worked, even in the original (modServer.bas:973 compared
+  ExamineBit's 0/255 with True, -1, so odd spawn slots never filled). It works now, set
+  on the spawn area or on the zone over it.
+- **Monsters chase across zone borders:** crossing into another area of the same world
+  map no longer clears the monsters chasing you; a target beyond a monster's 10-tile
+  leash is dropped and it wanders home.
+- **Frame spikes (90–135 ms `requestAnimationFrame` warnings):** the first frames on a
+  map built every visible tile block and the zone grid at once. A frame now builds at
+  most two blocks (the rest draw tile by tile once) and blocks next to the view are
+  built in idle time; the zone grid builds from numeric ids (overworld 11.6 → 0.8 ms);
+  the light map is computed at half resolution and scaled up smoothly (a quarter of
+  the work, same look). Render time while running at night: 1,041 → 637 ms per 12 s.
+- **Password forms** have hidden username fields (the browser's accessibility warning).
+
 ## Status update — 2026-11-29, fifteenth pass (trees across block seams)
 
 - Each original map was edited alone, so a trunk on a map's top row had its treetop on

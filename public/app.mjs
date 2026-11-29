@@ -25,7 +25,7 @@ const SESSION_KEY='odyssey.exploration.sessionId';
 const PREFS_KEY='odyssey.preferences';
 let DEV=false; // set from /api/health (server started with ODYSSEY_DEV=1)
 // ?perf in the URL records each drawn frame's time and camera (for frame-pacing checks).
-const PERF=new URLSearchParams(location.search).has('perf')?(globalThis.odysseyPerf={frames:[]}):null;
+const PERF=new URLSearchParams(location.search).has('perf')?(globalThis.odysseyPerf={frames:[],slow:[],built:0}):null;
 
 const canvas=$('world'),ctx=canvas.getContext('2d');
 const statsCtx=$('stats').getContext('2d'),invCtx=$('inventory').getContext('2d'),curCtx=$('cur-object').getContext('2d');
@@ -246,12 +246,15 @@ function drawTile(tile,layer,opened,target=ctx,ox=0,oy=0){
 // tiles (bg2/fg2) keeps one image per animation frame; opening or closing a door
 // redraws only its block; an edited or different map starts afresh.
 const BLOCK=12*32,tileCache={map:null,opened:new Set(),images:new Map(),animated:new Map()};
-function blockImage(map,bx,by,kind,frame,opened){
+// build=false: only a cached image (or undefined if it is not built yet).
+function blockImage(map,bx,by,kind,frame,opened,build=true){
   if(tileCache.map!==map){tileCache.map=map;tileCache.images.clear();tileCache.animated.clear();}
   const block=`${bx},${by}`;
   if(!tileCache.animated.has(block)){let a=false;for(let i=0;i<144&&!a;i++){const t=tileAt(map,bx*12+i%12,by*12+Math.floor(i/12));a=!!t&&(t.bg2>0||t.fg2>0);}tileCache.animated.set(block,a);}
   const key=`${block}:${kind}:${tileCache.animated.get(block)?frame:0}`;
   if(tileCache.images.has(key)){const hit=tileCache.images.get(key);tileCache.images.delete(key);tileCache.images.set(key,hit);return hit;}
+  if(!build)return undefined;
+  if(PERF)PERF.built++;
   const canvas=document.createElement('canvas');canvas.width=canvas.height=BLOCK;
   const c=canvas.getContext('2d');c.imageSmoothingEnabled=false;let drawn=false;
   for(let i=0;i<144;i++){
@@ -259,7 +262,7 @@ function blockImage(map,bx,by,kind,frame,opened){
     for(const layer of kind==='below'?['ground','ground2',layers.background]:[layers.foreground])drawn=drawTile(t,layer,opened,c,bx*BLOCK,by*BLOCK)||drawn;
   }
   const image=drawn?canvas:null;tileCache.images.set(key,image);
-  while(tileCache.images.size>64)tileCache.images.delete(tileCache.images.keys().next().value);
+  while(tileCache.images.size>96)tileCache.images.delete(tileCache.images.keys().next().value);
   return image;
 }
 // Doors that opened or closed since the last frame: forget their blocks' images.
@@ -268,10 +271,33 @@ function syncDoors(opened){
   for(const k of [...was,...opened])if(was.has(k)!==opened.has(k)){const [,x,y]=k.split(':').map(Number);const block=`${Math.floor(x/12)},${Math.floor(y/12)}`;for(const key of [...tileCache.images.keys()])if(key.startsWith(block+':'))tileCache.images.delete(key);}
   tileCache.opened=new Set(opened);
 }
+// Building a block image costs a few milliseconds, so a frame builds at most two
+// (arriving on a map needs up to eight); a block not built yet is drawn tile by tile
+// this frame. Blocks just outside the view are built in idle time, before scrolling
+// reaches them.
+let buildsLeft=0,idleQueued=false;
 function drawBlocks(map,cam,kind,frame,opened){
+  if(kind==='below')buildsLeft=2;
   for(let by=Math.floor(cam.y/BLOCK);by<=Math.floor((cam.y+383)/BLOCK);by++)for(let bx=Math.floor(cam.x/BLOCK);bx<=Math.floor((cam.x+383)/BLOCK);bx++){
     if(bx<0||by<0||bx*12>=map.width||by*12>=map.height)continue;
-    const image=blockImage(map,bx,by,kind,frame,opened);if(image)ctx.drawImage(image,bx*BLOCK,by*BLOCK);
+    let image=blockImage(map,bx,by,kind,frame,opened,false);
+    if(image===undefined&&buildsLeft>0){buildsLeft--;image=blockImage(map,bx,by,kind,frame,opened);}
+    if(image===undefined){drawBlockTiles(map,bx,by,kind,frame,opened);continue;}
+    if(image)ctx.drawImage(image,bx*BLOCK,by*BLOCK);
+  }
+  if(kind==='above'&&!idleQueued){idleQueued=true;(globalThis.requestIdleCallback??(f=>setTimeout(()=>f({timeRemaining:()=>8}),50)))(deadline=>{idleQueued=false;prebuild(map,cam,frame,opened,deadline);});}
+}
+function drawBlockTiles(map,bx,by,kind,frame,opened){
+  for(let i=0;i<144;i++){const t=tileAt(map,bx*12+i%12,by*12+Math.floor(i/12));if(!t)continue;const layers=tileAnimationLayers(t,frame);
+    for(const layer of kind==='below'?['ground','ground2',layers.background]:[layers.foreground])drawTile(t,layer,opened);}
+}
+function prebuild(map,cam,frame,opened,deadline){
+  if(map!==current?.map)return;
+  const x0=Math.floor(cam.x/BLOCK)-1,y0=Math.floor(cam.y/BLOCK)-1,x1=Math.floor((cam.x+383)/BLOCK)+1,y1=Math.floor((cam.y+383)/BLOCK)+1;
+  for(let by=y0;by<=y1;by++)for(let bx=x0;bx<=x1;bx++)for(const kind of ['below','above']){
+    if(deadline.timeRemaining()<4)return;
+    if(bx<0||by<0||bx*12>=map.width||by*12>=map.height)continue;
+    if(blockImage(map,bx,by,kind,frame,opened,false)===undefined)blockImage(map,bx,by,kind,frame,opened);
   }
 }
 function drawActor(actor,id){
@@ -380,7 +406,9 @@ function animate(now){
   movement.poll();
   if(ctrlHeld)attackFacing();
   // Every display frame: the view scrolls with the player, so a capped rate shows as judder.
-  if(current)render();frames++;
+  if(current){const t0=PERF?performance.now():0,built=PERF?.built??0;render();
+    if(PERF){const ms=performance.now()-t0;if(ms>16&&PERF.slow.length<200)PERF.slow.push({at:Math.round(t0),ms:Math.round(ms),blocksBuilt:PERF.built-built,lit:lighting.key});}}
+  frames++;
   if(now-frameWindow>=1000){frameRate=frames;frames=0;frameWindow=now;}
   requestAnimationFrame(animate);
 }
@@ -454,6 +482,8 @@ function renderWindow(){
 }
 function renderOptions(){
   $('options-account').textContent=current?.account?`Logged in as ${current.account.username}.`:'';
+  // Password managers match the password forms to the account by this hidden field.
+  for(const u of document.querySelectorAll('.account-username'))u.value=current?.account?.username??'';
   $('opt-broadcasts').checked=prefs.broadcasts;$('opt-names').checked=prefs.names;
   for(const [id,key] of [['opt-sound-volume','soundVolume'],['opt-music-volume','musicVolume']]){$(id).value=String(prefs[key]);$(`${id}-value`).textContent=`${prefs[key]}%`;}
   $('dev-tools').hidden=!DEV;$('opt-lighting').checked=prefs.lighting;

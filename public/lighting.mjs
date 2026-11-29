@@ -4,6 +4,7 @@
 // 0–255; the frame is multiplied by it (drawn here as a black overlay).
 import {tileAt,zoneAt} from './world-map.mjs';
 const INDOOR_LIGHT=40,ALWAYS_DARK_LIGHT=130,PLAYER_RADIUS=80,SW=384,SH=384; // screen size
+const R=2,HALF=R>>1,LW=SW/R,LH=SH/R; // light-map cells: R x R screen pixels each
 const bit=(v,b)=>(v&(1<<b))!==0;
 // World maps (docs/world-merge.md): the light map covers the screen; tiles are found
 // through the camera, and light tiles just off screen still light the edge of the view.
@@ -11,7 +12,7 @@ const bit=(v,b)=>(v&(1<<b))!==0;
 // of its own zone (an indoor or always-dark zone is dark from outside it too), and a
 // light adds the darkness level where it stands.
 export class Lighting {
-  constructor(){this.map=new Uint8ClampedArray(SW*SH);this.canvas=null;this.image=null;this.key=null;this.shown=false;}
+  constructor(){this.map=new Uint8ClampedArray(LW*LH);this.canvas=null;this.image=null;this.key=null;this.shown=false;}
   // modLighting UpdateLights: indoor/always-dark zones ignore the outdoor level.
   darkness(flags,outdoor){
     const indoors=bit(flags,1),dark=bit(flags,2);
@@ -37,23 +38,27 @@ export class Lighting {
     return shade?-1:alpha;
   }
   // special(tx, ty): whether the tile can opt pixels out of a light (Att 20/22); the
-  // rest take the light as is, without looking the tile up per pixel.
+  // rest take the light as is, without looking the tile up per pixel. lx, ly and
+  // radius are screen pixels; the light map is R times coarser (see draw()).
   addLight(target,map,cam,lx,ly,radius,intensity,ambientAt,outdoorAlpha,special=()=>true){
     if(!(intensity>0&&radius>0))return;
-    const r=radius*radius,sx=Math.max(0,lx-radius),sy=Math.max(0,ly-radius),ex=Math.min(SW-1,lx+radius),ey=Math.min(SH-1,ly+radius);
-    for(let y=sy;y<=ey;y++)for(let x=sx;x<=ex;x++){
-      const d=(x-lx)*(x-lx)+(y-ly)*(y-ly);if(d>r)continue;
-      const tx=(x+cam.x)>>5,ty=(y+cam.y)>>5,s=special(tx,ty)?this.shade(tileAt(map,tx,ty),cam,x,y,ambientAt(tx,ty),outdoorAlpha):-1,i=y*SW+x;
-      if(s<0)target[i]=Math.min(255,target[i]+(intensity-Math.floor(d*intensity/r)));else target[i]=s;
-    }
+    const r=radius*radius,ix0=Math.max(0,Math.floor((lx-radius)/R)),iy0=Math.max(0,Math.floor((ly-radius)/R)),ix1=Math.min(LW-1,Math.floor((lx+radius)/R)),iy1=Math.min(LH-1,Math.floor((ly+radius)/R));
+    for(let iy=iy0;iy<=iy1;iy++){const y=iy*R+HALF,dy=(y-ly)*(y-ly);if(dy>r)continue;
+      for(let ix=ix0;ix<=ix1;ix++){
+        const x=ix*R+HALF,d=(x-lx)*(x-lx)+dy;if(d>r)continue;
+        const tx=(x+cam.x)>>5,ty=(y+cam.y)>>5,s=special(tx,ty)?this.shade(tileAt(map,tx,ty),cam,x,y,ambientAt(tx,ty),outdoorAlpha):-1,i=iy*LW+ix;
+        if(s<0)target[i]=Math.min(255,target[i]+(intensity-Math.floor(d*intensity/r)));else target[i]=s;
+      }}
   }
   // CreateLightMap + UpdateLightMap + ShadeMap for the current view.
   // lights: [{x,y}] screen centres of players carrying light; flags: the zone's.
   // flags: the darkness flags for a map without zones (the original 12x12 format).
+  // The light map is computed at half resolution (each value for a 2x2 pixel square)
+  // and scaled up smoothly: light is a soft gradient, and this is a quarter of the work.
   draw(ctx,map,outdoor,lights,cam={x:0,y:0},flags=map.flags??0){
     // Same view, lights and light level as the last frame (standing still): reuse it.
     const key=`${outdoor}|${flags}|${cam.x},${cam.y}|${lights.map(l=>`${Math.round(l.x)},${Math.round(l.y)}`).join(';')}`;
-    if(map===this.lastMap&&key===this.key){if(this.shown)ctx.drawImage(this.canvas,0,0,SW,SH);return;}
+    if(map===this.lastMap&&key===this.key){if(this.shown)this.blit(ctx);return;}
     this.lastMap=map;this.key=key;this.shown=false;
     const outdoorAlpha=255-outdoor;
     // Tiles in view, plus a margin for light sources (radius up to 255 px).
@@ -73,24 +78,26 @@ export class Lighting {
     }
     if(!anyDark&&!special.length)return;
     const m=this.map;
+    // Light-map cells covering a tile (screen pixels -> cells).
+    const cells=t=>[Math.max(0,Math.floor((t.x*32-cam.x)/R)),Math.max(0,Math.floor((t.y*32-cam.y)/R)),Math.min(LW,Math.ceil((t.x*32-cam.x+32)/R)),Math.min(LH,Math.ceil((t.y*32-cam.y+32)/R))];
     for(let ty=Math.floor(cam.y/32);ty*32<cam.y+SH;ty++)for(let tx=Math.floor(cam.x/32);tx*32<cam.x+SW;tx++){
-      const a=ambientAt(tx,ty),x0=Math.max(0,tx*32-cam.x),y0=Math.max(0,ty*32-cam.y),x1=Math.min(SW,tx*32-cam.x+32),y1=Math.min(SH,ty*32-cam.y+32);
-      for(let y=y0;y<y1;y++)m.fill(a,y*SW+x0,y*SW+x1);
+      const a=ambientAt(tx,ty),[x0,y0,x1,y1]=cells({x:tx,y:ty});
+      for(let y=y0;y<y1;y++)m.fill(a,y*LW+x0,y*LW+x1);
     }
     for(const t of special){
-      const x0=Math.max(0,t.x*32-cam.x),y0=Math.max(0,t.y*32-cam.y),x1=Math.min(SW,t.x*32-cam.x+32),y1=Math.min(SH,t.y*32-cam.y+32);
-      for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){const s=this.shade(t,cam,x,y,ambientAt(t.x,t.y),outdoorAlpha);if(s>=0)m[y*SW+x]=s;}
+      const [x0,y0,x1,y1]=cells(t);
+      for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){const s=this.shade(t,cam,x*R+HALF,y*R+HALF,ambientAt(t.x,t.y),outdoorAlpha);if(s>=0)m[y*LW+x]=s;}
     }
     const isSpecial=(tx,ty)=>tx>=tx0&&tx<=tx1&&ty>=ty0&&ty<=ty1&&opts[(ty-ty0)*cols+tx-tx0]===1;
     for(const t of sources)this.addLight(m,map,cam,t.x*32+16-cam.x,t.y*32+16-cam.y,t.attData[0],t.attData[1]||darknessAt(t.x,t.y),ambientAt,outdoorAlpha,isSpecial);
     for(const l of lights)this.addLight(m,map,cam,Math.round(l.x),Math.round(l.y),PLAYER_RADIUS,darknessAt((Math.round(l.x)+cam.x)>>5,(Math.round(l.y)+cam.y)>>5),ambientAt,outdoorAlpha,isSpecial);
-    if(!this.canvas){this.canvas=document.createElement('canvas');this.canvas.width=SW;this.canvas.height=SH;this.image=this.canvas.getContext('2d').createImageData(SW,SH);}
+    if(!this.canvas){this.canvas=document.createElement('canvas');this.canvas.width=LW;this.canvas.height=LH;this.image=this.canvas.getContext('2d').createImageData(LW,LH);}
     const px=this.image.data;let any=false;
     for(let i=0;i<m.length;i++){const a=255-m[i];px[i*4+3]=a;if(a)any=true;}
     if(!any)return;
-    this.canvas.getContext('2d').putImageData(this.image,0,0);this.shown=true;
-    ctx.save();ctx.imageSmoothingEnabled=true;ctx.drawImage(this.canvas,0,0,SW,SH);ctx.restore();
+    this.canvas.getContext('2d').putImageData(this.image,0,0);this.shown=true;this.blit(ctx);
   }
+  blit(ctx){ctx.save();ctx.imageSmoothingEnabled=true;ctx.drawImage(this.canvas,0,0,SW,SH);ctx.restore();}
 }
 // RGB565 patterns from MainDll.cpp PixRain (10×3) and PixSnow (5×5).
 const RAIN=[[0,0,0],[0,0,0],[0,17,12], [0,0,0],[0,0,0],[0,24,18], [0,0,0],[0,13,9],[0,15,11], [0,0,0],[0,27,19],[0,22,15],

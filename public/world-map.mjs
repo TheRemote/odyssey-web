@@ -63,16 +63,17 @@ export function zoneAt(map,x,y){
   map=worldOf(map);if(!map||!inBounds(map,x,y))return {name:'',music:0,flags:0,flags2:0,boot:null,ids:[]};
   if(!map.zones)return {name:map.name??'',music:map.midi??0,flags:map.flags??0,flags2:map.flags2??0,boot:map.boot?.map>0?{...map.boot}:null,ids:[map.id]};
   const {grid,resolved}=cached(map,'zones',()=>{
-    const grid=new Int32Array(map.width*map.height).fill(-1),stacks=new Map(),resolved=[];
-    const keys=new Array(map.width*map.height).fill('');
-    map.zones.forEach((z,i)=>{for(let yy=Math.max(0,z.y1);yy<=Math.min(map.height-1,z.y2);yy++)for(let xx=Math.max(0,z.x1);xx<=Math.min(map.width-1,z.x2);xx++)keys[yy*map.width+xx]+=`${i},`;});
-    keys.forEach((key,i)=>{
-      if(!stacks.has(key)){
-        const ids=key?key.slice(0,-1).split(',').map(Number):[],props={name:'',music:0,flags:0,flags2:0,boot:null};
-        for(const p of ZONE_PROPS)for(const z of ids.map(n=>map.zones[n]).reverse())if(z[p]!==null&&z[p]!==undefined){props[p]=z[p];break;}
-        stacks.set(key,resolved.push({...props,ids:ids.map(n=>map.zones[n].id)})-1);
-      }
-      grid[i]=stacks.get(key);
+    // Each tile's stack of zones gets a combination id, built zone by zone from numbers
+    // (combination, zone index) -> combination, without a text key per tile.
+    const grid=new Int32Array(map.width*map.height),next=new Map(),stacks=[[]];
+    map.zones.forEach((z,i)=>{for(let yy=Math.max(0,z.y1);yy<=Math.min(map.height-1,z.y2);yy++)for(let xx=Math.max(0,z.x1);xx<=Math.min(map.width-1,z.x2);xx++){
+      const at=yy*map.width+xx,k=grid[at]*65536+i;let id=next.get(k);
+      if(id===undefined){id=stacks.push([...stacks[grid[at]],i])-1;next.set(k,id);}
+      grid[at]=id;}});
+    const resolved=stacks.map(ids=>{
+      const props={name:'',music:0,flags:0,flags2:0,boot:null};
+      for(const p of ZONE_PROPS)for(const z of ids.map(n=>map.zones[n]).reverse())if(z[p]!==null&&z[p]!==undefined){props[p]=z[p];break;}
+      return {...props,ids:ids.map(n=>map.zones[n].id)};
     });
     return {grid,resolved};
   });

@@ -155,6 +155,7 @@
           <fieldset>
             <legend>Change password</legend>
             <form id="password-change-form" class="stack">
+              <input class="account-username" type="text" name="username" autocomplete="username" hidden readonly tabindex="-1" aria-hidden="true">
               <label for="password-current">Current password</label><input id="password-current" type="password" maxlength="15" autocomplete="current-password" required>
               <label for="password-new">New password</label><input id="password-new" type="password" maxlength="15" autocomplete="new-password" required>
               <label for="password-confirm">Confirm new password</label><input id="password-confirm" type="password" maxlength="15" autocomplete="new-password" required>
@@ -165,6 +166,7 @@
           <fieldset>
             <legend>Delete account</legend>
             <form id="account-delete-form" class="stack">
+              <input class="account-username" type="text" name="username" autocomplete="username" hidden readonly tabindex="-1" aria-hidden="true">
               <p class="fine">This permanently erases your character and account.</p>
               <label for="delete-password">Password</label><input id="delete-password" type="password" maxlength="15" autocomplete="current-password" required>
               <span id="delete-feedback" class="fine" role="status" aria-live="polite"></span>
