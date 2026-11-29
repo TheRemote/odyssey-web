@@ -38,14 +38,15 @@ export function createMotion(previous, next, startedAt, { step = 2, walkFrame = 
   };
 }
 
-// modOdyssey.bas:1398-1411,1439-1465,1486-1514: advance each draw by
-// step pixels, flip W at multiples of16, retain W when stopped. Explicit time
-// makes this independent of browser refresh rate. t=0 is the pre-first-draw pose.
+// modOdyssey.bas:1398-1411,1439-1465,1486-1514: the original advanced step
+// pixels per 26 ms draw and flipped W at multiples of 16, retaining W when
+// stopped. The same speed is sampled continuously here (whole pixels),
+// so the scrolling view moves evenly at any refresh rate instead of in 2-pixel
+// jumps every 26 ms; a step still takes 416 ms walking, 208 ms running. t=0 is the pre-first-draw pose.
 export function sampleMotion(motion, now) {
   time(now);
   if (!motion) return null;
-  const draws = Math.floor(Math.max(0, now - motion.startedAt) / SOURCE_FRAME_MS);
-  const distance = Math.min(TILE, draws * motion.step);
+  const distance = Math.min(TILE, Math.floor(Math.max(0, now - motion.startedAt) * motion.step / SOURCE_FRAME_MS));
   return {
     x: motion.fromX + Math.sign(motion.toX - motion.fromX) * distance,
     y: motion.fromY + Math.sign(motion.toY - motion.fromY) * distance,

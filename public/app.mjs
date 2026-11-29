@@ -13,7 +13,7 @@ import {validatePasswordChange} from './password-change.mjs';
 import {drawStats,drawInventory,slotAt,itemAtSlot,describeItem,drawObject} from './hud.mjs';
 import {VisualEffects} from './visual-effects.mjs';
 import {Lighting,Weather} from './lighting.mjs';
-import {tileAt} from './world-map.mjs';
+import {tileAt,edgeAt} from './world-map.mjs';
 import {camera} from './viewport.mjs';
 import {MapMusic} from './music.mjs';
 import {h,renderStats,renderTrade,renderSell,renderBank,renderRepair,renderPlayers,renderGuilds} from './windows.mjs';
@@ -24,6 +24,8 @@ const DELTA={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]};
 const SESSION_KEY='odyssey.exploration.sessionId';
 const PREFS_KEY='odyssey.preferences';
 let DEV=false; // set from /api/health (server started with ODYSSEY_DEV=1)
+// ?perf in the URL records each drawn frame's time and camera (for frame-pacing checks).
+const PERF=new URLSearchParams(location.search).has('perf')?(globalThis.odysseyPerf={frames:[]}):null;
 
 const canvas=$('world'),ctx=canvas.getContext('2d');
 const statsCtx=$('stats').getContext('2d'),invCtx=$('inventory').getContext('2d'),curCtx=$('cur-object').getContext('2d');
@@ -32,7 +34,9 @@ let sheets=null,catalog=new Map(),characterConfig=null,mapIndex=[],guildList=[];
 let sessionId=null,current=null,connection=null;
 let ready=false,busy=false,startupRunning=false;
 const attackedMonsters=new Set(); // monsters you have attacked (their HP bar shows)
-let nextMoveAt=0,lastDrawAt=0,selectedSlot=0,selectedSpell=null,openWindow=null,sidePanel='inventory';
+// What each HUD panel last drew (see refresh()).
+const shown={};
+let nextMoveAt=0,selectedSlot=0,selectedSpell=null,openWindow=null,sidePanel='inventory';
 let creatorChoice={classId:null,gender:null};
 const animations=new Map(),seenMonsterAttacks=new Set(),floatTexts=new FloatTexts(),visualEffects=new VisualEffects();
 const tells=new TellHistory(),publicChat=new MapChatHistory();
@@ -104,6 +108,8 @@ function sharpen(scale){
   if(Math.abs(k-pixelScale)<0.01&&$('world').width===Math.round(384*k))return;
   pixelScale=k;
   for(const [id,w,h] of SHARP){const c=$(id);c.width=Math.round(w*k);c.height=Math.round(h*k);}
+  // Resizing clears the canvases: redraw every panel.
+  for(const k of Object.keys(shown))delete shown[k];
   if(current)refresh();
 }
 function prepare(context,w,h){context.setTransform(pixelScale,0,0,pixelScale,0,0);context.imageSmoothingEnabled=false;context.clearRect(0,0,w,h);}
@@ -165,6 +171,11 @@ function createConnection(){return new WorldConnection({
 });}
 
 function accept(data){
+  // A predicted step the server has not applied yet keeps its position (see move()).
+  if(pendingMove){
+    if(data.state?.mapId!==pendingMove.mapId||(pendingMove.revision!==null&&data.revision>=pendingMove.revision))pendingMove=null;
+    else data={...data,state:{...data.state,x:pendingMove.x,y:pendingMove.y,direction:pendingMove.direction}};
+  }
   const {state}=data;
   if(!Number.isInteger(state?.x)||!Number.isInteger(state?.y)||!DIRS[state.direction])throw new Error('Invalid position from server.');
   const now=performance.now(),previous=current,previousMap=previous?.state.mapId;
@@ -179,7 +190,14 @@ function accept(data){
     ...(data.players??[]).map(p=>[`player:${p.id}`,previous?.players?.find(o=>o.id===p.id),p])];
   for(const [id,before,next] of actors){
     const old=animations.get(id)??{walkFrame:0};
-    if(before&&(before.x!==next.x||before.y!==next.y))animations.set(id,{...old,motion:createMotion({...before,mapId:previousMap},next,now,{walkFrame:old.walkFrame,step:id==='player'&&data.moveStep===4?4:2})});
+    if(before&&(before.x!==next.x||before.y!==next.y)){
+      // Your own step speed comes with the result; another player's or a monster's is
+      // inferred: a step that arrives before a walk (416 ms) could finish is a run (or a
+      // fast monster), animated at 4 px so it keeps up instead of jumping.
+      const quick=old.lastStepAt!==undefined&&now-old.lastStepAt<330;
+      const step=id==='player'?(data.moveStep===4?4:2):quick?4:2;
+      animations.set(id,{...old,lastStepAt:now,motion:createMotion({...before,mapId:previousMap},next,now,{walkFrame:old.walkFrame,step})});
+    }
     else if(!animations.has(id))animations.set(id,old);
   }
   if(data.ok&&data.actorEvent==='player-hit-monster'){animations.set('player',{...animations.get('player'),attack:createAttack('player-hit-monster',now)});playSound(data.damage===0?3:2);}
@@ -216,11 +234,45 @@ function accept(data){
 }
 
 /* ------------------------------------------------------------------ rendering: viewport */
-function drawTile(tile,layer,opened){
-  if(layer==='bg1'&&opened.has(`${current.state.mapId}:${tile.x}:${tile.y}`))return;
-  const v=tile[layer];if(!Number.isInteger(v)||v<1)return;
-  const sx=((v-1)%7)*32,sy=Math.floor((v-1)/7)*32;if(sy+32>sheets.tiles.naturalHeight)return;
-  ctx.drawImage(layer==='ground'?sheets.tiles:sheets.overlays,sx,sy,32,32,tile.x*32,tile.y*32,32,32);
+function drawTile(tile,layer,opened,target=ctx,ox=0,oy=0){
+  if(layer==='bg1'&&opened.has(`${current.state.mapId}:${tile.x}:${tile.y}`))return false;
+  const v=tile[layer];if(!Number.isInteger(v)||v<1)return false;
+  const sx=((v-1)%7)*32,sy=Math.floor((v-1)/7)*32;if(sy+32>sheets.tiles.naturalHeight)return false;
+  target.drawImage(layer==='ground'?sheets.tiles:sheets.overlays,sx,sy,32,32,tile.x*32-ox,tile.y*32-oy,32,32);return true;
+}
+// Tile layers are drawn once per 12x12 block into a cached image: 'below' (ground,
+// ground 2, background) under the actors and 'above' (foreground) over them, so a
+// frame draws a few block images instead of ~1,000 tiles. A block with animated
+// tiles (bg2/fg2) keeps one image per animation frame; opening or closing a door
+// redraws only its block; an edited or different map starts afresh.
+const BLOCK=12*32,tileCache={map:null,opened:new Set(),images:new Map(),animated:new Map()};
+function blockImage(map,bx,by,kind,frame,opened){
+  if(tileCache.map!==map){tileCache.map=map;tileCache.images.clear();tileCache.animated.clear();}
+  const block=`${bx},${by}`;
+  if(!tileCache.animated.has(block)){let a=false;for(let i=0;i<144&&!a;i++){const t=tileAt(map,bx*12+i%12,by*12+Math.floor(i/12));a=!!t&&(t.bg2>0||t.fg2>0);}tileCache.animated.set(block,a);}
+  const key=`${block}:${kind}:${tileCache.animated.get(block)?frame:0}`;
+  if(tileCache.images.has(key)){const hit=tileCache.images.get(key);tileCache.images.delete(key);tileCache.images.set(key,hit);return hit;}
+  const canvas=document.createElement('canvas');canvas.width=canvas.height=BLOCK;
+  const c=canvas.getContext('2d');c.imageSmoothingEnabled=false;let drawn=false;
+  for(let i=0;i<144;i++){
+    const t=tileAt(map,bx*12+i%12,by*12+Math.floor(i/12));if(!t)continue;const layers=tileAnimationLayers(t,frame);
+    for(const layer of kind==='below'?['ground','ground2',layers.background]:[layers.foreground])drawn=drawTile(t,layer,opened,c,bx*BLOCK,by*BLOCK)||drawn;
+  }
+  const image=drawn?canvas:null;tileCache.images.set(key,image);
+  while(tileCache.images.size>64)tileCache.images.delete(tileCache.images.keys().next().value);
+  return image;
+}
+// Doors that opened or closed since the last frame: forget their blocks' images.
+function syncDoors(opened){
+  const was=tileCache.opened;if(was.size===opened.size&&[...opened].every(k=>was.has(k)))return;
+  for(const k of [...was,...opened])if(was.has(k)!==opened.has(k)){const [,x,y]=k.split(':').map(Number);const block=`${Math.floor(x/12)},${Math.floor(y/12)}`;for(const key of [...tileCache.images.keys()])if(key.startsWith(block+':'))tileCache.images.delete(key);}
+  tileCache.opened=new Set(opened);
+}
+function drawBlocks(map,cam,kind,frame,opened){
+  for(let by=Math.floor(cam.y/BLOCK);by<=Math.floor((cam.y+383)/BLOCK);by++)for(let bx=Math.floor(cam.x/BLOCK);bx<=Math.floor((cam.x+383)/BLOCK);bx++){
+    if(bx<0||by<0||bx*12>=map.width||by*12>=map.height)continue;
+    const image=blockImage(map,bx,by,kind,frame,opened);if(image)ctx.drawImage(image,bx*BLOCK,by*BLOCK);
+  }
 }
 function drawActor(actor,id){
   const p=animations.get(id)??{walkFrame:0},frame=sampleActor(actor,performance.now(),p);
@@ -271,11 +323,9 @@ function render(){
   const self={...state,sprite:current.spriteOverride||current.guild?.guild?.sprite||playerSprite(current.character,current.appearance)};
   const pose=sampleActor(self,now,animations.get('player')??{walkFrame:0});
   const cam=camera(map.width,map.height,pose?.x??state.x*32,pose?.y??state.y*32);cam.x=Math.round(cam.x);cam.y=Math.round(cam.y);view=cam;
-  const tiles=[];
-  for(let ty=Math.floor(cam.y/32);ty<=Math.floor((cam.y+383)/32);ty++)for(let tx=Math.floor(cam.x/32);tx<=Math.floor((cam.x+383)/32);tx++){const t=tileAt(map,tx,ty);if(t)tiles.push(t);}
+  if(PERF&&PERF.frames.length<5000)PERF.frames.push([now,cam.x,cam.y,state.x,state.y]);
   ctx.save();ctx.translate(-cam.x,-cam.y);
-  for(const layer of ['ground','ground2'])for(const t of tiles)drawTile(t,layer,opened);
-  for(const t of tiles)drawTile(t,tileAnimationLayers(t,frame).background,opened);
+  syncDoors(opened);drawBlocks(map,cam,'below',frame,opened);
   for(const item of current.groundItems??[])drawObject(ctx,sheets.objects,catalog.get(item.objectId)?.sprite,item.x*32,item.y*32);
   for(const m of current.combat?.monsters??[]){
     const b=drawActor(m,m.instanceId);
@@ -306,11 +356,11 @@ function render(){
     if(kind==='player'){if(id===current.self)return {x:state.x*32,y:state.y*32};const p=current.players?.find(p=>p.id===id);return p?{x:p.x*32,y:p.y*32}:null;}
     const m=current.combat?.monsters?.find(m=>m.index===id);return m?{x:m.x*32,y:m.y*32}:null;
   },playSound);
-  for(const t of tiles)drawTile(t,tileAnimationLayers(t,frame).foreground,opened);
+  drawBlocks(map,cam,'above',frame,opened);
   // NPCs have no sprite: their name marks the tile to click (world merge).
   if(prefs.names)for(const n of current.npcs??[])label(n.name,n.x*32+16,n.y*32+2-16,'#ffff80');
   if(prefs.names)for(const [n,b,c] of names)label(n,b.x+16,b.y+2,c);
-  if(DEV&&$('overlay').checked)for(const t of tiles){if(!t.att&&!t.att2)continue;ctx.fillStyle='rgba(224,140,89,.3)';ctx.fillRect(t.x*32,t.y*32,32,32);ctx.fillStyle='#fff';ctx.font='9px monospace';ctx.textAlign='left';ctx.textBaseline='top';ctx.fillText(`${t.att}/${t.att2}`,t.x*32+2,t.y*32+2);}
+  if(DEV&&$('overlay').checked)for(let ty=Math.floor(cam.y/32);ty<=Math.floor((cam.y+383)/32);ty++)for(let tx=Math.floor(cam.x/32);tx<=Math.floor((cam.x+383)/32);tx++){const t=tileAt(map,tx,ty);if(!t)continue;if(!t.att&&!t.att2)continue;ctx.fillStyle='rgba(224,140,89,.3)';ctx.fillRect(t.x*32,t.y*32,32,32);ctx.fillStyle='#fff';ctx.font='9px monospace';ctx.textAlign='left';ctx.textBaseline='top';ctx.fillText(`${t.att}/${t.att2}`,t.x*32+2,t.y*32+2);}
   floatTexts.draw(ctx,now);
   ctx.restore();
   // modOdyssey.bas DrawNextFrame: weather then the light map shade the finished
@@ -329,7 +379,8 @@ let frames=0,frameRate=0,frameWindow=0;
 function animate(now){
   movement.poll();
   if(ctrlHeld)attackFacing();
-  if(now-lastDrawAt>=26){lastDrawAt=now;if(current)render();frames++;}
+  // Every display frame: the view scrolls with the player, so a capped rate shows as judder.
+  if(current)render();frames++;
   if(now-frameWindow>=1000){frameRate=frames;frames=0;frameWindow=now;}
   requestAnimationFrame(animate);
 }
@@ -440,12 +491,21 @@ function renderCreator(){
     go.disabled=blocked;
   }
 }
+// Every server update calls refresh(); most updates are other players and monsters
+// moving, which change none of these panels. Each panel redraws only when what it
+// shows changed (the HUD canvases, spell list and open window cost far more than this
+// comparison).
+function changed(panel,value){const key=JSON.stringify(value);if(shown[panel]===key)return false;shown[panel]=key;return true;}
+function volatileFree(){const {map,combat,players,floatTexts,visualEffects,monsterAttacks,actorActions,projectiles,projectileEffect,moveStep,revision,state,...rest}=current;
+  return {...rest,state:{...state,x:undefined,y:undefined,direction:undefined}};}
 function refresh(){
   if(!current)return;
-  renderHud();renderLights();renderCreator();
+  const s=current.state;
+  if(changed('hud',[s.hp,s.maxHp,s.mana,s.maxMana,s.energy,s.maxEnergy,current.character,current.inventory,selectedSlot,current.groundItems?.filter(i=>i.x===s.x&&i.y===s.y)]))renderHud();
+  renderLights();renderCreator();
   $('spell-list').hidden=sidePanel==='inventory';$('inventory').hidden=sidePanel!=='inventory';
-  if(sidePanel!=='inventory')renderSpells();
-  renderWindow();
+  if(sidePanel!=='inventory'&&changed('spells',[sidePanel,current.spells,current.skills,selectedSpell,prefs.hotkeys]))renderSpells();
+  if(openWindow&&changed('window',[openWindow,busy,selectedSlot,guildList,prefs,openWindow==='players'?[current.players,current.inspection]:null,volatileFree()]))renderWindow();
   $('death-banner').hidden=!(current.state.hp<=0||current.death);
   $('touch-pad').hidden=!coarse||$('game-screen').hidden;
 }
@@ -464,7 +524,7 @@ function showWindow(name){
 }
 function closeWindow(redraw=true){
   for(const w of document.querySelectorAll('.window[data-window]'))w.hidden=true;
-  openWindow=null;$('amount-prompt').hidden=true;if(redraw)refresh();
+  openWindow=null;delete shown.window;$('amount-prompt').hidden=true;if(redraw)refresh();
 }
 async function refreshGuilds(){try{guildList=(await api('/api/guilds')).guilds??[];renderWindow();}catch{}}
 for(const b of document.querySelectorAll('.menu-button'))b.addEventListener('click',()=>{
@@ -509,11 +569,58 @@ async function run(path,body,fallback,{exclusive=true}={}){
     return null;
   }finally{if(exclusive)busy=false;refresh();}
 }
+// Movement prediction. The original client moved the player at once when the next
+// tile was free (modOdyssey.bas CheckKeys: IsVacant, NoDirectionalWalls, MoveToTile)
+// and then told the server. Here a step onto a plainly walkable tile starts walking
+// immediately and the server confirms it; anything the server decides (walls, doors,
+// warps, edges, script tiles, monsters in the way) still waits for its answer. Until
+// the server has applied the step, updates keep the predicted position; if the
+// server disagrees, its position wins and the player walks (or snaps) back.
+const WALKABLE=new Set([0,5,6,7,10,22]);
+let pendingMove=null,moveInFlight=false;
+function predictedStep(direction){
+  const s=current.state,map=current.map,[dx,dy]=DELTA[direction],x=s.x+dx,y=s.y+dy;
+  if(s.hp<=0||current.death||edgeAt(map,s.x,s.y,direction))return null;
+  const from=tileAt(map,s.x,s.y),to=tileAt(map,x,y);
+  if(!from||!to||from.att===17||from.att2===17||!WALKABLE.has(to.att)||!WALKABLE.has(to.att2))return null;
+  if(current.combat?.monsters?.some(m=>m.x===x&&m.y===y))return null;
+  return {mapId:s.mapId,x,y,direction:DIRS.indexOf(direction),revision:null};
+}
 function move(direction,{running=false}={}){
   const now=performance.now();
-  if(!ready||busy||!current||now<nextMoveAt||!canStartMove(animations.get('player'),now)||!$('creator').hidden)return;
+  if(!ready||busy||moveInFlight||!current||now<nextMoveAt||!canStartMove(animations.get('player'),now)||!$('creator').hidden)return;
   nextMoveAt=now+115;
-  return command('/api/move',{direction,running});
+  const step=predictedStep(direction);
+  if(!step)return command('/api/move',{direction,running});
+  // game/world.mjs playerMovementStep: running needs energy (1–255).
+  const e=current.state.energy,pixels=running&&Number.isInteger(e)&&e>0&&e<=255?4:2,old=animations.get('player')??{walkFrame:0};
+  animations.set('player',{...old,motion:createMotion(current.state,step,now,{walkFrame:old.walkFrame,step:pixels})});
+  current={...current,state:{...current.state,x:step.x,y:step.y,direction:step.direction}};
+  pendingMove=step;moveInFlight=true;
+  sendPredictedMove(step,direction,running);
+}
+async function sendPredictedMove(step,direction,running){
+  let receipt=null;
+  try{receipt=await api('/api/move',{sessionId,direction,running});}
+  catch(error){
+    moveInFlight=false;if(pendingMove===step){pendingMove=null;settleMove();}
+    announce(error.message,true);
+    if(error.status===401||error.status===404||error.status===410)endSession('Your session has ended. Please log in again.');
+    return;
+  }
+  // The next step may be sent now: requests stay in order, one at a time.
+  moveInFlight=false;step.revision=receipt.revision;
+  if(pendingMove===step&&connection.revision>=receipt.revision){pendingMove=null;settleMove();}
+  try{const data=await connection.ack(receipt);if(data.ok===false&&data.message&&!['cooldown','blocked'].includes(data.event))announce(data.message,true);}
+  catch(error){announce(error.message,true);}
+}
+// The server's position once it has applied the step (the update arrived first).
+function settleMove(){
+  const s=connection.wire?.state;if(!s||!current)return;
+  if(s.mapId===current.state.mapId&&s.x===current.state.x&&s.y===current.state.y)return;
+  const old=animations.get('player')??{walkFrame:0};
+  animations.set('player',{...old,motion:createMotion(current.state,s,performance.now(),{walkFrame:old.walkFrame})});
+  current={...current,state:{...current.state,mapId:s.mapId,x:s.x,y:s.y,direction:s.direction}};
 }
 function facingMonster(){
   const s=current.state,[dx,dy]=DELTA[DIRS[s.direction]];
@@ -776,7 +883,7 @@ function showLogin(message='',error=false){
   setTimeout(()=>$('account-username').focus(),0);
 }
 function endSession(message){
-  connection?.close();connection=null;ready=false;current=null;sessionId=null;clearSession();animations.clear();closeWindow(false);music.stop();
+  connection?.close();connection=null;ready=false;current=null;sessionId=null;clearSession();animations.clear();closeWindow(false);for(const k of Object.keys(shown))delete shown[k];music.stop();
   publicChat.receive([],null);tells.receive([],null);$('chat-log').replaceChildren();
   $('touch-pad').hidden=true;showLogin(message);
 }

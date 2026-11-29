@@ -621,14 +621,24 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
         // hosted by a connected player; nobody online means nothing observes it.
         if(tick-lastMinute>=60000){lastMinute=tick;runMinuteTimer();}
         for(const id of liveRuntime.clients.keys()){const mapId=sessions.get(id).state.mapId;if(!groups.has(mapId))groups.set(mapId,[]);groups.get(mapId).push(id);}
-        for(const ids of groups.values())try{commit(null,()=>{
+        // One commit (one rollback snapshot) for the whole tick: a commit per map with
+        // players copied all shared state once per map, every 50 ms. If any map's frame
+        // fails, the tick is rolled back and re-run map by map, so only that map's
+        // players are faulted, as before.
+        const frameOf=ids=>{
           const frame=combatEngine.advanceFrame(ids.map(id=>sessions.get(id)),tick);
-          combatEngine.shared.world.advance(tick);
           const results=new Map(ids.map(id=>{const session=sessions.get(id),result=advanceSession(session,tick,frame.get(session));delete result.sourceEvents;if(['tick','blocked'].includes(result.event)){delete result.ok;result.event='state';result.message='';}return [id,result];}));
           const attacks=[...results.values()].flatMap(r=>r.monsterAttacks??[]);
           for(const r of results.values())r.monsterAttacks=attacks;
           return results;
-        });}catch(error){liveRuntime.fault(error,ids);}
+        };
+        if(groups.size)try{commit(null,()=>{
+          const all=new Map();for(const ids of groups.values())for(const [id,r] of frameOf(ids))all.set(id,r);
+          combatEngine.shared.world.advance(tick);
+          return all;
+        });}catch{
+          for(const ids of groups.values())try{commit(null,()=>{const results=frameOf(ids);combatEngine.shared.world.advance(tick);return results;});}catch(error){liveRuntime.fault(error,ids);}
+        }
       }, world: combatEngine.shared.world });
       combatEngine.shareWorld(liveRuntime);combatEngine.shared.accounts=sharedAccounts;
       // Periodic world state save (every 30s) - only when explicit saveFile provided

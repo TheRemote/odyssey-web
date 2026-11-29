@@ -1,5 +1,36 @@
 # Odyssey Classic web port roadmap
 
+## Status update — 2026-11-29, thirteenth pass (smoother movement and a faster server)
+
+Measured in a real browser while walking and running on the overworld (frame times, camera
+movement per frame, step cadence, CPU profile), with and without 80 ms of simulated latency,
+and on the server with a 16-bot soak.
+
+- **60 FPS instead of 30.** The client drew only when 26 ms had passed (every other frame at
+  60 Hz); with a scrolling view that showed as judder. It now draws every display frame.
+- **Even motion.** Sprites moved 2 px per 26 ms tick, so the camera jumped 2, 4 or 8 px
+  between frames; motion is now sampled continuously at the same speed (a step still
+  takes 416 ms walking, 208 ms running): 1–3 px per frame.
+- **Movement prediction**, as the original client did (CheckKeys/MoveToTile moved locally
+  first): a step onto a plainly walkable tile starts at once and the server confirms it;
+  walls, doors, warps, edges, script tiles and monsters still wait for the server, and a
+  refused step walks back to the server's position. With 80 ms latency a step took 517 ms
+  with a stop after every tile; now 417 ms with no stops.
+- **Other players and fast monsters** stepping faster than a walk are animated at running
+  speed instead of jumping.
+- **Tiles drawn once per 12x12 block** into cached images (below/above the actors, per
+  animation frame; a door redraws only its block) instead of ~1,000 tile draws a frame.
+- **Lighting** reuses the last light map when nothing changed and skips per-pixel tile
+  lookups (about 0.5 ms a frame at night). The HUD, spell list and open window redraw
+  only when what they show changed, not on every monster or player step.
+- **Server tick:** every 50 ms the tick made one commit (a full rollback snapshot of the
+  shared world) per map with players; it now makes one per tick, re-running map by map
+  only if a map's frame fails (so only that map's players are faulted; test added).
+  16-bot soak: event-loop delay median 60 → 12.5 ms, p99 215 → 83 ms, twice the actions
+  handled, no errors.
+- Main-thread time while walking: 12–21% → 4%. `?perf` in the URL records per-frame
+  camera samples for measuring this again.
+
 ## Status update — 2026-11-29, twelfth pass (zone checks after the world merge)
 
 - **Safe-zone label:** verified working: the map title turns cyan in Friendly zones and red in PK zones as you walk across zone borders (browser, normal and staff accounts). Around Crendale it stays white because the original data has no Friendly maps there: only 5 of the overworld's 269 zones are Friendly (Dragonia, Castle Dragonia, The Sanctuary). Kept as in the original, by request.
