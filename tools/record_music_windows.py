@@ -3,7 +3,9 @@
 Plays each assets/music/mus<N>.mid through the default Windows MIDI device (the
 "Microsoft GS Wavetable Synth", what you hear when you double-click a .mid file),
 records the speaker output digitally with WASAPI loopback (no microphone, no
-analogue path), trims the silence and encodes assets/music/mus<N>.mp3.
+analogue path), trims the silence and writes, next to each .mid:
+  mus<N>.flac  the lossless master (48 kHz, 16-bit) - keep it, don't ship it
+  mus<N>.opus  Opus 128 kbps, what the game plays (transparent, loops without gaps)
 
 Recording is real time: all 19 songs take about 75 minutes.
 
@@ -15,11 +17,11 @@ Setup (once):
      spatial sound off, and nothing else playing (system sounds off) while it records.
 
 Usage:
-  py tools\\record_music_windows.py [MUSIC_FOLDER] [--only 16] [--ffmpeg PATH] [--bitrate 192k]
+  py tools\\record_music_windows.py [MUSIC_FOLDER] [--only 16] [--skip 16,26] [--keep] [--ffmpeg PATH] [--bitrate 128k]
 
-Then copy the new mus<N>.mp3 files back into assets/music/ and deploy.
+Then copy the new mus<N>.opus files back into assets/music/ and deploy.
 """
-import ctypes, pathlib, subprocess, sys, time, wave
+import ctypes, pathlib, subprocess, sys, time, warnings, wave
 
 import numpy as np
 import soundcard as sc
@@ -31,8 +33,14 @@ def option(name, default=None):
         i = args.index(name); value = args[i + 1]; del args[i:i + 2]; return value
     return default
 FFMPEG = option('--ffmpeg', 'ffmpeg')
-BITRATE = option('--bitrate', '192k')
+BITRATE = option('--bitrate', '128k')
+ATTEMPTS = int(option('--attempts', '5'))
+INPUT = option('--input')
+SKIP = set((option('--skip') or '').split(',')) - {''}
 ONLY = option('--only')
+# --keep: keep a take even when the capture flags discontinuities (listen at the times printed).
+KEEP = '--keep' in args
+if KEEP: args.remove('--keep')
 MUSIC = pathlib.Path(args[0]) if args else ROOT / 'assets' / 'music'
 
 winmm = ctypes.WinDLL('winmm')
@@ -51,9 +59,13 @@ def song_length_ms(path):
     finally:
         mci('close probe')
 
+class Dropout(Exception):
+    pass
+
 def record(mid, wav_path):
-    speaker = sc.default_speaker()
-    loopback = sc.get_microphone(speaker.name, include_loopback=True)
+    # --input "CABLE Output": record the virtual cable's recording side (a steady,
+    # continuous stream) instead of loopback-capturing the default playback device.
+    loopback = sc.get_microphone(INPUT) if INPUT else sc.get_microphone(sc.default_speaker().name, include_loopback=True)
     rate = 48000   # the Windows mixer rate; recording at it avoids resampling
     length = song_length_ms(mid) / 1000
     tail = 3.0     # reverb/release after the last note
@@ -61,13 +73,30 @@ def record(mid, wav_path):
     with loopback.recorder(samplerate=rate, channels=2, blocksize=1024) as rec:
         rec.record(numframes=int(rate * 0.5))   # let the stream settle
         mci(f'open "{mid}" type sequencer alias song')
-        try:
-            mci('play song')
-            started = time.time()
-            while time.time() - started < length + tail:
-                chunks.append(rec.record(numframes=rate // 10))
-        finally:
-            mci('stop song'); mci('close song')
+        # A "data discontinuity" means the capture lost audio (it comes back as zeros):
+        # the take is spoiled and is recorded again (see main()).
+        # The capture flags a discontinuity when a stream starts; only one during the
+        # music (after the first second) means lost audio.
+        flagged = []
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter('always')
+            try:
+                mci('play song')
+                started = time.time()
+                while time.time() - started < length + tail:
+                    seen = len(caught)
+                    chunks.append(rec.record(numframes=rate // 10))
+                    if any('discontinuity' in str(w.message) for w in caught[seen:]):
+                        flagged.append(round(time.time() - started, 1))
+            finally:
+                mci('stop song'); mci('close song')
+    late = [t for t in flagged if t > 1.0]
+    if flagged:
+        print(f'  discontinuity flags at {flagged} s', flush=True)
+    if late and KEEP:
+        print(f'  kept anyway (--keep): listen around {late} s', flush=True)
+    elif late:
+        raise Dropout(f'{len(late)} dropout(s) during the music')
     audio = np.concatenate(chunks)
     # Trim leading/trailing silence (below -60 dB), keeping 50 ms of lead-in.
     level = np.abs(audio).max(axis=1)
@@ -88,21 +117,29 @@ def main():
     mids = sorted(MUSIC.glob('mus*.mid'), key=lambda p: int(p.stem[3:]))
     if ONLY:
         mids = [m for m in mids if m.stem == f'mus{ONLY}']
+    mids = [m for m in mids if m.stem[3:] not in SKIP]
     if not mids:
         sys.exit(f'No mus<N>.mid files in {MUSIC}')
     total = sum(song_length_ms(m) for m in mids) / 60000
     print(f'Recording {len(mids)} songs from {MUSIC} (about {total:.0f} minutes, real time).')
-    print(f'Output device: {sc.default_speaker().name}')
+    print(f'Playing to: {sc.default_speaker().name}; recording from: {INPUT or "loopback of it"}')
     for mid in mids:
-        wav = mid.with_suffix('.wav'); mp3 = mid.with_suffix('.mp3')
+        wav = mid.with_suffix('.wav'); flac = mid.with_suffix('.flac'); ogg = mid.with_suffix('.opus')
         print(f'{mid.name} ...', flush=True)
-        seconds, peak = record(mid, wav)
-        # 44.1 kHz stereo MP3 like the current files; ffmpeg's resampler is high quality.
-        subprocess.run([FFMPEG, '-y', '-loglevel', 'error', '-i', str(wav), '-ar', '44100',
-                        '-codec:a', 'libmp3lame', '-b:a', BITRATE, str(mp3)], check=True)
+        for attempt in range(1, ATTEMPTS + 1):
+            try:
+                seconds, peak = record(mid, wav); break
+            except Dropout as reason:
+                print(f'  take {attempt}: {reason}, recording again', flush=True)
+        else:
+            print(f'  {mid.name}: no clean take in {ATTEMPTS} tries, skipped', flush=True); continue
+        # The lossless master, then Opus at its native 48 kHz (no resampling).
+        subprocess.run([FFMPEG, '-y', '-loglevel', 'error', '-i', str(wav), '-codec:a', 'flac', '-compression_level', '8', str(flac)], check=True)
+        subprocess.run([FFMPEG, '-y', '-loglevel', 'error', '-i', str(wav), '-codec:a', 'libopus', '-b:a', BITRATE, '-vbr', 'on',
+                        '-application', 'audio', str(ogg)], check=True)
         wav.unlink()
-        print(f'  {mp3.name}: {seconds:.1f} s, peak {peak:.2f}')
-    print('Done. Copy the mp3 files into assets/music/ in the game and deploy.')
+        print(f'  {ogg.name} + {flac.name}: {seconds:.1f} s, peak {peak:.2f}', flush=True)
+    print('Done. Copy the .opus files into assets/music/ in the game and deploy; keep the .flac masters.')
 
 if __name__ == '__main__':
     main()

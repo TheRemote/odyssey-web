@@ -2,7 +2,7 @@ import http from 'node:http';
 import { randomUUID,createHash } from 'node:crypto';
 import {LiveServer} from './game/live/live-server.mjs';
 import { readFile, stat } from 'node:fs/promises';
-import { readFileSync, createReadStream } from 'node:fs';
+import { readFileSync, createReadStream, existsSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -1426,7 +1426,12 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
         // track plays as it downloads instead of being fetched whole on every zone
         // change); browsers keep it and revalidate (304) so a replaced track reaches
         // everyone at once.
-        if (!file && /^\/music\/mus[0-9]{1,2}\.mp3$/.test(url.pathname)) return sendRange(req,res,path.join(ROOT,`assets${url.pathname}`),'audio/mpeg');
+        // Opus (.opus: the Ogg container holding Opus), recorded from Windows' own MIDI synth
+        // (tools/record_music_windows.py). A track not yet recorded is sent as its old MP3.
+        if (!file && /^\/music\/mus[0-9]{1,2}\.opus$/.test(url.pathname)) {
+          const opus=path.join(ROOT,`assets${url.pathname}`),mp3=opus.replace(/\.opus$/,'.mp3');
+          return existsSync(opus)||!existsSync(mp3)?sendRange(req,res,opus,'audio/ogg'):sendRange(req,res,mp3,'audio/mpeg');
+        }
         if (file) {
           const bytes=publicBundle.get(url.pathname) || await readFile(path.join(ROOT,file[0]));
           res.writeHead(200,{'Content-Type':file[1],'Content-Length':bytes.length,'Cache-Control':file[0].startsWith('assets/')?'public, max-age=3600':'no-cache'});

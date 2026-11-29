@@ -1,5 +1,5 @@
 // Original map music (DirectXClient/modMusic.bas PlayMidi): mus<N>.mid rendered to
-// MP3 with Windows' gm.dls (the original's own synth bank) by tools/render_music.py.
+// Opus, recorded from Windows' own MIDI synth by tools/record_music_windows.py.
 // PlayMidi stops the current song before starting another and ignores a request
 // for the song already playing; music 0 stops it.
 //
@@ -11,7 +11,7 @@
 // a background tab.
 export const FADE_OUT=700,FADE_IN=400;
 const STEP=30;
-const source=number=>`/music/mus${number}.mp3?bank=gmdls-ms`;
+const source=number=>`/music/mus${number}.opus`; // Opus, recorded from Windows' MIDI synth
 export class MapMusic {
   constructor({now=()=>performance.now(),every=(f,ms)=>setInterval(f,ms),cancel=id=>clearInterval(id),create=()=>new Audio()}={}){
     this.number=0;this.volume=0.6;this.now=now;this.every=every;this.cancel=cancel;

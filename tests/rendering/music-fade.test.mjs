@@ -15,9 +15,9 @@ function rig(){
 test('the previous song fades out, then the next fades in; only one plays at a time',()=>{
   const {music,advance,players}=rig();music.setVolume(0.8);
   music.play(2);advance(FADE_IN+20);
-  const a=players.find(p=>!p.paused),b=players.find(p=>p!==a);assert.match(a.src,/mus2\.mp3/);assert.equal(a.paused,false);assert.equal(a.volume,0.8);
+  const a=players.find(p=>!p.paused),b=players.find(p=>p!==a);assert.match(a.src,/mus2\.opus/);assert.equal(a.paused,false);assert.equal(a.volume,0.8);
   music.play(18);
-  assert.match(b.src,/mus18\.mp3/,'the next song starts downloading at once');assert.equal(b.paused,true,'but waits for the fade');
+  assert.match(b.src,/mus18\.opus/,'the next song starts downloading at once');assert.equal(b.paused,true,'but waits for the fade');
   advance(FADE_OUT/2);assert.ok(a.volume>0.2&&a.volume<0.6,`halfway through the fade-out: ${a.volume}`);assert.equal(b.paused,true);
   advance(FADE_OUT/2+20);
   assert.equal(a.paused,true,'the old song stopped after fading out');assert.equal(b.paused,false,'the new song plays');
@@ -27,7 +27,7 @@ test('the previous song fades out, then the next fades in; only one plays at a t
 test('a zone with no music fades the song out; changing again mid-fade goes to the latest song',()=>{
   const {music,advance,players}=rig();music.play(2);advance(FADE_IN+20);
   music.play(5);advance(FADE_OUT/3);music.play(7);advance(FADE_OUT+FADE_IN+40);
-  const playing=players.filter(p=>!p.paused);assert.equal(playing.length,1);assert.match(playing[0].src,/mus7\.mp3/);
+  const playing=players.filter(p=>!p.paused);assert.equal(playing.length,1);assert.match(playing[0].src,/mus7\.opus/);
   music.play(0);advance(FADE_OUT+20);
   assert.ok(players.every(p=>p.paused),'silence');
 });

@@ -68,12 +68,16 @@ test('map music streams byte ranges and revalidates (a replaced track reaches ev
   const server=await createServer({joinGame:false});await new Promise(r=>server.listen(0,'127.0.0.1',r));
   t.after(()=>new Promise(r=>{server.closeAllConnections();server.close(r);}));
   const origin=`http://127.0.0.1:${server.address().port}`;
-  const whole=await fetch(origin+'/music/mus2.mp3');assert.equal(whole.status,200);assert.equal(whole.headers.get('accept-ranges'),'bytes');assert.match(whole.headers.get('cache-control'),/no-cache/);const etag=whole.headers.get('etag');assert.ok(etag);
+  const whole=await fetch(origin+'/music/mus2.opus');assert.equal(whole.status,200);assert.equal(whole.headers.get('accept-ranges'),'bytes');assert.match(whole.headers.get('cache-control'),/no-cache/);const etag=whole.headers.get('etag');assert.ok(etag);
   const size=Number(whole.headers.get('content-length'));await whole.arrayBuffer();
-  const part=await fetch(origin+'/music/mus2.mp3',{headers:{Range:'bytes=100-199'}});
+  const part=await fetch(origin+'/music/mus2.opus',{headers:{Range:'bytes=100-199'}});
   assert.equal(part.status,206);assert.equal(part.headers.get('content-range'),`bytes 100-199/${size}`);assert.equal((await part.arrayBuffer()).byteLength,100);
-  const tail=await fetch(origin+'/music/mus2.mp3',{headers:{Range:'bytes=-10'}});assert.equal(tail.status,206);assert.equal((await tail.arrayBuffer()).byteLength,10);
-  assert.equal((await fetch(origin+'/music/mus2.mp3',{headers:{Range:`bytes=${size+5}-`}})).status,416);
-  assert.equal((await fetch(origin+'/music/mus2.mp3',{headers:{'If-None-Match':etag}})).status,304,'an unchanged track revalidates without downloading');
-  assert.equal((await fetch(origin+'/music/mus99.mp3')).status,404);
+  const tail=await fetch(origin+'/music/mus2.opus',{headers:{Range:'bytes=-10'}});assert.equal(tail.status,206);assert.equal((await tail.arrayBuffer()).byteLength,10);
+  assert.equal((await fetch(origin+'/music/mus2.opus',{headers:{Range:`bytes=${size+5}-`}})).status,416);
+  assert.equal((await fetch(origin+'/music/mus2.opus',{headers:{'If-None-Match':etag}})).status,304,'an unchanged track revalidates without downloading');
+  assert.equal((await fetch(origin+'/music/mus99.opus')).status,404);
+  assert.equal(whole.headers.get('content-type'),'audio/ogg');
+  // A track not yet recorded to Opus is sent as its MP3.
+  const pending=[...Array(40).keys()].find(n=>existsSync(new URL(`../../assets/music/mus${n}.mp3`,import.meta.url))&&!existsSync(new URL(`../../assets/music/mus${n}.opus`,import.meta.url)));
+  if(pending!==undefined){const r=await fetch(origin+`/music/mus${pending}.opus`);assert.equal(r.status,200);assert.equal(r.headers.get('content-type'),'audio/mpeg');await r.arrayBuffer();}
 });
