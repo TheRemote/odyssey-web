@@ -522,10 +522,10 @@ async function fetchRoute(){
   }catch(error){announce(error.message,true);}
 }
 const questName=id=>quests.list?.find(q=>q.id===id)?.name??`quest ${id}`;
-async function setWaypoint(id){
+async function setWaypoint(id,{quiet=false}={}){
   const r=await command('/api/quests',{waypoint:id});if(!r)return;
   quests.waypoint=id;questRoute=null;
-  announce(id?`Waypoint set: ${questName(id)}.`:'Waypoint cleared.');
+  if(!quiet)announce(id?`Waypoint set: ${questName(id)}.`:'Waypoint cleared.');
   if(id)fetchRoute();
   if(sidePanel==='quests')renderSpells();
 }
@@ -540,7 +540,8 @@ function trimRoute(){
     const nextTo=questRoute.path.length&&m===s.mapId&&Math.abs(x-s.x)+Math.abs(y-s.y)<=1;
     if(!nextTo&&questRoute.path.length){clearTimeout(routeTimer);routeTimer=setTimeout(fetchRoute,Math.max(0,700-(performance.now()-routeAsked)));}
   }
-  if(!questRoute.path.length&&!questRoute.arrived){questRoute.arrived=true;announce(`You have reached ${questName(questRoute.quest)}.`);}
+  // Arriving ends the guidance: the waypoint is cleared (the panel offers Set waypoint again).
+  if(!questRoute.path.length&&!questRoute.arrived){questRoute.arrived=true;announce(`You have reached ${questName(questRoute.quest)}.`);if(quests.waypoint===questRoute.quest)setWaypoint(0,{quiet:true});}
 }
 // Called on every state update: progress changes reload the list; a new waypoint gets a route.
 function questsTick(){
@@ -570,7 +571,7 @@ function renderQuests(){
   const clearing=q&&quests.waypoint===q.id;
   button.textContent=clearing?'Clear waypoint':'Set waypoint';
   button.disabled=!q||(!clearing&&!q.located);
-  button.onclick=()=>setWaypoint(clearing?0:q.id);
+  button.onclick=()=>{canvas.focus();setWaypoint(clearing?0:q.id);};
 }
 function renderSpells(){
   const view=current?.spells,list=$('spell-items');
@@ -686,7 +687,9 @@ function closeWindow(redraw=true){
 async function refreshGuilds(){try{guildList=(await api('/api/guilds')).guilds??[];renderWindow();}catch{}}
 for(const b of document.querySelectorAll('.menu-button'))b.addEventListener('click',()=>{
   const m=b.dataset.menu;
-  if(['inventory','magic','skills','quests'].includes(m)){if(sidePanel!==m)selectedSpell=null;sidePanel=m;if(m==='quests')loadQuests();refresh();return;}
+  // Side panels: focus goes back to the game so the arrow keys keep moving the player
+  // (movement ignores keys while a button has focus).
+  if(['inventory','magic','skills','quests'].includes(m)){if(sidePanel!==m)selectedSpell=null;sidePanel=m;if(m==='quests')loadQuests();refresh();canvas.focus();return;}
   if(openWindow===m)closeWindow();else showWindow(m);
 });
 for(const b of document.querySelectorAll('.window-close'))b.addEventListener('click',()=>closeWindow());
@@ -733,7 +736,7 @@ async function run(path,body,fallback,{exclusive=true}={}){
 // warps, edges, script tiles, monsters in the way) still waits for its answer. Until
 // the server has applied the step, updates keep the predicted position; if the
 // server disagrees, its position wins and the player walks (or snaps) back.
-const WALKABLE=new Set([0,5,6,7,10,18,21,22]);
+const WALKABLE=new Set([0,5,6,7,10,18,21,22,23]);
 let pendingMove=null,moveInFlight=false;
 // free: a staff move, which walls and monsters don't block (warps, scripts and damage
 // tiles still wait for the server).
