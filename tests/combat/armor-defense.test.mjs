@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';import {SourceCharacters as Characters} from '../../game/source-characters.mjs';
+import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';import {SourceCharacters as Characters} from '../../game/players/characters.mjs';
 const load=p=>JSON.parse(readFileSync(p)),catalog=load('data/game/catalog.json');const c=new Characters(load('data/game/character-config.json'),catalog);
 const gear=(id,value=5)=>({slot:id%20+1,objectId:id,quantity:1,value,durability:value,equipped:true});
 const s=()=>({character:{classId:1,experience:0},inventory:{level:1,items:[gear(1),gear(11),gear(35),gear(10)]},state:{hp:51,maxHp:51,mana:11,energy:41}});

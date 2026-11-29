@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
-import {parse} from '../../game/script-language.mjs';
+import {parse} from '../../game/scripting/language.mjs';
 const corpus=JSON.parse(readFileSync(new URL('../../data/source/game/scripts.json',import.meta.url))); // the original corpus (data/game holds the world conversion)
 const hash=s=>createHash('sha256').update(s).digest('hex');
 test('MBSC source permits all six former syntax blockers unchanged',()=>{

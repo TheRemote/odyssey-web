@@ -1,7 +1,7 @@
 // Isolated appearance fixtures, never playable grants or account migration.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {Appearance} from '../../game/appearance.mjs';
+import {Appearance} from '../../game/players/appearance.mjs';
 const engine=new Appearance();
 const session=(classId=2)=>({character:{classId,experience:123},state:{mapId:678,x:5,y:5,hp:20},inventory:{level:10,items:[]},bank:{balance:91,items:[]},collected:['206:5:4']});
 test('all original class/gender pairs choose the source sprite without changing gameplay state',()=>{

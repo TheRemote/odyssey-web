@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {SharedGroundItems} from '../../game/shared-ground.mjs';
-import {SourceCombat} from '../../game/source-combat.mjs';
-import {SourceCharacters} from '../../game/source-characters.mjs';
-import {Affixes} from '../../game/affixes.mjs';
-import {GroundItems} from '../../game/ground-items.mjs';
-import {Bank} from '../../game/bank.mjs';
+import {SharedGroundItems} from '../../game/items/ground.mjs';
+import {SourceCombat} from '../../game/combat/combat.mjs';
+import {SourceCharacters} from '../../game/players/characters.mjs';
+import {Affixes} from '../../game/items/affixes.mjs';
+import {GroundItems} from '../../game/items/ground-rules.mjs';
+import {Bank} from '../../game/npcs/bank.mjs';
 const load=p=>JSON.parse(readFileSync(new URL('../../'+p,import.meta.url)));
 const catalog=load('data/game/catalog.json');
 const config=load('data/game/character-config.json');

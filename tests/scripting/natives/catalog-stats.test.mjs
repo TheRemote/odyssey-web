@@ -2,8 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {ScriptRuntime,createGameRegistry} from '../../../game/script-runtime.mjs';
-import {scriptRuntime} from '../../../game/script-library.mjs';
+import {ScriptRuntime,createGameRegistry} from '../../../game/scripting/runtime.mjs';
+import {scriptRuntime} from '../../../game/scripting/library.mjs';
 const corpus=JSON.parse(readFileSync('data/game/scripts.json'));
 const catalog=JSON.parse(readFileSync('data/game/catalog.json'));
 const world=JSON.parse(readFileSync('data/game/character-config.json')).world;

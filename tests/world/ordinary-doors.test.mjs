@@ -1,5 +1,5 @@
 // Ordinary doors (Att 4): the original Map.Door slots, shared by every player.
-import test from 'node:test';import assert from 'node:assert/strict';import {World} from '../../game/world.mjs';import {Keys} from '../../game/keys.mjs';import {SharedDoors} from '../../game/shared-doors.mjs';import {readFileSync} from 'node:fs';
+import test from 'node:test';import assert from 'node:assert/strict';import {World} from '../../game/world/movement.mjs';import {Keys} from '../../game/items/keys.mjs';import {SharedDoors} from '../../game/world/doors.mjs';import {readFileSync} from 'node:fs';
 const fixture=()=>{let now=1000;const map={id:1,exits:{},tiles:Array.from({length:144},(_,i)=>({x:i%12,y:Math.floor(i/12),att:0,att2:0,attData:[0,0,0,0]}))};map.tiles[4*12+5].att=4;
  const w=new World(new Map([[1,map]]),{now:()=>now}),s={state:w.createState(),inventory:{level:1,items:[]}};w.doors.now=()=>now;
  return {w,s,map,move:d=>w.move(s.state,d),open:()=>w.doors.listOpen(1).map(d=>d.key),set:n=>now=n};};

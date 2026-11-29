@@ -1,13 +1,13 @@
 // Diagnostic execution only. Synthetic fresh contexts, NOT gameplay coverage.
 // Do not print source bodies, messages, account data, sessions or bytecode.
 import fs from 'node:fs';
-import {MonsterScripts} from '../../game/monster-scripts.mjs';
-import {MonsterSimulation} from '../../game/monster-simulation.mjs';
-import {MonsterServices} from '../../game/monster-services.mjs';
-import {SourceCharacters} from '../../game/source-characters.mjs';
-import {Affixes} from '../../game/affixes.mjs';
-import {GroundItems} from '../../game/ground-items.mjs';
-import {scriptRuntime} from '../../game/script-library.mjs';
+import {MonsterScripts} from '../../game/monsters/scripts.mjs';
+import {MonsterSimulation} from '../../game/monsters/simulation.mjs';
+import {MonsterServices} from '../../game/monsters/services.mjs';
+import {SourceCharacters} from '../../game/players/characters.mjs';
+import {Affixes} from '../../game/items/affixes.mjs';
+import {GroundItems} from '../../game/items/ground-rules.mjs';
+import {scriptRuntime} from '../../game/scripting/library.mjs';
 const root=new URL('../../',import.meta.url),read=p=>JSON.parse(fs.readFileSync(new URL(p,root)));
 const catalog=read('data/game/catalog.json'),monsters=read('data/game/monsters.json'),config=read('data/game/character-config.json'),affixes=new Affixes(read('data/game/extended-catalog.json'));
 const maps=new Map(read('data/game/maps/index.json').map(r=>[r.id,read(`data/game/maps/map_${String(r.id).padStart(4,'0')}.json`)]));

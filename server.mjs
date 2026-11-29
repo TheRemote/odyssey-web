@@ -1,26 +1,26 @@
 import http from 'node:http';
 import { randomUUID,createHash } from 'node:crypto';
-import {LiveServer} from './game/live-server.mjs';
+import {LiveServer} from './game/live/live-server.mjs';
 import { readFile } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import {validateScriptFlags} from './game/script-flags.mjs';
-import {Appearance} from './game/appearance.mjs';
-import {CharacterIdentity} from './game/character-identity.mjs';
-import {PrivateTells} from './game/private-tells.mjs';
-import {MapChat} from './game/map-chat.mjs';
-import {ChatSystem} from './game/chat-system.mjs';
-import {GuildChatSystem} from './game/chat-system.mjs';
-import {GuildService} from './game/guilds.mjs';
-import {normalizeEquipment} from './game/inventory.mjs';
-import {ContentStore,KINDS,overlay,sameShape,validateWorldMap,blankWorldMap,blankLike} from './game/content-editor.mjs';
-import {MapTable} from './game/map-table.mjs';
-import {expandMap,packMap,tileAt,inBounds,zoneAt,npcNear} from './game/world-map.mjs';
+import {validateScriptFlags} from './game/scripting/flags.mjs';
+import {Appearance} from './game/players/appearance.mjs';
+import {CharacterIdentity} from './game/players/identity.mjs';
+import {PrivateTells} from './game/chat/tells.mjs';
+import {MapChat} from './game/chat/public.mjs';
+import {ChatSystem} from './game/chat/public.mjs';
+import {GuildChatSystem} from './game/chat/public.mjs';
+import {GuildService} from './game/guilds/guilds.mjs';
+import {normalizeEquipment} from './game/items/inventory.mjs';
+import {ContentStore,KINDS,overlay,sameShape,validateWorldMap,blankWorldMap,blankLike} from './game/editor/content.mjs';
+import {MapTable} from './game/world/map-table.mjs';
+import {expandMap,packMap,tileAt,inBounds,zoneAt,npcNear} from './game/world/map.mjs';
 import {inSight} from './public/viewport.mjs';
-import {WORLD_FIELDS,WORLD_GROUPS,validateWorldOptions,startLocations,startingObjects} from './game/world-options.mjs';
-import {checkScript,SCRIPT_NAME,MAX_SCRIPT_SOURCE} from './game/script-check.mjs';
+import {WORLD_FIELDS,WORLD_GROUPS,validateWorldOptions,startLocations,startingObjects} from './game/world/options.mjs';
+import {checkScript,SCRIPT_NAME,MAX_SCRIPT_SOURCE} from './game/scripting/check.mjs';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const TTL = 30 * 24 * 60 * 60 * 1000;
@@ -41,12 +41,10 @@ const PUBLIC = new Map([
   ['/world-map.mjs',['public/world-map.mjs','text/javascript; charset=utf-8']],
   ['/viewport.mjs',['public/viewport.mjs','text/javascript; charset=utf-8']],
   ['/character.mjs',['public/character.mjs','text/javascript; charset=utf-8']],
-  ['/combat.mjs',['public/combat.mjs','text/javascript; charset=utf-8']],
   ['/app.mjs',['public/app.mjs','text/javascript; charset=utf-8']],
   ['/world-connection.mjs',['public/world-connection.mjs','text/javascript; charset=utf-8']],
   ['/world-protocol.mjs',['public/world-protocol.mjs','text/javascript; charset=utf-8']],
-  ['/private-tells.mjs',['public/private-tells.mjs','text/javascript; charset=utf-8']],
-  ['/map-chat.mjs',['public/map-chat.mjs','text/javascript; charset=utf-8']],
+  ['/chat.mjs',['public/chat.mjs','text/javascript; charset=utf-8']],
   ['/password-change.mjs',['public/password-change.mjs','text/javascript; charset=utf-8']],
   ['/animation.mjs',['public/animation.mjs','text/javascript; charset=utf-8']],
   ['/map-animation.mjs',['public/map-animation.mjs','text/javascript; charset=utf-8']],
@@ -82,15 +80,15 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
   // Freeze the public bundle per process so candidate edits cannot mix new
   // HTML/modules with the API of a still-running older build.
   const publicBundle=new Map(await Promise.all([...PUBLIC].map(async([route,[file]])=>[route,await readFile(path.join(publicRoot,path.basename(file)))])));
-  const { World,playerMovementStep } = await import('./game/world.mjs');
-  const { SessionStore } = await import('./game/session-store.mjs');
-  const { Inventory } = await import('./game/inventory.mjs');
-  const { GroundItems } = await import('./game/ground-items.mjs');
-  const { SharedGuilds } = await import('./game/shared-guilds.mjs');
-  const { SharedAccounts } = await import('./game/shared-accounts.mjs');
-  const { Shops } = await import('./game/shops.mjs');
-  const { Bank } = await import('./game/bank.mjs');
-  // Staff edits from /inspector are an overlay on the exported data (see game/content-editor.mjs).
+  const { World,playerMovementStep } = await import('./game/world/movement.mjs');
+  const { SessionStore } = await import('./game/accounts/sessions.mjs');
+  const { Inventory } = await import('./game/items/inventory.mjs');
+  const { GroundItems } = await import('./game/items/ground-rules.mjs');
+  const { SharedGuilds } = await import('./game/guilds/state.mjs');
+  const { SharedAccounts } = await import('./game/accounts/accounts.mjs');
+  const { Shops } = await import('./game/npcs/shops.mjs');
+  const { Bank } = await import('./game/npcs/bank.mjs');
+  // Staff edits from /inspector are an overlay on the exported data (see game/editor/content.mjs).
   const contentStore=new ContentStore(saveFile?saveFile.replace(/\.json$/,'-content.json'):null);
   const contentEdits=contentStore.load();
   const catalog=JSON.parse(await readFile(path.join(ROOT,'data/game/catalog.json'),'utf8'));
@@ -111,7 +109,7 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
     if(r.error)return {ok:false,message:'That object’s original script needs a feature that is not ported yet.'};
     return {ok:r.value===0,message:r.notices.map(n=>n.text).join('\n'),notices:r.notices};
   }};
-  const {Affixes}=await import('./game/affixes.mjs');
+  const {Affixes}=await import('./game/items/affixes.mjs');
   const affixes=new Affixes(structuredClone(extendedCatalog));
   const inventoryEngine=new Inventory(catalog,consumablePolicy,hooks,affixes);
   const groundItems=new GroundItems(catalog,{rng,hooks,affixes,resetTime:hookPolicy.objectResetTime});
@@ -119,7 +117,7 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
   overlay(npcCatalog.npcs,contentEdits.npcs);
   const shops=new Shops(npcCatalog,catalog,{hooks});
   const bankEngine=new Bank(npcCatalog,catalog,affixes);
-  const {Repairs}=await import('./game/repairs.mjs');
+  const {Repairs}=await import('./game/npcs/repairs.mjs');
   const repairs=new Repairs(npcCatalog,catalog,{bank:bankEngine});
   const index=JSON.parse(await readFile(path.join(ROOT,'data/game/maps/index.json'),'utf8'));
   // World maps (docs/world-merge.md): the original maps stitched by tools/stitch_world.mjs.
@@ -127,7 +125,7 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
   // numbers merged into a bigger map are no longer maps of their own.
   const legacy=JSON.parse(await readFile(path.join(ROOT,'data/game/legacy.json'),'utf8')).maps;
   const retired=new Map(Object.entries(legacy).filter(([old,at])=>Number(old)!==at.map).map(([old,at])=>[Number(old),at]));
-  // Every map number 1–3000 exists; unsaved numbers are blank maps (game/map-table.mjs).
+  // Every map number 1–3000 exists; unsaved numbers are blank maps (game/world/map-table.mjs).
   const maps=new MapTable(await Promise.all(index.map(async entry=>[
     entry.id, expandMap(JSON.parse(await readFile(path.join(ROOT,`data/game/maps/map_${String(entry.id).padStart(4,'0')}.json`),'utf8'))),
   ])),{retired});
@@ -153,7 +151,7 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
   const characterConfig=JSON.parse(await readFile(path.join(ROOT,'data/game/character-config.json'),'utf8'));
   const monsterCatalog=JSON.parse(await readFile(path.join(ROOT,'data/game/monsters.json'),'utf8'));
   overlay(monsterCatalog.monsters,contentEdits.monsters);
-  const {SourceCharacters}=await import('./game/source-characters.mjs');
+  const {SourceCharacters}=await import('./game/players/characters.mjs');
   const charactersEngine=new SourceCharacters(characterConfig,catalog,affixes);
   const appearance=new Appearance();
   const identity=new CharacterIdentity({npcs:npcCatalog.npcs});
@@ -162,16 +160,16 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
   // Original MAPSAY/BROADCAST scripts run in the live world.
   const chatSystem=new ChatSystem({hooks:{run:(session,name,args)=>combatEngine.runHook(session,name,args)},now:Date.now});
   // GuildChatSystem instantiated after combatEngine
-  const {Spells}=await import('./game/spells.mjs');
+  const {Spells}=await import('./game/players/spells.mjs');
   const spells=new Spells(structuredClone(extendedCatalog),JSON.parse(await readFile(path.join(ROOT,'data/game/spell-policy.json'),'utf8')));
   spells.present=presentHooks; // includes scripts staff add in the inspector
-  const {Skills,validSkills,validMagic}=await import('./game/skills.mjs');
+  const {Skills,validSkills,validMagic}=await import('./game/players/skills.mjs');
   const skillsEngine=new Skills({world,objects:inventoryEngine.objects,rng});
-  const {Keys}=await import('./game/keys.mjs');
+  const {Keys}=await import('./game/items/keys.mjs');
   const keys=new Keys(catalog,hookPolicy);
-  const {Regeneration}=await import('./game/regeneration.mjs');
+  const {Regeneration}=await import('./game/players/regeneration.mjs');
   const regeneration=new Regeneration(characterConfig,hookPolicy);
-  const {SourceCombat}=await import('./game/source-combat.mjs');
+  const {SourceCombat}=await import('./game/combat/combat.mjs');
   const combatEngine=new SourceCombat(monsterCatalog,maps,{rng,bank:bankEngine,characters:charactersEngine,ground:groundItems,hooks,catalog,magicName:n=>spells.definitions.find(d=>d.Number===n)?.Name??''});
   const sharedAccounts=new SharedAccounts({now:Date.now});
   combatEngine.shared.accounts=sharedAccounts;
@@ -181,7 +179,7 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
   const halls=overlay(JSON.parse(await readFile(path.join(ROOT,'data/game/halls.json'),'utf8')),contentEdits.halls);
   const guildService=new GuildService(combatEngine.shared.guilds,{npcNames:npcCatalog.npcs.map(n=>n.name),halls,maps});
   const store=new SessionStore(saveFile);
-  const worldStore=new (await import('./game/world-store.mjs')).WorldStore(saveFile?saveFile.replace(/\.json$/,'-world.json'):null);
+  const worldStore=new (await import('./game/world/store.mjs')).WorldStore(saveFile?saveFile.replace(/\.json$/,'-world.json'):null);
   // Load shared world state
   const worldData=worldStore.load();
   // A world save from before the world merge positions ground items, doors and map
@@ -250,7 +248,7 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
   if(worldData.doors)combatEngine.shared.doors.deserialize(worldData.doors);
   if(worldData.world)combatEngine.shared.world.deserialize(worldData.world);
   if(worldData.guilds)combatEngine.shared.guilds.deserialize(worldData.guilds);
-  const {Projectiles}=await import('./game/projectiles.mjs');
+  const {Projectiles}=await import('./game/combat/projectiles.mjs');
   const projectiles=new Projectiles({combat:combatEngine});
 
 
@@ -1013,7 +1011,7 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
         }
         if(url.pathname==='/api/skill') {
           if(Object.keys(data).some(k=>!['sessionId','skillId'].includes(k))||!Number.isInteger(data.skillId)||data.skillId<1||data.skillId>10)throw new HttpError(400,'Only skillId 1–10 is accepted; tiles, rolls and rewards are server-owned.');
-          // modProcess.bas Case 78 → modSkills.bas ProcessSkillData (game/skills.mjs):
+          // modProcess.bas Case 78 → modSkills.bas ProcessSkillData (game/players/skills.mjs):
           // level-up line, then the script's own lines, then the catch/find line.
           return reply(execute(()=>{
             const {hook,after=[],...result}=skillsEngine.use(session,data.skillId,{runHook:(name,params)=>runLiveHook(session,name,params)});

@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {SharedGroundItems} from '../../game/shared-ground.mjs';
-import {Affixes} from '../../game/affixes.mjs';
+import {SharedGroundItems} from '../../game/items/ground.mjs';
+import {Affixes} from '../../game/items/affixes.mjs';
 const load=p=>JSON.parse(readFileSync(new URL('../../'+p,import.meta.url)));
 const catalog=load('data/game/catalog.json'),affixes=new Affixes(load('data/game/extended-catalog.json'));
 const map=id=>load(`data/source/game/maps/map_${String(id).padStart(4,'0')}.json`);

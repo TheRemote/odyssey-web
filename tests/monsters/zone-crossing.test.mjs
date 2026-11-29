@@ -4,9 +4,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {start,player,settle} from '../helpers/live-world.mjs';
 import {readFileSync} from 'node:fs';
-import {expandMap,areas,tileAt} from '../../game/world-map.mjs';
-import {MonsterSimulation} from '../../game/monster-simulation.mjs';
-import {LEASH} from '../../game/monster-motion.mjs';
+import {expandMap,areas,tileAt} from '../../game/world/map.mjs';
+import {MonsterSimulation} from '../../game/monsters/simulation.mjs';
+import {LEASH} from '../../game/monsters/motion.mjs';
 
 const monsters=JSON.parse(readFileSync(new URL('../../data/game/monsters.json',import.meta.url),'utf8'));
 const plain=monsters.monsters.find(m=>!(m.flags&(1|2|8|64))&&m.sight>=4); // ordinary: no guard/supersight/friendly/hunter

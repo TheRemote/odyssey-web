@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {WORLD_FIELDS} from '../../game/world-options.mjs';
+import {WORLD_FIELDS} from '../../game/world/options.mjs';
 
 const ROOT=new URL('../../',import.meta.url);
 function csvRow(line){

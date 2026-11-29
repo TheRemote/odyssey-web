@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {worldEvents} from '../../game/world-events.mjs';
+import {worldEvents} from '../../game/live/events.mjs';
 import {reduceWorldEvents} from '../../public/world-protocol.mjs';
 const item={slot:1,objectId:6,quantity:100,value:100,durability:null,equipped:false};
 function view(){return {sessionId:'private-test',worldEpoch:'a',self:1,mapRef:{id:5,version:'v'},state:{mapId:5,x:5,y:5,direction:1,hp:20,maxHp:20},players:[],combat:{supported:true,message:'source',monsters:[]},inventory:{capacity:20,level:1,items:[item]},bank:null,character:null,appearance:null,spells:{readyAt:0,spells:[]},shop:null,repair:null,death:null,projectileEffect:null,groundItems:[],ordinaryDoors:[],unlockedDoors:[]};}

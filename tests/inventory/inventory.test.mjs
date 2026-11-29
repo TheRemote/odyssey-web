@@ -7,7 +7,7 @@ const root = new URL('../../', import.meta.url);
 const catalog = JSON.parse(readFileSync(new URL('data/game/catalog.json', root)));
 
 test('new sessions have the verified empty inventory and independent state', async () => {
-  const {Inventory} = await import('../../game/inventory.mjs');
+  const {Inventory} = await import('../../game/items/inventory.mjs');
   const engine = new Inventory(catalog);
   const first = engine.createState();
   assert.deepEqual(first, {items: [], capacity: 20, level: 1});
@@ -15,7 +15,7 @@ test('new sessions have the verified empty inventory and independent state', asy
 });
 
 test('equipment fixture toggles by stable slot without turning durability into quantity', async () => {
-  const {Inventory} = await import('../../game/inventory.mjs');
+  const {Inventory} = await import('../../game/items/inventory.mjs');
   const engine = new Inventory(catalog);
   // Unit-test fixture only: this dagger is NOT granted to playable characters.
   const state = engine.createState();
@@ -32,7 +32,7 @@ test('equipment fixture toggles by stable slot without turning durability into q
 });
 
 test('invalid actions and missing slots reject without mutation or exceptions', async () => {
-  const {Inventory} = await import('../../game/inventory.mjs');
+  const {Inventory} = await import('../../game/items/inventory.mjs');
   const engine = new Inventory(catalog);
   const state = engine.createState();
   for (const request of [null, {}, {action:'drop',slot:1}, {action:'equip',slot:0}, {action:'equip',slot:21}, {action:'equip',slot:'1'}, {action:'equip',slot:1.5}, {action:'equip',slot:1}]) {
@@ -45,7 +45,7 @@ test('invalid actions and missing slots reject without mutation or exceptions', 
 });
 
 test('use rejects unported systems without consuming items', async () => {
-  const {Inventory} = await import('../../game/inventory.mjs');
+  const {Inventory} = await import('../../game/items/inventory.mjs');
   const engine = new Inventory(catalog);
   // Fixtures cover actual catalog object types; no playable grants.
   for (const type of [5,6,7]) {
@@ -63,7 +63,7 @@ test('use rejects unported systems without consuming items', async () => {
 });
 
 test('equipment categories are exclusive while separate categories coexist', async () => {
-  const {Inventory} = await import('../../game/inventory.mjs');
+  const {Inventory} = await import('../../game/items/inventory.mjs');
   const engine = new Inventory(catalog);
   const state = {items: [1,1,4,5].map((objectId,i) => ({slot:i+1,objectId,quantity:1,equipped:false})),level: 1};
   // Dagger, dagger, chainmail, coif; test level is raised only for these fixtures.
@@ -78,7 +78,7 @@ test('equipment categories are exclusive while separate categories coexist', asy
 });
 
 test('level requirements and unknown class restrictions fail closed before replacement', async () => {
-  const {Inventory} = await import('../../game/inventory.mjs');
+  const {Inventory} = await import('../../game/items/inventory.mjs');
   const engine = new Inventory(catalog);
   const objects = [catalog.objects.find(o => [1,2,3,4,8].includes(o.type) && o.levelRequired > 1), catalog.objects.find(o => [1,2,3,4,8].includes(o.type) && o.classRestrictionMask > 0)];
   for (const object of objects) {
@@ -93,7 +93,7 @@ test('level requirements and unknown class restrictions fail closed before repla
 });
 
 test('repeated transitions reject explicitly and unknown objects cannot equip', async () => {
-  const {Inventory} = await import('../../game/inventory.mjs');
+  const {Inventory} = await import('../../game/items/inventory.mjs');
   const engine = new Inventory(catalog);
   const state = {items:[{slot:1,objectId:1,quantity:1,equipped:false},{slot:2,objectId:999999,quantity:1,equipped:false}],level:1};
   assert.equal(engine.action(state,{action:'unequip',slot:1}).ok,false);
@@ -121,7 +121,7 @@ test('exporter derives sanitized catalog and EMPTY starter config from schema-al
 });
 
 test('projectile weapons share the weapon slot and ammunition needs a matching launcher (EquipObject / Use Object case 11)', async () => {
-  const {Inventory} = await import('../../game/inventory.mjs');
+  const {Inventory} = await import('../../game/items/inventory.mjs');
   const engine = new Inventory(catalog);
   const launcher = catalog.objects.find(o => o.type === 10 && o.levelRequired <= 1 && !o.classRestrictionMask && [o.data[1],o.data[2],o.data[3]].some(id => catalog.objects.find(a => a.id === id)?.type === 11));
   assert.ok(launcher, 'a real projectile weapon with real ammunition');

@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {ScriptRuntime,createGameRegistry} from '../../../game/script-runtime.mjs';
+import {ScriptRuntime,createGameRegistry} from '../../../game/scripting/runtime.mjs';
 const corpus=JSON.parse(readFileSync('data/game/scripts.json'));
 const rt=new ScriptRuntime({...corpus,rows:[...corpus.rows,{name:'test-only-class',source:'Function Main(p As Long) As Long\nMain = GetPlayerClass(p)\nEnd Function'},{name:'test-only-class-rollback',source:'Function Main(p As Long) As Long\nTakeObj(p, 48, 1)\nMain = GetPlayerClass(p)\nEnd Function'}]},createGameRegistry(JSON.parse(readFileSync('data/game/catalog.json'))));
 const context=classId=>({playerId:1,parameters:[1,0,0,0,0,0],session:{character:{classId,experience:0},inventory:{level:1,items:[{slot:1,objectId:48,value:0,quantity:1,durability:null,equipped:false}]}}});

@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {MonsterSimulation} from '../../game/monster-simulation.mjs';
-import {SourceCharacters as Characters} from '../../game/source-characters.mjs';
+import {MonsterSimulation} from '../../game/monsters/simulation.mjs';
+import {SourceCharacters as Characters} from '../../game/players/characters.mjs';
 const catalog=JSON.parse(readFileSync(new URL('../../data/game/monsters.json',import.meta.url)));
 const map={id:333,flags:0,flags2:0,monsterSpawns:[{monster:1,rate:0},...Array.from({length:9},()=>({monster:0,rate:0}))],tiles:Array.from({length:144},(_,i)=>({x:i%12,y:Math.floor(i/12),att:0,att2:0,attData:[0,0,0,0]}))};
 test('natural spawning uses source placement retries and allows overlapping actors',()=>{

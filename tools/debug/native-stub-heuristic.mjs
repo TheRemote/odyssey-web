@@ -10,7 +10,7 @@ for (const n of coverage.natives) {
   }
 }
 
-const content = readFileSync('game/script-native-expansion.mjs', 'utf8');
+const content = readFileSync('game/scripting/natives.mjs', 'utf8');
 
 // Parse all add() calls properly - they can span multiple lines
 // Strategy: find all add('NAME', ...) calls by scanning

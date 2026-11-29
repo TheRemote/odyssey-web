@@ -2,11 +2,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {ScriptRuntime,createGameRegistry} from '../../../game/script-runtime.mjs';
-import {scriptRuntime} from '../../../game/script-library.mjs';
-import {GroundItems} from '../../../game/ground-items.mjs';
-import {SourceCharacters as Characters} from '../../../game/source-characters.mjs';
-import {Affixes} from '../../../game/affixes.mjs';
+import {ScriptRuntime,createGameRegistry} from '../../../game/scripting/runtime.mjs';
+import {scriptRuntime} from '../../../game/scripting/library.mjs';
+import {GroundItems} from '../../../game/items/ground-rules.mjs';
+import {SourceCharacters as Characters} from '../../../game/players/characters.mjs';
+import {Affixes} from '../../../game/items/affixes.mjs';
 const load=p=>JSON.parse(readFileSync(p)),corpus=load('data/game/scripts.json'),catalog=load('data/game/catalog.json'),config=load('data/game/character-config.json');
 const affixes=new Affixes(load('data/game/extended-catalog.json')),characters=new Characters(config,catalog,affixes);
 function fixture(id=206){const map=load(`data/source/game/maps/map_${String(id).padStart(4,'0')}.json`),ground=new GroundItems(catalog,{now:()=>1000,affixes,resetTime:300000});const c={playerId:1,mapId:id,parameters:[1,0,0,0,0,0],now:1000,randomValues:[0.5],session:{state:{mapId:id,x:5,y:5,direction:1,hp:1,mana:1,energy:1},inventory:{capacity:20,level:10,items:[]},character:{classId:1,experience:123},gender:0,guild:0}};characters.apply(c.session);const options={maps:new Map([[id,map]]),ground,characters,affixes};return {c,map,ground,options,registry:createGameRegistry(catalog,options)};}

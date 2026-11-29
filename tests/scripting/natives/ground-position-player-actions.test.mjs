@@ -2,9 +2,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {ScriptRuntime,createGameRegistry} from '../../../game/script-runtime.mjs';
-import {scriptRuntime} from '../../../game/script-library.mjs';
-import {GroundItems} from '../../../game/ground-items.mjs';
+import {ScriptRuntime,createGameRegistry} from '../../../game/scripting/runtime.mjs';
+import {scriptRuntime} from '../../../game/scripting/library.mjs';
+import {GroundItems} from '../../../game/items/ground-rules.mjs';
 const load=p=>JSON.parse(readFileSync(p)),corpus=load('data/game/scripts.json'),catalog=load('data/game/catalog.json'),monsterCatalog=load('data/game/monsters.json');
 function fixture(id=206){const map=load(`data/source/game/maps/map_${String(id).padStart(4,'0')}.json`),ground=new GroundItems(catalog,{now:()=>1000,resetTime:300000});const c={playerId:1,mapId:id,parameters:[1,0,0,0,0,0],now:1000,randomValues:[0.5],session:{state:{mapId:id,x:5,y:5,direction:1,hp:20},inventory:{capacity:20,level:1,items:[]},character:{classId:1,experience:0},gender:0,guild:0}};const options={maps:new Map([[id,map]]),ground,monsterCatalog};return {c,map,ground,options,registry:createGameRegistry(catalog,options)};}
 function run(body,f){return new ScriptRuntime({...corpus,rows:[{name:'test-only-next10',source:`Function Main(p As Long) As Long\n${body}\nEnd Function`}]},f.registry).execute('test-only-next10',f.c);}

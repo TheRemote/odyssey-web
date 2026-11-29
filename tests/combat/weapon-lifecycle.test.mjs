@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {SourceCharacters as Characters} from '../../game/source-characters.mjs';
-import {Inventory} from '../../game/inventory.mjs';
+import {SourceCharacters as Characters} from '../../game/players/characters.mjs';
+import {Inventory} from '../../game/items/inventory.mjs';
 const load=p=>JSON.parse(readFileSync(p));
 const catalog=load('data/game/catalog.json'),config=load('data/game/character-config.json');
 const policy=load('data/game/consumable-policy.json');

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {SharedAccounts} from '../../game/shared-accounts.mjs';
+import {SharedAccounts} from '../../game/accounts/accounts.mjs';
 
 test('shared accounts: never create a state larger than the saved-account capacity',()=>{
   const accounts=makeAccounts();

@@ -2,8 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {ScriptRuntime,createGameRegistry} from '../../../game/script-runtime.mjs';
-import {scriptRuntime} from '../../../game/script-library.mjs';
+import {ScriptRuntime,createGameRegistry} from '../../../game/scripting/runtime.mjs';
+import {scriptRuntime} from '../../../game/scripting/library.mjs';
 const load=p=>JSON.parse(readFileSync(p)),catalog=load('data/game/catalog.json'),corpus=load('data/game/scripts.json');
 function fixture(id=119){const map=load(`data/source/game/maps/map_${String(id).padStart(4,'0')}.json`);const c={playerId:1,mapId:id,parameters:[1,0,0,0,0,0],session:{state:{mapId:id,x:5,y:5,hp:20},status:0,guild:42,guildRank:3,ip:'192.0.2.44',inventory:{items:[{slot:1,objectId:48,value:0,quantity:1,durability:null,equipped:false}]}}};return {c,map,registry:createGameRegistry(catalog,{maps:new Map([[id,map]]),guilds:new Map([[42,{hall:22,sprite:17}],[43,{hall:0,sprite:0}]])})};}
 function run(body,f){return new ScriptRuntime({...corpus,rows:[{name:'test-only-metadata',source:`Function Main(p As Long) As Long\n${body}\nEnd Function`}]},f.registry).execute('test-only-metadata',f.c);}

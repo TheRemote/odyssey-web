@@ -2,8 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { ScriptRuntime, createGameRegistry } from '../../../game/script-runtime.mjs';
-import { Affixes } from '../../../game/affixes.mjs';
+import { ScriptRuntime, createGameRegistry } from '../../../game/scripting/runtime.mjs';
+import { Affixes } from '../../../game/items/affixes.mjs';
 const load=p=>JSON.parse(readFileSync(p));
 const corpus=load('data/game/scripts.json');
 const catalog=load('data/game/catalog.json');

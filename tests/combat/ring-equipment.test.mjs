@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {SourceCharacters as Characters} from '../../game/source-characters.mjs';
-import {Affixes} from '../../game/affixes.mjs';
+import {SourceCharacters as Characters} from '../../game/players/characters.mjs';
+import {Affixes} from '../../game/items/affixes.mjs';
 const load=n=>JSON.parse(readFileSync(new URL('../../data/game/'+n,import.meta.url)));
 const c=new Characters(load('character-config.json'),load('catalog.json'),new Affixes(load('extended-catalog.json')));
 const setup=(id=56,value=2550)=>{const s={state:{hp:1,mana:0,energy:0},inventory:{capacity:20,level:15,items:[{slot:7,objectId:id,quantity:1,value,durability:value,equipped:true}]},character:{classId:3,experience:0}};c.apply(s);return s;};

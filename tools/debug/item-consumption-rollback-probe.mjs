@@ -1,4 +1,4 @@
-import {ScriptRuntime, createGameRegistry} from '../../game/script-runtime.mjs';
+import {ScriptRuntime, createGameRegistry} from '../../game/scripting/runtime.mjs';
 import {readFileSync} from 'node:fs';
 
 const corpus=JSON.parse(readFileSync('data/game/scripts.json'));

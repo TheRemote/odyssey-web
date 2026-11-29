@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import {readFileSync,mkdtempSync} from 'node:fs';
 import {tmpdir} from 'node:os';
-import {Skills,SKILL_OBJECTS,nextSkillLevel,validSkills,readSkill,giveSkillExp,setSkillLevel,validMagic,readMagic,giveMagicExp,setMagicLevel} from '../../game/skills.mjs';
+import {Skills,SKILL_OBJECTS,nextSkillLevel,validSkills,readSkill,giveSkillExp,setSkillLevel,validMagic,readMagic,giveMagicExp,setMagicLevel} from '../../game/players/skills.mjs';
 import {start,player,settle,at} from '../helpers/live-world.mjs';
 
 const ROOT=new URL('../../',import.meta.url);

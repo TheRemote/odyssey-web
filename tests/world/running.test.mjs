@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {World,playerMovementStep} from '../../game/world.mjs';
+import {World,playerMovementStep} from '../../game/world/movement.mjs';
 function fixture(energy=3){const map={id:1,name:'test-only',exits:{},tiles:Array.from({length:144},(_,i)=>({x:i%12,y:Math.floor(i/12),att:0,att2:0,attData:[0,0,0,0]}))};const world=new World(new Map([[1,map]]));const state={...world.createState(),energy};return {world,map,state};}
 test('a valid running tile consumes exactly one source energy point',()=>{
  const f=fixture();assert.equal(f.world.move(f.state,'down',{running:true}).ok,true);assert.equal(f.state.y,6);assert.equal(f.state.energy,2);

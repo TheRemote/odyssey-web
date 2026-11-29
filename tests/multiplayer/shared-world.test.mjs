@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {SharedWorld} from '../../game/shared-world.mjs';
+import {SharedWorld} from '../../game/world/vacancy.mjs';
 
 test('shared world tracks map vacancy and reset',async t=>{
  const world=new SharedWorld({now:()=>1000,resetTime:300000,maxVacant:60000});

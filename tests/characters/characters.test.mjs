@@ -5,7 +5,7 @@ import {spawnSync} from 'node:child_process';
 const root = new URL('../../', import.meta.url);
 const load = name => JSON.parse(readFileSync(new URL(`data/game/${name}.json`, root)));
 const catalog = load('catalog');
-const engine = async () => new (await import('../../game/source-characters.mjs')).SourceCharacters(load('character-config'),catalog);
+const engine = async () => new (await import('../../game/players/characters.mjs')).SourceCharacters(load('character-config'),catalog);
 const session = () => ({state:{mapId:1,x:5,y:5,direction:0,hp:100,maxHp:100},inventory:{level:1,capacity:20,items:[]},bank:{balance:123,items:[]}});
 
 test('players without a class stay unselected; selection initializes real derived stats without resetting possessions', async () => {

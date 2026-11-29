@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {ScriptRuntime,createGameRegistry} from '../../../game/script-runtime.mjs';
+import {ScriptRuntime,createGameRegistry} from '../../../game/scripting/runtime.mjs';
 const corpus=JSON.parse(readFileSync('data/game/scripts.json'));
 const registry=createGameRegistry(JSON.parse(readFileSync('data/game/catalog.json')));
 const context=()=>({playerId:1,parameters:[1,0,0,0,0,0],session:{character:{classId:1,experience:1234},inventory:{items:[{slot:1,objectId:48,value:0,quantity:1,durability:null,equipped:false}]}}});

@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {ScriptRuntime,createGameRegistry} from '../../../game/script-runtime.mjs';
+import {ScriptRuntime,createGameRegistry} from '../../../game/scripting/runtime.mjs';
 const load=p=>JSON.parse(readFileSync(p));
 const corpus=load('data/game/scripts.json'),registry=createGameRegistry(load('data/game/catalog.json'));
 const food=(slot=1)=>({slot,objectId:48,value:0,quantity:1,durability:null,equipped:false});

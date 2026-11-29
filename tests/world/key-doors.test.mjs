@@ -1,6 +1,6 @@
 // Key doors (Att 3, modProcess.bas Case 10 type 7): a fitting key opens the
 // shared door slot for ten seconds for every player on the map.
-import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';import {Keys} from '../../game/keys.mjs';import {World} from '../../game/world.mjs';import {SharedDoors} from '../../game/shared-doors.mjs';
+import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';import {Keys} from '../../game/items/keys.mjs';import {World} from '../../game/world/movement.mjs';import {SharedDoors} from '../../game/world/doors.mjs';
 const load=p=>JSON.parse(readFileSync(p)),catalog=load('data/game/catalog.json'),policy=load('data/game/hook-policy.json');
 const keyHolder=(mapId,x,y,direction,objectId)=>({state:{mapId,x,y,direction,hp:10},inventory:{level:1,items:[{slot:1,objectId,value:0,quantity:1,equipped:false}]}});
 test('real Carved Key 44 opens the original map 1022 door for everyone, is consumed, and the slot expires after ten seconds',()=>{

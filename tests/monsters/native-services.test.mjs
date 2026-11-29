@@ -1,16 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {MonsterSimulation} from '../../game/monster-simulation.mjs';
-import {MonsterScripts} from '../../game/monster-scripts.mjs';
-import {MonsterServices} from '../../game/monster-services.mjs';
-import {ScriptRuntime} from '../../game/script-runtime.mjs';
-import {scriptRuntime} from '../../game/script-library.mjs';
-import {SourceCharacters as Characters} from '../../game/source-characters.mjs';
-import {Affixes} from '../../game/affixes.mjs';
-import {GroundItems} from '../../game/ground-items.mjs';
-import {SharedGroundItems} from '../../game/shared-ground.mjs';
-import {SharedDoors} from '../../game/shared-doors.mjs';
+import {MonsterSimulation} from '../../game/monsters/simulation.mjs';
+import {MonsterScripts} from '../../game/monsters/scripts.mjs';
+import {MonsterServices} from '../../game/monsters/services.mjs';
+import {ScriptRuntime} from '../../game/scripting/runtime.mjs';
+import {scriptRuntime} from '../../game/scripting/library.mjs';
+import {SourceCharacters as Characters} from '../../game/players/characters.mjs';
+import {Affixes} from '../../game/items/affixes.mjs';
+import {GroundItems} from '../../game/items/ground-rules.mjs';
+import {SharedGroundItems} from '../../game/items/ground.mjs';
+import {SharedDoors} from '../../game/world/doors.mjs';
 const load=p=>JSON.parse(readFileSync(new URL('../../'+p,import.meta.url)));
 const catalog=load('data/game/catalog.json'),monsters=load('data/game/monsters.json'),config=load('data/game/character-config.json');
 function fixture(rng=()=>.99){

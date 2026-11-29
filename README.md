@@ -203,7 +203,8 @@ committed or served. Malformed saves must reject startup without erasing progres
 
 ```text
 server.mjs        HTTP/API server and live world
-game/             server engine code (.mjs only)
+game/             server engine code (.mjs only), one folder per domain (chat/, world/,
+                  monsters/, scripting/ ...; see docs/project-layout.md)
 public/           browser client and /inspector
 assets/           client artwork, sounds and map music
 data/

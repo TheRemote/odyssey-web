@@ -6,7 +6,7 @@ import path from 'node:path';
 import {mkdtempSync,readFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {start,player} from '../helpers/live-world.mjs';
-import {checkScript} from '../../game/script-check.mjs';
+import {checkScript} from '../../game/scripting/check.mjs';
 
 const CRLF=lines=>lines.join('\r\n');
 const get=(api,route)=>fetch(api.origin+route).then(async r=>({status:r.status,data:await r.json()}));

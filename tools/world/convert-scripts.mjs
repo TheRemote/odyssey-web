@@ -5,8 +5,8 @@
 import {readFileSync,existsSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import path from 'node:path';
-import {parse,lex} from '../../game/script-language.mjs';
-import {correctedMonsterCorpus} from '../../game/monster-script-corrections.mjs';
+import {parse,lex} from '../../game/scripting/language.mjs';
+import {correctedMonsterCorpus} from '../../game/monsters/script-corrections.mjs';
 
 const sha=text=>createHash('sha256').update(text).digest('hex');
 const CHUNK=12;
@@ -25,7 +25,7 @@ const WORLD_VALUED=new Set(['GETPLAYERX','GETPLAYERY','GETMONSTERX','GETMONSTERY
 // never "True"), whatever the map, so they need no conversion.
 const ZONE_QUERY={GETMAPNAME:'GetZoneName'};
 const ALWAYS_ZERO=new Set(['GETMAPISFRIENDLY','GETMAPISPK','GETMAPISARENA']);
-// Natives added by the world merge (game/source-combat.mjs, game/monster-services.mjs).
+// Natives added by the world merge (game/combat/combat.mjs, game/monsters/services.mjs).
 const L=name=>({name,type:'LONG'}),S=name=>({name,type:'STRING'});
 export const WORLD_NATIVES=[
   ['PlayerInArea','FUNCTION',[L('Player'),L('Map'),L('X1'),L('Y1'),L('X2'),L('Y2')],'LONG'],

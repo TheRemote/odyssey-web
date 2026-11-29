@@ -25,7 +25,10 @@ test('game data lives under data/: runtime data in data/game, original exports i
   for (const name of ['schema.sql', 'tables', 'maps', 'decoded-maps', 'script-memos'])
     assert.ok(readdirSync(at('data/source/')).includes(name), `data/source/${name}`);
   // No data files mixed in with engine code, and no scattered data folders at the root.
-  assert.deepEqual(readdirSync(at('game/')).filter(name => !name.endsWith('.mjs')), []);
+  // game/ holds engine modules only, in one folder per domain (chat/, combat/, world/ ...).
+  const modules = dir => readdirSync(at(dir), {withFileTypes: true}).flatMap(e => e.isDirectory() ? modules(`${dir}${e.name}/`) : [`${dir}${e.name}`]);
+  assert.deepEqual(modules('game/').filter(name => !name.endsWith('.mjs')), []);
+  assert.deepEqual(readdirSync(at('game/')).filter(name => name.endsWith('.mjs')), [], 'no loose modules at the top of game/');
   assert.deepEqual(readdirSync(root).filter(name => ['.private', 'maps', 'maps-raw', 'maps-decoded', 'server_schema.sql'].includes(name)), []);
 });
 

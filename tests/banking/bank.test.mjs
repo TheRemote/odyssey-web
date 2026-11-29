@@ -4,7 +4,7 @@ import {execFileSync} from 'node:child_process';
 import {readFileSync,existsSync} from 'node:fs';
 const read=path=>JSON.parse(readFileSync(new URL(`../../${path}`,import.meta.url)));
 const catalog=read('data/game/catalog.json'),npcs=read('data/game/npcs.json'),map=read('data/source/game/maps/map_0005.json');
-const engine=async()=>new (await import('../../game/bank.mjs')).Bank(npcs,catalog);
+const engine=async()=>new (await import('../../game/npcs/bank.mjs')).Bank(npcs,catalog);
 // Unit-only fixtures: never playable grants.
 const item=(slot=1,objectId=6,value=700)=>({slot,objectId,quantity:[6,42].includes(objectId)?value:1,value,durability:objectId===1?value:null,equipped:false});
 const session=()=>({state:{mapId:5,x:0,y:11,hp:100},inventory:{items:[item()],capacity:20,level:1}});
@@ -80,7 +80,7 @@ test('equipped, invalid slots, physical partials and full destinations reject at
 });
 
 test('bank policy exactly regenerates from private schema-aligned data and script hook names',async()=>{
-  const {BANK_POLICY}=await import('../../game/bank.mjs');
+  const {BANK_POLICY}=await import('../../game/npcs/bank.mjs');
   const generated=JSON.parse(execFileSync('python',['-c',String.raw`
 import csv,json,re
 from pathlib import Path

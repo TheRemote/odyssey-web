@@ -2,8 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {SourceCharacters as Characters} from '../../game/source-characters.mjs';
-import {scriptRuntime} from '../../game/script-library.mjs';
+import {SourceCharacters as Characters} from '../../game/players/characters.mjs';
+import {scriptRuntime} from '../../game/scripting/library.mjs';
 const load=n=>JSON.parse(readFileSync('data/game/'+n));
 const characters=new Characters(load('character-config.json'),load('catalog.json'));
 const food=(id=41,slot=1)=>({slot,objectId:id,value:0,quantity:1,durability:null,equipped:false});

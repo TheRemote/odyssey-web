@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {ScriptRuntime,createGameRegistry} from '../../../game/script-runtime.mjs';
+import {ScriptRuntime,createGameRegistry} from '../../../game/scripting/runtime.mjs';
 const corpus=JSON.parse(readFileSync('data/game/scripts.json'));
 const registry=createGameRegistry(JSON.parse(readFileSync('data/game/catalog.json')));
 const rt=new ScriptRuntime({...corpus,rows:[...corpus.rows,{name:'test-only-level',source:'Function Main(p As Long) As Long\nMain = GetPlayerLevel(p)\nEnd Function'},{name:'test-only-rollback',source:'Function Main(p As Long) As Long\nTakeObj(p, 48, 1)\nMain = GetPlayerLevel(p)\nEnd Function'}]},registry);

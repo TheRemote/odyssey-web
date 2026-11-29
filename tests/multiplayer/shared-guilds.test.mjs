@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {SharedGuilds} from '../../game/shared-guilds.mjs';
+import {SharedGuilds} from '../../game/guilds/state.mjs';
 
 function makeGuilds(){return new SharedGuilds();}
 

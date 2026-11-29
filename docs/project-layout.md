@@ -5,7 +5,22 @@ odyssey-web/
   README.md  ROADMAP.md      Run instructions, status and history of work
   package.json               Start and recursive test entry points
   server.mjs                 HTTP/API entry point and live world
-  game/                      Server engine code only (*.mjs)
+  game/                      Server engine code only (*.mjs), one folder per domain:
+    accounts/                accounts.mjs (accounts, logins, staff access), sessions.mjs (save file)
+    chat/                    public.mjs (say, emote, yell, broadcast, guild chat), tells.mjs, flood.mjs
+    players/                 identity, appearance, characters (stats/equipment), life (death and
+                             resurrection), regeneration, skills, spells
+    combat/                  combat.mjs (the live combat/script host), projectiles.mjs
+    monsters/                simulation, motion (movement/leash), services, scripts (monster hooks),
+                             script-corrections, areas (spawn areas of the world maps)
+    items/                   inventory, affixes, ground (shared ground items), ground-rules, keys
+    npcs/                    bank, shops, repairs
+    guilds/                  guilds.mjs (rules and commands), state.mjs (the shared guild table)
+    world/                   movement, map (world-map helpers, shared with the client), map-table,
+                             doors, vacancy (map resets), options (World options), store (world save)
+    scripting/               language (parser), runtime, natives, check, library, flags
+    live/                    live-server.mjs (connected players, publishing), events.mjs (wire diffs)
+    editor/                  content.mjs (/inspector edits overlay)
   public/                    Browser client and /inspector; explicit server allowlist only
   assets/                    Original artwork, sounds and rendered map music
     hd/                      4x interface art (tools/hd_interface.py: Real-ESRGAN + tone touch-up)
@@ -100,3 +115,14 @@ were not executed during cleanup.
 former paths to their new locations. It also records the external recovery
 snapshot containing the retired import-rewrite scripts. That scratch snapshot
 is temporary recovery material, not the authoritative project archive.
+
+## Naming
+
+- Server modules live in the folder of their domain and are named for what they hold,
+  without a prefix repeating the folder (`chat/tells.mjs`, not `private-tells.mjs`).
+  Reorganized on 2026-11-29; the old flat `game/*.mjs` names (`chat-system`, `map-chat`,
+  `private-tells`, `shared-*`, `source-*`, `monster-*`, `script-*`, `world-*`) map to the
+  folders above.
+- Client modules (`public/`) are flat because the server serves an explicit allowlist;
+  chat history (public channels and tells) is `public/chat.mjs`.
+- Tests are named for the feature (`tests/multiplayer/chat-tells.test.mjs`).

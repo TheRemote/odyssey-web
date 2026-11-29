@@ -8,7 +8,7 @@ const npcs=()=>JSON.parse(readFileSync(new URL('data/game/npcs.json',root)));
 const load=id=>JSON.parse(readFileSync(new URL(`data/source/game/maps/map_${String(id).padStart(4,'0')}.json`,root)));
 
 test('describe uses actual map NPC and returns detached offers with explicit unsupported reasons',async()=>{
-  const {Shops}=await import('../../game/shops.mjs');const shops=new Shops(npcs(),catalog);
+  const {Shops}=await import('../../game/npcs/shops.mjs');const shops=new Shops(npcs(),catalog);
   assert.equal(shops.describe(load(1)),null);
   const shop=shops.describe(load(4));assert.equal(shop.npc.id,1);assert.equal(shop.npc.name,'Garad');
   assert.equal(shop.offers[2].giveQuantity,1);assert.equal(shop.offers[2].takeQuantity,3000);
@@ -19,7 +19,7 @@ test('describe uses actual map NPC and returns detached offers with explicit uns
 });
 
 test('real Banker Tyler exchange costs 100 coins, works map-wide and initializes a single physical item',async()=>{
-  const {Shops}=await import('../../game/shops.mjs');const shops=new Shops(npcs(),catalog),map=load(5);
+  const {Shops}=await import('../../game/npcs/shops.mjs');const shops=new Shops(npcs(),catalog),map=load(5);
   // Test-only funded bag; the playable game never grants starters.
   const session={state:{mapId:5,x:0,y:11,hp:100},inventory:{level:1,capacity:20,items:[
     {slot:3,objectId:6,quantity:105,value:105,equipped:false,durability:null}]}};
@@ -32,7 +32,7 @@ test('real Banker Tyler exchange costs 100 coins, works map-wide and initializes
 });
 
 test('rejections are atomic for forged index, remote/dead player and unsupported source semantics',async()=>{
-  const {Shops}=await import('../../game/shops.mjs');
+  const {Shops}=await import('../../game/npcs/shops.mjs');
   const base={state:{mapId:5,x:5,y:5,hp:100},inventory:{level:1,items:[{slot:1,objectId:6,quantity:10000,value:10000,equipped:false,durability:null}]}};
   const reject=(shops,session,index,map=load(5),pattern)=>{const before=structuredClone(session);const r=shops.trade(session,map,index);assert.equal(r.ok,false);if(pattern)assert.match(r.message,pattern);assert.deepEqual(session,before);};
   const shops=new Shops(npcs(),catalog);
@@ -52,7 +52,7 @@ test('rejections are atomic for forged index, remote/dead player and unsupported
 });
 
 test('source durability is not payment quantity: real Quarterstaff pickup sells for 800 then bank sells a ring',async()=>{
-  const {Shops}=await import('../../game/shops.mjs');const {SharedGroundItems}=await import('../../game/shared-ground.mjs');const {Affixes}=await import('../../game/affixes.mjs');
+  const {Shops}=await import('../../game/npcs/shops.mjs');const {SharedGroundItems}=await import('../../game/items/ground.mjs');const {Affixes}=await import('../../game/items/affixes.mjs');
   const shops=new Shops(npcs(),catalog),ground=new SharedGroundItems(catalog,{affixes:new Affixes(JSON.parse(readFileSync(new URL('data/game/extended-catalog.json',root))))});
   const s={state:{mapId:206,x:7,y:4,hp:100,maxHp:100},inventory:{items:[],level:1,capacity:20}};
   const pickup=ground.list(load(206)).find(i=>i.x===7&&i.y===4);
@@ -69,7 +69,7 @@ test('source durability is not payment quantity: real Quarterstaff pickup sells 
 
 // Synthetic offers below are isolated test fixtures, never exported or playable.
 const fixtureOffer=(change={})=>({index:0,giveObjectId:1,giveValue:99,takeObjectId:6,takeValue:5,requiresScripts:false,...change});
-const fixtureShops=async(offer)=>{const {Shops}=await import('../../game/shops.mjs');return new Shops({npcs:[{id:999,name:'TEST ONLY',offers:[offer]}]},catalog);};
+const fixtureShops=async(offer)=>{const {Shops}=await import('../../game/npcs/shops.mjs');return new Shops({npcs:[{id:999,name:'TEST ONLY',offers:[offer]}]},catalog);};
 const fixtureSession=items=>({state:{mapId:999,x:0,y:0,hp:100},inventory:{level:100,items}});
 const coin=(value,slot=1)=>({slot,objectId:6,quantity:value,value,durability:null,equipped:false});
 

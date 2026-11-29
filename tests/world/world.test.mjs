@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 
-const { World } = await import('../../game/world.mjs');
-const { expandMap } = await import('../../game/world-map.mjs');
+const { World } = await import('../../game/world/movement.mjs');
+const { expandMap } = await import('../../game/world/map.mjs');
 const blank = (id = 1) => ({ id, width: 12, height: 12, exits: {}, boot: { map: 1, x: 5, y: 5 }, death: { map: 0, x: 0, y: 0 }, tiles: Array.from({ length: 144 }, (_, i) => ({ x: i % 12, y: Math.floor(i / 12), att: 0, att2: 0, attData: [0, 0, 0, 0] })) });
 const tile = (map, x, y) => map.tiles.find(t => t.x === x && t.y === y);
 const engine = (...maps) => new World(new Map(maps.map(m => [m.id, m])));

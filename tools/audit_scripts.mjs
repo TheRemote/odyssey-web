@@ -1,5 +1,5 @@
 import { readFileSync, writeFileSync, chmodSync } from 'node:fs';
-import { lex, parse } from '../game/script-language.mjs';
+import { lex, parse } from '../game/scripting/language.mjs';
 const corpus=JSON.parse(readFileSync(new URL('../data/game/scripts.json',import.meta.url)));
 const usage=new Map(), unknown=new Map();
 const record=(map,name,script)=>{const key=name.toUpperCase();if(!map.has(key))map.set(key,new Set());map.get(key).add(script);};

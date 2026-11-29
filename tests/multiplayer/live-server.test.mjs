@@ -1,6 +1,7 @@
 import {tmpdir as osTmpdir} from 'node:os';
 import {at} from '../helpers/live-world.mjs'; // original map positions in world coordinates
 import test from 'node:test';
+import {renameSync,mkdirSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {createServer} from '../../server.mjs';
 import {reduceWorldEvents} from '../../public/world-protocol.mjs';
@@ -111,7 +112,7 @@ test('live save corruption recovers state without leaking shared actor runtimes'
 });
 
 test('unchanged rare-drop helper publishes with ordinary loot only after a durable source kill commit',async t=>{
-  const {SourceCombat}=await import('../../game/source-combat.mjs');
+  const {SourceCombat}=await import('../../game/combat/combat.mjs');
   const {mkdtemp,rename,mkdir,rm}=await import('node:fs/promises'),path=await import('node:path');
   const dir=await mkdtemp(path.join(osTmpdir(),'scripted-loot-'));t.after(()=>rm(dir,{recursive:true,force:true}));
   const file=path.join(dir,'save.json'),backup=path.join(dir,'backup.json');
@@ -129,7 +130,7 @@ test('unchanged rare-drop helper publishes with ordinary loot only after a durab
   await api.post('/api/move',{sessionId:a,direction:'right'});
   const attack=()=>api.post('/api/combat',{sessionId:a,action:'attack',instanceId:actorId});
   assert.equal((await attack()).data.event,'hit');await new Promise(r=>setTimeout(r,900));force=true;
-  const before=await get(a);await rename(file,backup);await mkdir(file);
+  const before=await get(a);swapForDirectory(file,backup);
   const savedLog=console.error;console.error=error=>{if(error?.code!=='EISDIR'||error.dest!==file)savedLog(error);};
   try{assert.equal((await attack()).status,500);for(const id of ids){const s=await get(id);assert.deepEqual(s.groundItems,before.groundItems);assert.equal(s.character.experience,0);assert.ok(s.combat.monsters.some(m=>m.instanceId===actorId));}}
   finally{try{await rm(file,{recursive:true});await rename(backup,file);}finally{console.error=savedLog;}}
@@ -167,7 +168,7 @@ test('ordinary kill loot publishes to both peers, rolls back on save failure, an
   assert.equal((await attack()).data.event,'hit');
   await new Promise(r=>setTimeout(r,900));
   const beforeA=await get(a),beforeB=await get(b);
-  await rename(file,backup);await mkdir(file);
+  swapForDirectory(file,backup);
   const log=console.error;console.error=()=>{};
   try{
     assert.equal((await attack()).status,500);
@@ -202,6 +203,10 @@ test('ordinary kill loot publishes to both peers, rolls back on save failure, an
   sa.close();sb.close();
 });
 
+// Replace the save file with a directory (so the next save fails), synchronously so that
+// no server tick can write the file between the rename and the mkdir.
+function swapForDirectory(file,backup){renameSync(file,backup);mkdirSync(file);}
+
 test('a failed durable shared kill rolls back both observers and succeeds on retry',async t=>{
   const {mkdtemp,readFile,rename,mkdir,rm}=await import('node:fs/promises');
   const path=await import('node:path');const dir=await mkdtemp(path.join(osTmpdir(),'shared-monster-kill-'));
@@ -231,7 +236,7 @@ test('a failed durable shared kill rolls back both observers and succeeds on ret
   }
   await new Promise(r=>setTimeout(r,900));
   const beforeA=await get(a),beforeB=await get(b);assert.ok(beforeA.combat.monsters.find(m=>m.instanceId===actorId).hp<=damage);
-  await rename(file,backup);await mkdir(file);
+  swapForDirectory(file,backup);
   const expectedErrors=[],log=console.error;console.error=e=>expectedErrors.push(e);
   try{
     const failed=await attack();assert.equal(failed.status,500,'real rename-to-directory failure must not acknowledge a kill');
@@ -253,7 +258,7 @@ test('a failed durable shared kill rolls back both observers and succeeds on ret
 });
 
 test('live clock routes each occupied map through the shared frame, never per-session monster advance',async t=>{
-  const {SourceCombat}=await import('../../game/source-combat.mjs');
+  const {SourceCombat}=await import('../../game/combat/combat.mjs');
   const original=SourceCombat.prototype.advanceFrame,legacy=SourceCombat.prototype.advance;
   let frames=0,perSession=0,sawPair=false;
   SourceCombat.prototype.advanceFrame=function(sessions,tick){frames++;if(sessions.length===2)sawPair=true;assert.equal(new Set(sessions).size,sessions.length);return original.call(this,sessions,tick);};

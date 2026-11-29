@@ -6,7 +6,7 @@ import {mkdtempSync,rmSync,readFileSync,existsSync} from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import {createServer} from '../../server.mjs';
-import {tileAt,zoneAt} from '../../game/world-map.mjs';
+import {tileAt,zoneAt} from '../../game/world/map.mjs';
 
 async function start(t,saveFile){
   const server=await createServer({joinGame:false,saveFile,exposeInternals:true});

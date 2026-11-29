@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {CharacterIdentity} from '../../game/character-identity.mjs';
+import {CharacterIdentity} from '../../game/players/identity.mjs';
 
 test('source ValidName permits digit-leading names, spaces and underscores; VB Trim removes only ASCII spaces',()=>{
   const identity=new CharacterIdentity();

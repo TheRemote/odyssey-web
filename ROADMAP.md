@@ -1,5 +1,27 @@
 # Odyssey Classic web port roadmap
 
+## Status update — 2026-11-29, seventeenth pass (server optimization, bug check, module layout)
+
+- **Optimization** (16-bot soak, p99 event-loop delay 105 → 29–36 ms; 40 bots median
+  52 → 36 ms): per-context re-validation of every hosted monster area removed (the
+  shared state is validated per area as it runs); monster slot remnants stored only for
+  slots that held a monster (area state 4x smaller, so every rollback snapshot is);
+  the live roster, timers, guilds and open doors built once per tick; ground areas
+  synced in place. Next scaling step: publishing recomputes every client's view after
+  every commit (quadratic in players); limit it to clients near a change.
+- **Bug check:** an API fuzzer (2,066 malformed requests over every route: no 5xx) and
+  broad soaks (items, bank, shops, tells, guilds, PvP, spells, skills, /god). Fixed:
+  hook scripts declaring more parameters than the server passes (JOINZONE305) failed on
+  leftover Parameter() values of the other type; Ancient Battlegrounds' spawn of monsters
+  363/364 (not in the original monster table) failed the whole tick for everyone on the
+  map. A flaky test (a save landing between rename and mkdir) made atomic.
+- **Module layout:** `game/` is now one folder per domain (accounts, chat, players,
+  combat, monsters, items, npcs, guilds, world, scripting, live, editor) with plain names
+  (see docs/project-layout.md). Chat was spread over `chat-system.mjs`, `map-chat.mjs`
+  and `private-tells.mjs`: it is `game/chat/public.mjs` (say, emote, yell, broadcast,
+  guild), `tells.mjs` and `flood.mjs`; the client's chat history is `public/chat.mjs`.
+  The unused `public/combat.mjs` (an old encounter UI) and its test are removed.
+
 ## Status update — 2026-11-29, sixteenth pass (Double Monsters, chasing across zones, frame spikes)
 
 - **Double Monsters** never worked, even in the original (modServer.bas:973 compared

@@ -4,8 +4,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { parse, ScriptDiagnostic } from '../../game/script-language.mjs';
-import { ScriptRuntime, createGameRegistry } from '../../game/script-runtime.mjs';
+import { parse, ScriptDiagnostic } from '../../game/scripting/language.mjs';
+import { ScriptRuntime, createGameRegistry } from '../../game/scripting/runtime.mjs';
 const corpus = JSON.parse(readFileSync('data/game/scripts.json'));
 const registry = createGameRegistry(JSON.parse(readFileSync('data/game/catalog.json')));
 const run = (source, context = { parameters: [1, 0, 0, 0, 0, 0], randomValues: [.6, .1], randomIndex: 0 }) => {

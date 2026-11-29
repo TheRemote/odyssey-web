@@ -1,0 +1,115 @@
+import {worldEvents,resultEvents} from './events.mjs';
+import {inSight} from '../../public/viewport.mjs';
+// World maps (docs/world-merge.md): a client sees the players, monsters and events
+// within sight on its map, not the whole map.
+const seen=(me,mapId,x,y)=>me.state.mapId===mapId&&(!Number.isInteger(x)||!Number.isInteger(y)||inSight(me.state.x,me.state.y,x,y));
+// One server clock and bounded, same-origin push connections. No client clock input.
+export class LiveServer {
+  // leaveGrace: a player whose last stream closes stays in the world this long (ms), so
+  // a reconnect (network blip, resynchronisation) keeps its slot without leaving and
+  // rejoining the game.
+  constructor({view,advance,session,onLeave=()=>{},onJoin=()=>{},onEvict=()=>{},onError=console.error,world=null,spriteFor=()=>null,hpVisible=()=>false,leaveGrace=5000}){
+    Object.assign(this,{view,advance,session,onLeave,onJoin,onEvict,onError,world,spriteFor,hpVisible,leaveGrace});
+    this.clients=new Map();this.faults=new Set();this.revision=0;this.timer=null;this.heartbeat=null;
+  }
+  players(){return Object.fromEntries([...this.clients].map(([id,c])=>[c.slot,this.session(id)]).filter(([,s])=>s));}
+  slot(session){for(const [id,c] of this.clients)if(this.session(id)===session)return c.slot;return null;}
+  peers(session){const own=this.slot(session);return Object.entries(this.players()).filter(([slot,s])=>Number(slot)!==own&&seen(session,s.state.mapId,s.state.x,s.state.y)).map(([slot,s])=>({id:Number(slot),mapId:s.state.mapId,x:s.state.x,y:s.state.y,direction:s.state.direction,sprite:s.spriteOverride||this.spriteFor(s)||s.sprite||1,name:s.name??null,dead:!!s.death,guild:s.guild>0?s.guild:0,status:s.status??0,...(this.hpVisible(session,s)?{hp:s.state.hp,maxHp:s.state.maxHp}:{})}));}
+  effects(session,engine){return Object.values(this.players()).filter(s=>seen(session,s.state.mapId,s.state.x,s.state.y)).flatMap(s=>{const effect=engine.describe(s);return effect?[{...effect,owner:this.slot(s)}]:[];});}
+  open(id,req,res){
+    let client=this.clients.get(id);const joining=!client;
+    if(client?.leaveTimer){clearTimeout(client.leaveTimer);client.leaveTimer=null;}
+    if(!client){const used=new Set([...this.clients.values()].map(c=>c.slot)),slot=Array.from({length:80},(_,i)=>i+1).find(n=>!used.has(n));if(!slot){const e=new Error('The world is full.');e.status=503;throw e;}this.clients.set(id,client={slot,streams:new Set()});}
+    if(client.streams.size>=2){const e=new Error('Too many connections for this session.');e.status=429;throw e;}
+    const stream={res,last:null,sequence:0};client.streams.add(stream);
+    res.writeHead(200,{'Content-Type':'text/event-stream; charset=utf-8','Cache-Control':'no-store','X-Accel-Buffering':'no','Connection':'keep-alive'});
+    res.flushHeaders();
+    const leave=()=>{
+      client.leaveTimer=null;if(client.streams.size||this.clients.get(id)!==client)return;
+      try{this.onLeave(id,client.slot);}catch(error){this.onError(error);}
+      if(this.world && this.session(id))this.world.leave(this.session(id),this.session(id).state.mapId);
+      this.clients.delete(id);this.revision++;this.publish();
+    };
+    res.on('close',()=>{
+      client.streams.delete(stream);if(client.streams.size||this.clients.get(id)!==client||client.leaveTimer)return;
+      if(this.leaveGrace>0){client.leaveTimer=setTimeout(leave,this.leaveGrace);client.leaveTimer.unref?.();}else leave();
+    });
+    this.revision++;this.publish();
+    // Original JOINGAME runs once the player is in the world (modServer.bas:494).
+    if(joining)try{this.onJoin(id,client.slot);}catch(error){this.onError(error);}
+  }
+  // message: shown to the player on the sign-in screen (booted, banned…).
+  evict(id,message='This session has ended. Log in again.'){
+    const client=this.clients.get(id);if(!client)return;
+    if(client.leaveTimer){clearTimeout(client.leaveTimer);client.leaveTimer=null;}
+    // Boot, ban, logout and revoked sessions leave the game like a closed socket.
+    try{this.onEvict(id,client.slot);}catch(error){this.onError(error);}
+    this.clients.delete(id);
+    for(const stream of client.streams){this.write(stream,'auth-expired',{message});stream.res.end();}
+    this.revision++;this.publish();
+  }
+  write(stream,type,value){
+    if(stream.res.destroyed)return;
+    if(stream.res.writableLength>262144){stream.res.destroy();return;}
+    stream.res.write(`event: ${type}\ndata: ${JSON.stringify(value)}\n\n`);
+  }
+  publish(owner=null,result={},updates=null,commandId=null){
+    const results=updates??new Map(owner!==null&&result&&!(result instanceof Map)?[[owner,result]]:[]);
+    for(const [id,client] of this.clients){
+      if(!this.session(id))continue;
+      try{
+        const value=this.view(id,{}),mapId=value.state.mapId;
+        const extra=results.get(id)??{};
+        const transient=resultEvents(extra,id===owner?commandId:null);
+        if(extra.inspection)transient.push({type:'player.inspect',inspection:extra.inspection});
+        const seenAttacks=new Set();
+        for(const [source,r] of results){
+          const me=this.session(id);
+          if(r.chat&&me.character&&me.name){
+            const {mapIds=[],global=false,guildId=null,near=null,...message}=r.chat;
+            const base=`${value.worldEpoch}:${this.revision}:public:${message.sender.id}:${message.channel}`;
+            if(near){
+              // Say/emote/yell: everyone on the map within range of the speaker.
+              const range=near.range??null,inRange=me.state.mapId===near.mapId&&(range===null?inSight(me.state.x,me.state.y,near.x,near.y):Math.max(Math.abs(me.state.x-near.x),Math.abs(me.state.y-near.y))<=range);
+              if(source===id||inRange)transient.push({type:'chat.public',message:{id:`${base}:0`,...message,direction:source===id?'outgoing':'incoming'}});
+            }else if(global||guildId!==null){
+              // Broadcast reaches everyone; guild chat reaches current members only.
+              if(source===id||global||(guildId>0&&me.guild===guildId))transient.push({type:'chat.public',message:{id:`${base}:0`,...message,direction:source===id?'outgoing':'incoming'}});
+            }else if(source===id||mapIds.includes(mapId)){
+              // Preserve the source's repeated/self-exit yell sends, with distinct IDs.
+              for(const [route,targetMap] of mapIds.entries())if(targetMap===mapId)transient.push({type:'chat.public',message:{id:`${base}:${route}`,...message,direction:source===id&&route===0?'outgoing':'incoming'}});
+            }
+          }
+          if(r.tell){
+            const emit=direction=>transient.push({type:'chat.tell',message:{id:`${value.worldEpoch}:${this.revision}:${direction}`,...r.tell,direction}});
+            if(source===id)emit('outgoing');
+            if(r.tell.recipient.id===client.slot)emit('incoming');
+          }
+          for(const d of r.deliveries??[])if(d.player===client.slot&&source!==id)transient.push({type:'notice',notice:d.sound?{sound:d.sound}:{text:d.text,color:d.color}});
+          for(const event of r.monsterAttacks??[])if(seen(me,event.mapId,event.target?.x,event.target?.y)&&!seenAttacks.has(event.id)){seenAttacks.add(event.id);transient.push({type:'monster.attack',event});}
+          for(const event of r.floatTexts??[])if(seen(me,event.mapId,event.x,event.y))transient.push({type:'float.text',event});
+          for(const event of r.visualEffects??[])if(seen(me,event.mapId,event.x,event.y)||event.player===client.slot)transient.push({type:'visual.effect',event});
+          // modSkills.bas sends the same Player Attack swing (packet 42) for a skill success.
+          const actor=this.session(source);
+          if(['player-hit-monster','player-skill'].includes(r.actorEvent)&&actor&&seen(me,actor.state.mapId,actor.state.x,actor.state.y))transient.push({type:'actor.attack',id:this.clients.get(source)?.slot,kind:r.actorEvent==='player-skill'?'skill':'melee'});
+        }
+        for(const stream of client.streams){
+          if(updates?.has(id)&&stream.fault){stream.fault=null;stream.last=null;}
+          if(!stream.last)this.write(stream,'snapshot',{sequence:++stream.sequence,revision:this.revision,snapshot:{...value,revision:this.revision}});
+          else{
+            const events=[...worldEvents(stream.last,value),...transient];
+            if(events.length)this.write(stream,'events',{sequence:++stream.sequence,revision:this.revision,events});
+          }
+          stream.last=structuredClone(value);
+        }
+      }catch(error){this.onError(error);}
+    }
+  }
+  fault(error,ids=[...this.clients.keys()]){const key=`${error.sourceName??''}:${error.message}`;if(!this.faults.has(key)){this.faults.add(key);this.onError(error);}for(const id of ids)for(const s of this.clients.get(id)?.streams??[])if(s.fault!==key){s.fault=key;this.write(s,'world-error',{message:'A server world update failed; progress was not committed.'});}}
+  start(){
+    if(this.timer)return;
+    this.timer=setInterval(()=>{try{this.advance();}catch(error){this.fault(error);}},50);this.timer.unref();
+    this.heartbeat=setInterval(()=>{for(const c of this.clients.values())for(const s of c.streams){if(s.res.writableLength>262144)s.res.destroy();else s.res.write(': heartbeat\n\n');}},15000);this.heartbeat.unref();
+  }
+  stop(){clearInterval(this.timer);clearInterval(this.heartbeat);this.timer=null;for(const c of this.clients.values()){if(c.leaveTimer)clearTimeout(c.leaveTimer);for(const s of c.streams)s.res.end();}this.clients.clear();}
+}

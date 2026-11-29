@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {SourceCharacters} from '../../game/source-characters.mjs';
-import {Affixes} from '../../game/affixes.mjs';
+import {SourceCharacters} from '../../game/players/characters.mjs';
+import {Affixes} from '../../game/items/affixes.mjs';
 const load=p=>JSON.parse(readFileSync(new URL('../../'+p,import.meta.url))),catalog=load('data/game/catalog.json'),config=load('data/game/character-config.json');
 function fixture(mode){
  const engine=new SourceCharacters(config,catalog,new Affixes(load('data/game/extended-catalog.json'))),ring=catalog.objects.find(o=>o.type===8&&o.data[0]===mode&&!(o.flags&2)&&!(o.classRestrictionMask&1)&&o.levelRequired<=80),food=catalog.objects.find(o=>o.type===5);assert.ok(ring);

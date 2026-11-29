@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {MonsterSimulation} from '../../game/monster-simulation.mjs';
-import {MonsterScripts} from '../../game/monster-scripts.mjs';
-import {scriptRuntime} from '../../game/script-library.mjs';
-import {SourceCharacters as Characters} from '../../game/source-characters.mjs';
-import {Affixes} from '../../game/affixes.mjs';
-import {SharedGroundItems} from '../../game/shared-ground.mjs';
+import {MonsterSimulation} from '../../game/monsters/simulation.mjs';
+import {MonsterScripts} from '../../game/monsters/scripts.mjs';
+import {scriptRuntime} from '../../game/scripting/library.mjs';
+import {SourceCharacters as Characters} from '../../game/players/characters.mjs';
+import {Affixes} from '../../game/items/affixes.mjs';
+import {SharedGroundItems} from '../../game/items/ground.mjs';
 const load=p=>JSON.parse(readFileSync(new URL('../../'+p,import.meta.url)));
 const monsters=load('data/game/monsters.json'),catalog=load('data/game/catalog.json'),config=load('data/game/character-config.json'),map=load('data/source/game/maps/map_0030.json');
 test('monster script capability fills all 21 original slots instead of the old ten-slot limit',()=>{

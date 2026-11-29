@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';import {Regeneration} from '../../game/regeneration.mjs';
+import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';import {Regeneration} from '../../game/players/regeneration.mjs';
 const config=JSON.parse(readFileSync('data/game/character-config.json')),policy=JSON.parse(readFileSync('data/game/hook-policy.json'));
 const s=()=>({character:{classId:1,experience:0},inventory:{level:1},state:{hp:20,maxHp:51,mana:1,maxMana:35,energy:1,maxEnergy:41}});
 test('source2000ms player timer restores HP8/mana7 and energy from post-heal HP ratio, clamped, no poll spam/offline catchup',()=>{

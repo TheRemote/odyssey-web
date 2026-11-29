@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {SharedDoors} from '../../game/shared-doors.mjs';
+import {SharedDoors} from '../../game/world/doors.mjs';
 
 function makeDoors(){return new SharedDoors({now:()=>1000});}
 

@@ -2,11 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createServer} from '../../server.mjs';
-import {Shops} from '../../game/shops.mjs';
-import {SharedGuilds} from '../../game/shared-guilds.mjs';
-import {GuildService} from '../../game/guilds.mjs';
-import {GuildChatSystem} from '../../game/chat-system.mjs';
-import {LiveServer} from '../../game/live-server.mjs';
+import {Shops} from '../../game/npcs/shops.mjs';
+import {SharedGuilds} from '../../game/guilds/state.mjs';
+import {GuildService} from '../../game/guilds/guilds.mjs';
+import {GuildChatSystem} from '../../game/chat/public.mjs';
+import {LiveServer} from '../../game/live/live-server.mjs';
 
 const json=f=>JSON.parse(readFileSync(new URL(f,import.meta.url),'utf8'));
 

@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {ScriptRuntime,createGameRegistry} from '../../../game/script-runtime.mjs';
+import {ScriptRuntime,createGameRegistry} from '../../../game/scripting/runtime.mjs';
 const corpus=JSON.parse(readFileSync('data/game/scripts.json'));
 const registry=createGameRegistry(JSON.parse(readFileSync('data/game/catalog.json')));
 const rt=new ScriptRuntime({...corpus,rows:[{name:'test-only-divide',source:'Function Main(a As Long, b As Long) As Long\nMain = Divide(a, b)\nEnd Function'}]},registry);

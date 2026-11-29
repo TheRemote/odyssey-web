@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';import {Affixes} from '../../game/affixes.mjs';
+import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';import {Affixes} from '../../game/items/affixes.mjs';
 const data=JSON.parse(readFileSync('data/game/extended-catalog.json'));const a=new Affixes(data);
 test('real catalog gap at1 yields no natural affixes, consumes each41% chance roll without fabricating names',()=>{let calls=0;assert.deepEqual(a.roll(()=>{calls++;return 0;}),{prefix:0,suffix:0});assert.equal(calls,2);});
 test('supported modifier lifecycle validates absent vs malformed fields and exact names/effects',()=>{

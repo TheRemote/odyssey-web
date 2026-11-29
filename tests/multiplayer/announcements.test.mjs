@@ -2,7 +2,7 @@
 // (52/53/45/61/62/110), "Your X breaks!" (57). Texts from DirectXClient/modProcess.bas.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {SourceLife} from '../../game/source-life.mjs';
+import {SourceLife} from '../../game/players/life.mjs';
 import {start,player,settle,at} from '../helpers/live-world.mjs';
 
 const CRLF=lines=>lines.join('\r\n');

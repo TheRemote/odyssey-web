@@ -7,8 +7,7 @@ import {FloatTexts} from './float-text.mjs';
 import {mapAnimationFrame,tileAnimationLayers} from './map-animation.mjs';
 import {bindMovementInput} from './movement-input.mjs';
 import {WorldConnection} from './world-connection.mjs';
-import {TellHistory,formatTell} from './private-tells.mjs';
-import {MapChatHistory,formatMapChat,CHANNEL_COLORS} from './map-chat.mjs';
+import {MapChatHistory,formatMapChat,CHANNEL_COLORS,TellHistory,formatTell} from './chat.mjs';
 import {validatePasswordChange} from './password-change.mjs';
 import {drawStats,drawInventory,slotAt,itemAtSlot,describeItem,drawObject} from './hud.mjs';
 import {VisualEffects} from './visual-effects.mjs';
@@ -622,7 +621,7 @@ function move(direction,{running=false}={}){
   nextMoveAt=now+115;
   const step=predictedStep(direction);
   if(!step)return command('/api/move',{direction,running});
-  // game/world.mjs playerMovementStep: running needs energy (1–255).
+  // game/world/movement.mjs playerMovementStep: running needs energy (1–255).
   const e=current.state.energy,pixels=running&&Number.isInteger(e)&&e>0&&e<=255?4:2,old=animations.get('player')??{walkFrame:0};
   animations.set('player',{...old,motion:createMotion(current.state,step,now,{walkFrame:old.walkFrame,step:pixels})});
   current={...current,state:{...current.state,x:step.x,y:step.y,direction:step.direction}};

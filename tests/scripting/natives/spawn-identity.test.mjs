@@ -2,9 +2,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {ScriptRuntime,createGameRegistry} from '../../../game/script-runtime.mjs';
-import {GroundItems} from '../../../game/ground-items.mjs';
-import {scriptRuntime} from '../../../game/script-library.mjs';
+import {ScriptRuntime,createGameRegistry} from '../../../game/scripting/runtime.mjs';
+import {GroundItems} from '../../../game/items/ground-rules.mjs';
+import {scriptRuntime} from '../../../game/scripting/library.mjs';
 const load=p=>JSON.parse(readFileSync(p)),catalog=load('data/game/catalog.json'),monsterCatalog=load('data/game/monsters.json');
 function fixture(){const map=load('data/source/game/maps/map_0020.json');const c={playerId:1,mapId:20,parameters:[1,0,0,0,0,0],now:1000,randomValues:[0.75,0.5,0.25],session:{state:{mapId:20,x:5,y:5,hp:20},character:{classId:1},gender:0,guild:0,inventory:{items:[]},combat:{mapId:20,serial:0,monsters:[]}}};return {c,map,options:{maps:new Map([[20,map]]),monsterCatalog,ground:new GroundItems(catalog,{resetTime:300000,now:()=>1000}),guilds:new Map([[42,{sprite:17}],[43,{sprite:0}]])}};}
 function run(body,f){return new ScriptRuntime({...load('data/game/scripts.json'),rows:[{name:'synthetic',source:`Function Main(p As Long) As Long\n${body}\nEnd Function`}]},createGameRegistry(catalog,f.options)).execute('synthetic',f.c);}

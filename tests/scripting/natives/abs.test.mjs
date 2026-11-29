@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {ScriptRuntime,createGameRegistry} from '../../../game/script-runtime.mjs';
+import {ScriptRuntime,createGameRegistry} from '../../../game/scripting/runtime.mjs';
 const corpus=JSON.parse(readFileSync('data/game/scripts.json'));
 const registry=createGameRegistry(JSON.parse(readFileSync('data/game/catalog.json')));
 const source='Function Main(v As Long) As Long\nMain = Abs(v)\nEnd Function';

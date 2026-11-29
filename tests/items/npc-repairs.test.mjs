@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';import {Repairs} from '../../game/repairs.mjs';import {Bank} from '../../game/bank.mjs';
+import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';import {Repairs} from '../../game/npcs/repairs.mjs';import {Bank} from '../../game/npcs/bank.mjs';
 const load=n=>JSON.parse(readFileSync(new URL('../../data/game/'+n,import.meta.url)));const catalog=load('catalog.json'),npcs=load('npcs.json'),bank=new Bank(npcs,catalog),e=new Repairs(npcs,catalog,{bank});
 const npc=npcs.npcs.find(n=>(n.flags&2)),map={id:5,npc:npc.id};
 const setup=(equipped=true)=>({state:{mapId:5,hp:20},inventory:{items:[{slot:1,objectId:27,quantity:1,value:25,durability:25,equipped},{slot:2,objectId:6,quantity:1000,value:1000,durability:null,equipped:false}]}});

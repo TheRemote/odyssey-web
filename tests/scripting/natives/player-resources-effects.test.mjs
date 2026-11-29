@@ -2,9 +2,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {ScriptRuntime,createGameRegistry} from '../../../game/script-runtime.mjs';
-import {scriptRuntime} from '../../../game/script-library.mjs';
-import {Affixes} from '../../../game/affixes.mjs';
+import {ScriptRuntime,createGameRegistry} from '../../../game/scripting/runtime.mjs';
+import {scriptRuntime} from '../../../game/scripting/library.mjs';
+import {Affixes} from '../../../game/items/affixes.mjs';
 import {FloatTexts} from '../../../public/float-text.mjs';
 const load=p=>JSON.parse(readFileSync(p));
 const corpus=load('data/game/scripts.json'),catalog=load('data/game/catalog.json'),monsterCatalog=load('data/game/monsters.json');

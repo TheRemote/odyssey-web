@@ -2,12 +2,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {ScriptRuntime,createGameRegistry} from '../../../game/script-runtime.mjs';
-import {scriptRuntime} from '../../../game/script-library.mjs';
-import {Bank} from '../../../game/bank.mjs';
-import {Affixes} from '../../../game/affixes.mjs';
-import {World} from '../../../game/world.mjs';
-import {Keys} from '../../../game/keys.mjs';
+import {ScriptRuntime,createGameRegistry} from '../../../game/scripting/runtime.mjs';
+import {scriptRuntime} from '../../../game/scripting/library.mjs';
+import {Bank} from '../../../game/npcs/bank.mjs';
+import {Affixes} from '../../../game/items/affixes.mjs';
+import {World} from '../../../game/world/movement.mjs';
+import {Keys} from '../../../game/items/keys.mjs';
 const load=p=>JSON.parse(readFileSync(p));
 const corpus=load('data/game/scripts.json'),catalog=load('data/game/catalog.json'),config=load('data/game/character-config.json');
 const affixes=new Affixes(load('data/game/extended-catalog.json')),bank=new Bank(load('data/game/npcs.json'),catalog,affixes);

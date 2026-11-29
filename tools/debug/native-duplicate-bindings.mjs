@@ -1,6 +1,6 @@
 import { readFileSync } from 'fs';
 
-const content = readFileSync('game/script-native-expansion.mjs', 'utf8');
+const content = readFileSync('game/scripting/natives.mjs', 'utf8');
 
 // Find duplicate add() calls
 const addCalls = [];

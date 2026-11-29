@@ -5,7 +5,7 @@ import {mkdtemp,rm,readFile,rename,mkdir,writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import * as fs from 'node:fs/promises';
 import {createServer} from '../../server.mjs';
-import {createGameRegistry} from '../../game/script-runtime.mjs';
+import {createGameRegistry} from '../../game/scripting/runtime.mjs';
 import {reduceWorldEvents} from '../../public/world-protocol.mjs';
 
 async function start(t,saveFile=null,options={}){

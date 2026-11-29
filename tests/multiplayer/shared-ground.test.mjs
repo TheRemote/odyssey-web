@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {SharedGroundItems} from '../../game/shared-ground.mjs';
-import {Affixes} from '../../game/affixes.mjs';
+import {SharedGroundItems} from '../../game/items/ground.mjs';
+import {Affixes} from '../../game/items/affixes.mjs';
 import {readFileSync} from 'node:fs';
 
 const catalog=JSON.parse(readFileSync(new URL('../../data/game/catalog.json',import.meta.url)));

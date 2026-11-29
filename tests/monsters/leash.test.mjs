@@ -2,8 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {expandMap,areas,tileAt} from '../../game/world-map.mjs';
-import {MonsterMotion,LEASH} from '../../game/monster-motion.mjs';
+import {expandMap,areas,tileAt} from '../../game/world/map.mjs';
+import {MonsterMotion,LEASH} from '../../game/monsters/motion.mjs';
 
 const world=expandMap(JSON.parse(readFileSync(new URL('../../data/game/maps/map_0001.json',import.meta.url),'utf8')));
 const area=areas(world).find(a=>a.id===1); // original map 1: City of Crendale

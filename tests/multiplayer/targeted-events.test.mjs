@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {EventEmitter} from 'node:events';
-import {LiveServer} from '../../game/live-server.mjs';
+import {LiveServer} from '../../game/live/live-server.mjs';
 
 function fixture(){
   let view={sessionId:'private-test-only',worldEpoch:'test-world',self:1,mapRef:{id:5,version:'a'},state:{mapId:5,x:5,y:5,direction:1,hp:20,maxHp:20},players:[],combat:{supported:true,message:'Source',monsters:[{instanceId:'5:1',x:2,y:3,direction:1,hp:40,maxHp:40,sprite:3}]},inventory:{capacity:20,level:1,items:[]},groundItems:[],ordinaryDoors:[],unlockedDoors:[],character:null,appearance:null,shop:null,bank:null,repair:null,spells:null,death:null,projectileEffect:null,persistence:'memory'};

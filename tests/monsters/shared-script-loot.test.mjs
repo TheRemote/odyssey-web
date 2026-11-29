@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {SourceCombat} from '../../game/source-combat.mjs';
-import {SourceCharacters} from '../../game/source-characters.mjs';
-import {GroundItems} from '../../game/ground-items.mjs';
-import {Affixes} from '../../game/affixes.mjs';
-import {Bank} from '../../game/bank.mjs';
-import {ScriptRuntime} from '../../game/script-runtime.mjs';
+import {SourceCombat} from '../../game/combat/combat.mjs';
+import {SourceCharacters} from '../../game/players/characters.mjs';
+import {GroundItems} from '../../game/items/ground-rules.mjs';
+import {Affixes} from '../../game/items/affixes.mjs';
+import {Bank} from '../../game/npcs/bank.mjs';
+import {ScriptRuntime} from '../../game/scripting/runtime.mjs';
 const load=p=>JSON.parse(readFileSync(new URL('../../'+p,import.meta.url)));
 function fixture(){
   let clock=1000,rolls=[];

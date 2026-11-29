@@ -17,5 +17,5 @@ test('running build keeps its public bundle stable while candidate files change;
  assert.equal(await(await fetch(base+'/app.mjs')).text(),original,'running bundle must not change underneath the old server API');
  await close(active);active=null;({server,base}=await listen({publicRoot}));active=server;
  assert.equal(await(await fetch(base+'/app.mjs')).text(),original+'\n// candidate bundle fixture\n','new build must load the changed bundle');
- assert.equal((await fetch(base+'/game/bank.mjs')).status,404);
+ assert.equal((await fetch(base+'/game/npcs/bank.mjs')).status,404);
 });

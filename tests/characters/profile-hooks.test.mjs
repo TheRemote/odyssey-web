@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {SourceCombat} from '../../game/source-combat.mjs';
-import {SourceCharacters} from '../../game/source-characters.mjs';
-import {Affixes} from '../../game/affixes.mjs';
-import {GroundItems} from '../../game/ground-items.mjs';
-import {Bank} from '../../game/bank.mjs';
+import {SourceCombat} from '../../game/combat/combat.mjs';
+import {SourceCharacters} from '../../game/players/characters.mjs';
+import {Affixes} from '../../game/items/affixes.mjs';
+import {GroundItems} from '../../game/items/ground-rules.mjs';
+import {Bank} from '../../game/npcs/bank.mjs';
 const load=p=>JSON.parse(readFileSync(new URL('../../'+p,import.meta.url))),catalog=load('data/game/catalog.json'),config=load('data/game/character-config.json'),monsters=load('data/game/monsters.json');
 function fixture(random=null){let clock=1000;const tile=load('data/source/game/maps/map_0061.json').tiles.find(t=>t.att===0&&t.att2===0),draws=[0,(tile.x+.1)/12,(tile.y+.1)/12,0];let used=0;const rng=random??(()=>draws[used++%4]),affixes=new Affixes(load('data/game/extended-catalog.json')),characters=new SourceCharacters(config,catalog,affixes),ground=new GroundItems(catalog,{rng,affixes,now:()=>clock}),maps=new Map([1,8,30,61,119,1315,2117,677,355,226].map(id=>[id,load(`data/source/game/maps/map_${String(id).padStart(4,'0')}.json`)])),bank=new Bank(load('data/game/npcs.json'),catalog,affixes),combat=new SourceCombat(monsters,maps,{now:()=>clock,rng,characters,ground,bank,maxLevel:80,catalog});
  const session={character:{classId:1,experience:0},inventory:{capacity:20,level:1,items:[]},gender:0,sprite:1,state:{mapId:61,x:5,y:5,direction:0}};characters.apply(session,{initialize:true});return{combat,session,maps,ground,characters,setClock:n=>clock=n};}

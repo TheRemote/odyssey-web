@@ -2,10 +2,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {ScriptRuntime,createGameRegistry} from '../../../game/script-runtime.mjs';
-import {scriptRuntime} from '../../../game/script-library.mjs';
-import {SourceCharacters as Characters} from '../../../game/source-characters.mjs';
-import {Affixes} from '../../../game/affixes.mjs';
+import {ScriptRuntime,createGameRegistry} from '../../../game/scripting/runtime.mjs';
+import {scriptRuntime} from '../../../game/scripting/library.mjs';
+import {SourceCharacters as Characters} from '../../../game/players/characters.mjs';
+import {Affixes} from '../../../game/items/affixes.mjs';
 const load=p=>JSON.parse(readFileSync(p));
 const corpus=load('data/game/scripts.json'),catalog=load('data/game/catalog.json'),config=load('data/game/character-config.json');
 const affixes=new Affixes(load('data/game/extended-catalog.json'));
