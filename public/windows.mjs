@@ -36,7 +36,7 @@ export function renderStats(root,{current,config}){
     ['Mana',`${s.mana??0} / ${s.maxMana??0}`],['Attack',c.stats.physicalAttack],
     ['Defense',c.stats.totalDefense],['Magic defense',c.stats.magicDefense],
     ['Guild',current.guild?.guild?`${current.guild.guild.name} (${current.guild.guild.rankName})`:'None'],
-    ['Location',`${current.map?.name??'—'} (${s.x}, ${s.y})`],
+    ['Location',`${current.zone?.name||current.map?.name||'—'} (map ${s.mapId}: ${s.x}, ${s.y})`],
   ]:[['Class','Not chosen']];
   grid.replaceChildren(...rows.flatMap(([k,v])=>[h('dt',{},k),h('dd',{},String(v))]));
 }

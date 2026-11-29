@@ -13,6 +13,8 @@ import {validatePasswordChange} from './password-change.mjs';
 import {drawStats,drawInventory,slotAt,itemAtSlot,describeItem,drawObject} from './hud.mjs';
 import {VisualEffects} from './visual-effects.mjs';
 import {Lighting,Weather} from './lighting.mjs';
+import {tileAt} from './world-map.mjs';
+import {camera} from './viewport.mjs';
 import {MapMusic} from './music.mjs';
 import {h,renderStats,renderTrade,renderSell,renderBank,renderRepair,renderPlayers,renderGuilds} from './windows.mjs';
 
@@ -38,7 +40,9 @@ const prefs=loadPrefs();
 const lighting=new Lighting(),weather=new Weather();
 const music=new MapMusic();
 // ShowMap -> PlayMidi(Map.MIDI): music changes only when the number changes; 0 stops.
-function updateMusic(){const volume=prefs.musicVolume/100;music.setVolume(volume);const n=volume>0&&current?current.map.midi:0;if(n)music.play(n);else music.stop();}
+// World merge: the music is the zone's (docs/world-merge.md).
+function updateMusic(){const volume=prefs.musicVolume/100;music.setVolume(volume);const n=volume>0&&current?current.zone?.music??0:0;if(n)music.play(n);else music.stop();}
+let lastZoneKey=null;
 addEventListener('pointerdown',()=>updateMusic(),{passive:true});addEventListener('keydown',()=>updateMusic(),{passive:true});
 const movement=bindMovementInput(document,window,move);
 
@@ -199,9 +203,13 @@ function accept(data){
   if(previousMap!==state.mapId){
     if(previousMap!==undefined)closeWindow();
     attackedMonsters.clear(); // HP bars are per monster instance on this map
-    const flags=data.map.flags??0;
-    $('location').textContent=`[${data.map.name||'Unnamed'}]`;
-    $('location').className=`location${flags&1?' safe':flags&64?' pk':''}`;
+  }
+  // The location name, its friendly/PK colour and the music follow the zone underfoot.
+  const zone=data.zone??{name:data.map.name,flags:0,music:0},zoneKey=`${state.mapId}:${zone.name}:${zone.flags}:${zone.music}`;
+  if(zoneKey!==lastZoneKey){
+    lastZoneKey=zoneKey;
+    $('location').textContent=`[${zone.name||data.map.name||'Unnamed'}]`;
+    $('location').className=`location${zone.flags&1?' safe':zone.flags&64?' pk':''}`;
     updateMusic();
   }
   refresh();
@@ -253,12 +261,21 @@ function label(text,x,y,color){
   ctx.font='bold 10px Verdana,Tahoma,sans-serif';ctx.textAlign='center';ctx.textBaseline='bottom';
   ctx.fillStyle='#000';ctx.fillText(text,x+1,y+1);ctx.fillStyle=color;ctx.fillText(text,x,y);
 }
+// World maps scroll (docs/world-merge.md): the camera centres the player's sprite and
+// stops at the map's edges; only the tiles in view are drawn.
+let view={x:0,y:0}; // camera origin in world pixels, for clicks
 function render(){
   if(!current||!sheets)return;
   prepare(ctx,384,384);ctx.fillStyle='#000';ctx.fillRect(0,0,384,384);
-  const {state,map}=current,opened=new Set([...(current.ordinaryDoors??[]),...(current.unlockedDoors??[])]),frame=mapAnimationFrame(performance.now());
-  for(const layer of ['ground','ground2'])for(const t of map.tiles)drawTile(t,layer,opened);
-  for(const t of map.tiles)drawTile(t,tileAnimationLayers(t,frame).background,opened);
+  const {state,map}=current,opened=new Set([...(current.ordinaryDoors??[]),...(current.unlockedDoors??[])]),now=performance.now(),frame=mapAnimationFrame(now);
+  const self={...state,sprite:current.spriteOverride||current.guild?.guild?.sprite||playerSprite(current.character,current.appearance)};
+  const pose=sampleActor(self,now,animations.get('player')??{walkFrame:0});
+  const cam=camera(map.width,map.height,pose?.x??state.x*32,pose?.y??state.y*32);cam.x=Math.round(cam.x);cam.y=Math.round(cam.y);view=cam;
+  const tiles=[];
+  for(let ty=Math.floor(cam.y/32);ty<=Math.floor((cam.y+383)/32);ty++)for(let tx=Math.floor(cam.x/32);tx<=Math.floor((cam.x+383)/32);tx++){const t=tileAt(map,tx,ty);if(t)tiles.push(t);}
+  ctx.save();ctx.translate(-cam.x,-cam.y);
+  for(const layer of ['ground','ground2'])for(const t of tiles)drawTile(t,layer,opened);
+  for(const t of tiles)drawTile(t,tileAnimationLayers(t,frame).background,opened);
   for(const item of current.groundItems??[])drawObject(ctx,sheets.objects,catalog.get(item.objectId)?.sprite,item.x*32,item.y*32);
   for(const m of current.combat?.monsters??[]){
     const b=drawActor(m,m.instanceId);
@@ -281,28 +298,32 @@ function render(){
     }
   }
   // A guild uniform (guild sprite) replaces the class look, as in the original.
-  const me=drawActor({...state,sprite:current.spriteOverride||current.guild?.guild?.sprite||playerSprite(current.character,current.appearance)},'player');
+  const me=drawActor(self,'player');
   if(me&&current.identity?.name)names.push([current.identity.name,me,ownNameColor(current.identity.status??0,!!current.guild?.guild,frame)]);
   for(const e of current.projectiles??[])if(e.owner!==current.self)drawEffect(ctx,sheets.effects,e,Date.now());
   if(current.projectileEffect)drawEffect(ctx,sheets.effects,current.projectileEffect,Date.now());
-  visualEffects.draw(ctx,sheets.effects,performance.now(),(kind,id)=>{
+  visualEffects.draw(ctx,sheets.effects,now,(kind,id)=>{
     if(kind==='player'){if(id===current.self)return {x:state.x*32,y:state.y*32};const p=current.players?.find(p=>p.id===id);return p?{x:p.x*32,y:p.y*32}:null;}
     const m=current.combat?.monsters?.find(m=>m.index===id);return m?{x:m.x*32,y:m.y*32}:null;
   },playSound);
-  for(const t of map.tiles)drawTile(t,tileAnimationLayers(t,frame).foreground,opened);
+  for(const t of tiles)drawTile(t,tileAnimationLayers(t,frame).foreground,opened);
+  // NPCs have no sprite: their name marks the tile to click (world merge).
+  if(prefs.names)for(const n of current.npcs??[])label(n.name,n.x*32+16,n.y*32+2-16,'#ffff80');
   if(prefs.names)for(const [n,b,c] of names)label(n,b.x+16,b.y+2,c);
+  if(DEV&&$('overlay').checked)for(const t of tiles){if(!t.att&&!t.att2)continue;ctx.fillStyle='rgba(224,140,89,.3)';ctx.fillRect(t.x*32,t.y*32,32,32);ctx.fillStyle='#fff';ctx.font='9px monospace';ctx.textAlign='left';ctx.textBaseline='top';ctx.fillText(`${t.att}/${t.att2}`,t.x*32+2,t.y*32+2);}
+  floatTexts.draw(ctx,now);
+  ctx.restore();
   // modOdyssey.bas DrawNextFrame: weather then the light map shade the finished
   // frame (names and float text included); chat text is drawn after, unshaded.
   if(prefs.lighting){
-    weather.draw(ctx,map,performance.now());
+    const zone=current.zone??{flags:0,flags2:0};
+    weather.draw(ctx,{flags:zone.flags,flags2:zone.flags2},now);
     // modLighting.bas UpdateLights: (XO+16, YO), the tile's top edge. Sprites are drawn
     // 16 px above the tile (Draw CXO, CYO-16), so that is the middle of the sprite.
-    const lights=[];if(me)lights.push({x:me.x+16,y:me.y+16});
-    for(const p of current.players??[]){const b=drawn.get(p.id);if(b&&p.status!==9&&p.status!==25)lights.push({x:b.x+16,y:b.y+16});}
-    lighting.draw(ctx,map,current.outdoorLight??0,lights);
+    const lights=[];if(me)lights.push({x:me.x+16-cam.x,y:me.y+16-cam.y});
+    for(const p of current.players??[]){const b=drawn.get(p.id);if(b&&p.status!==9&&p.status!==25)lights.push({x:b.x+16-cam.x,y:b.y+16-cam.y});}
+    lighting.draw(ctx,map,current.outdoorLight??0,lights,cam,zone.flags);
   }
-  if(DEV&&$('overlay').checked)for(const t of map.tiles){if(!t.att&&!t.att2)continue;ctx.fillStyle='rgba(224,140,89,.3)';ctx.fillRect(t.x*32,t.y*32,32,32);ctx.fillStyle='#fff';ctx.font='9px monospace';ctx.textAlign='left';ctx.textBaseline='top';ctx.fillText(`${t.att}/${t.att2}`,t.x*32+2,t.y*32+2);}
-  floatTexts.draw(ctx,performance.now());
 }
 let frames=0,frameRate=0,frameWindow=0;
 function animate(now){
@@ -503,8 +524,8 @@ function facingMonster(){
 let ctrlHeld=false,lastAttackAt=0;
 function attack(monster){
   if(!monster)return;
-  const id=Number(String(monster.instanceId).slice(String(monster.instanceId).indexOf(':')+1));
-  command('/api/combat',{action:'attack',instanceId:id}).then(r=>{if(r)attackedMonsters.add(monster.instanceId);});
+  // The full instance id: serial numbers repeat across the areas in view (world merge).
+  command('/api/combat',{action:'attack',instanceId:String(monster.instanceId)}).then(r=>{if(r)attackedMonsters.add(monster.instanceId);});
 }
 function attackFacing(){
   const now=performance.now();
@@ -603,7 +624,7 @@ async function submitChat(raw){
     if(!p)return chat('No such player!',14);
     ignored.push(p.name);savePrefs();return chat(`You are now ignoring ${p.name}.`,14);
   }
-  if(startsWith(cmd,'WHERE',3))return chat(`You are at ${current.map.name} (${current.state.x}, ${current.state.y}).`,15);
+  if(startsWith(cmd,'WHERE',3))return chat(`You are at ${current.zone?.name||current.map.name} (map ${current.state.mapId}: ${current.state.x}, ${current.state.y}).`,15);
   if(cmd==='HELP'){for(const l of HELP)chat(l,15);return;}
   if(cmd==='GUILD'){
     const [sub='',...args]=rest,arg=args.join(' ');
@@ -682,13 +703,15 @@ inv.addEventListener('dblclick',e=>{if(current&&!(current.state.hp<=0))inventory
 inv.addEventListener('contextmenu',e=>e.preventDefault());
 canvas.addEventListener('click',e=>{
   if(!current)return;
-  const r=canvas.getBoundingClientRect(),x=Math.floor((e.clientX-r.left)/r.width*12),y=Math.floor((e.clientY-r.top)/r.height*12);
+  // Screen pixel -> world tile through the camera (the view scrolls with the player).
+  const r=canvas.getBoundingClientRect(),x=Math.floor(((e.clientX-r.left)/r.width*384+view.x)/32),y=Math.floor(((e.clientY-r.top)/r.height*384+view.y)/32);
   const m=current.combat?.monsters?.find(m=>m.x===x&&m.y===y);if(m){attack(m);return;}
   if(x===current.state.x&&y===current.state.y&&current.groundItems?.some(i=>i.x===x&&i.y===y)){pickup();return;}
   // The original's left click: "You see …" for the tile (and MAPCLICK scripts),
   // then a player's description (CLICKPLAYER).
   const p=current.players?.find(p=>p.x===x&&p.y===y&&p.name&&p.status!==25);
-  command('/api/click',{x,y}).then(()=>{if(p)command('/api/look',{playerId:p.id});});
+  // Clicking an NPC within reach opens its menu (world merge: NPCs stand on a tile).
+  command('/api/click',{x,y}).then(r=>{if(p)command('/api/look',{playerId:p.id});const n=r?.npcMenu;if(n)showWindow(n.shop?'trade':n.bank?'bank':n.repair?'repair':n.sell?'sell':'trade');});
 });
 for(const b of document.querySelectorAll('#touch-pad [data-direction]'))b.addEventListener('click',e=>move(b.dataset.direction,{running:e.shiftKey}));
 document.querySelector('#touch-pad [data-touch="attack"]').addEventListener('click',attackFacing);
