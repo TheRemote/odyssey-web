@@ -497,7 +497,7 @@ function paintNow(){
   draft.npcs.forEach((n,i)=>{const sel=ed.sel?.mode==='npcs'&&ed.sel.index===i,px=n.x*ts-ox,py=n.y*ts-oy;
     if(ed.mode==='npcs'){x.strokeStyle=sel?'#fff':'#80ff8077';x.setLineDash([3,3]);x.strokeRect((n.x-n.radius)*ts-ox+.5,(n.y-n.radius)*ts-oy+.5,(2*n.radius+1)*ts-1,(2*n.radius+1)*ts-1);x.setLineDash([]);}
     x.fillStyle=sel?'#fff':'#80ff80';x.beginPath();x.arc(px+ts/2,py+ts/2,Math.max(3,ts/4),0,7);x.fill();
-    if(ed.mode==='npcs'&&ts>=16){const name=content.npcs.find(r=>r.id===n.npc)?.name??`NPC ${n.npc}`;x.font='11px system-ui';x.fillStyle='#000b';x.fillRect(px,py-14,x.measureText(name).width+4,13);x.fillStyle='#ffff80';x.fillText(name,px+2,py-13);}});
+    if(ed.mode==='npcs'&&ts>=16){const name=content.npcs.find(r=>r.id===n.npc)?.name??`NPC ${n.npc}`;x.font='bold 11px system-ui';x.textAlign='center';x.textBaseline='bottom';const cx=px+ts/2,by=py+Math.round(ts*0.06);x.fillStyle='#000';x.fillText(name,cx+1,by+1);x.fillStyle='#ffff80';x.fillText(name,cx,by);x.textAlign='left';x.textBaseline='alphabetic';}});
   if(ed.mode==='edges')draft.edges.forEach((e,i)=>{const sel=ed.sel?.mode==='edges'&&ed.sel.index===i,vertical=e.dir==='left'||e.dir==='right';
     const px=e.x*ts-ox,py=e.y*ts-oy,len=e.length*ts;x.fillStyle=sel?'#fff':e.block?'#ff5050':'#40d0ff';
     const t=Math.max(3,ts/6);

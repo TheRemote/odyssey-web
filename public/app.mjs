@@ -389,7 +389,8 @@ function render(){
   },playSound);
   drawBlocks(map,cam,'above',frame,opened);
   // NPCs have no sprite: their name marks the tile to click (world merge).
-  if(prefs.names)for(const n of current.npcs??[])label(n.name,n.x*32+16,n.y*32+2-16,'#ffff80');
+  // NPCs have no sprite (player sprites, and so their names, sit 16 px above the tile).
+  if(prefs.names)for(const n of current.npcs??[])label(n.name,n.x*32+16,n.y*32+2,'#ffff80');
   if(prefs.names)for(const [n,b,c] of names)label(n,b.x+16,b.y+2,c);
   if(DEV&&$('overlay').checked)for(let ty=Math.floor(cam.y/32);ty<=Math.floor((cam.y+383)/32);ty++)for(let tx=Math.floor(cam.x/32);tx<=Math.floor((cam.x+383)/32);tx++){const t=tileAt(map,tx,ty);if(!t)continue;if(!t.att&&!t.att2)continue;ctx.fillStyle='rgba(224,140,89,.3)';ctx.fillRect(t.x*32,t.y*32,32,32);ctx.fillStyle='#fff';ctx.font='9px monospace';ctx.textAlign='left';ctx.textBaseline='top';ctx.fillText(`${t.att}/${t.att2}`,t.x*32+2,t.y*32+2);}
   floatTexts.draw(ctx,now);
