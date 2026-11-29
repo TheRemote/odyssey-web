@@ -37,7 +37,11 @@ export class SourceLife {
     const guild=c.guilds?.[session.guild]??this.worldConfig.guilds.find(g=>g.id===session.guild);
     let destination;
     if(guild?.hall>0)destination=this.worldConfig.halls.find(h=>h.id===guild.hall);
-    else{let selected=Math.floor(draw()*4);if(session.inventory.level<=15)selected=2;destination=this.worldConfig.starts[selected];}
+    else{
+      let selected=Math.floor(draw()*4);if(session.inventory.level<=15)selected=2;destination=this.worldConfig.starts[selected];
+      // frmMain PlayerTimer: the start location's message ("You wake up at the Inn in Crendale.").
+      if(destination?.message)(c.messages??=[]).push({player:p,text:destination.message,color:15});
+    }
     if(!destination)throw new Error('Unavailable original resurrection destination');
     const mapId=Math.max(1,Math.min(3000,destination.mapId));if(!this.maps.has(mapId))throw new Error('Undecoded original resurrection map');
     Object.assign(session.state,{mapId,x:Math.min(11,destination.x),y:Math.min(11,destination.y)});if(p===c.playerId)c.mapId=mapId;

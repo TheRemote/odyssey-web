@@ -1,5 +1,15 @@
 # Odyssey Classic web port roadmap
 
+## Status update — 2026-11-28, seventh pass (World options and flags in the inspector)
+
+- **World tab in `/inspector`:** the original server's options form (the `Data` row; `tools/export_world_options.py` → `data/game/world-options.json`, field names unchanged) and the 256 world flags.
+  - Options apply live when saved (access 3+; edits stored as differences in `<save>-content.json`): every consumer now reads them (character stats and maximum level, regeneration, stat natives, death time, start locations, object reset time, guild rules, money object for banks/shops/guilds/repairs, skill rewards). Everyone online is recalculated, as `frmOptions` did; a lowered maximum level lowers higher players, online and on load (the original clamped at login).
+  - Newly ported along the way: new characters start at start location 0 with the eight starting objects; respawning players get the start location's message ("You wake up at the Inn in Crendale."); `/god motd` stores the MOTD as a world option.
+  - A fresh server shows the original MOTD; an existing save keeps its own until it is edited.
+  - `MapResetTime`, `BackupInterval`, `ServerPort` and the repair costs are shown as stored-only: the original never used `MapResetTime` or the repair costs, and the web server saves continuously and has its own port.
+  - World flags: live values (refreshed every 5 s), the scripts that read/set each flag, editing at access 2+, saved with the world.
+- **Tests:** 603/603.
+
 ## Status update — 2026-11-28, sixth pass (skills, sharper interface)
 
 - **Skills are ported** (`game/skills.mjs`, `POST /api/skill`). Earlier notes called the skill system dormant ("packet 78 is never sent"); that was wrong: `DirectXClient/modSkills.bas UseSkill` sends it for every skill.

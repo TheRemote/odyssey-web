@@ -124,7 +124,7 @@ export class MonsterServices {
       if(refusal){(c.messages??=[]).push({player:p,text:refusal,color:7});return -1;}
       if(this.call(vm,c,'ATTACKPLAYER',[p,target])!==0)return -1;
       const base=Math.max(0,Math.min(255,raw));
-      const damage=Math.max(0,Math.min(255,magic?this.characters.magicArmor(victim,base+(this.worldConfig?.StatConcentration??0),draw):this.characters.playerArmor(victim,base,draw)));
+      const damage=Math.max(0,Math.min(255,magic?this.characters.magicArmor(victim,base+(this.characters.config.world.StatConcentration??0),draw):this.characters.playerArmor(victim,base,draw)));
       victim.state.hp=Math.max(0,victim.state.hp-damage);
       if(victim.state.hp===0&&this.call(vm,c,'KILLPLAYER',[p,target])===0){
         const oldStatus=victim.status,oldXp=victim.character.experience;

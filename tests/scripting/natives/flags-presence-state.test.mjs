@@ -77,9 +77,9 @@ test('SetPlayerMaxMana preserves source Byte clamp without silently changing cur
   const f=fixture();for(const [value,want] of [[-1,1],[999,255],[42,42]]){const before=structuredClone(f.c.session.state);run(`SetPlayerMaxMana(p,${value})`,f);assert.equal(f.c.session.state.maxMana,want);delete before.maxMana;const after=structuredClone(f.c.session.state);delete after.maxMana;assert.deepEqual(after,before);}
   fails('SetPlayerMaxMana(p,9)\nMain = ReadIniInt("blocked-test.ini","test","value",0)',f,/Unsupported native ReadIniInt/);fails('SetPlayerMaxMana(2,9)',f,/authority/);
  });
-test('GetPlayerStamina reads frozen world Byte, including zero, not player stats',()=>{
+test('GetPlayerStamina reads the live world Byte, including zero, not player stats',()=>{
  const f=fixture();assert.equal(run('Main = GetPlayerStamina(p)',f).value,config.world.StatStamina);
- for(const value of [0,255]){const world={StatStamina:value};f.registry=createGameRegistry(catalog,{world});world.StatStamina=99;assert.equal(run('Main = GetPlayerStamina(p)',f).value,value);}
+ for(const value of [0,255]){const world={StatStamina:99};f.registry=createGameRegistry(catalog,{world});world.StatStamina=value;assert.equal(run('Main = GetPlayerStamina(p)',f).value,value);}
  f.registry=createGameRegistry(catalog,{world:{StatStamina:256}});fails('Main = GetPlayerStamina(p)',f,/world stat context/i);
  f.registry=scriptRuntime.registry;assert.equal(run('Main = GetPlayerStamina(p)',f).value,config.world.StatStamina);
 });

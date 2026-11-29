@@ -70,6 +70,14 @@ client's built-in editors:
   number of arguments, natives this server provides and `GoTo` labels. A script with
   errors is never saved, and each error links to its line. Saved scripts run at once;
   saving an empty script deletes it, as in the original.
+- **World:** the original server's options (its `frmOptions` "Odyssey Server
+  Options", the World data row): message of the day, maximum level, death time,
+  object reset time, the seven stat bonuses, guild levels/costs/members/upkeep, the
+  money object, skill reward objects, the five start locations with their wake-up
+  messages, and the eight starting objects. Saving (access level 3+) applies them to
+  the live world and recalculates everyone online. Below them are the 256 world flags
+  (`GetFlag`/`SetFlag`) with their live values and the scripts that read and set each
+  one; access level 2+ can change a flag.
 
 Edits are saved to `<save>-content.json` beside the save file; the exported game data
 is never modified. Each record or script can be reverted to the original. Map, object, monster,

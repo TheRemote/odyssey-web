@@ -12,7 +12,7 @@ odyssey-web/
   data/
     game/                    Everything the server loads at runtime
       catalog.json monsters.json npcs.json extended-catalog.json character-config.json
-      monster-world.json halls.json scripts.json (the 2,826 original scripts)
+      monster-world.json halls.json world-options.json scripts.json (the 2,826 original scripts)
       hook-policy.json spell-policy.json consumable-policy.json monster-script-corrections.json
       maps/                  map_NNNN.json and index.json
     source/                  Original exports the tools regenerate data/game from

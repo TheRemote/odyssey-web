@@ -10,9 +10,9 @@ const world=JSON.parse(readFileSync('data/game/character-config.json')).world;
 const context=()=>({playerId:1,parameters:[1,0,0,0,0,0],session:{stats:{endurance:99,intelligence:99,concentration:99,wisdom:99,constitution:99},inventory:{level:1,items:[{slot:1,objectId:48,value:0,quantity:1,durability:null,equipped:false}]}}});
 function run(name,c,registry,consume=false){return new ScriptRuntime({...corpus,rows:[{name:'test-only-world-stat',source:`Function Main(p As Long) As Long\n${consume?'TakeObj(p, 48, 1)\n':''}Main = ${name}(p)\nEnd Function`}]},registry).execute('test-only-world-stat',c);}
 function checkWorldStat(name,field){
- test(`${name} reads frozen world Byte with authority, bounds and alias-safe rollback`,()=>{
+ test(`${name} reads the live world Byte (editable World options) with authority, bounds and alias-safe rollback`,()=>{
   for(const value of [0,1,255]){
-   const config={...world,[field]:value},registry=createGameRegistry(catalog,{world:config});config[field]=99;
+   const config={...world,[field]:99},registry=createGameRegistry(catalog,{world:config});config[field]=value;
    const c=context(),before=structuredClone(c);assert.equal(run(name,c,registry).value,value);assert.deepEqual(c,before);
   }
   const configured=context(),beforeConfigured=structuredClone(configured);

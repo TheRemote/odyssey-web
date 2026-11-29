@@ -95,6 +95,7 @@ function inferred(path,value){
 function edited(kind,id){return content.edited[kind]?.includes(id);}
 function renderList(){
   const list=$('list'),f=filter.toLowerCase();
+  if(tab==='world'){renderFlagList();return;}
   if(tab==='scripts'){
     const edits=new Set(content.edited.scripts??[]);
     list.replaceChildren(...content.scripts.filter(n=>n.toLowerCase().includes(f)).slice(0,800).map(n=>h('li',{'aria-selected':String(selected===n),onclick:()=>openScript(n)},h('span',{class:'name'},n),edits.has(n)?h('span',{class:'edited'},'edited'):null)));return;
@@ -108,14 +109,19 @@ function renderList(){
 }
 function switchTab(next){
   if(tab==='scripts'&&!confirmDiscard())return;
+  if(tab==='world'&&next!=='world'&&!leaveWorldEditor())return;
   script.dirty=false;tab=next;selected=null;draft=null;filter='';$('search').value='';
   for(const b of document.querySelectorAll('#tabs button'))b.setAttribute('aria-selected',String(b.dataset.tab===tab));
-  $('editor').replaceChildren(h('p',{class:'muted'},tab==='scripts'?'Select a script to view or edit it, or create a new one.':'Select a record on the left, or create a new one.'));
+  $('new-record').hidden=tab==='world';$('search').placeholder=tab==='world'?'Flag number or script name':'Search by name or number';worldView.dirty=false;
+  $('editor').replaceChildren(h('p',{class:'muted'},tab==='scripts'?'Select a script to view or edit it, or create a new one.':tab==='world'?'Choose the world options, or a world flag to view or change it.':'Select a record on the left, or create a new one.'));
+  clearInterval(flagView.timer);
+  if(tab==='world'){selected='options';loadFlags();openWorldOptions();flagView.timer=setInterval(()=>{if(tab==='world')loadFlags();},5000);return;}
   renderList();
 }
 for(const b of document.querySelectorAll('#tabs button'))b.addEventListener('click',()=>switchTab(b.dataset.tab));
 $('search').addEventListener('input',e=>{filter=e.target.value;renderList();});
 $('new-record').addEventListener('click',async()=>{
+  if(tab==='world')return;
   if(tab==='scripts')return newScript();
   try{const {record}=await api('/api/inspector/new',{kind:tab});selected=record[tab==='maps'?'id':kindKey(tab)];draft=record;
     if(tab==='maps')openMapEditor(record,{isNew:true});else renderRecord(true);}catch(e){toast(e.message,true);}
@@ -137,6 +143,107 @@ async function revert(kind,id){
     if(r.record){draft=structuredClone(r.record);if(kind==='maps')openRecord(id);else{const list=content[kind],at=list.findIndex(x=>x[kindKey(kind)]===id);if(at>=0)list[at]=structuredClone(r.record);renderRecord();}}
     renderList();
   }catch(e){toast(e.message,true);}
+}
+
+/* ---------------------------------------------------------------- world flags */
+// World.Flag(0–255): the server-wide table scripts share through GetFlag/SetFlag
+// (quests, events, scores). Values change live, so the list refreshes itself.
+const flagView={data:null,timer:null,dirty:false};
+async function loadFlags(){
+  try{flagView.data=await api('/api/inspector/flags'+q({}));}catch(e){toast(e.message,true);return;}
+  renderFlagList();
+  if(Number.isInteger(selected)&&!flagView.dirty&&!$('editor').contains(document.activeElement))renderFlag(selected);
+}
+function flagScripts(i){const d=flagView.data;return {reads:d.reads[i]??[],writes:d.writes[i]??[]};}
+function renderFlagList(){
+  const d=flagView.data;if(!d){$('list').replaceChildren(h('li',{class:'muted'},'Loading…'));return;}
+  const f=filter.trim().toLowerCase();
+  const rows=d.flags.map((value,i)=>({i,value,...flagScripts(i)})).filter(r=>!f||String(r.i)===f||String(r.i).startsWith(f)&&/^\d+$/.test(f)||[...r.reads,...r.writes].some(n=>n.toLowerCase().includes(f)));
+  const options=h('li',{class:'world-options-item','aria-selected':String(selected==='options'),onclick:()=>{if(!leaveWorldEditor())return;selected='options';renderFlagList();openWorldOptions();}},h('span',{class:'name'},'World options'));
+  $('list').replaceChildren(options,h('li',{class:'list-heading'},'World flags'),...rows.map(r=>{
+    const used=new Set([...r.reads,...r.writes]).size;
+    return h('li',{'aria-selected':String(selected===r.i),onclick:()=>{if(selected!==r.i&&!leaveWorldEditor())return;selected=r.i;renderFlagList();renderFlag(r.i);}},
+      h('span',{class:'id'},r.i),h('span',{class:r.value?'name flag-set':'name flag-zero'},String(r.value)),used?h('span',{class:'edited'},`${used} script${used===1?'':'s'}`):null);
+  }));
+}
+function renderFlag(i){
+  const d=flagView.data,value=d.flags[i],{reads,writes}=flagScripts(i),editable=d.editable;
+  const input=h('input',{type:'number',min:-2147483648,max:2147483647,step:1,value:String(value),readOnly:!editable,'aria-label':`Value of world flag ${i}`,
+    oninput:()=>{flagView.dirty=input.value!==String(value);}});
+  const set=async v=>{
+    if(!Number.isInteger(v)||v<-2147483648||v>2147483647){toast('Use a whole number from −2147483648 to 2147483647.',true);return;}
+    try{const r=await api('/api/inspector/flag-set',{index:i,value:v});flagView.dirty=false;d.flags[i]=r.value;toast(r.message);renderFlagList();renderFlag(i);}catch(e){toast(e.message,true);}
+  };
+  input.addEventListener('keydown',e=>{if(e.key==='Enter'&&editable)set(Number(input.value));});
+  const links=names=>names.length?h('ul',{class:'flag-scripts'},names.map(n=>h('li',{},h('a',{href:'#',onclick:e=>{e.preventDefault();if(!leaveWorldEditor())return;switchTab('scripts');openScript(n);}},n)))):h('p',{class:'muted'},'None.');
+  $('editor').replaceChildren(
+    h('h2',{},`World flag ${i}`),
+    h('div',{class:'bar'},
+      h('label',{class:'field'},'Value ',input),
+      editable?h('button',{class:'primary',onclick:()=>set(Number(input.value))},'Save'):null,
+      editable&&value!==0?h('button',{class:'danger',onclick:()=>set(0)},'Clear (0)'):null,
+      h('button',{onclick:()=>{flagView.dirty=false;loadFlags();}},'Refresh'),
+      h('span',{class:'spacer'}),
+      h('span',{class:'muted'},editable?'Applies to the live world at once and is saved with it.':'Read-only: changing world flags needs access level 2 (God).')),
+    h('p',{class:'muted'},'World flags are one server-wide table of 256 numbers that scripts share through GetFlag and SetFlag. The value updates every few seconds while scripts run.'),
+    h('h3',{},'Read by (GetFlag)'),links(reads),
+    h('h3',{},'Set by (SetFlag)'),links(writes),
+    d.computed.length?h('p',{class:'muted'},`These scripts also use world flags whose number is computed while they run, so they are not listed per flag: ${d.computed.join(', ')}.`):null);
+}
+
+// World options: the original server's "Odyssey Server Options" form (the Data row).
+const worldView={data:null,draft:null,dirty:false,errors:{}};
+function leaveWorldEditor(){
+  if((flagView.dirty||worldView.dirty)&&!confirm('Discard your unsaved changes?'))return false;
+  flagView.dirty=false;worldView.dirty=false;return true;
+}
+async function openWorldOptions(){
+  try{worldView.data=await api('/api/inspector/world'+q({}));}catch(e){toast(e.message,true);return;}
+  worldView.draft=structuredClone(worldView.data.options);worldView.dirty=false;worldView.errors={};renderWorldOptions();
+}
+function renderWorldOptions(){
+  const {fields,groups,defaults,editable}=worldView.data,draft=worldView.draft;
+  const objectName=id=>id>0?(content.objects.find(o=>o.id===id)?.name??'no such object'):'none';
+  const mapName=id=>content.maps.find(m=>m.id===id)?.name||(id>=1&&id<=3000?'blank map':'');
+  const field=f=>{
+    const hint=h('small',{class:'muted'}),err=h('small',{class:'field-error'},worldView.errors[f.key]??'');
+    const describe=()=>{const v=draft[f.key];hint.textContent=[f.kind==='object'?objectName(v):f.key.startsWith('StartLocationMap')?mapName(v):'',v!==defaults[f.key]?`original: ${f.kind==='text'?`“${defaults[f.key]}”`:defaults[f.key]}`:''].filter(Boolean).join(' · ');};
+    const input=f.kind==='text'
+      ?h('input',{value:draft[f.key],maxlength:f.max,readOnly:!editable,'aria-label':f.label,class:'wide-input'})
+      :h('input',{type:'number',value:String(draft[f.key]),min:f.min,max:f.max,step:1,readOnly:!editable,'aria-label':f.label});
+    input.addEventListener('input',()=>{draft[f.key]=f.kind==='text'?input.value:Number(input.value);worldView.dirty=true;err.textContent='';describe();});
+    describe();
+    return h('label',{class:f.kind==='text'?'field wide':'field',title:f.note||''},
+      h('span',{},f.label,draft[f.key]!==defaults[f.key]?h('span',{class:'pill'},'changed'):null),input,hint,f.note?h('small',{},f.note):null,err);
+  };
+  const save=async()=>{
+    try{const r=await api('/api/inspector/world-save',{options:draft});worldView.data.options=r.options;worldView.data.edited=r.edited;worldView.draft=structuredClone(r.options);worldView.dirty=false;worldView.errors={};toast(r.message);renderWorldOptions();}
+    catch(e){worldView.errors=Object.fromEntries((e.data?.errors??[]).map(x=>[x.key,x.message]));toast(e.message,true);renderWorldOptions();}
+  };
+  const revert=async()=>{
+    if(!confirm('Set every world option back to the original value?'))return;
+    try{const r=await api('/api/inspector/world-revert',{});worldView.data.options=r.options;worldView.data.edited=r.edited;worldView.draft=structuredClone(r.options);worldView.dirty=false;worldView.errors={};toast(r.message);renderWorldOptions();}
+    catch(e){toast(e.message,true);}
+  };
+  const sections=groups.map(g=>{
+    const list=fields.filter(f=>f.group===g);
+    if(g==='Start locations'||g==='Starting objects'){
+      const per=g==='Start locations'?4:2;
+      const rows=[];for(let i=0;i<list.length;i+=per)rows.push(h('div',{class:'form row-form'},list.slice(i,i+per).map(field)));
+      return h('fieldset',{class:'world-group'},h('legend',{},g),...rows);
+    }
+    return h('fieldset',{class:'world-group'},h('legend',{},g),h('div',{class:'form'},list.map(field)));
+  });
+  $('editor').replaceChildren(
+    h('h2',{},'World options'),
+    h('div',{class:'bar'},
+      editable?h('button',{class:'primary',onclick:save},'Save'):null,
+      editable&&worldView.data.edited.length?h('button',{class:'danger',onclick:revert},'Revert all to original'):null,
+      worldView.data.edited.length?h('span',{class:'pill'},`${worldView.data.edited.length} changed`):null,
+      h('span',{class:'spacer'}),
+      h('span',{class:'muted'},editable?'Applies to the live world when saved; everyone online is recalculated.':'Read-only: changing world options needs access level 3.')),
+    h('p',{class:'muted'},'The original server\'s options (the World data row). World flags are listed on the left, below these options.'),
+    ...sections);
 }
 
 /* ---------------------------------------------------------------- record editors */
@@ -210,7 +317,7 @@ async function openScript(name){
   try{const r=await api('/api/inspector/script'+q({name}));renderScript({name:r.name,source:r.source,edited:r.edited,original:r.original});}
   catch(e){toast(e.message,true);}
 }
-addEventListener('beforeunload',e=>{if(script.dirty){e.preventDefault();e.returnValue='';}});
+addEventListener('beforeunload',e=>{if(script.dirty||flagView.dirty||worldView.dirty){e.preventDefault();e.returnValue='';}});
 function newScript(){
   if(!confirmDiscard())return;
   selected=null;renderList();

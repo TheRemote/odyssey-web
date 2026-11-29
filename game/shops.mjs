@@ -13,6 +13,7 @@ export class Shops {
     this.npcs=new Map(structuredClone(npcCatalog.npcs).map(n=>[n.id,n]));
     this.objects=new Map(structuredClone(objectCatalog.objects).map(o=>[o.id,o]));
     this.hooks=hooks;
+    this.money=MONEY; // World.ObjMoney; the server keeps it in step with the world options
   }
 
   trade(session,map,offerIndex) {
@@ -97,14 +98,14 @@ export class Shops {
       remove();
     }
     if(gold>0){
-      const money=items.find(i=>i.objectId===MONEY&&!i.equipped);
+      const money=items.find(i=>i.objectId===this.money&&!i.equipped);
       if(money){
         if(money.value+gold>MAX_VALUE)return {ok:false,event:'blocked',message:'You cannot carry that much gold.'};
         money.value+=gold;money.quantity=money.value;
       }else{
         const free=Array.from({length:20},(_,i)=>i+1).find(n=>!items.some(i=>i.slot===n));
         if(!free)return {ok:false,event:'blocked',message:'Your inventory is full!'};
-        items.push({slot:free,objectId:MONEY,quantity:gold,value:gold,durability:null,equipped:false});
+        items.push({slot:free,objectId:this.money,quantity:gold,value:gold,durability:null,equipped:false});
       }
     }
     session.inventory.items=items;

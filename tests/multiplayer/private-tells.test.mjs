@@ -66,5 +66,7 @@ test('a private tell crosses maps only to its recipient, charges two mana and ec
  assert.equal((await api.state(a)).state.mana,before.state.mana-2);
  const wire=JSON.stringify(incoming.packet);for(const secret of [a,b,'SenderAccount','TargetAccount','password'])assert.equal(wire.includes(secret),false);
  assert.equal(wire.includes('"tiles"'),false);assert.equal(Object.hasOwn(incoming.packet,'snapshot'),false);
+ // Green Fox's only packet after its snapshot is its own join notice (the message of the day).
+ assert.ok((await sc.next()).events?.some(e=>e.type==='notice'&&/^MOTD: /.test(e.notice.text)));
  await assert.rejects(sc.next(250),{name:'AbortError'});
 });

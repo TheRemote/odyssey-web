@@ -67,8 +67,13 @@ export function setMagicLevel(session,n,level,name=''){return magic.set(session,
 export function giveMagicExp(session,n,amount,name=''){const level=magic.give(session,n,amount);return level===null?null:magicLine(name,level);}
 
 export class Skills {
-  // world: tile lookup; objects: catalog Map; rng: [0,1) draws; now: ms clock.
-  constructor({world,objects,rng=Math.random,now=Date.now}){Object.assign(this,{world,objects,rng,now});this.readyAt=new WeakMap();}
+  // world: tile lookup; objects: catalog Map; rng: [0,1) draws; now: ms clock;
+  // options: the live World options (reward objects ObjSmallFish…ObjHighOre).
+  constructor({world,objects,rng=Math.random,now=Date.now,options=null}){Object.assign(this,{world,objects,rng,now,options});this.readyAt=new WeakMap();}
+  rewards(){
+    const o=this.options;if(!o)return SKILL_OBJECTS;
+    return {smallFish:o.ObjSmallFish,mediumFish:o.ObjMediumFish,largeFish:o.ObjLargeFish,lumber:o.ObjLumber,lowOre:o.ObjLowOre,medOre:o.ObjMedOre,highOre:o.ObjHighOre};
+  }
   // Skills panel (DrawSkillsList): skills 4-6 are listed for staff only.
   describe(session){
     return Object.entries(SKILLS).filter(([,s])=>!s.staff||(session.access??0)>0).map(([id,s])=>{
@@ -106,19 +111,21 @@ export class Skills {
     if(success){
       const up=giveSkillExp(session,n,1);if(up)notices.push(up);
       const c=Math.floor(this.rng()*10)+1;
-      if(n===3){reward=c===1?5:c<=4?3:1;amount=reward;objectId=SKILL_OBJECTS.lumber;}
+      const R=this.rewards();
+      if(n===3){reward=c===1?5:c<=4?3:1;amount=reward;objectId=R.lumber;}
       else{
-        const [high,mid,low]=n===1?[SKILL_OBJECTS.largeFish,SKILL_OBJECTS.mediumFish,SKILL_OBJECTS.smallFish]:[SKILL_OBJECTS.highOre,SKILL_OBJECTS.medOre,SKILL_OBJECTS.lowOre];
+        const [high,mid,low]=n===1?[R.largeFish,R.mediumFish,R.smallFish]:[R.highOre,R.medOre,R.lowOre];
         reward=c===1?high:c<=4?mid:low;objectId=reward;
       }
     }
-    if(!success){
+    // A fish/ore option of 0 means nothing was found (GoFish/Mining return 0).
+    if(!success||(n!==3&&!objectId)){
       const text={1:'You cast your line into the water, but do not catch anything.',2:'You hack away with your pick, but discover nothing.',3:"You chop at the tree's trunk but end up with nothing but splinters."}[n];
       return {ok:true,event:'skill',skillId:n,message:'',notices:[...notices,{text,color:YELLOW}]};
     }
     // The script runs first (its lines come before the catch line); its return value is ignored.
     const hook=runHook(skill.script,[reward]);
-    giveObject(session.inventory.items,objectId,this.objects.get(objectId),amount);
+    if(objectId>0)giveObject(session.inventory.items,objectId,this.objects.get(objectId),amount); // GiveObj ignores object 0
     const name=this.objects.get(objectId)?.name??'',at=session.state; // after any warp by the script
     const floatText=n===3?`Chopped ${reward} lumber!`:`${skill.float} ${name}`;
     const line=n===1?`You caught a ${name}!`:n===2?`You found some ${name}!`:`You chop ${reward} lumber!`;

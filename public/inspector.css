@@ -40,6 +40,17 @@ label{color:var(--dim)}
 .list li .id{color:var(--faint);font-variant-numeric:tabular-nums;width:3.5em;flex:none;text-align:right}
 .list li .name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .list li .edited{color:var(--gold);font-size:10px}
+.list li .flag-zero{color:var(--faint)}
+.list li .flag-set{color:#fff;font-weight:bold}
+.list li.list-heading{cursor:default;color:var(--faint);font-size:11px;text-transform:uppercase;letter-spacing:.05em;background:transparent}
+.list li.world-options-item .name{font-weight:bold}
+.world-group{border:1px solid #2a3044;border-radius:4px;margin:0 0 12px;padding:8px 12px}
+.world-group legend{color:var(--gold);padding:0 4px}
+.row-form{margin-bottom:6px}
+.field-error{color:#ff8080}
+.wide-input{width:100%}
+.flag-scripts{margin:4px 0 12px;padding-left:18px;columns:3 14em}
+.flag-scripts a{color:inherit}
 .list canvas{width:24px;height:24px;image-rendering:pixelated;flex:none}
 .editor{overflow:auto;padding:14px;min-width:0}
 .editor h2{margin:0 0 4px;font-size:16px}

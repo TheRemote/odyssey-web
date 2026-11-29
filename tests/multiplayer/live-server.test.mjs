@@ -69,6 +69,9 @@ test('quiet clients on different maps receive no empty clock/status updates',asy
   await api.post('/api/jump',{sessionId:a,mapId:5});await api.post('/api/jump',{sessionId:b,mapId:4});
   const sa=await stream(t,api.origin,a),sb=await stream(t,api.origin,b);
   assert.ok((await sa.next()).snapshot);assert.ok((await sb.next()).snapshot);
+  // Each player's only follow-up is its own join notice: the world's message of the day.
+  const motd=async s=>assert.ok((await s.next()).events?.some(e=>e.type==='notice'&&/^MOTD: /.test(e.notice.text)),'the join packet is the message of the day');
+  await motd(sa);await motd(sb);
   await assert.rejects(sa.next(300),{name:'AbortError'});
 });
 

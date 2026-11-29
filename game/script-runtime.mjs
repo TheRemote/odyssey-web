@@ -55,7 +55,6 @@ const PLAYER_FIRST=new Set(['PLAYER','INDEX','ATTACKER']);
 function authority(c,p){if(!Number.isInteger(p)||p<1||p!==c.playerId)throw new Error('Player authority/context unavailable');}
 export function createGameRegistry(catalog,{affixes=null,world=null,maps=null,characters=null,monsterCatalog=null,bank=null,ground=null,guilds=null,magicName}={}) {
   const objects=new Map(catalog.objects.map(o=>[o.id,o]));const bindings=new Map();
-  const strength=world?.StatStrength;
   const add=(name,fn)=>bindings.set(upper(name),fn);
   // mbsc.inc:10 -> FunctionTable58 -> modScript.bas:199-201 GetAbs.
   // Abs(LONG_MIN) cannot fit the handler's signed LONG return value.
@@ -99,10 +98,10 @@ export function createGameRegistry(catalog,{affixes=null,world=null,maps=null,ch
   // modConstants.bas:35 statPlayerAgility=30, not a derived session stat.
   add('GetPlayerAgility',([p],c)=>{authority(c,p);return 30;});
   // mbsc.inc:188 / FunctionTable18 -> modScript.bas:812-816.
-  // World.StatStrength is Byte (modArrays.bas:388); snapshot server config.
+  // World.StatStrength is Byte (modArrays.bas:388); read live (the world options can change).
   add('GetPlayerStrength',([p],c)=>{
     authority(c,p);
-    const s=c.session?.state;
+    const s=c.session?.state,strength=world?.StatStrength;
     if(Number.isInteger(strength)&&strength>=0&&strength<=255)return strength;
     if(s&&Number.isInteger(s.strength)&&s.strength>=0&&s.strength<=255)return s.strength;
     throw new Error('Invalid/missing strength context');
@@ -110,9 +109,8 @@ export function createGameRegistry(catalog,{affixes=null,world=null,maps=null,ch
   // World-stat handlers read immutable server Byte fields, fall back to session stats only if world config not provided.
   const worldProvided=world!==undefined&&world!==null;
   const addWorldStat=(name,field)=>{
-    const value=worldProvided?world[field]:undefined;
     add(name,([p],c)=>{
-      authority(c,p);
+      authority(c,p);const value=worldProvided?world[field]:undefined;
       const s=c.session?.state;
       const fieldName=field.replace('Stat','').toLowerCase();
       if(worldProvided){

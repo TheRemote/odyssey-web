@@ -31,6 +31,7 @@ export class Bank {
     this.npcs=new Map(structuredClone(npcCatalog.npcs).map(n=>[n.id,n]));
     this.objects=new Map(structuredClone(objectCatalog.objects).map(o=>[o.id,o]));
     this.affixes=affixes;
+    this.money=MONEY_OBJECT_ID; // World.ObjMoney; the server keeps it in step with the world options
   }
   createState(){return {balance:0,items:[],capacity:BANK_CAPACITY};}
   validate(bank){
@@ -86,20 +87,20 @@ export class Bank {
     const amount=request.amount;
     if(!Number.isInteger(amount)||amount<=0||amount>MAX_VALUE)return fail('Amount must be a positive integer within the source Long limit.');
     const bank=structuredClone(currentBank),items=structuredClone(session.inventory.items);
-    const funds=items.find(i=>i.objectId===MONEY_OBJECT_ID&&!i.equipped);
+    const funds=items.find(i=>i.objectId===this.money&&!i.equipped);
     if(request.action==='depositMoney'&&(!funds||funds.value<amount))return fail('Not enough money.');
     if(request.action==='withdrawMoney'&&bank.balance<amount)return fail('Not enough bank balance.');
     if(request.action==='depositMoney'&&bank.balance+amount>MAX_VALUE||request.action==='withdrawMoney'&&funds&&funds.value+amount>MAX_VALUE)return fail('Transfer exceeds the source Long limit.');
     const freeSlot=Array.from({length:20},(_,i)=>i+1).find(n=>!items.some(i=>i.slot===n));
     if(request.action==='withdrawMoney'&&!funds&&!freeSlot)return fail('Your inventory is full!');
     if(request.action==='depositMoney'){
-      const money=items.find(i=>i.objectId===MONEY_OBJECT_ID);
+      const money=items.find(i=>i.objectId===this.money);
       money.value-=amount;money.quantity=money.value;
       if(!money.value)items.splice(items.indexOf(money),1);
       bank.balance+=amount;
     }else{
-      let money=items.find(i=>i.objectId===MONEY_OBJECT_ID);
-      if(!money){money={slot:freeSlot,objectId:MONEY_OBJECT_ID,quantity:0,value:0,durability:null,equipped:false};items.push(money);}
+      let money=items.find(i=>i.objectId===this.money);
+      if(!money){money={slot:freeSlot,objectId:this.money,quantity:0,value:0,durability:null,equipped:false};items.push(money);}
       money.value+=amount;money.quantity=money.value;bank.balance-=amount;
     }
     session.bank=bank;session.inventory.items=items;
@@ -109,6 +110,6 @@ export class Bank {
     const npc=this.npcs.get(map?.npc);
     if(!npc||!(npc.flags&1))return null;
     const bank=session?.bank??this.createState();
-    return structuredClone({...bank,moneyObjectId:MONEY_OBJECT_ID,npc:{id:npc.id,name:npc.name}});
+    return structuredClone({...bank,moneyObjectId:this.money,npc:{id:npc.id,name:npc.name}});
   }
 }

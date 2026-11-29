@@ -16,6 +16,7 @@ import {GuildService} from './game/guilds.mjs';
 import {normalizeEquipment} from './game/inventory.mjs';
 import {ContentStore,KINDS,overlay,sameShape,validateMap,blankMap,blankLike} from './game/content-editor.mjs';
 import {MapTable} from './game/map-table.mjs';
+import {WORLD_FIELDS,WORLD_GROUPS,validateWorldOptions,startLocations,startingObjects} from './game/world-options.mjs';
 import {checkScript,SCRIPT_NAME,MAX_SCRIPT_SOURCE} from './game/script-check.mjs';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
@@ -68,7 +69,7 @@ async function body(req,limit=4096) {
 }
 
 export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'public'),random=()=>Math.random(),testGrants=false,devJump=true,exposeInternals=false,joinGame=true,admins={}}={}) {
-  let liveRuntime=null,revision=0,commandSerial=0,worldDay=null,worldMotd='',lastMinute=Date.now();const worldEpoch=randomUUID();
+  let liveRuntime=null,revision=0,commandSerial=0,worldDay=null,lastMinute=Date.now();const worldEpoch=randomUUID();
   let worldSaveInterval=null;
   const randomReplay=[];
   let randomDraws=null;
@@ -165,7 +166,65 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
   const worldStore=new (await import('./game/world-store.mjs')).WorldStore(saveFile?saveFile.replace(/\.json$/,'-world.json'):null);
   // Load shared world state
   const worldData=worldStore.load();
-  worldMotd=typeof worldData.motd==='string'?worldData.motd:'';
+  // ---- World options (the original Data row / frmOptions) -----------------------
+  // data/game/world-options.json with the inspector's edits over it. The MOTD
+  // used to live only in the world save (/god motd); that value is kept until the
+  // MOTD is edited here.
+  const worldDefaults=JSON.parse(await readFile(path.join(ROOT,'data/game/world-options.json'),'utf8')).options;
+  const worldOptions=(()=>{
+    const merged={...worldDefaults,...contentEdits.world};
+    if(!Object.hasOwn(contentEdits.world,'MOTD')&&typeof worldData.motd==='string')merged.MOTD=worldData.motd;
+    const r=validateWorldOptions(merged,{objects:inventoryEngine.objects});
+    if(r.ok)return r.options;
+    console.error('World option edits ignored:',r.errors.map(e=>e.message).join(' '));
+    return {...worldDefaults,MOTD:typeof merged.MOTD==='string'?merged.MOTD:worldDefaults.MOTD};
+  })();
+  // Every consumer holds its own copy; keep them in step (frmOptions btnOk_Click).
+  const lifeConfig=structuredClone(combatEngine.services.worldConfig);combatEngine.services.worldConfig=lifeConfig;combatEngine.services.life.worldConfig=lifeConfig;
+  guildService.rules={...guildService.rules};
+  const WORLD_STATS=['MaxLevel','StatStrength','StatEndurance','StatIntelligence','StatConcentration','StatConstitution','StatStamina','StatWisdom'];
+  function applyWorldOptions(){
+    const o=worldOptions;
+    for(const target of new Set([characterConfig.world,charactersEngine.config.world,combatEngine.characters.config.world,regeneration.world]))for(const k of WORLD_STATS)target[k]=o[k];
+    lifeConfig.deathTime=o.DeathTime;lifeConfig.starts=startLocations(o);
+    for(const g of new Set([groundItems,combatEngine.ground,combatEngine.sharedGround,combatEngine.sharedGround.ground,combatEngine.shared.world]))g.resetTime=o.ObjResetTime;
+    Object.assign(guildService.rules,{joinLevel:o.GuildJoinLevel,joinPrice:o.GuildJoinPrice,newLevel:o.GuildNewLevel,newPrice:o.GuildNewPrice,maxMembers:o.GuildMaxMembers,
+      upkeepMembers:o.GuildUpkeepMembers,upkeepSprite:o.GuildUpkeepSprite,money:o.ObjMoney});
+    bankEngine.money=shops.money=repairs.money=o.ObjMoney;
+    skillsEngine.options=o;
+  }
+  applyWorldOptions();
+  // modProcess.bas Create New Character: the character starts at StartLocation(0)
+  // with World.StartObjects in bag slots 1–8 (weapons/armour at full durability,
+  // money with its amount).
+  function startCharacter(s){
+    const at=startLocations(worldOptions)[0],old=s.state.mapId;
+    Object.assign(s.state,{mapId:at.mapId,x:at.x,y:at.y});
+    if(old!==at.mapId&&liveRuntime?.slot(s)){combatEngine.shared.world.leave(s,old);combatEngine.shared.world.enter(s,at.mapId);}
+    for(const {slot,objectId,value} of startingObjects(worldOptions)){
+      const object=inventoryEngine.objects.get(objectId);if(!object||s.inventory.items.some(i=>i.slot===slot))continue;
+      const stack=[6,11].includes(object.type),worn=[1,2,3,4].includes(object.type)?object.data[0]*10:object.type===8?object.data[1]*10:null;
+      if(stack&&!(value>0))continue;
+      s.inventory.items.push({slot,objectId,value:stack?value:worn??0,quantity:stack?value:1,durability:worn,equipped:false,prefix:0,suffix:0});
+    }
+    charactersEngine.apply(s);
+  }
+  // Store the options that differ from the original data, apply them, and recalculate
+  // everyone online (SendServerOptions + CalculateStats).
+  function saveWorldOptions(next){
+    const before=contentEdits.world;
+    contentEdits.world=Object.fromEntries(Object.entries(next).filter(([k,v])=>worldDefaults[k]!==v));
+    try{contentStore.save();}catch(error){contentEdits.world=before;throw error;}
+    Object.assign(worldOptions,next);applyWorldOptions();
+    if(liveRuntime)commit(null,()=>new Map([...liveRuntime.clients.keys()].map(id=>{const s=sessions.get(id);clampLevel(s);if(s?.character)charactersEngine.apply(s);return [id,{ok:true,event:'state'}];})));
+  }
+  function setWorldOption(key,value){
+    const r=validateWorldOptions({...worldOptions,[key]:value},{objects:inventoryEngine.objects});
+    if(!r.ok)throw new HttpError(400,r.errors[0].message);
+    saveWorldOptions(r.options);
+  }
+  // modProcess.bas Log On: a level above World.MaxLevel is lowered to it.
+  const clampLevel=s=>{if(s?.inventory&&Number.isInteger(s.inventory.level)&&s.inventory.level>worldOptions.MaxLevel)s.inventory.level=worldOptions.MaxLevel;};
   if(worldData.ground)combatEngine.shared.ground.deserialize(worldData.ground);
   if(worldData.doors)combatEngine.shared.doors.deserialize(worldData.doors);
   if(worldData.world)combatEngine.shared.world.deserialize(worldData.world);
@@ -264,7 +323,7 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
       doors:combatEngine.shared.doors.serializeAll(),
       world:combatEngine.shared.world.serialize(),
       guilds:combatEngine.shared.guilds.serialize(),
-      day:worldDay,motd:worldMotd,scriptFlags:combatEngine.scriptFlags??{},scriptIni:combatEngine.scriptIni??{},
+      day:worldDay,motd:worldOptions.MOTD,scriptFlags:combatEngine.scriptFlags??{},scriptIni:combatEngine.scriptIni??{},
       // Monster actors respawn from original map definitions after restart.
       monsters:{}
     };
@@ -355,6 +414,7 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
   const objects=new Set(catalog.objects.map(o=>o.id));
   // Every player belongs to an account (login with a username and password).
   const validatePlayer=s=>{
+    clampLevel(s);
     const p=s.state,bag=s.inventory;
     return typeof s.accountUsername==='string' && s.accountUsername.length>0
       && p && maps.has(p.mapId) && [p.x,p.y].every(n=>Number.isInteger(n)&&n>=0&&n<12)
@@ -470,7 +530,7 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
     return {...base,...merged,monsterAttacks:combat.monsterAttacks??[]};
   }
   {
-      liveRuntime=new LiveServer({hpVisible:(viewer,target)=>target.guild>0&&((viewer.access??0)>0||(viewer.guild>0&&(viewer.guild===target.guild||(combatEngine.shared.guilds.get(target.guild)?.declarations??[]).some(d=>d.type===0&&d.guild===viewer.guild)))),spriteFor:s=>{const g=guildService.lookup(s);return g?.guild.sprite>0?g.guild.sprite:null;},session:id=>sessions.get(id),view:(id,extra)=>snapshot(id,sessions.get(id),extra),onJoin:(id)=>{const s=sessions.get(id);if(worldMotd&&s)commit(id,()=>({ok:true,event:'join',notices:[{text:`MOTD: ${worldMotd}`,color:14}]}));enterGame(id);},onLeave:(id,slot)=>{try{leaveGame(id);commit(id,()=>combatEngine.disconnect(sessions.get(id),slot));}finally{combatEngine.release(slot);}},onEvict:id=>leaveGame(id),advance:()=>{
+      liveRuntime=new LiveServer({hpVisible:(viewer,target)=>target.guild>0&&((viewer.access??0)>0||(viewer.guild>0&&(viewer.guild===target.guild||(combatEngine.shared.guilds.get(target.guild)?.declarations??[]).some(d=>d.type===0&&d.guild===viewer.guild)))),spriteFor:s=>{const g=guildService.lookup(s);return g?.guild.sprite>0?g.guild.sprite:null;},session:id=>sessions.get(id),view:(id,extra)=>snapshot(id,sessions.get(id),extra),onJoin:(id)=>{const s=sessions.get(id);if(worldOptions.MOTD&&s)commit(id,()=>({ok:true,event:'join',notices:[{text:`MOTD: ${worldOptions.MOTD}`,color:14}]}));enterGame(id);},onLeave:(id,slot)=>{try{leaveGame(id);commit(id,()=>combatEngine.disconnect(sessions.get(id),slot));}finally{combatEngine.release(slot);}},onEvict:id=>leaveGame(id),advance:()=>{
         const tick=Date.now(),groups=new Map();
         // frmMain.frm: once per calendar day, "A new day dawns…", DAYTIMER and guild upkeep.
         const today=Math.floor((tick-new Date(tick).getTimezoneOffset()*60000)/86400000);
@@ -692,6 +752,47 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
           return json(200,{ok:true,name:key,exists,edited:edit!==undefined,original:originalScripts.has(key),source:exists?scriptSource(key):'',
             message:route==='script-revert'?(exists?'Reverted to the original script.':'Script removed.'):!exists?'Script deleted.':'Script saved. It runs from now on.'});
         }
+        // World.Flag(0–255) (modScript.bas GetFlag/SetFlag): one server-wide table
+        // the scripts share. Staff view it; access 2+ edit it (the original staff
+        // COMMAND3 script had setsflag/getsflag for the same thing).
+        if(route==='flags'&&!post){
+          const reads={},writes={},computed=[];
+          for(const [name,row] of scriptRuntime.rows){
+            const source=row.source??'';let dynamic=false;
+            for(const [re,into] of [[/\bGetFlag\s*\(\s*([^),]*)\)/gi,reads],[/\bSetFlag\s*\(\s*([^,)]*),/gi,writes]])
+              for(const m of source.matchAll(re)){const a=m[1].trim();if(/^\d+$/.test(a)&&Number(a)<=255)(into[a]??=new Set()).add(name);else dynamic=true;}
+            if(dynamic)computed.push(name);
+          }
+          const sets=o=>Object.fromEntries(Object.entries(o).map(([k,v])=>[k,[...v].sort()]));
+          return json(200,{flags:Array.from({length:256},(_,i)=>combatEngine.scriptFlags?.[i]??0),reads:sets(reads),writes:sets(writes),computed:computed.sort(),editable:(staff.access??0)>=2});
+        }
+        if(route==='flag-set'&&post){
+          if((staff.access??0)<2)throw new HttpError(403,'Editing world flags needs access level 2 (God) or higher.');
+          if(Object.keys(data).some(k=>!['sessionId','index','value'].includes(k))||!Number.isInteger(data.index)||data.index<0||data.index>255||!Number.isInteger(data.value)||data.value<-2147483648||data.value>2147483647)
+            throw new HttpError(400,'World flags are numbered 0–255 and hold a whole number (−2147483648 to 2147483647).');
+          const before=combatEngine.scriptFlags[data.index]??0;
+          if(data.value===0)delete combatEngine.scriptFlags[data.index];else combatEngine.scriptFlags[data.index]=data.value;
+          saveWorldNow();
+          console.log(`[god] ${staff.name??staff.user} (Set World Flag) ${data.index}: ${before} -> ${data.value}`);
+          return json(200,{ok:true,index:data.index,value:data.value,message:`World flag ${data.index} is now ${data.value}.`});
+        }
+        // World options (frmOptions "Odyssey Server Options"): staff view them;
+        // access 3+ change them (the same level as /god motd).
+        if(route==='world'&&!post)return json(200,{fields:WORLD_FIELDS,groups:WORLD_GROUPS,options:worldOptions,defaults:worldDefaults,edited:Object.keys(contentEdits.world),editable:(staff.access??0)>=3});
+        if((route==='world-save'||route==='world-revert')&&post){
+          if((staff.access??0)<3)throw new HttpError(403,'Changing the world options needs access level 3 or higher.');
+          let next;
+          if(route==='world-revert')next=structuredClone(worldDefaults);
+          else{
+            if(Object.keys(data).some(k=>!['sessionId','options'].includes(k)))throw new HttpError(400,'Send the full options object.');
+            const r=validateWorldOptions(data.options,{objects:inventoryEngine.objects});
+            if(!r.ok)return json(400,{error:`${r.errors.length} problem(s): the options were not saved.`,errors:r.errors});
+            next=r.options;
+          }
+          saveWorldOptions(next);
+          console.log(`[god] ${staff.name??staff.user} (${route==='world-revert'?'Revert':'Change'} Server Options)`);
+          return json(200,{ok:true,options:worldOptions,edited:Object.keys(contentEdits.world),message:route==='world-revert'?'World options are back to the original values.':'World options saved and applied.'});
+        }
         if(route==='new'&&post){
           if(!KINDS.includes(data.kind))throw new HttpError(400,'Unknown content kind.');
           if(data.kind==='maps'){const id=Array.from({length:3000},(_,i)=>i+1).find(n=>!maps.stored(n));return json(200,{record:blankMap(id)});}
@@ -895,7 +996,7 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
                 const id=[...sessions].find(([,s])=>s.accountUsername===acc.username.toLowerCase())?.[0];if(id)setImmediate(()=>liveRuntime.evict(id));
                 return {ok:true,event:'god',message:`${acc.username} is banned for ${days} day${days===1?'':'s'}.`};}
               case 'bans':{const list=[...sharedAccounts.accounts.values()].filter(a=>a.ban&&a.ban.until>Date.now()).map(a=>`${a.username} until ${new Date(a.ban.until).toUTCString()} (${a.ban.by}: ${a.ban.reason||'no reason'})`);return {ok:true,event:'god',notices:(list.length?list:['There are no active bans.']).map(text=>({text,color:15}))};}
-              case 'motd':return need(3,()=>{worldMotd=rest==='motd'?'':rest;return {ok:true,event:'god',message:worldMotd?'Message of the day set.':'Message of the day cleared.'};});
+              case 'motd':return need(3,()=>{const motd=(rest==='motd'?'':rest).slice(0,255);setWorldOption('MOTD',motd,session);return {ok:true,event:'god',message:motd?'Message of the day set.':'Message of the day cleared.'};});
               case 'setname':return need(onSelf?2:3,()=>{const t=find(words[0]),name=words.slice(1).join(' ');if(!t||identity.normalize(name)===null)return {ok:false,event:'blocked',message:'Usage: /god setname <player> <new name>'};t.s.name=identity.normalize(name);return {ok:true,event:'god',message:`Renamed to ${t.s.name}.`};});
               case 'setsprite':return need(2,()=>{const t=find(words[0]),n=Number(words[1]);if(!t||!Number.isInteger(n)||n<1||n>643)return {ok:false,event:'blocked',message:'Usage: /god setsprite <player> <sprite>'};t.s.spriteOverride=n;return {ok:true,event:'god',message:`${t.s.name}'s sprite is now ${n}.`};});
               case 'setstatus':return need(2,()=>{const t=find(words[0]),n=Number(words[1]);if(!t||!Number.isInteger(n)||n<0||n>100)return {ok:false,event:'blocked',message:'Usage: /god setstatus <player> <status>'};t.s.status=n;return {ok:true,event:'god',message:`${t.s.name}'s status is now ${n}.`};});
@@ -946,7 +1047,7 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
           const others=Object.values(liveRuntime.players()).filter(s=>s!==session&&s.name);
           if(data.topic==='who')return json(200,{ok:true,names:others.filter(s=>s.status!==25).map(s=>s.name)});
           if(data.topic==='guildwho')return json(200,{ok:true,inGuild:session.guild>0,names:session.guild>0?others.filter(s=>s.guild===session.guild).map(s=>s.name):[]});
-          if(data.topic==='motd')return json(200,{ok:true,motd:worldMotd});
+          if(data.topic==='motd')return json(200,{ok:true,motd:worldOptions.MOTD});
           return json(200,{ok:true});
         }
         if (url.pathname==='/api/sell') {
@@ -1066,7 +1167,7 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
         }
         if (url.pathname==='/api/character') {
           if (!Number.isInteger(data.classId) || data.classId<1 || data.classId>characterConfig.classes.length) throw new HttpError(400,'Invalid character class.');
-          const result=execute(()=>charactersEngine.select(session,data.classId));
+          const result=execute(()=>{const r=charactersEngine.select(session,data.classId);if(r?.ok!==false)startCharacter(session);return r;});
           if(result?.ok!==false)createdCharacters.add(session);
           const answer=reply(result);if(result?.ok!==false)enterGame(data.sessionId);return answer;
         }
@@ -1173,7 +1274,7 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
   });
   {const close=server.close.bind(server);server.close=(...args)=>{liveRuntime.stop();return close(...args);};server.on('listening',()=>liveRuntime.start());server.on('close',()=>liveRuntime.stop());if(worldSaveInterval){server.on('close',()=>{if(worldSaveInterval){clearInterval(worldSaveInterval);worldSaveInterval=null;saveWorldNow();}});}}
   // Test/tooling only: never enabled by the production entry point.
-  if(exposeInternals)server.internals={combatEngine,sessions,skills:skillsEngine,get liveRuntime(){return liveRuntime;},maps,catalog,commit,guildService,sharedAccounts,runMinuteTimer,saveWorldNow};
+  if(exposeInternals)server.internals={combatEngine,sessions,skills:skillsEngine,bank:bankEngine,guildService:guildService,get liveRuntime(){return liveRuntime;},maps,catalog,commit,guildService,sharedAccounts,runMinuteTimer,saveWorldNow};
   return server;
 }
 

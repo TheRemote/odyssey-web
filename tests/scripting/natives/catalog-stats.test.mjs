@@ -32,9 +32,9 @@ test('GetPlayerAgility preserves original constant30 instead of inferring stats 
  for(const level of [1,80]){const c=context();c.session.inventory.level=level;c.session.stats={agility:99};const before=structuredClone(c);assert.equal(run('Main = GetPlayerAgility(p)',c).value,30);assert.deepEqual(c,before);}
  atomicFailure('Main = GetPlayerAgility(2)',/authority/);
 });
-test('GetPlayerStrength uses a frozen server world Byte config, never session stats',()=>{
+test('GetPlayerStrength reads the live server world Byte (editable World options), never session stats',()=>{
  for(const value of [0,10,255]){
-  const config={StatStrength:value},bindings=createGameRegistry(catalog,{world:config});config.StatStrength=99;
+  const config={StatStrength:99},bindings=createGameRegistry(catalog,{world:config});config.StatStrength=value;
   const c=context();c.session.stats={strength:123};const before=structuredClone(c);
   assert.equal(run('Main = GetPlayerStrength(p)',c,bindings).value,value);assert.deepEqual(c,before);
  }

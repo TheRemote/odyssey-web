@@ -8,7 +8,8 @@ import {readFileSync,writeFileSync,mkdirSync,openSync,closeSync,fsyncSync,rename
 
 export const KINDS=Object.freeze(['maps','objects','monsters','npcs','magic','prefix','suffix','halls']);
 // Scripts are kept by name: {NAME:{name,source}} or {NAME:{name,deleted:true}}.
-const EMPTY=()=>({...Object.fromEntries(KINDS.map(k=>[k,{}])),scripts:{}});
+// world: the edited World options ({Key:value}), applied over data/game/world-options.json.
+const EMPTY=()=>({...Object.fromEntries(KINDS.map(k=>[k,{}])),scripts:{},world:{}});
 const MAX_BYTES=32*1024*1024;
 
 export class ContentStore {
@@ -19,7 +20,7 @@ export class ContentStore {
     if(Buffer.byteLength(text)>MAX_BYTES)throw new Error('Content edits exceed size limit.');
     const data=JSON.parse(text);
     if(data?.version!==1)throw new Error('Invalid content edits file.');
-    for(const k of [...KINDS,'scripts'])this.edits[k]=data[k]&&typeof data[k]==='object'?data[k]:{};
+    for(const k of [...KINDS,'scripts','world'])this.edits[k]=data[k]&&typeof data[k]==='object'&&!Array.isArray(data[k])?data[k]:{};
     return this.edits;
   }
   save(){
