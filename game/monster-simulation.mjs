@@ -23,6 +23,12 @@ export function hitFloat(mapId,x,y,result){
   if(!result?.ok)return null;
   return result.event==='miss'?{mapId,x,y,color:14,text:'Miss!'}:{mapId,x,y,color:12,text:String(result.damage??0),kind:'number'};
 }
+// The original kept a monster slot's last values after it died (Map().Monster() is a
+// fixed array); scripts can still read them. Only slots that held a monster store a
+// remnant; an untouched slot reads as the empty record (most of an area's state was
+// 21 empty records, copied in every rollback snapshot).
+export const emptyRemnant=index=>({index,monsterId:0,x:0,y:0,hp:0,direction:0,target:0,targetIsMonster:false,moveTimer:0,attackTimer:0});
+export const remnantAt=(s,index)=>s.remnants?.[index]??emptyRemnant(index);
 export class MonsterSimulation {
   constructor(catalog,{rng=Math.random,hook=null,characters=null,playerDied=null,ground=null,sharedGround=null}={}) {
     this.definitions=new Map(catalog.monsters.map(m=>[m.id,structuredClone(m)]));
@@ -182,7 +188,7 @@ export class MonsterSimulation {
     return acquired;
   }
   create(map) {
-    return {mapId:map.id,runtimeId:randomUUID(),serial:0,monsters:[],spawnTimers:[0,0,0,0,0],occupants:[],resetAt:0,remnants:Array.from({length:21},(_,index)=>({index,monsterId:0,x:0,y:0,hp:0,direction:0,target:0,targetIsMonster:false,moveTimer:0,attackTimer:0}))};
+    return {mapId:map.id,runtimeId:randomUUID(),serial:0,monsters:[],spawnTimers:[0,0,0,0,0],occupants:[],resetAt:0,remnants:Array(21).fill(null)};
   }
   validate(map,s) {
     return !!s&&s.mapId===map.id&&Number.isSafeInteger(s.serial)&&s.serial>=0
@@ -289,13 +295,13 @@ export class MonsterSimulation {
   serialize(mapId){
     const map=this.maps.get(mapId);
     if(!map)return null;
-    return {mapId:map.mapId,runtimeId:map.runtimeId,serial:map.serial,monsters:map.monsters.map(m=>({...m})),spawnTimers:[...map.spawnTimers],occupants:[...map.occupants],resetAt:map.resetAt,remnants:Array.from({length:21},(_,index)=>({...map.remnants[index]}))};
+    return {mapId:map.mapId,runtimeId:map.runtimeId,serial:map.serial,monsters:map.monsters.map(m=>({...m})),spawnTimers:[...map.spawnTimers],occupants:[...map.occupants],resetAt:map.resetAt,remnants:Array.from({length:21},(_,index)=>map.remnants[index]?{...map.remnants[index]}:null)};
   }
   deserialize(mapId,data){
     if(!data)return;
     const map=this.maps.get(mapId)||this.create(data.mapId);
     map.runtimeId=data.runtimeId;map.serial=data.serial;map.monsters=data.monsters??[];map.spawnTimers=data.spawnTimers??[0,0,0,0,0];map.occupants=data.occupants??[];map.resetAt=data.resetAt??0;
-    for(let i=0;i<21;i++)map.remnants[i]=structuredClone(data.remnants?.[i]??{index:i,monsterId:0,x:0,y:0,hp:0,direction:0,target:0,targetIsMonster:false,moveTimer:0,attackTimer:0});
+    for(let i=0;i<21;i++){const r=data.remnants?.[i];map.remnants[i]=r&&(r.monsterId||r.x||r.y||r.hp||r.instanceId)?structuredClone(r):null;}
     this.maps.set(mapId,map);
   }
 }

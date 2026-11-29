@@ -2,6 +2,7 @@
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {ScriptRuntime,commitScriptContext} from './script-runtime.mjs';
+import {emptyRemnant} from './monster-simulation.mjs';
 const corpus=JSON.parse(readFileSync(new URL('../data/game/scripts.json',import.meta.url),'utf8'));
 for(const row of corpus.rows)if(createHash('sha256').update(row.source).digest('hex')!==row.sourceSha256)throw new Error('Private monster script provenance mismatch');
 const executableCorpus=corpus; // corrections and world conversion are applied at build time
@@ -115,7 +116,7 @@ export class MonsterScripts {
       const at=services.mapSlots.monster(id,index);return at?{area:at.area.id,slot:at.slot}:null;
     };
     const validActor=(id,index)=>!!resolve(id,index);
-    const actorAt=(c,id,index)=>{const at=resolve(id,index),{state}=stateAt(c,at.area);return state.monsters.find(m=>m.index===at.slot)??state.remnants[at.slot];};
+    const actorAt=(c,id,index)=>{const at=resolve(id,index),{state}=stateAt(c,at.area);return state.monsters.find(m=>m.index===at.slot)??(state.remnants[at.slot]??=emptyRemnant(at.slot));}; // a script may set a target on it
     for(const [native,field]of [['GETMONSTERTYPE','monsterId'],['GETMONSTERHP','hp'],['GETMONSTERX','x'],['GETMONSTERY','y'],['GETMONSTERDIRECTION','direction']])
       bindings.set(native,([id,index],c)=>validActor(id,index)?actorAt(c,id,index)[field]:0);
     bindings.set('SETMONSTERTARGET',([id,index,p],c)=>{

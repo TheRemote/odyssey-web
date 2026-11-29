@@ -64,7 +64,10 @@ export class SourceCombat {
     if(c.session.combat.zoneMap!==undefined)this.services.transition(c,index,caps,null);
     Object.assign(session.state,position);delete session.combat;}
   createState(){return {kind:'source',runtimeId:randomUUID(),attackSerial:0,mapId:null,areaId:null,lastTick:null,playerTick:null,nextAttack:0,parameters:[0,0,0,0,0,0],runtimeTimers:Array(20).fill(null),maps:{},monsters:[]};}
-  validate(book){return book===undefined||!!book&&book.kind==='source'&&book.maps&&Object.entries(book.maps).every(([id,state])=>!!this.services.mapSlots.get(Number(id))&&this.simulation.validate(this.services.mapSlots.get(Number(id)),state));}
+  // A player's book.maps is normally the shared monster state itself, which step()
+  // validates area by area as it runs them; re-checking every hosted area each time a
+  // player's context is built (every tick) was the server's second-largest cost.
+  validate(book){return book===undefined||!!book&&book.kind==='source'&&book.maps&&(book.maps===this.shared.maps||Object.entries(book.maps).every(([id,state])=>!!this.services.mapSlots.get(Number(id))&&this.simulation.validate(this.services.mapSlots.get(Number(id)),state)));}
   supported(session,map){return !!map&&this.maps.has(map.id)&&session.state.mapId===map.id;}
   ready(session){return !session.character?'Select a character class.':![0,1].includes(session.gender)||!Number.isInteger(session.sprite)?'Choose an original appearance before source combat.':!this.characters.combatEquipmentSupported(session)?'Invalid source equipment.':'';}
   context(session,tick=this.now()){
@@ -73,13 +76,26 @@ export class SourceCombat {
     const book=session.combat;
     {
       const playerId=this.live?.slot?.(session);if(!playerId)throw new Error('Player is not connected to the live world');
-      const players=Object.fromEntries(Object.entries(this.live.players()).filter(([,s])=>!this.ready(s)));
-      for(const s of Object.values(players)){s.combat??=this.createState();s.combat.maps=this.shared.maps;s.combat.parameters=this.shared.parameters;}
-      return {playerId,mapId:session.state.mapId,session,players,monsterMaps:this.shared.maps,sharedGroundMaps:Object.fromEntries(this.shared.ground.maps),parameters:this.shared.parameters,runtimeTimers:book.runtimeTimers,playerTimers:Object.fromEntries(Object.entries(players).map(([id,s])=>[id,s.combat.runtimeTimers])),guilds:Object.fromEntries(this.shared.guilds.guilds),openDoors:this.openDoorKeys(tick),now:tick};
+      // The roster, timers, guilds and open doors are the same for every player of a
+      // tick: built once per tick (a frame builds a context per player), fresh otherwise.
+      let shared=this.tickShared;
+      if(!shared||shared.tick!==tick||shared.maps!==this.shared.maps||shared.revision!==this.live.revision){
+        const players=Object.fromEntries(Object.entries(this.live.players()).filter(([,s])=>!this.ready(s)));
+        for(const s of Object.values(players)){s.combat??=this.createState();s.combat.maps=this.shared.maps;s.combat.parameters=this.shared.parameters;}
+        shared={tick,maps:this.shared.maps,revision:this.live.revision,players,playerTimers:Object.fromEntries(Object.entries(players).map(([id,s])=>[id,s.combat.runtimeTimers])),
+          guilds:Object.fromEntries(this.shared.guilds.guilds),openDoors:this.openDoorKeys(tick)};
+        this.tickShared=shared;
+      }
+      return {playerId,mapId:session.state.mapId,session,players:shared.players,monsterMaps:this.shared.maps,sharedGroundMaps:Object.fromEntries(this.shared.ground.maps),parameters:this.shared.parameters,runtimeTimers:book.runtimeTimers,playerTimers:shared.playerTimers,guilds:shared.guilds,openDoors:[...shared.openDoors],now:tick};
     }
   }
   mapState(c,id){const map=this.services.mapSlots.get(id);if(!map)throw new Error(`Undecoded source map ${id}`);return {map,state:c.monsterMaps[id]??(c.monsterMaps[id]=this.simulation.create(map))};}
-  syncGround(c){this.shared.ground.maps=new Map(Object.entries(c.sharedGroundMaps).map(([id,state])=>[Number(id),state]));}
+  // The script context's ground areas back into the shared map, changing only what changed.
+  syncGround(c){
+    const m=this.shared.ground.maps,o=c.sharedGroundMaps;let n=0;
+    for(const k in o){n++;const id=Number(k);if(m.get(id)!==o[k])m.set(id,o[k]);}
+    if(m.size!==n)for(const id of [...m.keys()])if(!Object.hasOwn(o,id))m.delete(id);
+  }
   invoke(c,name,args,limits={}){
     // An absent hook (most zones have no JOINZONE/PARTZONE script) runs nothing and
     // returns 0, as the runtime would, without staging a copy of the whole context.
