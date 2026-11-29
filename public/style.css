@@ -108,8 +108,7 @@ legend{color:var(--accent);padding:0 4px}
 .light[data-light="inventory"]{top:185px}
 .light[data-light="magic"]{top:209px}
 .light[data-light="skills"]{top:233px}
-.light[data-light="quests"]{top:257px;background:url(/assets/hd/QuestLight@4x.webp) -7px 0/14px 7px}
-.light[data-light="quests"][data-state="active"]{background-position:0 0}
+.light[data-light="quests"]{top:257px}
 /* Quests panel */
 .quest-actions{display:flex;justify-content:center;padding:3px;border-top:1px solid #000}
 .quest-actions button{font:bold 11px Verdana,Tahoma,sans-serif;padding:2px 8px;background:#2a2448;color:#dfe3ef;border:1px solid #4a4280;cursor:pointer}

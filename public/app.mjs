@@ -493,7 +493,7 @@ function renderLights(){
   setLight('bank',current?.bank?'on':'off');
   setLight('repair',current?.repair?'on':'off');
   setLight('guilds',current?.guild?.invite?'on':'off');
-  setLight('options','dim');
+  setLight('options',openWindow==='options'?'active':'dim');
   setLight('inventory',sidePanel==='inventory'?'active':'dim');
   setLight('magic',sidePanel==='magic'?'active':'dim');
   setLight('skills',sidePanel==='skills'?'active':'dim');
