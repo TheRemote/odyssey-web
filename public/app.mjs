@@ -196,7 +196,7 @@ function accept(data){
       // inferred: a step that arrives before a walk (416 ms) could finish is a run (or a
       // fast monster), animated at 4 px so it keeps up instead of jumping.
       const quick=old.lastStepAt!==undefined&&now-old.lastStepAt<330;
-      const step=id==='player'?(data.moveStep===4?4:2):quick?4:2;
+      const step=id==='player'?([4,16].includes(data.moveStep)?data.moveStep:2):old.lastStepAt!==undefined&&now-old.lastStepAt<120?16:quick?4:2;
       animations.set(id,{...old,lastStepAt:now,motion:createMotion({...before,mapId:previousMap},next,now,{walkFrame:old.walkFrame,step})});
     }
     else if(!animations.has(id))animations.set(id,old);
@@ -614,30 +614,40 @@ async function run(path,body,fallback,{exclusive=true}={}){
 // server disagrees, its position wins and the player walks (or snaps) back.
 const WALKABLE=new Set([0,5,6,7,10,22]);
 let pendingMove=null,moveInFlight=false;
-function predictedStep(direction){
+// free: a staff move, which walls and monsters don't block (warps, scripts and damage
+// tiles still wait for the server).
+function predictedStep(direction,free=false){
   const s=current.state,map=current.map,[dx,dy]=DELTA[direction],x=s.x+dx,y=s.y+dy;
   if(s.hp<=0||current.death||edgeAt(map,s.x,s.y,direction))return null;
   const from=tileAt(map,s.x,s.y),to=tileAt(map,x,y);
-  if(!from||!to||from.att===17||from.att2===17||!WALKABLE.has(to.att)||!WALKABLE.has(to.att2))return null;
-  if(current.combat?.monsters?.some(m=>m.x===x&&m.y===y))return null;
+  if(!from||!to)return null;
+  if(free){if([2,8,9,11,12].includes(to.att)||to.att2===11)return null;}
+  else{
+    if(from.att===17||from.att2===17||!WALKABLE.has(to.att)||!WALKABLE.has(to.att2))return null;
+    if(current.combat?.monsters?.some(m=>m.x===x&&m.y===y))return null;
+  }
   return {mapId:s.mapId,x,y,direction:DIRS.indexOf(direction),revision:null};
 }
 function move(direction,{running=false}={}){
   const now=performance.now();
   if(!ready||busy||moveInFlight||!current||now<nextMoveAt||!canStartMove(animations.get('player'),now)||!$('creator').hidden)return;
-  nextMoveAt=now+115;
-  const step=predictedStep(direction);
-  if(!step)return command('/api/move',{direction,running});
+  // Staff (any access level) move a tile in two frames through walls and monsters unless
+  // Shift is held, which moves them like a player (the original used Alt: in a browser
+  // Alt+arrow is Back).
+  const free=(current.access??0)>0&&!running;
+  nextMoveAt=now+(free?40:115);
+  const step=predictedStep(direction,free);
+  if(!step)return command('/api/move',free?{direction,free}:{direction,running});
   // game/world/movement.mjs playerMovementStep: running needs energy (1–255).
-  const e=current.state.energy,pixels=running&&Number.isInteger(e)&&e>0&&e<=255?4:2,old=animations.get('player')??{walkFrame:0};
+  const e=current.state.energy,pixels=free?16:running&&Number.isInteger(e)&&e>0&&e<=255?4:2,old=animations.get('player')??{walkFrame:0};
   animations.set('player',{...old,motion:createMotion(current.state,step,now,{walkFrame:old.walkFrame,step:pixels})});
   current={...current,state:{...current.state,x:step.x,y:step.y,direction:step.direction}};
   pendingMove=step;moveInFlight=true;
-  sendPredictedMove(step,direction,running);
+  sendPredictedMove(step,direction,running,free);
 }
-async function sendPredictedMove(step,direction,running){
+async function sendPredictedMove(step,direction,running,free=false){
   let receipt=null;
-  try{receipt=await api('/api/move',{sessionId,direction,running});}
+  try{receipt=await api('/api/move',free?{sessionId,direction,free}:{sessionId,direction,running});}
   catch(error){
     moveInFlight=false;if(pendingMove===step){pendingMove=null;settleMove();}
     announce(error.message,true);

@@ -75,7 +75,10 @@ export class World {
     return false;
   }
 
-  move(state, direction, {onLethal,doors=this.doors,running=false}={}) {
+  // free: a staff member's normal move (DirectXClient/modOdyssey.bas CheckKeys, IsVacant and
+  // NoDirectionalWalls skip their checks for staff): walls and directional walls don't
+  // block; map edges, warps and the other arrival effects still apply.
+  move(state, direction, {onLethal,doors=this.doors,running=false,free=false}={}) {
     const d = Object.hasOwn(DIRECTIONS, direction) && DIRECTIONS[direction];
     if (!d) return result(false, 'Unknown direction.', 'blocked');
     if (state.hp <= 0) return result(false, 'You cannot move while dead.', 'blocked');
@@ -106,9 +109,9 @@ export class World {
     // allocates repeated slots. Do not emulate this corrupting mixed-layer path.
     if(to?.att2===4 || (original?.att===4 && to?.att2===11))return result(false,'Secondary door/script combinations are not supported.','blocked');
     // DirectXClient/modOdyssey.bas NoDirectionalWalls, lines 3276–3349.
-    if (this.blocked(to)
+    if (!free && (this.blocked(to)
       || (from.att === 17 && (from.attData[0] & (1 << d.leaveBit)))
-      || (to.att === 17 && (to.attData[0] & (1 << d.enterBit)))) {
+      || (to.att === 17 && (to.attData[0] & (1 << d.enterBit))))) {
       return result(false, 'The way is blocked.', 'blocked');
     }
     // Client CheckKeys chooses step4 only with positive energy; native server

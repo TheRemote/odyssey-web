@@ -1368,20 +1368,25 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
         }
         if (!DIRECTIONS.has(data.direction)) throw new HttpError(400,'Invalid direction.');
         if(Object.hasOwn(data,'running')&&typeof data.running!=='boolean')throw new HttpError(400,'Running must be a boolean.');
-        if (Date.now()-session.lastMove<90) return reply({ok:false,event:'cooldown',message:''});
+        if(Object.hasOwn(data,'free')&&typeof data.free!=='boolean')throw new HttpError(400,'Free must be a boolean.');
+        // Staff move a tile in two frames through walls and monsters (CWalkStep 16, no
+        // energy); holding Shift they move like players (the original used Alt, which is
+        // the browser's Back shortcut). Players can't ask for it.
+        const free=data.free===true&&(session.access??0)>0;
+        if (Date.now()-session.lastMove<(free?40:90)) return reply({ok:false,event:'cooldown',message:''});
         // IsVacant (modServer.bas) counts live monsters as occupied, and the
         // aggro scan (modMovement.bas:76-104) runs only after a tile move.
         const result=execute(()=>{
           const map=maps.get(session.state.mapId);
           const [dx,dy]={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]}[data.direction];
-          if (combatEngine.monsterAt(session,session.state.x+dx,session.state.y+dy)) {
+          if (!free&&combatEngine.monsterAt(session,session.state.x+dx,session.state.y+dy)) {
             session.state.direction={up:0,down:1,left:2,right:3}[data.direction];
             return {ok:false,event:'blocked',message:'A monster is in the way.'};
           }
           session.lastMove=Date.now();
-          const moveStep=playerMovementStep(session.state,data.running);
+          const moveStep=free?16:playerMovementStep(session.state,data.running);
           const oldMapId=session.state.mapId;
-          const moved=world.move(session.state,data.direction,{running:data.running===true,onLethal:(map,position)=>combatEngine.killPlayer(session,map,position)});
+          const moved=world.move(session.state,data.direction,{running:!free&&data.running===true,free,onLethal:(map,position)=>combatEngine.killPlayer(session,map,position)});
           if (moved.ok && moved.event==='move') combatEngine.playerMoved(session,map);
           let stepped={...moved};
           if(moved.ok&&['move','door'].includes(moved.event)&&session.state.mapId===oldMapId){

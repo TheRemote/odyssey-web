@@ -27,7 +27,8 @@ export function movementStep(kind, { running = false, flags = 0 } = {}) {
 export function createMotion(previous, next, startedAt, { step = 2, walkFrame = 0 } = {}) {
   time(startedAt);
   phase(walkFrame);
-  if (step !== 2 && step !== 4) throw new RangeError('Movement step must be 2 or 4 pixels.');
+  // 16: staff (CWalkStep 16, modOdyssey.bas CheckKeys) cross a tile in two draws.
+  if (step !== 2 && step !== 4 && step !== 16) throw new RangeError('Movement step must be 2, 4 or 16 pixels.');
   if (!tilePosition(previous) || !tilePosition(next) || previous.mapId == null
       || previous.mapId !== next.mapId || previous.instanceId !== next.instanceId
       || Math.abs(previous.x - next.x) + Math.abs(previous.y - next.y) !== 1) return null;
