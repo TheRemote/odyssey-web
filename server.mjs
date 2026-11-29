@@ -929,7 +929,8 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
         const execute=mutate=>{const result=commit(data.sessionId,mutate,commandId);executed=true;return result;};
         function reply(result={}){
           if(!executed)execute(()=>result);
-          return json(200,{type:'ack',ok:result?.ok!==false,event:result?.event??'ack',commandId,revision:Math.max(revision,liveRuntime.revision),worldEpoch});
+          // An NPC click's menu (world merge) rides on the ack: it is for the clicking player only.
+          return json(200,{type:'ack',ok:result?.ok!==false,event:result?.event??'ack',...(result?.npcMenu?{npcMenu:result.npcMenu}:{}),commandId,revision:Math.max(revision,liveRuntime.revision),worldEpoch});
         }
         if(!['/api/character','/api/identity','/api/appearance','/api/jump'].includes(url.pathname)&&!liveRuntime.clients.has(data.sessionId))throw new HttpError(409,'Refresh/reconnect to join the live world before gameplay.');
         if(url.pathname==='/api/repair') {

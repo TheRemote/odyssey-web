@@ -41,6 +41,23 @@ test('clicking a tile describes it as the original did, and attribute-12 tiles r
   assert.ok(a.notices().includes('Clicked!'),a.notices().join('|'));
 });
 
+test('clicking an NPC within its radius opens its menu; too far away it only says so',async t=>{
+  const api=await start(t);const a=await player(t,api,'Shopper');
+  const {commit}=api.internals;
+  // Original map 7 (Potion Shop) is a room of its own; its NPC stands at (5, 5) with radius 6.
+  commit(a.id,()=>{Object.assign(a.session.state,{...at(7,5,8)});return {ok:true};});
+  const npc=at(7,5,5),near=await api.post('/api/click',{sessionId:a.id,x:npc.x,y:npc.y});
+  assert.equal(near.status,200);assert.equal(near.data.event,'npc');
+  assert.deepEqual(near.data.npcMenu,{id:7,name:'Granny Korgins',shop:true,bank:false,repair:false,sell:false},'the menu rides on the ack');
+  await settle();assert.ok(a.notices().some(n=>n.startsWith('Granny Korgins says')),a.notices().join('|'));
+  // On the overworld, a placement's radius limits who can trade.
+  const map=api.internals.maps.get(1),placement=map.npcs[0];
+  commit(a.id,()=>{Object.assign(a.session.state,{mapId:1,x:placement.x,y:placement.y+placement.radius+1});return {ok:true};});
+  const far=await api.post('/api/click',{sessionId:a.id,x:placement.x,y:placement.y});
+  assert.equal(far.status,200);assert.equal(far.data.npcMenu,undefined);await settle();
+  assert.ok(a.notices().some(n=>n.endsWith('is too far away.')),a.notices().join('|'));
+});
+
 test('SetPlayerIsDead: a cleric resurrects a fallen player in place through CLICKPLAYER',async t=>{
   const api=await start(t);const healer=await player(t,api,'Healer',{classId:2}),fallen=await player(t,api,'Fallen');
   const {commit,combatEngine:engine,maps}=api.internals;
