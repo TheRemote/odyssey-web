@@ -521,14 +521,16 @@ function setZoom(z,at){
 }
 
 // ---- tiles
-function paintTile(x,y,entry){
+// erase (Ctrl+click/drag): clear the current layer instead of painting it.
+function paintTile(x,y,entry,erase=false){
   if(!inMap(x,y))return false;
   const k=key(Math.floor(x/12),Math.floor(y/12));
-  if(!ed.chunks.has(k)){if(ed.layer!=='ground'&&!ed.tile&&!ed.att)return false;rememberChunk(entry,k);ed.chunks.set(k,{x:Math.floor(x/12),y:Math.floor(y/12),source:0,tiles:blankPacked()});markChunk(k);}
+  const tile=erase?0:ed.tile,att=erase?0:ed.att;
+  if(!ed.chunks.has(k)){if(erase||ed.layer!=='ground'&&!ed.tile&&!ed.att)return false;rememberChunk(entry,k);ed.chunks.set(k,{x:Math.floor(x/12),y:Math.floor(y/12),source:0,tiles:blankPacked()});markChunk(k);}
   const t=packedAt(x,y);
-  if(ed.layer==='att'){const same=t[6]===ed.att&&t.slice(7,11).every((v,i)=>v===(ed.att?ed.attData[i]:0));if(same)return false;rememberChunk(entry,k);t[6]=ed.att;for(let i=0;i<4;i++)t[7+i]=ed.att?ed.attData[i]:0;}
-  else if(ed.layer==='att2'){if(t[11]===ed.att)return false;rememberChunk(entry,k);t[11]=ed.att;}
-  else{const s=SLOT[ed.layer];if(t[s]===ed.tile)return false;rememberChunk(entry,k);t[s]=ed.tile;}
+  if(ed.layer==='att'){const same=t[6]===att&&t.slice(7,11).every((v,i)=>v===(att?ed.attData[i]:0));if(same)return false;rememberChunk(entry,k);t[6]=att;for(let i=0;i<4;i++)t[7+i]=att?ed.attData[i]:0;}
+  else if(ed.layer==='att2'){if(t[11]===att)return false;rememberChunk(entry,k);t[11]=att;}
+  else{const s=SLOT[ed.layer];if(t[s]===tile)return false;rememberChunk(entry,k);t[s]=tile;}
   markChunk(k);return true;
 }
 // Shift-click fill: connected tiles of the same value inside the 12x12 block (as the original's per-map fill).
@@ -685,7 +687,7 @@ function tileTools(){
   return [h('h3',{},'Randomize'),h('div',{class:'bar'},h('button',{onclick:()=>randomizeBlock('trees')},'Trees'),h('button',{onclick:()=>randomizeBlock('grass')},'Grass')),
     h('p',{class:'muted'},`Re-rolls the trees or grass of ${target} (the last block you clicked), like the original editor's buttons.`),
     h('h3',{},'Paint layer'),layerButtons,h('h3',{},'Show'),visible,h('h3',{},ed.layer.startsWith('att')?'Attribute':'Tile'),...palette,
-    h('p',{class:'muted'},'Left-drag paints (painting an empty block adds it) · Shift-click fills within the block · Right-click picks')];
+    h('p',{class:'muted'},'Left-drag paints (painting an empty block adds it) · Ctrl-drag erases this layer · Shift-click fills within the block · Right-click picks')];
 }
 // A zone property that can inherit from the zones below it (null).
 function inheritable(z,prop,label,input){
@@ -791,7 +793,7 @@ function openMapEditor(map,{isNew=false,stored=true,free}={}){
     if(ed.mode==='tiles'){
       if(e.button===2){eyedrop(x,y);return;}
       if(e.shiftKey){fillTiles(x,y);return;}
-      const entry=beginUndo();ed.drag={kind:'paint',entry,last:[x,y]};if(paintTile(x,y,entry))draw();return;
+      const erase=e.ctrlKey||e.metaKey,entry=beginUndo();ed.drag={kind:'paint',entry,last:[x,y],erase};if(paintTile(x,y,entry,erase))draw();return;
     }
     if(e.button===0&&ed.mode!=='map')regionDown(e,x,y);
   });
@@ -802,7 +804,7 @@ function openMapEditor(map,{isNew=false,stored=true,free}={}){
     if(ed.drag?.kind==='paint'){
       // Paint every tile on the line from the last one (fast drags leave no gaps).
       const [lx,ly]=ed.drag.last,n=Math.max(Math.abs(x-lx),Math.abs(y-ly));let any=false;
-      for(let i=1;i<=n;i++)any=paintTile(Math.round(lx+(x-lx)*i/n),Math.round(ly+(y-ly)*i/n),ed.drag.entry)||any;
+      for(let i=1;i<=n;i++)any=paintTile(Math.round(lx+(x-lx)*i/n),Math.round(ly+(y-ly)*i/n),ed.drag.entry,ed.drag.erase)||any;
       ed.drag.last=[x,y];if(any)draw();
     }else if(ed.drag)regionMove(x,y);
   });
