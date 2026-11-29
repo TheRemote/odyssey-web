@@ -21,7 +21,7 @@ test('real HTTP API serves maps and per-account players without exposing private
   assert.equal((await post('/api/jump', {sessionId:a.id, mapId:2})).status, 200);
   assert.equal(a.session.state.mapId, 2);
   assert.notEqual(b.session.state.mapId, 2, 'one player\'s jump never moves another');
-  for (const mapId of [0,332,'2',null]) assert.equal((await post('/api/jump', {sessionId:a.id,mapId})).status, 400);
+  for (const mapId of [0,3001,'2',null]) assert.equal((await post('/api/jump', {sessionId:a.id,mapId})).status, 400);
   assert.equal((await post('/api/move',{sessionId:a.id,direction:'diagonal'})).status, 400);
   assert.equal((await post('/api/move',{sessionId:'missing',direction:'up'})).status, 404);
   assert.equal((await post('/api/move',{sessionId:a.id,direction:'up'})).status, 200);

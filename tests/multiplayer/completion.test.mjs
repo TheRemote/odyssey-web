@@ -104,3 +104,27 @@ test('HP bars: guildmates, allies and staff see an injured guild member\'s HP',a
   a.session.guild=4;assert.equal(seen(a).hp,5,'an allied guild does (Red declared alliance with Blue)');
   a.session.guild=3;assert.deepEqual([seen(a).hp,seen(a).maxHp],[5,b.session.state.maxHp],'a guildmate does');
 });
+
+test('every map number 1–3000 exists: scripts and staff warp onto blank maps as in the original',async t=>{
+  const api=await start(t);const gm=await player(t,api,'Explorer');gm.session.access=2;
+  const {maps,combatEngine:engine}=api.internals;
+  assert.equal(maps.stored(1988),false);assert.equal(maps.has(1988),true);assert.equal(maps.has(3001),false);
+  const blank=maps.get(1988);
+  assert.equal(blank.name,'');assert.equal(blank.tiles.length,144);assert.ok(blank.tiles.every(t=>t.att===0&&t.ground===0));
+  assert.deepEqual(blank.exits,{up:0,down:0,left:0,right:0});
+  assert.equal([...maps.keys()].includes(1988),false,'blank maps are not listed');
+  // The original MAP1988_5_5-style warps: a script warp lands on the blank map.
+  const source=CRLF(['Sub Main(Player As Long)','  PlayerWarp(Player, 1988, 5, 6)','  PlayerMessage(Player, GetMapName(GetPlayerMap(Player)), White)','End Sub']);
+  assert.equal((await api.post('/api/inspector/script-save',{sessionId:gm.id,name:'BLANKWARP',source})).status,200);
+  const r=engine.runHook(gm.session,'BLANKWARP',[]);
+  assert.equal(r.error,undefined,r.error);assert.deepEqual([gm.session.state.mapId,gm.session.state.x,gm.session.state.y],[1988,5,6]);
+  assert.deepEqual(r.notices.map(n=>n.text),[''],'a blank map has no name');
+  // The map data and state are served like any map; walking off an edge with no exit stays put.
+  const state=await fetch(`${api.origin}/api/state?sessionId=${gm.id}`).then(r=>r.json());
+  assert.equal(state.mapRef.id,1988);
+  const map=await fetch(`${api.origin}/api/map?id=1988&version=${encodeURIComponent(state.mapRef.version)}`);assert.equal(map.status,200);
+  assert.equal((await api.post('/api/move',{sessionId:gm.id,direction:'down'})).status,200);assert.equal(gm.session.state.y,7);
+  // Staff warps and /god nextmap (CMap + 1, no skipping) reach blank maps too.
+  assert.equal((await api.post('/api/god',{sessionId:gm.id,text:'warp 2999 1 1'})).status,200);assert.equal(gm.session.state.mapId,2999);
+  await api.post('/api/god',{sessionId:gm.id,text:'nextmap'});assert.equal(gm.session.state.mapId,3000);
+});

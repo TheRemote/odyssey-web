@@ -103,9 +103,9 @@ original `BROADCAST` script disables broadcasts until a staff member runs
 `/globaltimer <seconds>`.
 
 `node tools/script_coverage.mjs` runs every original script in a live context, as a
-player beyond slot 1. Every reachable script runs cleanly; the only failures (205
-tile scripts) warp to maps that are not in this data export, so players cannot
-reach them. Monster scripts are covered by the monster suites.
+player beyond slot 1. Every script runs cleanly (monster scripts are covered by
+the monster suites). As in the original, every map number 1–3000 exists: a number
+with no saved map is a blank map, so script and staff warps there work.
 
 There is one game mode: the live multiplayer world. Every player logs in with an
 account (username and password); there are no anonymous sessions.

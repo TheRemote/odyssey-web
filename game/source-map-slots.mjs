@@ -1,7 +1,8 @@
 // Server/modArrays.bas:311-333,407 and modConstants.bas:12 allocate
 // Map(1 To 3000) before database rows load. Unloaded slots have zero-valued
-// fields; they are NOT recovered map records and must never become explorer
-// destinations, public map data or fabricated decoded assets.
+// fields. The live server's MapTable (game/map-table.mjs) already returns a
+// blank map for them, which players can be warped onto as in the original; these
+// reserved slots only back a plain decoded-map table (tests and tools).
 const tiles=Object.freeze(Array.from({length:144},(_,i)=>Object.freeze({x:i%12,y:Math.floor(i/12),att:0,att2:0,attData:Object.freeze([0,0,0,0])})));
 const monsterSpawns=Object.freeze(Array.from({length:10},()=>Object.freeze({monster:0,rate:0})));
 export class SourceMapSlots {

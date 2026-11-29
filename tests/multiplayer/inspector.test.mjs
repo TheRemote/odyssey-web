@@ -62,7 +62,7 @@ test('map edits validate, apply live with a new content version, persist as an o
 test('new maps can be created and object edits reach the live engines',async t=>{
   const api=await start(t,null);const gm=await staff(api);
   const {data:{record}}=await api.call('/api/inspector/new',{sessionId:gm,kind:'maps'});
-  assert.ok(!api.internals.maps.has(record.id));
+  assert.ok(!api.internals.maps.stored(record.id),'a blank number, not yet a stored map');
   record.name='Workshop';record.exits.up=1;
   assert.equal((await api.call('/api/inspector/save',{sessionId:gm,kind:'maps',id:record.id,record})).status,200);
   assert.equal(api.internals.maps.get(record.id).name,'Workshop');

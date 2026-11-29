@@ -21,9 +21,10 @@
   - **Delete account** (opcode 4) in Options, with the original's two confirmations plus the password; it leaves the guild first (`DeleteCharacter`).
   - **Ban editor** (opcode 58): `/god editban <account> <days> [reason]` sets or lifts a ban, online or not.
   - **PvP refusals** in the original order and words (friendly area, not in a guild, too far, target not in a guild), checked before the swing wears the weapon; PgUp/PgDn scroll the chat; several messages use the original wording.
-- **Not ported by design:** `/email`; the anti-cheat/spying commands and reports; the secret admin commands (`/access`, `/create` fake players, `/shutdown`). The 205 tile scripts that still fail warp to maps that are not in the original database either.
+- **Not ported by design:** `/email`; the anti-cheat/spying commands and reports; the secret admin commands (`/access`, `/create` fake players, `/shutdown`).
+- **Blank maps:** every map number 1–3000 exists, as in the original (`Map(1 To 3000)`); a number with no saved map is blank (no name, tiles, exits or monsters) and players can be warped there (`game/map-table.mjs`). The 205 tile scripts that warped to such maps used to fail; all 2,826 scripts now run without errors.
 - **Sharper interface:** 4× interface art in `assets/hd/` (`tools/hd_interface.py`).
-- **Tests:** 595/595.
+- **Tests:** 596/596.
 
 ## Status update — 2026-11-28, fifth pass (single live mode, accounts only)
 

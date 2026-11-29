@@ -15,6 +15,7 @@ import {GuildChatSystem} from './game/chat-system.mjs';
 import {GuildService} from './game/guilds.mjs';
 import {normalizeEquipment} from './game/inventory.mjs';
 import {ContentStore,KINDS,overlay,sameShape,validateMap,blankMap,blankLike} from './game/content-editor.mjs';
+import {MapTable} from './game/map-table.mjs';
 import {checkScript,SCRIPT_NAME,MAX_SCRIPT_SOURCE} from './game/script-check.mjs';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
@@ -115,7 +116,8 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
   const {Repairs}=await import('./game/repairs.mjs');
   const repairs=new Repairs(npcCatalog,catalog,{bank:bankEngine});
   const index=JSON.parse(await readFile(path.join(ROOT,'data/game/maps/index.json'),'utf8'));
-  const maps=new Map(await Promise.all(index.map(async entry=>[
+  // Every map number 1–3000 exists; unsaved numbers are blank maps (game/map-table.mjs).
+  const maps=new MapTable(await Promise.all(index.map(async entry=>[
     entry.id, JSON.parse(await readFile(path.join(ROOT,`data/game/maps/map_${String(entry.id).padStart(4,'0')}.json`),'utf8')),
   ])));
   if (maps.size!==index.length) throw new Error('Duplicate map IDs.');
@@ -124,7 +126,10 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
     const entry={id:n,name:edited.name,exits:{...edited.exits},sha256:edited.sha256??null};
     const at=index.findIndex(e=>e.id===n);if(at>=0)index[at]=entry;else{index.push(entry);index.sort((a,b)=>a.id-b.id);}
   }
-  const mapVersions=new Map([...maps].map(([id,map])=>[id,createHash('sha256').update(JSON.stringify(map)).digest('hex')]));
+  const mapHash=map=>createHash('sha256').update(JSON.stringify(map)).digest('hex');
+  const mapVersions=new Map([...maps].map(([id,map])=>[id,mapHash(map)]));
+  // Blank maps get their version the first time a player is there.
+  const versionOf=id=>{if(!mapVersions.has(id)&&maps.has(id))mapVersions.set(id,mapHash(maps.get(id)));return mapVersions.get(id);};
   const world=new World(maps);
   const characterConfig=JSON.parse(await readFile(path.join(ROOT,'data/game/character-config.json'),'utf8'));
   const monsterCatalog=JSON.parse(await readFile(path.join(ROOT,'data/game/monsters.json'),'utf8'));
@@ -216,7 +221,7 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
   function applyContent(kind,id,record){
     const key=contentKey(kind),list=contentList(kind);
     if(kind==='maps'){
-      const current=maps.get(id);
+      const current=maps.stored(id)?maps.get(id):null; // a blank number becomes a stored map
       if(current){for(const k of Object.keys(current))delete current[k];Object.assign(current,structuredClone(record));}
       else maps.set(id,structuredClone(record));
       const entry={id,name:record.name,exits:{...record.exits},sha256:record.sha256??null};
@@ -452,7 +457,7 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
     const open=combatEngine.shared.doors.listOpen(session.state.mapId);
     const ordinaryDoors=open.filter(d=>d.type==='ordinary').map(d=>d.key),unlockedDoors=open.filter(d=>d.type==='key').map(d=>d.key);
     const worldState=combatEngine.shared.world.getState(session.state.mapId);
-    return {identity:identity.describe(session),...({account:session.accountUsername?{username:sharedAccounts.getByUsername(session.accountUsername)?.username}:null,ok:true,event:'state',inspection:null,tells:[],mapChat:[],floatTexts:[],visualEffects:[],monsterAttacks:[],actorEvent:null,moveStep:null}),sessionId,...({revision:Math.max(revision,liveRuntime?.revision??0),worldEpoch,self:liveRuntime?.slot(session),players:liveRuntime?.peers(session)??[],projectiles:liveRuntime?.effects(session,projectiles)??[],mapRef:{id:map.id,version:mapVersions.get(map.id)},worldState,guild:guildService.describe(session),outdoorLight:combatEngine.outdoorLight??0,spriteOverride:session.spriteOverride||0}),state:session.state,ordinaryDoors,projectileEffect:projectiles.describe(session),repair:repairs.describe(session,map),unlockedDoors,spells:spells.describe(session),skills:skillsEngine.describe(session),access:session.access??0,death:session.death??null,inventory,groundItems:ground,shop:shops.describe(map),bank:bankEngine.describe(session,map),character:charactersEngine.describe(session),appearance:appearance.describe(session),combat,persistence:saveFile?'local':'memory',message:'',...extra};
+    return {identity:identity.describe(session),...({account:session.accountUsername?{username:sharedAccounts.getByUsername(session.accountUsername)?.username}:null,ok:true,event:'state',inspection:null,tells:[],mapChat:[],floatTexts:[],visualEffects:[],monsterAttacks:[],actorEvent:null,moveStep:null}),sessionId,...({revision:Math.max(revision,liveRuntime?.revision??0),worldEpoch,self:liveRuntime?.slot(session),players:liveRuntime?.peers(session)??[],projectiles:liveRuntime?.effects(session,projectiles)??[],mapRef:{id:map.id,version:versionOf(map.id)},worldState,guild:guildService.describe(session),outdoorLight:combatEngine.outdoorLight??0,spriteOverride:session.spriteOverride||0}),state:session.state,ordinaryDoors,projectileEffect:projectiles.describe(session),repair:repairs.describe(session,map),unlockedDoors,spells:spells.describe(session),skills:skillsEngine.describe(session),access:session.access??0,death:session.death??null,inventory,groundItems:ground,shop:shops.describe(map),bank:bankEngine.describe(session,map),character:charactersEngine.describe(session),appearance:appearance.describe(session),combat,persistence:saveFile?'local':'memory',message:'',...extra};
   }
   function advanceSession(session,tick=Date.now(),frameCombat=null){
     const shot=projectiles.advance(session,maps.get(session.state.mapId));
@@ -548,7 +553,7 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
       if (req.method==='GET' && url.pathname==='/api/health') return json(200,{ok:true,maps:maps.size,mode:'multiplayer',engine:'source',clock:'server',transport:'sse',persistence:saveFile?'local':'memory',devTools:!!devJump});
       if(req.method==='GET'&&url.pathname==='/api/map'){
         const id=Number(url.searchParams.get('id')),map=maps.get(id);if(!map)throw new HttpError(404,'Unknown map.');
-        const version=url.searchParams.get('version');if(version&&version!==mapVersions.get(id))throw new HttpError(409,'Map version changed. Reconnect.');
+        const version=url.searchParams.get('version');if(version&&version!==versionOf(id))throw new HttpError(409,'Map version changed. Reconnect.');
         return json(200,map);
       }
       if(req.method==='GET'&&url.pathname==='/api/events'){
@@ -689,7 +694,7 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
         }
         if(route==='new'&&post){
           if(!KINDS.includes(data.kind))throw new HttpError(400,'Unknown content kind.');
-          if(data.kind==='maps'){const id=Array.from({length:3000},(_,i)=>i+1).find(n=>!maps.has(n));return json(200,{record:blankMap(id)});}
+          if(data.kind==='maps'){const id=Array.from({length:3000},(_,i)=>i+1).find(n=>!maps.stored(n));return json(200,{record:blankMap(id)});}
           const list=contentList(data.kind),key=data.kind==='magic'||data.kind==='prefix'||data.kind==='suffix'?'Number':'id';
           const id=Math.max(0,...list.map(r=>r[key]))+1;
           return json(200,{record:blankLike(list[0],{[key]:id})});
