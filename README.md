@@ -39,7 +39,7 @@ phones/tablets).
 | Pick up | G, or click your own tile |
 | Talk | Enter, type, Enter. `;` starts a broadcast, `'` starts a tell |
 | Inventory | Click to inspect, double-click to use/equip/unequip, right-click to drop |
-| Spells | Magic/Skills buttons; double-click to cast, select + F1–F10 to bind a hotkey |
+| Spells and skills | Magic/Skills buttons; double-click to cast or use (face water, ore or a tree to fish, mine or chop), select + F1–F10 to bind a hotkey |
 | Windows | Stats, Trade, Sell, Bank, Repair, Guilds, Options, Players buttons; Esc closes |
 
 Chat commands follow the original client: `/say`, `/emote`, `/yell`, `/broadcast`,
@@ -111,8 +111,6 @@ account (username and password); there are no anonymous sessions.
 
 Known gaps:
 
-- The native skill system (fishing, mining, lumberjacking) is not ported: this client
-  version never triggers it, and gathering is done by item/tile scripts.
 - `/helpdes` (anti-cheat process/window spying) and `/email` are not ported.
 - Music is rendered with FluidSynth from Windows' `gm.dls`, tuned toward the Windows
   synth; it is close to, but not identical with, the original's playback.

@@ -1,5 +1,5 @@
 // Targeted wire events hydrate the existing renderer model; no gameplay runs here.
-const components={'player.attributes':'state','inventory.meta':'inventory','bank.meta':'bank','combat.meta':'combat',identity:'identity',character:'character',appearance:'appearance',shop:'shop',repair:'repair',spells:'spells',death:'death',guild:'guild',outdoorLight:'outdoorLight',spriteOverride:'spriteOverride',projectileEffect:'projectileEffect'};
+const components={'player.attributes':'state','inventory.meta':'inventory','bank.meta':'bank','combat.meta':'combat',identity:'identity',character:'character',appearance:'appearance',shop:'shop',repair:'repair',spells:'spells',skills:'skills',death:'death',guild:'guild',outdoorLight:'outdoorLight',spriteOverride:'spriteOverride',projectileEffect:'projectileEffect'};
 const lists={projectile:['projectiles','id'],player:['players','id'],monster:['combat','monsters','instanceId'],'inventory.slot':['inventory','items','slot'],'bank.slot':['bank','items','slot'],ground:['groundItems','key']};
 function safe(path){if(!Array.isArray(path)||path.some(k=>['__proto__','prototype','constructor'].includes(String(k))))throw new Error('Invalid world field path.');return path;}
 function edit(root,delta){
@@ -23,7 +23,7 @@ export function reduceWorldEvents(previous,events){
     if(event.type==='float.text'){value.floatTexts.push(event.event);continue;}
     if(event.type==='visual.effect'){value.visualEffects.push(event.event);continue;}
     if(event.type==='monster.attack'){value.monsterAttacks.push(event.event);continue;}
-    if(event.type==='actor.attack'){value.actorActions.push(event);if(event.id===value.self)value.actorEvent='player-hit-monster';continue;}
+    if(event.type==='actor.attack'){value.actorActions.push(event);if(event.id===value.self)value.actorEvent=event.kind==='skill'?'player-skill':'player-hit-monster';continue;}
     if(event.type==='door.open'||event.type==='door.close'){const key=event.kind==='ordinary'?'ordinaryDoors':'unlockedDoors';value[key]=(value[key]??[]).filter(k=>k!==event.key);if(event.type==='door.open')value[key].push(event.key);continue;}
     if(event.type==='map.reset'){value.ordinaryDoors=[];value.unlockedDoors=[];value.groundItems=[];value.combat={...value.combat,monsters:[]};value.players=[];value.projectileEffect=null;value.projectiles=[];continue;}
     const split=event.type.lastIndexOf('.'),name=event.type.slice(0,split),action=event.type.slice(split+1);

@@ -64,7 +64,8 @@ export class LiveServer {
           for(const event of r.monsterAttacks??[])if(event.mapId===mapId&&!seenAttacks.has(event.id)){seenAttacks.add(event.id);transient.push({type:'monster.attack',event});}
           for(const event of r.floatTexts??[])if(event.mapId===mapId)transient.push({type:'float.text',event});
           for(const event of r.visualEffects??[])if(event.mapId===mapId||event.player===client.slot)transient.push({type:'visual.effect',event});
-          if(r.actorEvent==='player-hit-monster'&&this.session(source)?.state.mapId===mapId)transient.push({type:'actor.attack',id:this.clients.get(source)?.slot,kind:'melee'});
+          // modSkills.bas sends the same Player Attack swing (packet 42) for a skill success.
+          if(['player-hit-monster','player-skill'].includes(r.actorEvent)&&this.session(source)?.state.mapId===mapId)transient.push({type:'actor.attack',id:this.clients.get(source)?.slot,kind:r.actorEvent==='player-skill'?'skill':'melee'});
         }
         for(const stream of client.streams){
           if(updates?.has(id)&&stream.fault){stream.fault=null;stream.last=null;}

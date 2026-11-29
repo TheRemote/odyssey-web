@@ -124,6 +124,10 @@ legend{color:var(--accent);padding:0 4px}
 .spell-list li[aria-selected="true"]{background:#3d3570;color:#fff}
 .spell-list li.unsupported{color:var(--ink-faint)}
 .spell-list li kbd{font:10px var(--font);color:var(--gold)}
+.spell-list li.skill{flex-wrap:wrap;row-gap:1px;padding-bottom:3px}
+.skill-bar{position:relative;flex-basis:150px;height:12px;background:url(/assets/hd/stats@4x.webp) 0 -34px/150px 45px}
+.skill-rest{position:absolute;top:0;right:0;bottom:0;background:#000}
+.skill-text{position:absolute;inset:0;text-align:center;font:bold 9px Verdana,Tahoma,sans-serif;line-height:12px;color:#fff;text-shadow:1px 1px 0 #000}
 .spell-hint{margin:0;padding:2px 4px;font-size:9px;color:var(--ink-faint);border-top:1px solid #2a2448}
 
 /* chat (picChatContainer: 4,392 → 791×203) */

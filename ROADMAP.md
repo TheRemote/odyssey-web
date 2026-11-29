@@ -1,5 +1,16 @@
 # Odyssey Classic web port roadmap
 
+## Status update — 2026-11-28, sixth pass (skills, sharper interface)
+
+- **Skills are ported** (`game/skills.mjs`, `POST /api/skill`). Earlier notes called the skill system dormant ("packet 78 is never sent"); that was wrong: `DirectXClient/modSkills.bas UseSkill` sends it for every skill.
+  - Fishing, mining and lumberjacking follow the client checks (facing water/ore/tree, tile attribute 13/14/16; 5 energy; 500 ms between uses; not dead) and `Server/modSkills.bas ProcessSkillData` (success at `20 + Level/5`%, 1 skill experience per success, level up at `Int(5 × Level^1.3)`).
+  - A success rolls the reward (fish/ore 60/30/10%, lumber 1/3/5), runs the original `CATCHFISH`/`MINEORE`/`CHOPLUMBER` with Parameter(1) = the reward, then gives it. Reward objects are the original World settings (Data.csv), asserted by a test. The map sees the swing and the "Caught/Mined/Chopped" float text.
+  - Cooking, enchanting and smithing are listed for staff only, as in the original; using them runs `SKILL<n>` (none exist in the corpus).
+  - Skill levels and experience are saved with the character. `GetPlayerSkillLevel`, `SetPlayerSkillLevel` and `GivePlayerSkillExp` now keep level and experience as the original did (they used to add experience to the level).
+  - The Skills panel shows the original "Name - Level N" list with the experience bar. A hotkey's own key now uses a selected spell or skill instead of rebinding it.
+- **Sharper interface:** 4× interface art in `assets/hd/` (`tools/hd_interface.py`).
+- **Tests:** 584/584.
+
 ## Status update — 2026-11-28, fifth pass (single live mode, accounts only)
 
 - **The single-player mode is removed.** There is one game: the live multiplayer
@@ -49,7 +60,7 @@
 - **Not ported by design:**
   - `/helpdes` anti-cheat spying (Windows process and window lists);
   - `/email` (accounts have no e-mail);
-  - the skill system (fishing, mining, lumberjacking), which the original client never triggers (packet 78 is never sent).
+  - (the skill system was listed here in error; it is ported in the sixth pass).
 - **Multiplayer audit:** every native used by the corpus was classified (player-first routed, live override, or pure).
   - Fixed `GetTileAtt` (shared doors), `GetGuildHall` (shared guilds; it threw for real guilds), `CanAttackPlayer` and `CreatePlayerEffect`.
   - Script `ResetMap`, the rejoin-after-vacancy reset and `/god resetmap` now reset the *shared* ground (keeping Att 5 items) and doors.
@@ -115,7 +126,7 @@
 - Coverage tool: `tools/script_coverage.mjs`. Gates: 707/707 JavaScript tests.
 - **Still not ported** (all resolved in the fourth pass above):
   - world editors (now `/inspector`);
-  - the skill system (dormant in the original);
+  - the skill system (ported in the sixth pass; it was not dormant);
   - `/god resetmap`;
   - projectile hits on players;
   - the reachable scripts that still lacked natives.

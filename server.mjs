@@ -141,6 +141,8 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
   const {Spells}=await import('./game/spells.mjs');
   const spells=new Spells(structuredClone(extendedCatalog),JSON.parse(await readFile(path.join(ROOT,'data/game/spell-policy.json'),'utf8')));
   spells.present=presentHooks; // includes scripts staff add in the inspector
+  const {Skills,validSkills}=await import('./game/skills.mjs');
+  const skillsEngine=new Skills({world,objects:inventoryEngine.objects,rng});
   const {Keys}=await import('./game/keys.mjs');
   const keys=new Keys(catalog,hookPolicy);
   const {Regeneration}=await import('./game/regeneration.mjs');
@@ -330,7 +332,7 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
       && spells.validate(s.spellState) && !Object.hasOwn(s,'projectile') && !Object.hasOwn(s,'effect')
       && combatEngine.services.life.validate(s.death)
       && (s.death===undefined || (p.hp===0 && s.character!==undefined))
-      && validateScriptFlags(s)
+      && validateScriptFlags(s) && validSkills(s.skills)
       && appearance.validate(s) && identity.validStored(s)
       && !Object.hasOwn(s,'stats') && !Object.hasOwn(s,'combat') && !Object.hasOwn(s,'regenAt') && !Object.hasOwn(s,'tellFloodAt');
   };
@@ -414,7 +416,7 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
     const open=combatEngine.shared.doors.listOpen(session.state.mapId);
     const ordinaryDoors=open.filter(d=>d.type==='ordinary').map(d=>d.key),unlockedDoors=open.filter(d=>d.type==='key').map(d=>d.key);
     const worldState=combatEngine.shared.world.getState(session.state.mapId);
-    return {identity:identity.describe(session),...({account:session.accountUsername?{username:sharedAccounts.getByUsername(session.accountUsername)?.username}:null,ok:true,event:'state',inspection:null,tells:[],mapChat:[],floatTexts:[],visualEffects:[],monsterAttacks:[],actorEvent:null,moveStep:null}),sessionId,...({revision:Math.max(revision,liveRuntime?.revision??0),worldEpoch,self:liveRuntime?.slot(session),players:liveRuntime?.peers(session)??[],projectiles:liveRuntime?.effects(session,projectiles)??[],mapRef:{id:map.id,version:mapVersions.get(map.id)},worldState,guild:guildService.describe(session),outdoorLight:combatEngine.outdoorLight??0,spriteOverride:session.spriteOverride||0}),state:session.state,ordinaryDoors,projectileEffect:projectiles.describe(session),repair:repairs.describe(session,map),unlockedDoors,spells:spells.describe(session),death:session.death??null,inventory,groundItems:ground,shop:shops.describe(map),bank:bankEngine.describe(session,map),character:charactersEngine.describe(session),appearance:appearance.describe(session),combat,persistence:saveFile?'local':'memory',message:'',...extra};
+    return {identity:identity.describe(session),...({account:session.accountUsername?{username:sharedAccounts.getByUsername(session.accountUsername)?.username}:null,ok:true,event:'state',inspection:null,tells:[],mapChat:[],floatTexts:[],visualEffects:[],monsterAttacks:[],actorEvent:null,moveStep:null}),sessionId,...({revision:Math.max(revision,liveRuntime?.revision??0),worldEpoch,self:liveRuntime?.slot(session),players:liveRuntime?.peers(session)??[],projectiles:liveRuntime?.effects(session,projectiles)??[],mapRef:{id:map.id,version:mapVersions.get(map.id)},worldState,guild:guildService.describe(session),outdoorLight:combatEngine.outdoorLight??0,spriteOverride:session.spriteOverride||0}),state:session.state,ordinaryDoors,projectileEffect:projectiles.describe(session),repair:repairs.describe(session,map),unlockedDoors,spells:spells.describe(session),skills:skillsEngine.describe(session),death:session.death??null,inventory,groundItems:ground,shop:shops.describe(map),bank:bankEngine.describe(session,map),character:charactersEngine.describe(session),appearance:appearance.describe(session),combat,persistence:saveFile?'local':'memory',message:'',...extra};
   }
   function advanceSession(session,tick=Date.now(),frameCombat=null){
     const shot=projectiles.advance(session,maps.get(session.state.mapId));
@@ -654,7 +656,7 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
         }
         throw new HttpError(404,'Unknown inspector request.');
       }
-      if (req.method==='POST' && ['/api/move','/api/jump','/api/inventory','/api/pickup','/api/trade','/api/bank','/api/character','/api/identity','/api/description','/api/look','/api/tell','/api/chat','/api/appearance','/api/combat','/api/command','/api/cast','/api/repair','/api/sell','/api/guild','/api/god','/api/info'].includes(url.pathname)) {
+      if (req.method==='POST' && ['/api/move','/api/jump','/api/inventory','/api/pickup','/api/trade','/api/bank','/api/character','/api/identity','/api/description','/api/look','/api/tell','/api/chat','/api/appearance','/api/combat','/api/command','/api/cast','/api/skill','/api/repair','/api/sell','/api/guild','/api/god','/api/info'].includes(url.pathname)) {
         if (req.headers.origin) {
           let host;
           try { host=new URL(req.headers.origin).host; } catch { throw new HttpError(403,'Invalid origin.'); }
@@ -687,6 +689,16 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
             if(r.error)return withHook({ok:false,event:'blocked',message:`${d.Name} needs a feature that is not ported yet.`},r);
             if(session.character)charactersEngine.apply(session);
             return withHook({ok:true,event:'cast',spellId:data.spellId},r);
+          }));
+        }
+        if(url.pathname==='/api/skill') {
+          if(Object.keys(data).some(k=>!['sessionId','skillId'].includes(k))||!Number.isInteger(data.skillId)||data.skillId<1||data.skillId>10)throw new HttpError(400,'Only skillId 1–10 is accepted; tiles, rolls and rewards are server-owned.');
+          // modProcess.bas Case 78 → modSkills.bas ProcessSkillData (game/skills.mjs):
+          // level-up line, then the script's own lines, then the catch/find line.
+          return reply(execute(()=>{
+            const {hook,after=[],...result}=skillsEngine.use(session,data.skillId,{runHook:(name,params)=>runLiveHook(session,name,params)});
+            const merged=withHook(result,hook);
+            return {...merged,notices:[...(merged.notices??[]),...after]};
           }));
         }
         if(url.pathname==='/api/command') {
@@ -1056,7 +1068,7 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
   });
   {const close=server.close.bind(server);server.close=(...args)=>{liveRuntime.stop();return close(...args);};server.on('listening',()=>liveRuntime.start());server.on('close',()=>liveRuntime.stop());if(worldSaveInterval){server.on('close',()=>{if(worldSaveInterval){clearInterval(worldSaveInterval);worldSaveInterval=null;saveWorldNow();}});}}
   // Test/tooling only: never enabled by the production entry point.
-  if(exposeInternals)server.internals={combatEngine,sessions,get liveRuntime(){return liveRuntime;},maps,catalog,commit,guildService,sharedAccounts,runMinuteTimer,saveWorldNow};
+  if(exposeInternals)server.internals={combatEngine,sessions,skills:skillsEngine,get liveRuntime(){return liveRuntime;},maps,catalog,commit,guildService,sharedAccounts,runMinuteTimer,saveWorldNow};
   return server;
 }
 

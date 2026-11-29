@@ -178,8 +178,10 @@ function accept(data){
     else if(!animations.has(id))animations.set(id,old);
   }
   if(data.ok&&data.actorEvent==='player-hit-monster'){animations.set('player',{...animations.get('player'),attack:createAttack('player-hit-monster',now)});playSound(data.damage===0?3:2);}
+  // A successful skill swings like an attack, silently (modSkills.bas packet 42).
+  if(data.ok&&data.actorEvent==='player-skill')animations.set('player',{...animations.get('player'),attack:createAttack('player-hit-monster',now)});
   if(data.projectileEffect?.id!==previous?.projectileEffect?.id&&data.projectileEffect?.phase==='travel')animations.set('player',{...animations.get('player'),attack:createAttack('player-projectile',now)});
-  for(const e of data.actorActions??[])if(e.id!==data.self&&['melee','cast'].includes(e.kind)){const k=`player:${e.id}`;animations.set(k,{...animations.get(k),attack:createAttack(e.kind==='cast'?'player-projectile':'player-hit-monster',now)});}
+  for(const e of data.actorActions??[])if(e.id!==data.self&&['melee','cast','skill'].includes(e.kind)){const k=`player:${e.id}`;animations.set(k,{...animations.get(k),attack:createAttack(e.kind==='cast'?'player-projectile':'player-hit-monster',now)});}
   for(const e of data.monsterAttacks??[]){
     const actor=data.combat?.monsters.find(m=>m.instanceId===e.instanceId);
     const pose=monsterAttackPose(e,actor?{...actor,mapId:state.mapId}:null,now,seenMonsterAttacks);
@@ -317,10 +319,23 @@ function renderSpells(){
   $('spell-list-title').textContent=sidePanel==='skills'?'Skills':'Magic';
   const spells=view?.spells??[];
   const key=Object.fromEntries(Object.entries(prefs.hotkeys).map(([k,v])=>[v,k]));
+  if(sidePanel==='skills'){list.replaceChildren(...(current?.skills??[]).map(s=>skillItem(s,key)));return;}
   list.replaceChildren(...(spells.length?spells.map(s=>h('li',{class:s.supported?'':'unsupported','aria-selected':String(selectedSpell===s.id),title:`${s.description}${s.supported?'':' (not available yet)'}`,
     onclick:()=>{selectedSpell=s.id;renderSpells();$('object-info').textContent=`${s.name} (level ${s.level})\n${s.description}${s.supported?'':'\nThis ability is not available in the web port yet.'}`;},
     ondblclick:()=>cast(s.id)},h('span',{},s.name),key[s.id]?h('kbd',{},key[s.id]):null)):[h('li',{class:'unsupported'},current?.character?'No abilities yet.':'Choose a class first.')]));
 }
+// DrawSkillsList: "Name - Level N" over the experience bar (stats art, 150x12)
+// with "percent% experience/next" on it. Hotkeys are stored as "skill:<n>".
+function skillItem(s,key){
+  const id=`skill:${s.id}`,percent=s.level>0&&s.next>0?Math.min(1,s.experience/s.next):0;
+  const rest=h('span',{class:'skill-rest'});rest.style.width=`${(1-percent)*100}%`;
+  return h('li',{class:'skill','aria-selected':String(selectedSpell===id),title:s.description,
+    onclick:()=>{selectedSpell=id;renderSpells();$('object-info').textContent=`Level ${s.level}\n${s.description}\nSelect it, then press F1–F10 to hotkey this skill.`;},
+    ondblclick:()=>useSkill(s.id)},
+    h('span',{},`${s.name} - Level ${s.level}`),key[id]?h('kbd',{},key[id]):null,
+    h('span',{class:'skill-bar'},rest,h('span',{class:'skill-text'},`${Math.floor(percent*100)}% ${s.experience}/${s.next}`)));
+}
+function useSkill(n){if(current)command('/api/skill',{skillId:n});}
 function context(){return {current,catalog,objects:sheets?.objects,selected:selectedSlot,busy:!ready||busy,act:command,guildList,refreshList:refreshGuilds};}
 function renderWindow(){
   if(!openWindow||!current)return;
@@ -398,7 +413,7 @@ function closeWindow(redraw=true){
 async function refreshGuilds(){try{guildList=(await api('/api/guilds')).guilds??[];renderWindow();}catch{}}
 for(const b of document.querySelectorAll('.menu-button'))b.addEventListener('click',()=>{
   const m=b.dataset.menu;
-  if(['inventory','magic','skills'].includes(m)){sidePanel=m;refresh();return;}
+  if(['inventory','magic','skills'].includes(m)){if(sidePanel!==m)selectedSpell=null;sidePanel=m;refresh();return;}
   if(openWindow===m)closeWindow();else showWindow(m);
 });
 for(const b of document.querySelectorAll('.window-close'))b.addEventListener('click',()=>closeWindow());
@@ -473,6 +488,7 @@ function pickup(){
   if(item)command('/api/pickup',{key:item.key});else announce('There is nothing here to pick up.');
 }
 function cast(id){
+  const skill=/^skill:(\d+)$/.exec(id);if(skill){useSkill(Number(skill[1]));return;}
   const s=current?.spells?.spells?.find(x=>x.id===id);
   if(!s)return;
   if(!s.supported){announce(`${s.name} is not available in the web port yet.`);return;}
@@ -610,7 +626,8 @@ document.addEventListener('keydown',e=>{
   }
   if(fkey){
     e.preventDefault();
-    if(sidePanel!=='inventory'&&selectedSpell!==null){
+    // Select an entry, then F-key binds it; its own key then uses it.
+    if(sidePanel!=='inventory'&&selectedSpell!==null&&prefs.hotkeys[e.key]!==selectedSpell){
       for(const [k,v] of Object.entries(prefs.hotkeys))if(v===selectedSpell)delete prefs.hotkeys[k];
       prefs.hotkeys[e.key]=selectedSpell;savePrefs();renderSpells();announce(`Bound to ${e.key}.`);return;
     }

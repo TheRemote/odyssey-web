@@ -8,6 +8,25 @@ export function slotAllowed(item,type){
   return Number.isInteger(item.slot)&&item.slot>=1&&item.slot<=20;
 }
 export const freeBagSlot=items=>Array.from({length:20},(_,i)=>i+1).find(n=>!items.some(i=>i.slot===n));
+// Server/modScript.bas GiveObj (387-434), used by scripts and by the server's own
+// grants (skills): money and ammunition stack onto the first unequipped stack of
+// the same object, anything else takes the first free bag slot; a full bag or a
+// zero money/ammo amount receives nothing. Returns whether the bag changed.
+export function giveObject(items,id,object,amount){
+  if(!object||!Number.isInteger(object.type)||object.type<0||object.type>255)throw new Error('Invalid GiveObj object context');
+  if(!Number.isSafeInteger(amount)||amount<0)throw new Error('GiveObj requires a non-negative amount');
+  const stack=[6,11].includes(object.type);
+  if(stack&&amount===0)return false;
+  const existing=stack?items.filter(i=>i.objectId===id&&!i.equipped).sort((a,b)=>a.slot-b.slot)[0]:undefined;
+  if(existing){if(existing.value+amount>2147483647)throw new Error('GiveObj stack LONG overflow');existing.value+=amount;existing.quantity=existing.value;return true;}
+  const slot=freeBagSlot(items);if(!slot)return false;
+  let value=0,durability=null;
+  if([1,2,3,4,8].includes(object.type)){
+    const data=object.data?.[object.type===8?1:0];if(!Number.isInteger(data)||data<0||data>255)throw new Error('Invalid GiveObj object data context');
+    value=data*10;durability=value;
+  }else if(stack)value=amount;
+  items.push({slot,objectId:id,value,quantity:stack?value:1,durability,equipped:false,prefix:0,suffix:0});return true;
+}
 // Older saves kept equipped gear in its bag slot; move it to the equipment area.
 export function normalizeEquipment(inventory,objects){
   let changed=false;

@@ -1,5 +1,7 @@
 // Source-backed bounded native expansion. No FS/network/process script powers.
 import {validFlags} from './script-flags.mjs';
+import {giveObject} from './inventory.mjs';
+import {readSkill,setSkillLevel,giveSkillExp} from './skills.mjs';
 const KEYS={8:'maxHp',9:'maxEnergy',10:'maxMana',11:'physicalAttack',12:'totalDefense',13:'magicDefense'};
 export function registerExpansion(bindings,{maps=null,objects,affixes=null,characters=null,monsterCatalog=null,bank=null,ground=null,guilds=null}={}){
  const add=(name,fn)=>{const k=name.toUpperCase();if(!bindings.has(k))bindings.set(k,fn);};
@@ -254,21 +256,9 @@ export function registerExpansion(bindings,{maps=null,objects,affixes=null,chara
  add('GetBootLocationY',([id])=>{const value=readMap(id).boot?.y;if(!Number.isInteger(value)||value<0||value>255)throw new Error('Invalid boot location context');return value;});
  // include48 -> modScript.bas:387-434. Original FUNCTION never assigns GiveObj: return0 even on grant.
  add('GiveObj',([p,id,amount],c)=>{
-  authority(c,p);const object=objects.get(id),items=bag(c);
-  if(!object||!Number.isInteger(object.type)||object.type<0||object.type>255)throw new Error('Invalid GiveObj object context');
-  if(amount<0)throw new Error('GiveObj requires a non-negative amount');
+  authority(c,p);const items=bag(c);
   if(!bank||c.session.inventory.capacity!==20||!bank.validItems(items,20))throw new Error('Invalid GiveObj inventory capability context');
-  // modScript.bas:410-420: a zero currency/ammo grant creates nothing.
-  if([6,11].includes(object.type)&&amount===0)return 0;
-  const stack=[6,11].includes(object.type),existing=stack?items.filter(i=>i.objectId===id&&!i.equipped).sort((a,b)=>a.slot-b.slot)[0]:undefined;
-  if(existing){if(existing.value+amount>2147483647)throw new Error('GiveObj stack LONG overflow');existing.value+=amount;existing.quantity=existing.value;return 0;}
-  const slot=Array.from({length:20},(_,i)=>i+1).find(slot=>!items.some(i=>i.slot===slot));if(!slot)return 0;
-  let value=0,durability=null;
-  if([1,2,3,4,8].includes(object.type)){
-   const data=object.data?.[object.type===8?1:0];if(!Number.isInteger(data)||data<0||data>255)throw new Error('Invalid GiveObj object data context');
-   value=data*10;durability=value;
-  }else if(stack)value=amount;
-  items.push({slot,objectId:id,value,quantity:stack?value:1,durability,equipped:false,prefix:0,suffix:0});return 0;
+  giveObject(items,id,objects.get(id),amount);return 0;
  });
  // modScript.bas:167-177 / slot64. Predicate only; full attack handler has other gates.
  add('CanAttackMonster',([p,index],c)=>{
@@ -482,12 +472,12 @@ export function registerExpansion(bindings,{maps=null,objects,affixes=null,chara
  add('SetPlayerConstitution',([p,value],c)=>{if(p<1||p>80)return 0;authority(c,p);if(!Number.isInteger(value)||value<0||value>255)return 0;c.session.state.constitution=value;return 0;});
  add('SetPlayerEndurance',([p,value],c)=>{if(p<1||p>80)return 0;authority(c,p);if(!Number.isInteger(value)||value<0||value>255)return 0;c.session.state.endurance=value;return 0;});
  add('SetPlayerIntelligence',([p,value],c)=>{if(p<1||p>80)return 0;authority(c,p);if(!Number.isInteger(value)||value<0||value>255)return 0;c.session.state.intelligence=value;return 0;});
- add('SetPlayerSkillLevel',([p,skill,level],c)=>{
+ add('SetPlayerSkillLevel',([p,skill,level],c,vm)=>{
   if(p<1||p>80)return 0;
   authority(c,p);
-  if(!Number.isInteger(skill)||skill<1||skill>10||!Number.isInteger(level)||level<0||level>255)throw new Error('SetPlayerSkillLevel context');
-  c.session.skills = c.session.skills ?? {};
-  c.session.skills[skill] = level;
+  // modScript.bas SetPlayerSkillLevel: level 0-255, experience reset, level-up line.
+  const notice=setSkillLevel(c.session,skill,level);
+  if(notice)vm.messages.push({player:c.playerId,...notice});
   return 0;
 });
  add('SetPlayerStrength',([p,value],c)=>{if(p<1||p>80)return 0;authority(c,p);if(!Number.isInteger(value)||value<0||value>255)return 0;c.session.state.strength=value;return 0;});
@@ -531,7 +521,7 @@ export function registerExpansion(bindings,{maps=null,objects,affixes=null,chara
   if(!Number.isInteger(magic)||magic<1||magic>10)return 0;
   return c.session.magicLevels?.[magic] ?? 0;
 });
- add('GetPlayerSkillLevel',([p,skill],c)=>{if(p<1||p>80)return 0;authority(c,p);return c.session?.skills?.[skill]??0;});
+ add('GetPlayerSkillLevel',([p,skill],c)=>{if(p<1||p>80)return 0;authority(c,p);return readSkill(c.session,skill)?.level??0;});
  add('GetPlayerStamina',([p],c)=>{if(p<1||p>80)return 0;authority(c,p);return c.session?.state?.stamina??0;});
  add('GetTime',()=>Date.now());
  add('GivePlayerEliteExp',([p,exp],c)=>{if(p<1||p>80)return 0;authority(c,p);c.session.state.eliteExp=(c.session.state.eliteExp??0)+exp;return 0;});
@@ -543,7 +533,9 @@ export function registerExpansion(bindings,{maps=null,objects,affixes=null,chara
   c.session.magicLevels[magic] = (c.session.magicLevels[magic] ?? 0) + exp;
   return 0;
 });
- add('GivePlayerSkillExp',([p,skill,exp],c)=>{if(p<1||p>80)return 0;authority(c,p);c.session.skills=(c.session.skills??{});c.session.skills[skill]=(c.session.skills[skill]??0)+exp;return 0;});
+ // modScript.bas GivePlayerSkillExp: below level 255, add experience; reaching
+ // Int(5*Level^1.3) raises the level and resets experience.
+ add('GivePlayerSkillExp',([p,skill,exp],c,vm)=>{if(p<1||p>80)return 0;authority(c,p);const notice=giveSkillExp(c.session,skill,exp);if(notice)vm.messages.push({player:c.playerId,...notice});return 0;});
  add('NPCTell',([p,message],c)=>{if(p<1||p>80)return 0;authority(c,p);if(typeof message!=='string')throw new Error('ANSI context');c.messages.push({player:c.playerId,text:message,color:14});return 0;});
  add('SetMapObjVal',([map,object,value],c)=>{
   if(map<1||map>3000||object<1||object>2000)return 0;
