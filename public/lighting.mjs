@@ -2,12 +2,14 @@
 // (OdysseyDLL/MainDll.cpp CreateLightMap/UpdateLightMap/ShadeMap, Rain16/Snow16)
 // and DirectXClient/modLighting.bas. The light map holds a per-pixel brightness
 // 0–255; the frame is multiplied by it (drawn here as a black overlay).
-import {tileAt} from './world-map.mjs';
+import {tileAt,zoneAt} from './world-map.mjs';
 const INDOOR_LIGHT=40,ALWAYS_DARK_LIGHT=130,PLAYER_RADIUS=80,SW=384,SH=384; // screen size
 const bit=(v,b)=>(v&(1<<b))!==0;
 // World maps (docs/world-merge.md): the light map covers the screen; tiles are found
-// through the camera, darkness comes from the zone under the player, and light tiles
-// just off screen still light the edge of the view.
+// through the camera, and light tiles just off screen still light the edge of the view.
+// The original darkened a whole map; on a scrolling map each tile takes the darkness
+// of its own zone (an indoor or always-dark zone is dark from outside it too), and a
+// light adds the darkness level where it stands.
 export class Lighting {
   constructor(){this.map=new Uint8ClampedArray(SW*SH);this.canvas=null;this.image=null;}
   // modLighting UpdateLights: indoor/always-dark zones ignore the outdoor level.
@@ -34,35 +36,47 @@ export class Lighting {
     if(t.att===22||t.att2===22){shade=false;alpha=outdoorAlpha;}
     return shade?-1:alpha;
   }
-  addLight(target,map,cam,lx,ly,radius,intensity,ambientAlpha,outdoorAlpha){
+  addLight(target,map,cam,lx,ly,radius,intensity,ambientAt,outdoorAlpha){
     if(!(intensity>0&&radius>0))return;
     const r=radius*radius,sx=Math.max(0,lx-radius),sy=Math.max(0,ly-radius),ex=Math.min(SW-1,lx+radius),ey=Math.min(SH-1,ly+radius);
     for(let y=sy;y<=ey;y++)for(let x=sx;x<=ex;x++){
       const d=(x-lx)*(x-lx)+(y-ly)*(y-ly);if(d>r)continue;
-      const s=this.shade(tileAt(map,(x+cam.x)>>5,(y+cam.y)>>5),cam,x,y,ambientAlpha,outdoorAlpha),i=y*SW+x;
+      const tx=(x+cam.x)>>5,ty=(y+cam.y)>>5,s=this.shade(tileAt(map,tx,ty),cam,x,y,ambientAt(tx,ty),outdoorAlpha),i=y*SW+x;
       if(s<0)target[i]=Math.min(255,target[i]+(intensity-Math.floor(d*intensity/r)));else target[i]=s;
     }
   }
   // CreateLightMap + UpdateLightMap + ShadeMap for the current view.
   // lights: [{x,y}] screen centres of players carrying light; flags: the zone's.
+  // flags: the darkness flags for a map without zones (the original 12x12 format).
   draw(ctx,map,outdoor,lights,cam={x:0,y:0},flags=map.flags??0){
-    const darkness=this.darkness(flags,outdoor),ambientAlpha=255-darkness,outdoorAlpha=255-outdoor;
+    const outdoorAlpha=255-outdoor;
     // Tiles in view, plus a margin for light sources (radius up to 255 px).
-    const tx0=Math.floor(cam.x/32)-8,ty0=Math.floor(cam.y/32)-8,tx1=Math.ceil((cam.x+SW)/32)+8,ty1=Math.ceil((cam.y+SH)/32)+8;
-    const special=[],sources=[];
+    const tx0=Math.floor(cam.x/32)-8,ty0=Math.floor(cam.y/32)-8,tx1=Math.ceil((cam.x+SW)/32)+8,ty1=Math.ceil((cam.y+SH)/32)+8,cols=tx1-tx0+1;
+    // Darkness per tile from its zone (modLighting UpdateLights per zone).
+    const dark=new Int16Array(cols*(ty1-ty0+1));
+    for(let ty=ty0;ty<=ty1;ty++)for(let tx=tx0;tx<=tx1;tx++)dark[(ty-ty0)*cols+tx-tx0]=this.darkness(map.zones?zoneAt(map,tx,ty).flags:flags,outdoor);
+    const darknessAt=(tx,ty)=>tx>=tx0&&tx<=tx1&&ty>=ty0&&ty<=ty1?dark[(ty-ty0)*cols+tx-tx0]:outdoor;
+    const ambientAt=(tx,ty)=>255-darknessAt(tx,ty);
+    const special=[],sources=[];let anyDark=false;
     for(let ty=ty0;ty<=ty1;ty++)for(let tx=tx0;tx<=tx1;tx++){
+      const visible=tx*32+32>cam.x&&tx*32<cam.x+SW&&ty*32+32>cam.y&&ty*32<cam.y+SH;
+      if(visible&&darknessAt(tx,ty)>0)anyDark=true;
       const t=tileAt(map,tx,ty);if(!t)continue;
       if(t.att===19)sources.push(t);
-      if((t.att===20||t.att===22||t.att2===22)&&t.x*32+32>cam.x&&t.x*32<cam.x+SW&&t.y*32+32>cam.y&&t.y*32<cam.y+SH)special.push(t);
+      if((t.att===20||t.att===22||t.att2===22)&&visible)special.push(t);
     }
-    if(darkness===0&&outdoor===0&&!special.length)return;
-    const m=this.map;m.fill(ambientAlpha);
+    if(!anyDark&&!special.length)return;
+    const m=this.map;
+    for(let ty=Math.floor(cam.y/32);ty*32<cam.y+SH;ty++)for(let tx=Math.floor(cam.x/32);tx*32<cam.x+SW;tx++){
+      const a=ambientAt(tx,ty),x0=Math.max(0,tx*32-cam.x),y0=Math.max(0,ty*32-cam.y),x1=Math.min(SW,tx*32-cam.x+32),y1=Math.min(SH,ty*32-cam.y+32);
+      for(let y=y0;y<y1;y++)m.fill(a,y*SW+x0,y*SW+x1);
+    }
     for(const t of special){
       const x0=Math.max(0,t.x*32-cam.x),y0=Math.max(0,t.y*32-cam.y),x1=Math.min(SW,t.x*32-cam.x+32),y1=Math.min(SH,t.y*32-cam.y+32);
-      for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){const s=this.shade(t,cam,x,y,ambientAlpha,outdoorAlpha);if(s>=0)m[y*SW+x]=s;}
+      for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){const s=this.shade(t,cam,x,y,ambientAt(t.x,t.y),outdoorAlpha);if(s>=0)m[y*SW+x]=s;}
     }
-    for(const t of sources)this.addLight(m,map,cam,t.x*32+16-cam.x,t.y*32+16-cam.y,t.attData[0],t.attData[1]||darkness,ambientAlpha,outdoorAlpha);
-    for(const l of lights)this.addLight(m,map,cam,Math.round(l.x),Math.round(l.y),PLAYER_RADIUS,darkness,ambientAlpha,outdoorAlpha);
+    for(const t of sources)this.addLight(m,map,cam,t.x*32+16-cam.x,t.y*32+16-cam.y,t.attData[0],t.attData[1]||darknessAt(t.x,t.y),ambientAt,outdoorAlpha);
+    for(const l of lights)this.addLight(m,map,cam,Math.round(l.x),Math.round(l.y),PLAYER_RADIUS,darknessAt((Math.round(l.x)+cam.x)>>5,(Math.round(l.y)+cam.y)>>5),ambientAt,outdoorAlpha);
     if(!this.canvas){this.canvas=document.createElement('canvas');this.canvas.width=SW;this.canvas.height=SH;this.image=this.canvas.getContext('2d').createImageData(SW,SH);}
     const px=this.image.data;let any=false;
     for(let i=0;i<m.length;i++){const a=255-m[i];px[i*4+3]=a;if(a)any=true;}

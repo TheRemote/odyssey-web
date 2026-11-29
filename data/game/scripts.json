@@ -25017,13 +25017,14 @@
     },
     {
       "rowOrdinal": 2228,
-      "name": "mapsay1463",
+      "name": "ZONESAY1463",
       "source": "function main(player as long, message as string) as long\r\n\r\nplayermessage(player, \"You say, Hmm this must be the remains of the men that the king sent.\",grey)\r\n\r\nend function",
       "sourceSha256": "e361fe111441ea9e23e059be7ce3568b7e4a835dd3c576a02c7d4320a13a1ed0",
       "memoSha256": "b7c6205f3521fae9227bd93fad6599546948f9ac7547d324cff9e29728a42336",
       "memoBytes": 176,
       "chars": 174,
-      "lines": 5
+      "lines": 5,
+      "originalName": "mapsay1463"
     },
     {
       "rowOrdinal": 2229,
@@ -26145,13 +26146,14 @@
     },
     {
       "rowOrdinal": 2323,
-      "name": "mapsay444",
+      "name": "ZONESAY444",
       "source": "function main(player as long, message as string) as long\r\n\r\nif getplayerflag(player,12) = 1 then\r\nif instr(message,\"window\") then\r\nplayermessage(player,\"Sleeping Man says, ''Amazing! You are indeed worthy of passing. Go on now, before I change my mind.''\",grey)\r\nopendoor(444,6,0)\r\nsetplayerflag(player,12,0)\r\nmain = stop\r\nexit function\r\nelse\r\nplayermessage(player,\"Sleeping Man says, ''Wrong! You have failed my test. Now get out of my house!''\",grey)\r\nplayerwarp(player,444,3,4)\r\nsetplayerflag(player,12,0)\r\nmain = stop\r\nexit function\r\nend if\r\nend if\r\n\r\nif getplayerflag(player,12) = 0 then\r\nif instr(message,\"yes\") then\r\nplayermessage(player,\"Sleeping Man says, ''I am an ancient invention still used in some parts of the world today that allows people to see through walls. What am I?''\",grey)\r\nplayermessage(player,\"Please type the answer to the riddle.\", brightblue)\r\nsetplayerflag(player,12,1)\r\nmain = stop\r\nexit function\r\nend if\r\n\r\nif instr(message,\"no\") then\r\nplayermessage(player,\"Sleeping Man says, ''Fine then!''\",grey)\r\nplayermessage(player,\"You are kicked out of the mans house!\", white)\r\nplayerwarp(player,444,3,4)\r\nsetplayerflag(player,12,0)\r\nmain = stop\r\nexit function\r\nend if\r\nend if\r\n\r\nmain = continue\r\nend function",
       "sourceSha256": "cc1ecbc527fc794ec160db00abdd523444f6921440eca53a93815bd531df1cce",
       "memoSha256": "ed78d566b04d5a016436caf7ba84944cdf434f7a12de72156fb51ffaf27e2b5e",
       "memoBytes": 1236,
       "chars": 1234,
-      "lines": 39
+      "lines": 39,
+      "originalName": "mapsay444"
     },
     {
       "rowOrdinal": 2324,

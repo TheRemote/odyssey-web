@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 
 const { World } = await import('../../game/world.mjs');
+const { expandMap } = await import('../../game/world-map.mjs');
 const blank = (id = 1) => ({ id, width: 12, height: 12, exits: {}, boot: { map: 1, x: 5, y: 5 }, death: { map: 0, x: 0, y: 0 }, tiles: Array.from({ length: 144 }, (_, i) => ({ x: i % 12, y: Math.floor(i / 12), att: 0, att2: 0, attData: [0, 0, 0, 0] })) });
 const tile = (map, x, y) => map.tiles.find(t => t.x === x && t.y === y);
 const engine = (...maps) => new World(new Map(maps.map(m => [m.id, m])));
@@ -187,4 +188,15 @@ test('creates the specified initial state and moves with VB direction numbers', 
   const before = structuredClone(s);
   assert.equal(world.move(s, 'diagonal').ok, false);
   assert.deepEqual(s, before);
+});
+
+test('the fallback respawn is original map 1 (5, 5): its world position on the stitched map 1', () => {
+  const map1 = expandMap(JSON.parse(readFileSync(new URL('../../data/game/maps/map_0001.json', import.meta.url), 'utf8')));
+  const legacy = JSON.parse(readFileSync(new URL('../../data/game/legacy.json', import.meta.url), 'utf8')).maps;
+  // A zone without a boot location (a new zone in the map editor) falls back to Crendale.
+  const room = blank(3001); room.zones = [{ id: 3001, name: 'Room', x1: 0, y1: 0, x2: 11, y2: 11, music: 0, flags: 0, flags2: 0, boot: null }]; room.death = { map: 0, x: 0, y: 0 };
+  const w = engine(map1, room), s = { mapId: 3001, x: 5, y: 5, direction: 0, hp: 0, maxHp: 10 };
+  assert.equal(w.respawn(s, room), true);
+  const home = { mapId: legacy[1].map, x: legacy[1].x + 5, y: legacy[1].y + 5 };
+  assert.ok(s.mapId === home.mapId && Math.abs(s.x - home.x) <= 2 && Math.abs(s.y - home.y) <= 2, `respawned at ${s.mapId}:${s.x},${s.y}, expected near ${home.x},${home.y}`);
 });

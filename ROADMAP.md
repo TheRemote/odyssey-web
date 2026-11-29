@@ -1,5 +1,13 @@
 # Odyssey Classic web port roadmap
 
+## Status update — 2026-11-29, twelfth pass (zone checks after the world merge)
+
+- **Safe-zone label:** verified working: the map title turns cyan in Friendly zones and red in PK zones as you walk across zone borders (browser, normal and staff accounts). Around Crendale it stays white because the original data has no Friendly maps there: only 5 of the overworld's 269 zones are Friendly (Dragonia, Castle Dragonia, The Sanctuary). Kept as in the original, by request.
+- **Darkness per zone:** indoor and always-dark zones were applied to the whole screen from the player's zone, so stepping into Haunted Clearing darkened the lit graveyard beside it. Each tile now takes its own zone's darkness, and lights add the darkness where they stand.
+- **Fallback respawn** (damage tiles) used world map 1 at (5, 5), an empty corner of the stitched overworld; it is now original map 1's boot location in Crendale.
+- **`MAPSAY` scripts of blank maps** (444, 1463) are now `ZONESAY`, the hook chat runs.
+- **Audited (unchanged from the original data):** 33 warp tiles and 30 boot locations land on walls, 104 warps lead to maps with no data, 352 `MAP` scripts sit on tiles without the script attribute, 294 script tiles have no script. 24 places show a neighbouring block but an original one-way exit warps elsewhere (e.g. south of original map 60 shows Tal von Ubel but leads to The Sanctuary).
+
 ## Status update — 2026-11-29, eleventh pass (the world merge: scrolling world maps)
 
 See [the world merge](docs/world-merge.md) for the design.

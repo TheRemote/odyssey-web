@@ -60,7 +60,10 @@ export class World {
   respawn(state, map) {
     const zone = zoneAt(map, state.x, state.y);
     // An original-format map's own death location (world maps keep it as the zone's boot).
-    const candidates = [map.death?.map > 0 ? map.death : null, zone.boot, { map: 1, x: 5, y: 5 }, { map: state.mapId, x: state.x, y: state.y }];
+    // Map 1 (5, 5) was the original fallback: on the world map it is original map 1's
+    // block, whose zone (id 1) carries that boot location in world coordinates.
+    const home = this.maps.get(1)?.zones?.find(z => z.id === 1)?.boot ?? { map: 1, x: 5, y: 5 };
+    const candidates = [map.death?.map > 0 ? map.death : null, zone.boot, home, { map: state.mapId, x: state.x, y: state.y }];
     for (const location of candidates) {
       if (!location || !this.maps.has(location.map)) continue;
       let spawn;

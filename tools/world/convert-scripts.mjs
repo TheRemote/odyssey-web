@@ -55,7 +55,10 @@ export function hookHome(name){
 }
 export function worldHookName(name,legacy){
   const home=hookHome(name);if(!home)return name;
-  const at=legacy[home.map];if(!at)return name;
+  const at=legacy[home.map];
+  // A map number with no data is a blank map: its own world map, whose one zone has
+  // its number. JOINMAP/PARTMAP<n> still fire for it; chat runs ZONESAY<zone> only.
+  if(!at)return home.kind==='MAPSAY'?`ZONESAY${home.map}`:name;
   if(home.kind==='tile')return `MAP${at.map}_${at.x+home.x}_${at.y+home.y}`;
   if(home.kind==='click')return `MAPCLICK${at.map}_${at.x+home.x}_${at.y+home.y}`;
   return {JOINMAP:'JOINZONE',PARTMAP:'PARTZONE',MAPSAY:'ZONESAY'}[home.kind]+home.map;
