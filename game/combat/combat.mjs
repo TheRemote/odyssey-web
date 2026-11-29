@@ -105,7 +105,8 @@ export class SourceCombat {
     args.forEach((v,i)=>c.parameters[i]=v);const result=this.scripts.execute(name,c,limits);
     const receipts=c.session.combat.sourceReceipts??=[];receipts.push(result.provenance);if(receipts.length>64)receipts.shift();
     (c.messages??=[]).push(...result.messages);(c.floatTexts??=[]).push(...result.floatTexts);
-    if(c.messages.length>100||c.floatTexts.length>100)throw new Error('Source event output budget exceeded');this.syncGround(c);return result.value;
+    // Output caps limit what is shown (the original had none); the script's effects stand.
+    if(c.messages.length>100)c.messages.length=100;if(c.floatTexts.length>100)c.floatTexts.length=100;this.syncGround(c);return result.value;
   }
   // Split script output into the host's own notices and deliveries for others.
   fanout(c){
@@ -139,12 +140,12 @@ export class SourceCombat {
     this.outdoorLight??=0;
     // World-wide output: GlobalMessage/MapMessage (SendAll/SendToMap) and
     // PlayCustomWav reach the whole live roster, not just the script's host.
-    const broadcast=(c,entry)=>{const list=c.broadcasts??=[];if(list.length>=100)throw new Error('Source event output budget exceeded');list.push(entry);};
+    const broadcast=(c,entry)=>{const list=c.broadcasts??=[];if(list.length<100)list.push(entry);};
     const text=v=>{if(typeof v!=='string')throw new Error('ANSI context');return v;};
     // CreateMapFloatText (SendToMap): any map, not only the host's.
     registry.set('CREATEMAPFLOATTEXT',Object.assign(([id,x,y,message,color],c)=>{
       const map=this.maps.get(id);if(!map||!inBounds(map,x,y))return 0;const list=c.floatTexts??=[];
-      if(list.length>=100)throw new Error('Source event output budget exceeded');
+      if(list.length>=100)return 0;
       list.push({mapId:id,x,y,text:text(message),color:((color%16)+16)%16});return 0;
     },{routesPlayers:true}));
     // Map(m).Monster(i) on any map, from the shared monster table (empty slot = zeros).
@@ -176,7 +177,7 @@ export class SourceCombat {
       const source=c.players?.[from],target=c.players?.[to];if(!(id>=1&&id<=3000)||!source||!target)return 0;
       if(![sprite,totalFrames,endSound].every(v=>Number.isInteger(v)&&v>=0&&v<=255)||!Number.isInteger(speed)||speed<0||speed>65535)return 0;
       if(!Object.values(c.players).some(s=>s.state.mapId===id))return 0;
-      const list=c.visualEffects??=[];if(list.length>=100)throw new Error('Visual effect output budget exceeded');
+      const list=c.visualEffects??=[];if(list.length>=100)return 0;
       list.push({id:randomUUID(),at:c.now,kind:'player',mapId:id,player:to,x:source.state.x,y:source.state.y,sprite,speed,totalFrames,loopCount:0,endSound});return 0;
     },{routesPlayers:true}));
     registry.set('GLOBALMESSAGE',Object.assign(([message,color],c)=>{broadcast(c,{map:null,text:text(message),color:((color%16)+16)%16});return 0;},{routesPlayers:true}));

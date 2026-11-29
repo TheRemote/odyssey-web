@@ -1,5 +1,9 @@
 import {inBounds} from '../world/map.mjs';
 import { parse, ScriptDiagnostic } from './language.mjs';
+// Windows-1252 text (the original's ANSI strings): ASCII, Latin-1 and the 27 extra letters.
+const CP1252_EXTRA='\u20ac\u201a\u0192\u201e\u2026\u2020\u2021\u02c6\u2030\u0160\u2039\u0152\u017d\u2018\u2019\u201c\u201d\u2022\u2013\u2014\u02dc\u2122\u0161\u203a\u0153\u017e\u0178';
+export const ansiChar=ch=>ch<='\xff'||CP1252_EXTRA.includes(ch);
+export const ansiText=s=>[...s].every(ansiChar);
 import {registerExpansion} from './natives.mjs';
 // Shared by authoritative adapters staging more than one script callback.
 export {commit as commitScriptContext};
@@ -69,9 +73,9 @@ export function createGameRegistry(catalog,{affixes=null,world=null,maps=null,ch
     if(result<LONG_MIN||result>LONG_MAX)throw new Error('Divide LONG overflow');
     return result===0?0:result;
   });
-  // Original Server/modScript.bas:617-628. Restrict case folding to ASCII
-  // until the original Windows ANSI locale/collation is established.
-  const ascii=s=>{if(/[^\x00-\x7f]/.test(s))throw new Error('ANSI case mapping unavailable outside ASCII');return s.toUpperCase();};
+  // Original Server/modScript.bas:617-628: VB's ANSI (Windows-1252) upper case, letter by
+  // letter (é -> É, š -> Š); a letter with no single upper-case form (ß, µ) stays as it is.
+  const ascii=s=>[...s].map(ch=>{const u=ch.toUpperCase();return u.length===1&&ansiChar(u)?u:ch;}).join('');
   // mbsc.inc:115 / FunctionTable105 -> modScript.bas:1047-1051.
   add('GetObjectType',([id])=>{
     // Out-of-range or unused object records are zeroed in the original.
@@ -212,7 +216,7 @@ export function createGameRegistry(catalog,{affixes=null,world=null,maps=null,ch
   // scans ascending Inv slots (modServer.bas:154-163), never EquippedObject.
   add('TakeObj',([p,id,amount],c)=>{
     authority(c,p);const object=objects.get(id),items=bag(c);
-    if(!object)throw new Error('TakeObj: invalid object context');
+    if(!object)return 0; // modScript.bas:438: an object outside 1-MaxObjects takes nothing
     // Safety boundary: original negative stack amounts can create possessions.
     if(amount<0)throw new Error('TakeObj requires a non-negative amount');
     const item=items.filter(i=>i.objectId===id&&!i.equipped).sort((a,b)=>a.slot-b.slot)[0];
@@ -246,15 +250,16 @@ export function createGameRegistry(catalog,{affixes=null,world=null,maps=null,ch
     item.suffix=suffix;return 0;
   });
   add('GetPlayerMap',([p],c)=>{authority(c,p);const m=c.session?.state?.mapId??c.mapId;if(!Number.isInteger(m)||m<1||m>3000)throw new Error('Invalid map context');return m;});
-  add('PlayerMessage',([p,text,color],c,vm)=>{authority(c,p);if(typeof text!=='string'||text.length>4096||/[\x80-\xff]/.test(text))throw new Error('ANSI context');if(color<0)throw new Error('Message bounds');vm.messages.push({player:p,text,color:color%16});return 0;});
+  add('PlayerMessage',([p,text,color],c,vm)=>{authority(c,p);if(typeof text!=='string'||text.length>4096||!ansiText(text))throw new Error('ANSI context');if(color<0)throw new Error('Message bounds');if(vm.messages.length<100)vm.messages.push({player:p,text,color:color%16});return 0;});
   // mbsc.inc / FunctionTable119 -> modScript.bas:1183-1186, opcode112.
   // Single-player delivery only; effects are transactional output, never saves.
   add('CreatePlayerFloatText',([p,text,color],c,vm)=>{
     authority(c,p);const state=c.session?.state;
     if(!state||state.mapId!==c.mapId||!Number.isInteger(c.mapId)||c.mapId<1||c.mapId>3000||!(maps?.get(c.mapId)?inBounds(maps.get(c.mapId),state.x,state.y):[state.x,state.y].every(v=>Number.isInteger(v)&&v>=0&&v<=11)))throw new Error('Invalid float text position/map context');
-    if(text.length>4096||/[^\x00-\x7f]/.test(text))throw new Error('Float text ANSI context unavailable or text bounds');
+    if(text.length>4096||!ansiText(text))throw new Error('Float text ANSI context unavailable or text bounds');
     if(color<0)throw new Error('Float text color bounds');
-    if(vm.floatTexts.length>=20)throw new Error('Float text output budget exceeded');
+    // Output caps only limit what is shown (the original had none); the script carries on.
+    if(vm.floatTexts.length>=20)return 0;
     vm.floatTexts.push({mapId:c.mapId,x:state.x,y:state.y,text,color:color%16});return 0;
   });
   add('HasObj',([p,id],c)=>{
@@ -613,7 +618,9 @@ export class ScriptRuntime {
       return finish();
     }
     function run(scriptName,parameters) {
-      if(typeof scriptName!=='string'||scriptName.length<1||scriptName.length>25||/[\x00-\x1f]/.test(scriptName))error('Invalid script name');
+      if(typeof scriptName!=='string')error('Invalid script name');
+      // modScript.bas RunScript: a name with no script (empty, too long) runs nothing and returns 0.
+      if(scriptName.length<1||scriptName.length>25||/[\x00-\x1f]/.test(scriptName))return 0;
       const row=runtime.rows.get(upper(scriptName));if(!row)return 0;
       const previous=currentSource;currentSource=row.name;scripts.push(row.name);charge(null,64+row.source.length*2);
       let ast=runtime.asts.get(upper(scriptName));if(!ast){ast=parse(row.source,row.name);runtime.asts.set(upper(scriptName),ast);}

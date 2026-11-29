@@ -61,8 +61,10 @@ export function registerExpansion(bindings,{maps=null,objects,affixes=null,chara
   if(['hp','mana','energy'].some(k=>!Number.isInteger(state[k])||state[k]<0||state[k]>255)||['maxHp','maxMana','maxEnergy'].some(k=>!Number.isInteger(state[k])||state[k]<1||state[k]>255)||!characters.combatEquipmentSupported(s))throw new Error('Unsupported character stats/equipment context');
   return characters;
  };
+ // Windows-1252 text (ASCII, Latin-1 and its 27 extra letters), as the original's ANSI strings.
+ const CP1252_EXTRA='\u20ac\u201a\u0192\u201e\u2026\u2020\u2021\u02c6\u2030\u0160\u2039\u0152\u017d\u2018\u2019\u201c\u201d\u2022\u2013\u2014\u02dc\u2122\u0161\u203a\u0153\u017e\u0178';
  const ansiText=(text,limit=4096)=>{
-  if(typeof text!=='string'||text.length>limit||/[^\x01-\x7f]/.test(text))throw new Error('Unsupported ANSI context or text bounds');
+  if(typeof text!=='string'||text.length>limit||text.includes('\0')||![...text].every(ch=>ch<='\xff'||CP1252_EXTRA.includes(ch)))throw new Error('Unsupported ANSI context or text bounds');
   return text;
  };
  const messageRecipient=(c,id=c.mapId)=>{
@@ -277,6 +279,7 @@ export function registerExpansion(bindings,{maps=null,objects,affixes=null,chara
  // include48 -> modScript.bas:387-434. Original FUNCTION never assigns GiveObj: return0 even on grant.
  add('GiveObj',([p,id,amount],c)=>{
   authority(c,p);const items=bag(c);
+  if(!objects.get(id))return 0; // modScript.bas:389: an object outside 1-MaxObjects gives nothing
   if(!bank||c.session.inventory.capacity!==20||!bank.validItems(items,20))throw new Error('Invalid GiveObj inventory capability context');
   giveObject(items,id,objects.get(id),amount);return 0;
  });
@@ -302,9 +305,10 @@ export function registerExpansion(bindings,{maps=null,objects,affixes=null,chara
   const engine=characterEngine(c),s=c.session,level=s.inventory?.level,maxLevel=engine.config.world.MaxLevel;
   if(!Number.isInteger(level)||level<1||level>80||!Number.isInteger(maxLevel)||maxLevel<1||maxLevel>80)throw new Error('Invalid experience level context');
   if(level>=80)return 0;messageRecipient(c);
-  if(vm.floatTexts.length>=20)throw new Error('Experience float text output budget exceeded');
+  // Experience is always granted; past 20 floating numbers in one script (/level gives
+  // dozens) the rest just aren't shown.
   s.character.experience=Math.min(2147483647,s.character.experience+amount);
-  vm.floatTexts.push({mapId:c.mapId,x:s.state.x,y:s.state.y,text:String(amount),color:13});
+  if(vm.floatTexts.length<20)vm.floatTexts.push({mapId:c.mapId,x:s.state.x,y:s.state.y,text:String(amount),color:13});
   if(s.character.experience>=Math.floor(1000*level**1.3)&&level<maxLevel){s.inventory.level++;s.character.experience=0;engine.apply(s);}
   return 0;
  });
@@ -330,7 +334,7 @@ export function registerExpansion(bindings,{maps=null,objects,affixes=null,chara
    if(id<1||id>3000)return 0;
    if(!validXY(x,y,c.mapId))return 0;
    if(!Number.isInteger(sprite)||!Number.isInteger(speed)||!Number.isInteger(totalFrames)||!Number.isInteger(loopCount)||!Number.isInteger(endSound))return 0;
-   if(vm.floatTexts.length>=20)throw new Error('Tile effect output budget exceeded');
+   if(vm.floatTexts.length>=20)return 0;
    vm.floatTexts.push({mapId:id,x,y,text:'',color:sprite,type:'tile-effect',speed,totalFrames,loopCount,endSound});
    return 0;
  });
@@ -478,7 +482,7 @@ export function registerExpansion(bindings,{maps=null,objects,affixes=null,chara
  // versions (game/combat/combat.mjs). Here: the players this context can see.
  const rosterOf=c=>{const list=Object.entries(c.players??{}).map(([p,s])=>[Number(p),s]);if(c.session&&!list.some(([,s])=>s===c.session))list.push([c.playerId,c.session]);return list;};
  const inRect=(s,id,x1,y1,x2,y2)=>s?.state?.mapId===id&&s.state.x>=x1&&s.state.x<=x2&&s.state.y>=y1&&s.state.y<=y2;
- const say=(vm,player,text,color)=>{ansiText(text);if(vm.messages.length>=100)throw new Error('Message output budget exceeded');vm.messages.push({player,text,color:((color%16)+16)%16});};
+ const say=(vm,player,text,color)=>{ansiText(text);if(vm.messages.length>=100)return;vm.messages.push({player,text,color:((color%16)+16)%16});};
  add('PlayerInArea',([p,id,x1,y1,x2,y2],c)=>inRect(rosterOf(c).find(([n])=>n===p)?.[1],id,x1,y1,x2,y2)?-1:0);
  add('GetAreaPlayerCount',([id,x1,y1,x2,y2],c)=>rosterOf(c).filter(([,s])=>inRect(s,id,x1,y1,x2,y2)).length);
  add('MapAreaMessage',([id,x1,y1,x2,y2,text,color],c,vm)=>{for(const [p,s] of rosterOf(c))if(inRect(s,id,x1,y1,x2,y2))say(vm,p,text,color);return 0;});
@@ -527,7 +531,7 @@ export function registerExpansion(bindings,{maps=null,objects,affixes=null,chara
  add('SetGuildBank',([p,bank],c)=>{if(p<1||p>80)return 0;authority(c,p);if(bank<0||bank>2147483647)return 0;return 0;});
  add('GetPlayerConcentration',([p],c)=>{if(p<1||p>80)return 0;authority(c,p);return c.session?.state?.concentration??0;});
  add('GetPlayerWisdom',([p],c)=>{if(p<1||p>80)return 0;authority(c,p);return c.session?.state?.wisdom??0;});
- add('CreateMapStaticText',([map,x,y,message,color],c,vm)=>{if(map<1||map>3000||!maps?.get(map))throw new Error('Map context');if(!validXY(x,y,map))throw new Error('Map context');if(typeof message!=='string'||/[\x80-\xff]/.test(message))throw new Error('ANSI context');if(!Number.isInteger(color)||color<0||color>31)throw new Error('Float text color');vm.floatTexts.push({mapId:map,x,y,text:message,color,type:'static'});return 0;});
+ add('CreateMapStaticText',([map,x,y,message,color],c,vm)=>{if(map<1||map>3000||!maps?.get(map))throw new Error('Map context');if(!validXY(x,y,map))throw new Error('Map context');ansiText(message);if(!Number.isInteger(color)||color<0||color>31)throw new Error('Float text color');if(vm.floatTexts.length<100)vm.floatTexts.push({mapId:map,x,y,text:message,color,type:'static'});return 0;});
  add('CreateMonsterEffect',([map,player,monster,sprite,speed,totalFrames,endSound],c,vm)=>{if(map<1||map>3000||player<1||player>80||monster<0||monster>9)throw new Error('Monster effect context');const actors=liveActors(c,c.mapId);if(monster>=actors.length)throw new Error('Monster effect context');if(!Number.isInteger(sprite)||!Number.isInteger(speed)||!Number.isInteger(totalFrames)||!Number.isInteger(endSound))return 0;vm.floatTexts.push({mapId:c.mapId,x:actors[monster].x,y:actors[monster].y,text:'',color:sprite,type:'monster-effect',target:monster});return 0;});
  add('GetPlayerConstitution',([p],c)=>{if(p<1||p>80)return 0;authority(c,p);return c.session?.state?.constitution??0;});
  add('GetPlayerDesc',([p],c)=>{if(p<1||p>80)return 0;authority(c,p);return c.session?.name??'';});

@@ -54,9 +54,9 @@ export class MonsterScripts {
       });
     }
     const queueMessage=(vm,player,text,color)=>{
-      if(typeof text!=='string'||text.length>4096||/[^\x01-\x7f]/.test(text))throw new Error('Unsupported ANSI context or text bounds');
+      if(typeof text!=='string'||text.length>4096||text.includes('\0')||/[^\x01-\xff\u0152\u0153\u0160\u0161\u0178\u017d\u017e\u0192\u02c6\u02dc\u2013\u2014\u2018-\u201e\u2020-\u2022\u2026\u2030\u2039\u203a\u20ac\u2122]/.test(text))throw new Error('Unsupported ANSI context or text bounds');
       if(!Number.isInteger(color)||color<0)throw new Error('Invalid message color');
-      if(vm.messages.length>=100)throw new Error('Message output budget exceeded');
+      if(vm.messages.length>=100)return 0; // output cap: the script carries on
       vm.messages.push({player,text,color:color%16});
     };
     bindings.set('MAPMESSAGE',([id,text,color],c,vm)=>{
@@ -89,7 +89,7 @@ export class MonsterScripts {
       const slot=table.findIndex(t=>t===null);if(slot<0)return 0;
       table[slot]={due:c.now+Math.max(0,Math.min(86400,seconds))*1000,name,player:p};
       if(slot>=15)for(let recipient=1;recipient<=80;recipient++)if((playerAt(c,recipient)?.access??0)>0){
-        if(vm.messages.length>=100)throw new Error('Message output budget exceeded');
+        if(vm.messages.length>=100)break;
         vm.messages.push({player:recipient,color:7,text:`WARNING:  ${playerAt(c,p).name??''} has ${slot+1} timers running`});
       }
       return 0;

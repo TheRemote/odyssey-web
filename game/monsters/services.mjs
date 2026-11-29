@@ -100,7 +100,7 @@ export class MonsterServices {
       if(effect.mapId<1||effect.mapId>3000)return 0;
       if(![effect.sprite,effect.totalFrames,effect.loopCount??0,effect.endSound].every(v=>Number.isInteger(v)&&v>=0&&v<=255)||!Number.isInteger(effect.speed)||effect.speed<0||effect.speed>65535)throw new Error('Effect packet Byte/Integer overflow');
       if(!Array.from({length:80},(_,i)=>i+1).some(p=>playerAt(c,p)?.state.mapId===effect.mapId))return 0;
-      if((c.visualEffects??=[]).length>=100)throw new Error('Visual effect output budget exceeded');
+      if((c.visualEffects??=[]).length>=100)return 0;
       c.visualEffects.push({id:randomUUID(),at:c.now,...effect});return 0;
     };
     bindings.set('CREATETILEEFFECT',([id,x,y,sprite,speed,totalFrames,loopCount,endSound],c)=>{
