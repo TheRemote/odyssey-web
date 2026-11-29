@@ -95,7 +95,10 @@ export function describeItem(item,object){
   const kind=TYPE_NAMES[object?.type]??'Object';
   const parts=[kind];
   if([6,11].includes(object?.type))parts.push(`Quantity ${item.quantity}`);
-  const dur=durabilityPercent(item,object);if(dur!==null)parts.push(`Durability ${dur}%`);
+  // modOdyssey.bas DurString: an Indestructible object (flags bit 1) shows that instead of
+  // its durability (each use sets it to 1 rather than wearing it down, so it never breaks).
+  const dur=durabilityPercent(item,object);
+  if(dur!==null)parts.push(object.flags&2?'Indestructible':`Durability ${dur}%`);
   if(object?.levelRequired>0)parts.push(`Requires level ${object.levelRequired}`);
   if(item.equipped)parts.push('Equipped');
   lines.push(parts.join(' · '));

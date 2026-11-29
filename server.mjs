@@ -1008,7 +1008,7 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
               const object=inventoryEngine.objects.get(item.objectId);if(!object)continue;
               const named=affixes.name(item,object);
               if([6,11].includes(object.type))lines.push(`You see ${item.value} ${object.name}!`);
-              else if([1,2,3,4].includes(object.type))lines.push(`You see a ${named}!  Condition: ${durabilityText(item.value,object.data?.[0]??0)}`);
+              else if([1,2,3,4].includes(object.type))lines.push(`You see a ${named}!  Condition: ${object.flags&2?'Indestructible':durabilityText(item.value,object.data?.[0]??0)}`);
               else if(object.type===7)lines.push(`You see a ${named}!!`);
               else lines.push(`You see a ${object.name}!`);
             }
