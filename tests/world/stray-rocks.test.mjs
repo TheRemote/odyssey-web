@@ -23,14 +23,8 @@ test('a rock painted as ground becomes the block\'s usual ground',()=>{
   assert.deepEqual(map.chunks[1].tiles[0],t(ROCK),'only the listed maps');
 });
 
-test('map 1629 has no barrels; the unfinished mountain maps have no black ground',async()=>{
+test('map 1629 has no barrels',async()=>{
   const {BARREL}=await import('../../tools/stray_rocks.mjs');
-  const {MOUNTAIN_MAPS}=await import('../../tools/fill_mountains.mjs');
   const by=new Map(world.chunks.map(c=>[c.source,c]));
   assert.equal(by.get(1629).tiles.filter(t=>t.slice(0,6).includes(BARREL)).length,0);
-  for(const s of MOUNTAIN_MAPS)assert.equal(by.get(s).tiles.filter(t=>t[0]===0).length,0,`map ${s}`);
-  // The fill changes only how it looks: attributes match the original map.
-  const original=JSON.parse(readFileSync(new URL('../../data/source/game/maps/map_0438.json',import.meta.url)));
-  const c=by.get(438);
-  for(const t of original.tiles)assert.equal(c.tiles[t.y*12+t.x][6],t.att,`attribute at ${t.x},${t.y}`);
 });

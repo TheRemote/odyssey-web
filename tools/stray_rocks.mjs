@@ -4,11 +4,9 @@
 // barrels (386). Elsewhere both tiles are used a few times as real decoration and stay.
 //
 // tools/stitch_world.mjs clears them when it builds data/game. For a server's inspector map
-// edits (which replace whole maps), with the server stopped (this also applies
-// tools/fill_mountains.mjs):
+// edits (which replace whole maps), with the server stopped:
 //   node tools/stray_rocks.mjs SAVE-content.json
 import {readFileSync,writeFileSync} from 'node:fs';
-import {fillMountains} from './fill_mountains.mjs';
 
 export const ROCK=223,BARREL=386;
 // Original map numbers (the chunk's `source`).
@@ -39,8 +37,8 @@ if(import.meta.url===`file://${process.argv[1]}`){
   if(!file){console.error('usage: node tools/stray_rocks.mjs SAVE-content.json');process.exit(2);}
   const data=JSON.parse(readFileSync(file,'utf8'));let total=0;
   for(const record of Object.values(data.maps??{})){
-    const n=clearStrayRocks(record),f=fillMountains(record);
-    if(n||f)console.log(`map ${record.id} ${record.name}: ${n} stray tile(s) cleared, ${f} mountain tile(s) filled`);total+=n+f;
+    const n=clearStrayRocks(record);
+    if(n)console.log(`map ${record.id} ${record.name}: ${n} stray tile(s) cleared`);total+=n;
   }
   if(total)writeFileSync(file,JSON.stringify(data)+'\n');
   console.log(`${total} tile(s) changed`);

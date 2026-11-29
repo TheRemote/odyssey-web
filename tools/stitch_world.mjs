@@ -5,7 +5,6 @@
 //   node tools/stitch_world.mjs --check   fail if data/game/ differs from a fresh build
 import {convertShop} from './shop_display_objects.mjs';
 import {clearStrayRocks} from './stray_rocks.mjs';
-import {fillMountains} from './fill_mountains.mjs';
 import {readFileSync,writeFileSync,mkdirSync,readdirSync,rmSync,existsSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import path from 'node:path';
@@ -23,6 +22,17 @@ export const packTile=t=>[t.ground,t.ground2,t.bg1,t.bg2,t.fg1,t.fg2,t.att,...t.
 const readJson=file=>JSON.parse(readFileSync(file,'utf8'));
 const sha=text=>createHash('sha256').update(text).digest('hex');
 
+// Original maps that claim the same square as a later, finished version of themselves:
+// 358, 438 and 439 (Calindori, black east of the mountains) are 384, 395 and 396 (the
+// same mountains plus the Shadecall swamp, its monsters and its exit into the bog). The
+// finished maps take their place; every exit to an old one leads to its replacement, and
+// the old numbers keep the same position in legacy.json (old warps and scripts land there).
+export const SUPERSEDED=new Map([[358,384],[438,395],[439,396]]);
+export function supersede(maps){
+  for(const old of SUPERSEDED.keys())maps.delete(old);
+  for(const m of maps.values())if(m.exits)for(const [dir,to] of Object.entries(m.exits))if(SUPERSEDED.has(to))m.exits[dir]=SUPERSEDED.get(to);
+  return maps;
+}
 export function loadOriginalMaps(dir=path.join(ROOT,'data/source/game/maps')){
   const maps=new Map();
   for(const row of readJson(path.join(dir,'index.json')))maps.set(row.id,readJson(path.join(dir,`map_${String(row.id).padStart(4,'0')}.json`)));
@@ -113,7 +123,6 @@ function buildMap(area,maps,legacy,target){
   }
   const first=maps.get(area.id);
   clearStrayRocks({chunks}); // Calindori's floods of rocks and barrels (tools/stray_rocks.mjs)
-  fillMountains({chunks}); // the unfinished mountain maps 358, 438, 439 (tools/fill_mountains.mjs)
   matchSeamTrees(chunks);
   const map={id:area.id,name:first.name??'',version:1,width:area.cols*CHUNK,height:area.rows*CHUNK,grid,chunks,zones,npcs,spawns,edges};
   convertShop(map); // shop stock shown with display objects (tools/shop_display_objects.mjs)
@@ -137,8 +146,9 @@ function migrateData(legacy){
 }
 
 export function build(){
-  const maps=loadOriginalMaps();
+  const maps=supersede(loadOriginalMaps());
   const {areas,legacy,target}=layout(maps);
+  for(const [old,now] of SUPERSEDED)legacy[old]={...legacy[now]};
   const out=new Map(),json=v=>JSON.stringify(v)+'\n',pretty=v=>JSON.stringify(v,null,2)+'\n';
   const index=[],worldMaps=areas.map(area=>buildMap(area,maps,legacy,target));
   for(const map of worldMaps){

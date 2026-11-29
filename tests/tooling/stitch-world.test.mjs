@@ -3,11 +3,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {build,loadOriginalMaps,CHUNK,DIRS,OPPOSITE} from '../../tools/stitch_world.mjs';
+import {build,loadOriginalMaps,supersede,SUPERSEDED,CHUNK,DIRS,OPPOSITE} from '../../tools/stitch_world.mjs';
 
 const ROOT=new URL('../../',import.meta.url);
 const {out,legacy}=build();
-const maps=loadOriginalMaps();
+// Maps replaced by a finished version of themselves (tools/stitch_world.mjs SUPERSEDED) are
+// not blocks of their own; their numbers point at the replacement's block.
+const maps=supersede(loadOriginalMaps());
 const world=new Map([...out].filter(([f])=>/^maps\/map_\d+\.json$/.test(f)).map(([,t])=>{const m=JSON.parse(t);return [m.id,m];}));
 
 test('data/game is exactly what the stitch tool builds',()=>{
@@ -27,6 +29,9 @@ test('every original map is one 12x12 block of exactly one world map; single roo
     if(m.chunks.length===1)assert.deepEqual(legacy[m.id],{map:m.id,x:0,y:0});
   }
   assert.equal(seen.size,maps.size);
+  for(const [old,now] of SUPERSEDED){assert.ok(!seen.has(old));assert.deepEqual(legacy[old],legacy[now],`map ${old} lands where ${now} is`);}
+  // Shadecall Bog 384/395/396 sit in the overworld's Calindori column, joined seamlessly.
+  assert.deepEqual([384,395,396].map(n=>legacy[n]),[{map:1,x:60,y:132},{map:1,x:60,y:144},{map:1,x:60,y:156}]);
   const overworld=world.get(1);
   assert.ok(overworld.chunks.length>250,'the overworld');
   for(const id of [1,2,11,97,54])assert.equal(legacy[id].map,1,`map ${id} is in the overworld`);
