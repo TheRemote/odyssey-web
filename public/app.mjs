@@ -432,9 +432,10 @@ function renderHud(){
   const info=item?describeItem(item,object,characterConfig?.classes):ground?`On the ground: ${catalog.get(ground.objectId)?.name??'an object'}${ground.quantity>1?` × ${ground.quantity}`:''}\nPress G to pick it up.`:helpText();
   if($('object-info').textContent!==info)$('object-info').textContent=info;
 }
+// The original's item box is empty with nothing selected; a short key reminder is shown
+// instead (chat has its own prompt under the chat box).
 function helpText(){
-  const gold=current?.inventory?.items?.find(i=>i.objectId===6);
-  return `Gold: ${gold?.value??0}\nArrows/WASD move · Shift runs · Ctrl attacks · G picks up\nEnter to chat · Click items to inspect, double-click to use, right-click to drop`;
+  return 'Arrows/WASD move · Shift runs · Ctrl attacks · G picks up\nClick items to inspect, double-click to use, right-click to drop';
 }
 function setLight(name,state){const el=document.querySelector(`[data-light="${name}"]`);if(el)el.dataset.state=state;}
 function renderLights(){
