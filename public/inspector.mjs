@@ -55,7 +55,7 @@ const CLASSES=['Knight','Mage','Rogue','Cleric'];
 const MOD_TYPES={8:'Max HP',9:'Max energy',10:'Max mana',11:'Damage',12:'Defense',13:'Magic defense'};
 const MAP_FLAGS=['Friendly','Indoors','Always dark','Monsters start on map','Double monsters',"Can't attack monsters",'Anyone can fight (PK)','Arena'];
 const MAP_FLAGS2=['Raining','Snowing',"Don't reset",'Flag 3','Flag 4','Flag 5','Flag 6','Flag 7'];
-const ATT_NAMES={0:'None',1:'Wall',2:'Warp',3:'Key door',4:'Door',5:'Keep',6:'No attack',7:'Object',8:'Touch plate',9:'Damage',10:'No monster',11:'Script',12:'Click',13:'Fish',14:'Ore',15:'Wall (arrows pass)',16:'Tree',17:'Directional wall',18:'Attribute 18',19:'Light',20:'Light dampening',21:'Attribute 21',22:'Attribute 22'};
+const ATT_NAMES={0:'None',1:'Wall',2:'Warp',3:'Key door',4:'Door',5:'Keep',6:'No attack',7:'Object',8:'Touch plate',9:'Damage',10:'No monster',11:'Script',12:'Click',13:'Fish',14:'Ore',15:'Wall (arrows pass)',16:'Tree',17:'Directional wall',18:'Display sprite',19:'Light',20:'Light dampening',21:'Display object',22:'Outdoor light'};
 
 /* ---------------------------------------------------------------- generic helpers */
 const kindKey=k=>['magic','prefix','suffix'].includes(k)?'Number':'id';
@@ -452,7 +452,13 @@ function chunkCanvas(k){
   const c=ed.chunks.get(k),ts=TS(),cv=document.createElement('canvas');cv.width=cv.height=12*ts;const x=cv.getContext('2d');x.imageSmoothingEnabled=false;
   x.fillStyle='#000';x.fillRect(0,0,cv.width,cv.height);
   for(const [l] of LAYERS.slice(0,6)){if(!ed.show[l])continue;const s=SLOT[l],sheet=l==='ground'?sheets.tiles:sheets.overlay;
-    c.tiles.forEach((t,i)=>{const v=t[s];if(v>0)x.drawImage(sheet,((v-1)%7)*32,Math.floor((v-1)/7)*32,32,32,(i%12)*ts,Math.floor(i/12)*ts,ts,ts);});}
+    c.tiles.forEach((t,i)=>{const v=t[s];if(v>0)x.drawImage(sheet,((v-1)%7)*32,Math.floor((v-1)/7)*32,32,32,(i%12)*ts,Math.floor(i/12)*ts,ts,ts);});
+    // Display objects/sprites (attributes 21 and 18) as the game draws them: over the
+    // background layers, under the foreground. A sprite stands 16 px up its tile.
+    if(l==='bg2'&&ed.show.att)c.tiles.forEach((t,i)=>{const dx=(i%12)*ts,dy=Math.floor(i/12)*ts,d=t.slice(7,11);
+      if(t[6]===21){const o=content.objects.find(o=>o.id===d[0]+d[1]*256);if(o?.sprite>0)x.drawImage(sheets.objects,0,(o.sprite-1)*32,32,32,dx,dy,ts,ts);}
+      if(t[6]===18){const n=d[0]+d[1]*256;if(n>0&&n*32<=sheets.sprites.height)x.drawImage(sheets.sprites,((d[2]&3)*3+Math.min(2,d[3]))*32,(n-1)*32,32,32,dx,dy-ts/2,ts,ts);}
+    });}
   // Attributes: full tiles while painting them; small corner badges otherwise (hidden when zoomed out).
   const full=ed.mode==='tiles'&&(ed.layer==='att'||ed.layer==='att2');x.globalAlpha=full?.75:.9;
   if(full||ed.zoom===1)c.tiles.forEach((t,i)=>{const dx=(i%12)*ts,dy=Math.floor(i/12)*ts,b=full?ts:Math.max(4,ts*.4);
@@ -638,6 +644,18 @@ function attFields(){
     // Warps and touch plates point at world positions (any map size).
     case 2:return [field('Map',d[0]*256+d[1],3000,v=>{d[0]=v>>8&255;d[1]=v&255;renderSide();}),field('X',d[2],65535,v=>set(2,v,65535)),field('Y',d[3],65535,v=>set(3,v,65535))];
     case 3:return [field('Key object',d[0]+d[1]*256,65535,v=>{d[0]=v&255;d[1]=v>>8&255;renderSide();})];
+    // Display object: the object's picture, never a real object (nothing to pick up).
+    case 21:{const n=d[0]+d[1]*256,o=content.objects.find(o=>o.id===n);
+      return [h('label',{class:'field wide'},'Object (shown only)',h('select',{onchange:e=>{const v=Number(e.target.value);d[0]=v&255;d[1]=v>>8&255;renderSide();}},objectOptions().map(([v,t])=>h('option',{value:v,selected:v===n},t)))),
+        h('div',{class:'swatch'},icon('object',o?.sprite??0,32),h('span',{},o?`${o.name} — drawn on the tile, nothing spawns`:'Choose an object'))];}
+    // Display sprite: a character/monster picture with a facing and pose, no actor.
+    case 18:{const n=d[0]+d[1]*256,preview=h('canvas',{width:32,height:32});preview.style.cssText='width:64px;height:64px;image-rendering:pixelated;background:#000;border:1px solid var(--line)';
+      const pc=preview.getContext('2d');if(n>0&&n*32<=sheets.sprites.height)pc.drawImage(sheets.sprites,((d[2]&3)*3+Math.min(2,d[3]))*32,(n-1)*32,32,32,0,0,32,32);
+      const choose=(label,i,options)=>h('label',{class:'field'},label,h('select',{onchange:e=>{d[i]=Number(e.target.value);renderSide();}},options.map(([v,t])=>h('option',{value:v,selected:v===d[i]},t))));
+      return [field('Sprite (1–643)',n,643,v=>{d[0]=v&255;d[1]=v>>8&255;renderSide();}),
+        choose('Facing',2,[[0,'Up'],[1,'Down'],[2,'Left'],[3,'Right']]),
+        choose('Pose',3,[[0,'Standing'],[1,'Walking'],[2,'Attacking']]),
+        h('div',{class:'swatch'},preview,h('span',{},'Drawn on the tile like a monster or player; nothing spawns.'))];}
     case 7:return [field('Object',d[0]+d[1]*256,65535,v=>{d[0]=v&255;d[1]=v>>8&255;renderSide();}),field('Value',d[2]*256+d[3],65535,v=>{d[2]=v>>8&255;d[3]=v&255;renderSide();})];
     case 8:return [field('Opens X',d[0],65535,v=>set(0,v,65535)),field('Opens Y',d[1],65535,v=>set(1,v,65535)),field('Hall (0 = anyone)',d[2],255,v=>set(2,v))];
     case 9:return [field('Damage',d[0],255,v=>set(0,v))];

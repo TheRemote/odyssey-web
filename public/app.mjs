@@ -305,6 +305,23 @@ function prebuild(map,cam,frame,opened,deadline){
     if(blockImage(map,bx,by,kind,frame,opened,false)===undefined)blockImage(map,bx,by,kind,frame,opened);
   }
 }
+// Attributes 21 (display object) and 18 (display sprite): a picture on the map with no
+// real object or actor behind it (shop counters, statues, scenery people). AttData:
+//   21: object number (bytes 0-1, as attribute 7)
+//   18: sprite number (bytes 0-1), facing 0-3 (byte 2), pose (byte 3: 0/1 walking, 2 attack)
+function displayOf(tile){
+  if(tile?.att===21)return {kind:'object',object:tile.attData[0]+tile.attData[1]*256};
+  if(tile?.att===18)return {kind:'sprite',sprite:tile.attData[0]+tile.attData[1]*256,direction:tile.attData[2]&3,frame:Math.min(2,tile.attData[3])};
+  return null;
+}
+function drawDisplays(map,cam){
+  // Sprites stand 16 px above their tile, so one more row below the view is checked.
+  for(let ty=Math.floor(cam.y/32);ty<=Math.floor((cam.y+383)/32)+1;ty++)for(let tx=Math.floor(cam.x/32);tx<=Math.floor((cam.x+383)/32);tx++){
+    const d=displayOf(tileAt(map,tx,ty));if(!d)continue;
+    if(d.kind==='object')drawObject(ctx,sheets.objects,catalog.get(d.object)?.sprite,tx*32,ty*32);
+    else if(d.sprite>=1&&d.sprite*32<=sheets.sprites.height)ctx.drawImage(sheets.sprites,(d.direction*3+d.frame)*32,(d.sprite-1)*32,32,32,tx*32,ty*32-16,32,32);
+  }
+}
 function drawActor(actor,id){
   const p=animations.get(id)??{walkFrame:0},frame=sampleActor(actor,performance.now(),p);
   if(!frame)return null;
@@ -358,6 +375,7 @@ function render(){
   ctx.save();ctx.translate(-cam.x,-cam.y);
   syncDoors(opened);drawBlocks(map,cam,'below',frame,opened);
   for(const item of current.groundItems??[])drawObject(ctx,sheets.objects,catalog.get(item.objectId)?.sprite,item.x*32,item.y*32);
+  drawDisplays(map,cam);
   for(const m of current.combat?.monsters??[]){
     const b=drawActor(m,m.instanceId);
     // modOdyssey.bas: 26×2 hpbar.rsc bar at (XO+3, YO-20) once you have attacked
@@ -613,7 +631,7 @@ async function run(path,body,fallback,{exclusive=true}={}){
 // warps, edges, script tiles, monsters in the way) still waits for its answer. Until
 // the server has applied the step, updates keep the predicted position; if the
 // server disagrees, its position wins and the player walks (or snaps) back.
-const WALKABLE=new Set([0,5,6,7,10,22]);
+const WALKABLE=new Set([0,5,6,7,10,18,21,22]);
 let pendingMove=null,moveInFlight=false;
 // free: a staff move, which walls and monsters don't block (warps, scripts and damage
 // tiles still wait for the server).
