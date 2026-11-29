@@ -47,8 +47,8 @@ test('shared ground items: pickup race - only one player gets the item',async t=
  const session1={state:{mapId:30,x:5,y:5,hp:50},inventory:{items:[]}};
  const session2={state:{mapId:30,x:5,y:5,hp:50},inventory:{items:[]}};
  
- const pick1=shared.pickup(session1,map30,`loot:${result.item.id}`);
- const pick2=shared.pickup(session2,map30,`loot:${result.item.id}`);
+ const pick1=shared.pickup(session1,map30,`loot:30:${result.item.id}`);
+ const pick2=shared.pickup(session2,map30,`loot:30:${result.item.id}`);
  
  const successCount=[pick1.ok,pick2.ok].filter(Boolean).length;
  assert.equal(successCount,1,'only one player can pick up the item');

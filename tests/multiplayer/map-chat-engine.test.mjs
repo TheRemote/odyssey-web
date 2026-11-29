@@ -6,15 +6,17 @@ import {LiveServer} from '../../game/live-server.mjs';
 const actor=()=>({name:'Red Fox',character:{classId:1},flags:{},state:{mapId:1,hp:20,mana:0}});
 const map={id:1,exits:{up:2,down:1,left:2,right:0}};
 
-test('source duplicate and self-referential yell exits remain separate deliveries',()=>{
- const a=actor(),b={...actor(),name:'Blue Fox',state:{mapId:2}},records={a,b},packets={a:[],b:[]};
+test('a yell reaches everyone within twice the sight range, once each (the original reached the neighbouring maps)',()=>{
+ const here={mapId:1,x:50,y:50,hp:20,mana:0},a={...actor(),state:{...here}},near={...actor(),name:'Blue Fox',state:{...here,x:here.x+24}},far={...actor(),name:'Far Fox',state:{...here,x:here.x+25}};
+ const records={a,near,far},packets={a:[],near:[],far:[]};
  const view=id=>({worldEpoch:'test',state:records[id].state,players:[],combat:{monsters:[]}});
  const live=new LiveServer({session:id=>records[id],view,onError:error=>{throw error;}});
- for(const [i,id] of ['a','b'].entries())live.clients.set(id,{slot:i+1,streams:new Set([{sequence:0,last:structuredClone(view(id)),res:{write:value=>packets[id].push(JSON.parse(value.split('data: ')[1]))}}])});
+ for(const [i,id] of ['a','near','far'].entries())live.clients.set(id,{slot:i+1,streams:new Set([{sequence:0,last:structuredClone(view(id)),res:{write:value=>packets[id].push(JSON.parse(value.split('data: ')[1]))}}])});
  const result=new MapChat().send(a,{channel:'yell',text:'Hello'},live.players(),map,10000);live.publish('a',result);
- const own=packets.a.flatMap(p=>p.events).filter(e=>e.type==='chat.public'),peer=packets.b.flatMap(p=>p.events).filter(e=>e.type==='chat.public');
- assert.equal(own.length,2,'outbound local echo plus source self-exit delivery');assert.equal(peer.length,2,'one packet for each matching exit');
- assert.deepEqual(own.map(e=>e.message.direction),['outgoing','incoming']);assert.equal(new Set(peer.map(e=>e.message.id)).size,2,'do not history-deduplicate legitimate source duplicates');
+ const chats=id=>packets[id].flatMap(p=>p.events).filter(e=>e.type==='chat.public');
+ assert.deepEqual(chats('a').map(e=>e.message.direction),['outgoing']);
+ assert.deepEqual(chats('near').map(e=>e.message.direction),['incoming'],'24 tiles away');
+ assert.equal(chats('far').length,0,'25 tiles away is out of range');
 });
 
 test('say/tell/emote/yell share one FloodTimer; overflowing it autosquelches for everyone to see (modProcess.bas)',()=>{

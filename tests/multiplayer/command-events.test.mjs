@@ -16,7 +16,7 @@ test('every live gameplay endpoint acknowledges a commit and the event consumer 
   const reader=response.body.getReader(),decoder=new TextDecoder();let buffer='';
   const reading=(async()=>{try{for(;;){const {done,value}=await reader.read();if(done)return;buffer+=decoder.decode(value,{stream:true});let end;while((end=buffer.indexOf('\n\n'))>=0){const block=buffer.slice(0,end);buffer=buffer.slice(end+2);const data=block.split('\n').find(l=>l.startsWith('data: '));if(data){const packet=JSON.parse(data.slice(6));packets.push(packet);await client.event(packet);}}}}catch(error){if(error.name!=='AbortError')failure=error;}})();
   for(let n=0;n<100&&!accepted;n++)await new Promise(r=>setTimeout(r,5));assert.ok(accepted);
-  const requests=[['character',{classId:2}],['identity',{name:'Stream Mage'}],['appearance',{gender:0}],['jump',{mapId:5}],['command',{command:'/bank'}],['bank',{action:'withdrawMoney',amount:1}],['inventory',{action:'equip',slot:1}],['pickup',{key:'missing'}],['trade',{offerIndex:0}],['repair',{}],['cast',{spellId:117}],['combat',{action:'attack',instanceId:0}],['move',{direction:'down'}]];
+  const requests=[['character',{classId:2}],['identity',{name:'Stream Mage'}],['appearance',{gender:0}],['jump',{mapId:5}],['command',{command:'/bank'}],['bank',{action:'withdrawMoney',amount:1}],['inventory',{action:'equip',slot:1}],['pickup',{key:'missing'}],['trade',{offerIndex:0}],['repair',{}],['cast',{spellId:117}],['combat',{action:'attack',instanceId:'00000000-0000-0000-0000-000000000000:1'}],['move',{direction:'down'}]];
   for(const [name,data] of requests){
     const ack=await post(`/api/${name}`,{sessionId,...data});
     assert.deepEqual(Object.keys(ack).sort(),['commandId','event','ok','revision','type','worldEpoch'],name);

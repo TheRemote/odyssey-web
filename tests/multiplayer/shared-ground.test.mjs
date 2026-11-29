@@ -80,8 +80,9 @@ test('shared ground: separate maps have independent loot pools (each map starts 
   const list6=ground.list(map6);
   assert.equal(list5.length,1);assert.equal(list6.length,1);
   // Each map has its own nextId counter, so both get loot:1
-  assert.equal(list5[0].key,'loot:1');
-  assert.equal(list6[0].key,'loot:1');
+  // Loot keys name their area, so items of neighbouring areas never collide in one view.
+  assert.equal(list5[0].key,'loot:5:1');
+  assert.equal(list6[0].key,'loot:6:1');
   assert.equal(list5[0].mapId,5);
   assert.equal(list6[0].mapId,6);
 });

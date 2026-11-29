@@ -15,11 +15,11 @@ test('map 2 movement around the original JOINMAP2 static-text hook commits befor
   for(const [direction,y] of [['up',10],['down',11]]){
     await api.stop();api=await start(t,{saveFile});
     const p=await player(t,api,'Map Two Walker',{username:a.username,register:false});
-    assert.equal(p.session.state.mapId,2);
+    assert.equal(p.session.state.mapId,at(2).mapId);
     const before=structuredClone(p.session.inventory);
     const moved=await api.post('/api/move',{sessionId:p.id,direction});
     assert.equal(moved.status,200);assert.equal(moved.data.ok,true);assert.equal(moved.data.event,'move');
-    assert.deepEqual([p.session.state.mapId,p.session.state.x,p.session.state.y],[2,2,y]);
+    assert.deepEqual([p.session.state.mapId,p.session.state.x,p.session.state.y],Object.values(at(2,2,y)));
     assert.deepEqual(p.session.inventory,before);
     await new Promise(r=>setTimeout(r,150));
   }

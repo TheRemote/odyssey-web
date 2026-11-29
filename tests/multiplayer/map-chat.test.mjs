@@ -55,8 +55,8 @@ test('public chat form and its module ship together on the static allowlist',asy
  assert.equal((await fetch(api.origin+'/map-chat.mjs')).status,200);assert.equal((await fetch(api.origin+'/game/map-chat.mjs')).status,404);
 });
 
-test('emotes reach current-map peers only, carrying public identity and no mana charge',async t=>{
- const api=await start(t),a=await player(api,'ChatAccountA','Chat Red',1),b=await player(api,'ChatAccountB','Chat Blue',1),c=await player(api,'ChatAccountC','Chat Green',2);
+test('emotes reach the players who can see the speaker only, carrying public identity and no mana charge',async t=>{
+ const api=await start(t),a=await player(api,'ChatAccountA','Chat Red',1),b=await player(api,'ChatAccountB','Chat Blue',1),c=await player(api,'ChatAccountC','Chat Green',8); // the inn: another map
  const sa=await stream(t,api,a),sb=await stream(t,api,b),sc=await stream(t,api,c);await sa.next();await sb.next();await sc.next();
  const before=await api.state(a),sent=await api.post('/api/chat',{sessionId:a,channel:'emote',text:'waves to the travelers.'});
  assert.equal(sent.status,200);assert.equal(sent.data.ok,true);assert.equal(sent.data.type,'ack');assert.ok(Buffer.byteLength(JSON.stringify(sent.data))<220);
@@ -68,8 +68,8 @@ test('emotes reach current-map peers only, carrying public identity and no mana 
  await sc.expectNoChat();
 });
 
-test('yell reaches a real immediate exit, but not a second-hop map',async t=>{
- const api=await start(t),a=await player(api,'YellAccountA','Yell Red',1),b=await player(api,'YellAccountB','Yell Blue',2),c=await player(api,'YellAccountC','Yell Green',54);
+test('yell reaches a neighbouring block (twice the sight range), but not another map',async t=>{
+ const api=await start(t),a=await player(api,'YellAccountA','Yell Red',1),b=await player(api,'YellAccountB','Yell Blue',2),c=await player(api,'YellAccountC','Yell Green',8); // the inn: another map
  const sa=await stream(t,api,a),sb=await stream(t,api,b),sc=await stream(t,api,c);await sa.next();await sb.next();await sc.next();
  const before=await api.state(a),sent=await api.post('/api/chat',{sessionId:a,channel:'yell',text:'Hello beyond the gate!'});
  assert.equal(sent.status,200);assert.equal(sent.data.ok,true);

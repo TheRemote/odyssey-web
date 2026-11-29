@@ -31,19 +31,20 @@ checkWorldStat('GetPlayerIntelligence','StatIntelligence');
 checkWorldStat('GetPlayerConcentration','StatConcentration');
 checkWorldStat('GetPlayerWisdom','StatWisdom');
 checkWorldStat('GetPlayerConstitution','StatConstitution');
+// Original map 231 is the corner block of world map 93 (docs/world-merge.md): map231_9_7 is MAP93_9_7.
 test('unchanged crevice source performs a real cross-map miss warp and a same-map success warp, then stops',()=>{
- const miss=context();miss.mapId=231;miss.randomValues=[0.1];miss.randomIndex=0;
- miss.session.state={mapId:231,x:9,y:7,direction:2,hp:30,maxHp:40,mana:15,maxMana:30,energy:20,maxEnergy:25};
- const m=scriptRuntime.execute('map231_9_7',miss);
+ const miss=context();miss.mapId=93;miss.randomValues=[0.1];miss.randomIndex=0;
+ miss.session.state={mapId:93,x:9,y:7,direction:2,hp:30,maxHp:40,mana:15,maxMana:30,energy:20,maxEnergy:25};
+ const m=scriptRuntime.execute('MAP93_9_7',miss);
  assert.equal(m.value,1);
  assert.equal(miss.session.state.mapId,232);assert.equal(miss.session.state.x,6);assert.equal(miss.session.state.y,10);
  assert.equal(miss.session.state.hp,1);assert.equal(miss.session.state.energy,1);
  assert.ok(m.messages.some(x=>x.text.startsWith('You attempt to jump the crevice but miss')));
- const win=context();win.mapId=231;win.randomValues=[0.9];win.randomIndex=0;
- win.session.state={mapId:231,x:9,y:7,direction:2,hp:30,maxHp:40,mana:15,maxMana:30,energy:20,maxEnergy:25};
- const w=scriptRuntime.execute('map231_9_7',win);
+ const win=context();win.mapId=93;win.randomValues=[0.9];win.randomIndex=0;
+ win.session.state={mapId:93,x:9,y:7,direction:2,hp:30,maxHp:40,mana:15,maxMana:30,energy:20,maxEnergy:25};
+ const w=scriptRuntime.execute('MAP93_9_7',win);
  assert.equal(w.value,1);
- assert.equal(win.session.state.mapId,231);assert.equal(win.session.state.x,7);assert.equal(win.session.state.y,7);
+ assert.equal(win.session.state.mapId,93);assert.equal(win.session.state.x,7);assert.equal(win.session.state.y,7);
  assert.equal(win.session.state.hp,30);assert.equal(win.session.state.energy,20);
  assert.ok(w.messages.some(x=>x.text.startsWith('You attempt to jump the crevice and make it across')));
 });

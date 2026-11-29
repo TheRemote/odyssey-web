@@ -12,15 +12,17 @@ test('real HTTP API serves maps and per-account players without exposing private
   let res = await fetch(base + '/api/maps');
   assert.equal(res.status, 200);
   const maps = await res.json();
-  assert.equal(maps.length, 1520);
+  assert.equal(maps.length, 723); // the 1,520 original maps stitched into world maps (docs/world-merge.md)
   assert.equal(maps.find(m => m.id === 1).name, 'City of Crendale');
   const a = await player(t, api, 'Wanderer'), b = await player(t, api, 'Stayer');
   assert.notEqual(a.id, b.id);
   res = await fetch(`${base}/api/map?id=1`);
-  assert.equal((await res.json()).tiles.length, 144);
-  assert.equal((await post('/api/jump', {sessionId:a.id, mapId:2})).status, 200);
-  assert.equal(a.session.state.mapId, 2);
-  assert.notEqual(b.session.state.mapId, 2, 'one player\'s jump never moves another');
+  const overworld=await res.json(); // compact world map: 12x12 chunks (docs/world-merge.md)
+  assert.ok(overworld.chunks.length>250&&overworld.chunks.every(c=>c.tiles.length===144));
+  // Jumping to an original map number lands in its block (map 2 is a block of the overworld).
+  assert.equal((await post('/api/jump', {sessionId:a.id, mapId:3})).status, 200);
+  assert.equal(a.session.state.mapId, 3);
+  assert.notEqual(b.session.state.mapId, 3, 'one player\'s jump never moves another');
   for (const mapId of [0,3001,'2',null]) assert.equal((await post('/api/jump', {sessionId:a.id,mapId})).status, 400);
   assert.equal((await post('/api/move',{sessionId:a.id,direction:'diagonal'})).status, 400);
   assert.equal((await post('/api/move',{sessionId:'missing',direction:'up'})).status, 404);

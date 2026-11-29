@@ -11,7 +11,7 @@ function testOnly(source,extra=[]) {return new ScriptRuntime({...corpus,rows:[{n
 test('unchanged tutorial executes conditional native message and original Continue',()=>{
  const c=ctx(),r=runtime.execute('useobj1',c);
  assert.equal(r.value,0);assert.equal(r.messages.length,1);assert.equal(r.messages[0].color,10);
- assert.deepEqual(r.trace.map(c=>c.name),['GetPlayerMap','PlayerMessage']);
+ assert.deepEqual(r.trace.map(c=>c.name),['PlayerInArea','PlayerMessage']); // GetPlayerMap(p) = 678 in world coordinates
  c.mapId=1;c.session.state.mapId=1;assert.equal(runtime.execute('USEOBJ1',c).messages.length,0);
 });
 test('unchanged nested ration helpers count real physical items and retain contradictory original denial text',()=>{

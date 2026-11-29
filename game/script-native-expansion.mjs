@@ -94,8 +94,10 @@ export function registerExpansion(bindings,{maps=null,objects,affixes=null,chara
  // modServer.bas:1690-1692 returns Byte255, not Boolean-1. Preserve the bug.
  // The bit is never "True", so these always return 0, whatever the map (or a map
  // number merged into a bigger map). Converted scripts use GetZoneIs* instead.
- add('GetMapIsFriendly',()=>0);
- add('GetMapIsPK',()=>0);
+ // An unloaded map fails closed; a number merged into a world map is still answered.
+ const mapOrMerged=id=>{if(!maps?.retired?.has?.(id))readMap(id);return 0;};
+ add('GetMapIsFriendly',([id])=>mapOrMerged(id));
+ add('GetMapIsPK',([id])=>mapOrMerged(id));
  // modScript.bas:170-174 -> modServer.bas:3388-3465 (PRIMARY layer only).
  add('GetTileNoDirectionalWalls',([id,x,y,d])=>{
   if(!validXY(x,y,id)||d<0||d>3)return 0;
@@ -263,11 +265,11 @@ export function registerExpansion(bindings,{maps=null,objects,affixes=null,chara
  add('SetPlayerMaxMana',([p,value],c)=>{authority(c,p);const state=c.session?.state;if(!state||!Number.isInteger(state.maxMana)||state.maxMana<1||state.maxMana>255)throw new Error('Invalid maximum vital context');state.maxMana=Math.min(255,Math.max(1,value));return 0;});
  // GetPlayerStamina registered by the frozen world-stat binder in script-runtime.mjs.
  // modScript.bas:1731-1753 / slots189-191. Raw stored fields, no warp performed.
- add('GetBootLocationMap',([id])=>{const value=readMap(id).zones?.[0]?.boot?.map??0;if(!Number.isInteger(value)||value<0||value>65535)throw new Error('Invalid boot location context');return value;});
+ add('GetBootLocationMap',([id])=>{const m=readMap(id),value=(m.zones?m.zones[0]?.boot:m.boot)?.map??0;if(!Number.isInteger(value)||value<0||value>65535)throw new Error('Invalid boot location context');return value;});
  // modScript.bas:1731-1753 / slots189-191. Raw stored fields, no warp performed.
- add('GetBootLocationX',([id])=>{const value=readMap(id).zones?.[0]?.boot?.x??0;if(!Number.isInteger(value)||value<0||value>65535)throw new Error('Invalid boot location context');return value;});
+ add('GetBootLocationX',([id])=>{const m=readMap(id),value=(m.zones?m.zones[0]?.boot:m.boot)?.x??0;if(!Number.isInteger(value)||value<0||value>65535)throw new Error('Invalid boot location context');return value;});
  // modScript.bas:1731-1753 / slots189-191. Raw stored fields, no warp performed.
- add('GetBootLocationY',([id])=>{const value=readMap(id).zones?.[0]?.boot?.y??0;if(!Number.isInteger(value)||value<0||value>65535)throw new Error('Invalid boot location context');return value;});
+ add('GetBootLocationY',([id])=>{const m=readMap(id),value=(m.zones?m.zones[0]?.boot:m.boot)?.y??0;if(!Number.isInteger(value)||value<0||value>65535)throw new Error('Invalid boot location context');return value;});
  // include48 -> modScript.bas:387-434. Original FUNCTION never assigns GiveObj: return0 even on grant.
  add('GiveObj',([p,id,amount],c)=>{
   authority(c,p);const items=bag(c);

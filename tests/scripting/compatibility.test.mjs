@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,existsSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
-const policy=()=>JSON.parse(readFileSync('data/game/hook-policy.json'));
+const policy=()=>JSON.parse(readFileSync('data/source/game/hook-policy.json')); // the original-format policy (the world one renames hooks)
 test('private hook metadata deterministically regenerates; audited source pin is checked',()=>{
  const text=execFileSync('python',['tools/export_hook_policy.py','--stdout'],{encoding:'utf8'});
  assert.equal(text,readFileSync('data/source/game/hook-policy.json','utf8'));

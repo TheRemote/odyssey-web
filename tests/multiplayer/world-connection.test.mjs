@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {WorldConnection} from '../../public/world-connection.mjs';
+// A compact 12x12 world map, as /api/map sends it (docs/world-merge.md).
+const blankRaw=id=>({id,width:12,height:12,zones:[],npcs:[],spawns:[],edges:[],chunks:[{x:0,y:0,source:id,tiles:Array.from({length:144},()=>[0,0,0,0,0,0,0,0,0,0,0,0])}]});
 const base={sessionId:'test-only',worldEpoch:'first',revision:5,self:1,mapRef:{id:2,version:'a'},state:{mapId:2,x:2,y:11,hp:20},players:[],combat:{monsters:[]},inventory:{capacity:20,items:[]},groundItems:[],ordinaryDoors:[],unlockedDoors:[]};
 
 test('auth revocation closes EventSource and reports logged-out without reconnecting',()=>{
@@ -15,7 +17,7 @@ test('auth revocation closes EventSource and reports logged-out without reconnec
 
 test('entity reducer caches maps, rejects stale snapshots, clears transient effects and accepts a new server epoch',async()=>{
   const loads=[],accepted=[];
-  const connection=new WorldConnection({loadMap:async ref=>{loads.push(ref);return {id:ref.id,tiles:Array(144).fill({})};},accept:s=>accepted.push(s)});
+  const connection=new WorldConnection({loadMap:async ref=>{loads.push(ref);return blankRaw(ref.id);},accept:s=>accepted.push(s)});
   await connection.snapshot(base);
   await connection.event({sequence:1,revision:6,snapshot:{...base,revision:6,state:{...base.state,y:10}}});
   await connection.snapshot({...base,revision:5,state:{...base.state,x:9,y:9}});
@@ -32,7 +34,7 @@ test('entity reducer caches maps, rejects stale snapshots, clears transient effe
 
 test('command acknowledgement waits for committed stream state and handles events arriving before the HTTP reply',async()=>{
   const accepted=[];
-  const c=new WorldConnection({loadMap:async ref=>({id:ref.id,tiles:Array(144).fill({})}),accept:s=>accepted.push(s)});
+  const c=new WorldConnection({loadMap:async ref=>(blankRaw(ref.id)),accept:s=>accepted.push(s)});
   await c.event({sequence:1,revision:5,snapshot:base});
   const ack={type:'ack',ok:true,event:'hit',commandId:7,revision:6,worldEpoch:'first'};
   let finished=false;
@@ -46,7 +48,7 @@ test('command acknowledgement waits for committed stream state and handles event
 
 test('missing event sequence performs one explicit resynchronization instead of applying a partial world',async()=>{
   let recovered=0;const accepted=[];
-  const c=new WorldConnection({loadMap:async ref=>({id:ref.id,tiles:Array(144).fill({})}),accept:s=>accepted.push(s),recover:async()=>{recovered++;return {...base,revision:9,state:{...base.state,x:8}};}});
+  const c=new WorldConnection({loadMap:async ref=>(blankRaw(ref.id)),accept:s=>accepted.push(s),recover:async()=>{recovered++;return {...base,revision:9,state:{...base.state,x:8}};}});
   await c.event({sequence:1,revision:5,snapshot:base});
   await c.event({sequence:3,revision:8,events:[{type:'player.move',id:1,changes:{x:3}}]});
   assert.equal(recovered,1);assert.equal(accepted.at(-1).state.x,8);assert.equal(c.revision,9);
@@ -54,7 +56,7 @@ test('missing event sequence performs one explicit resynchronization instead of 
 
 test('lost committed command feedback recovers state once without replaying the mutation',async()=>{
   let recovered=0;const accepted=[];
-  const c=new WorldConnection({ackTimeout:20,loadMap:async ref=>({id:ref.id,tiles:Array(144).fill({})}),accept:s=>accepted.push(s),recover:async()=>{recovered++;return {...base,revision:7,state:{...base.state,hp:14}};}});
+  const c=new WorldConnection({ackTimeout:20,loadMap:async ref=>(blankRaw(ref.id)),accept:s=>accepted.push(s),recover:async()=>{recovered++;return {...base,revision:7,state:{...base.state,hp:14}};}});
   await c.event({sequence:1,revision:5,snapshot:base});
   const result=await c.ack({type:'ack',ok:true,event:'cast',commandId:8,revision:6,worldEpoch:'first'});
   assert.equal(result.recovered,true);assert.equal(recovered,1);assert.equal(accepted.at(-1).state.hp,14);assert.equal(c.waiters.size,0);
