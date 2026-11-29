@@ -12,7 +12,7 @@ test('real HTTP API serves maps and per-account players without exposing private
   let res = await fetch(base + '/api/maps');
   assert.equal(res.status, 200);
   const maps = await res.json();
-  assert.equal(maps.length, 723); // the 1,520 original maps stitched into world maps (docs/world-merge.md)
+  assert.equal(maps.length, 722); // the 1,520 original maps stitched into world maps (docs/world-merge.md; Shadecall Bog 384 is part of map 1)
   assert.equal(maps.find(m => m.id === 1).name, 'City of Crendale');
   const a = await player(t, api, 'Wanderer'), b = await player(t, api, 'Stayer');
   assert.notEqual(a.id, b.id);
