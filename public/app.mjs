@@ -44,7 +44,9 @@ const lighting=new Lighting(),weather=new Weather();
 const music=new MapMusic();
 // ShowMap -> PlayMidi(Map.MIDI): music changes only when the number changes; 0 stops.
 // World merge: the music is the zone's (docs/world-merge.md).
-function updateMusic(){const volume=prefs.musicVolume/100;music.setVolume(volume);const n=volume>0&&current?current.zone?.music??0:0;if(n)music.play(n);else music.stop();}
+// The title (login) screen plays mus16; in the game, the zone's music.
+const TITLE_MUSIC=16;
+function updateMusic(){const volume=prefs.musicVolume/100;music.setVolume(volume);const n=volume>0?(current?current.zone?.music??0:$('login-screen').hidden?0:TITLE_MUSIC):0;if(n)music.play(n);else music.stop();}
 let lastZoneKey=null;
 addEventListener('pointerdown',()=>updateMusic(),{passive:true});addEventListener('keydown',()=>updateMusic(),{passive:true});
 const movement=bindMovementInput(document,window,move);
@@ -914,6 +916,7 @@ function showLogin(message='',error=false){
   $('game-screen').hidden=true;$('login-screen').hidden=false;
   $('account-status').textContent=message;$('account-status').classList.toggle('error',error);
   setTimeout(()=>$('account-username').focus(),0);
+  updateMusic(); // the title music (mus16), once the browser allows audio
 }
 function endSession(message){
   connection?.close();connection=null;ready=false;current=null;sessionId=null;clearSession();animations.clear();closeWindow(false);for(const k of Object.keys(shown))delete shown[k];music.stop();

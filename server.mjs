@@ -1416,7 +1416,8 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
         // Original map music (DirectXClient/mus<N>.mid, modMusic.bas PlayMidi).
         // Streamed with byte ranges (the audio element asks for ranges, so a 6-8 MB
         // track plays as it downloads instead of being fetched whole on every zone
-        // change) and cached for a week: the URL carries ?bank=, the render version.
+        // change); browsers keep it and revalidate (304) so a replaced track reaches
+        // everyone at once.
         if (!file && /^\/music\/mus[0-9]{1,2}\.mp3$/.test(url.pathname)) return sendRange(req,res,path.join(ROOT,`assets${url.pathname}`),'audio/mpeg');
         if (file) {
           const bytes=publicBundle.get(url.pathname) || await readFile(path.join(ROOT,file[0]));
@@ -1439,8 +1440,10 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
 
 // A static file with HTTP byte-range support (RFC 9110 single ranges), streamed from disk.
 async function sendRange(req,res,file,type){
-  let size;try{size=(await stat(file)).size;}catch{res.writeHead(404,{'Content-Type':'application/json'});return res.end('{"error":"Not found."}');}
-  const headers={'Content-Type':type,'Accept-Ranges':'bytes','Cache-Control':'public, max-age=604800'};
+  let info;try{info=await stat(file);}catch{res.writeHead(404,{'Content-Type':'application/json'});return res.end('{"error":"Not found."}');}
+  const size=info.size,etag=`"${size.toString(36)}-${Math.floor(info.mtimeMs).toString(36)}"`;
+  const headers={'Content-Type':type,'Accept-Ranges':'bytes','Cache-Control':'public, no-cache','ETag':etag};
+  if(req.headers['if-none-match']===etag){res.writeHead(304,headers);return res.end();}
   const m=/^bytes=(\d*)-(\d*)$/.exec(req.headers.range??'');
   let start=0,end=size-1,status=200;
   if(m&&(m[1]||m[2])){

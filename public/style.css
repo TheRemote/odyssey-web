@@ -56,7 +56,7 @@ legend{color:var(--accent);padding:0 4px}
 .login-screen{background:radial-gradient(ellipse at 50% 40%,#2d3550 0%,#141824 70%);display:grid;place-items:center}
 .login-screen::before{content:"";position:absolute;inset:0;background:url(/assets/hd/interface@4x.webp) center/cover;opacity:.12}
 .dialog{position:relative;width:340px;background:var(--panel);border:1px solid;border-color:var(--edge-hi) var(--edge-lo) var(--edge-lo) var(--edge-hi);box-shadow:0 8px 30px #000a}
-.dialog-title{background:url(/assets/hd/menu@4x.webp) 0 0/300px 100px,linear-gradient(#4a5170,#2f3448);padding:7px 10px;border-bottom:1px solid var(--edge-lo)}
+.dialog-title{background:url(/assets/hd/menu@4x.webp) 0 0/100% auto no-repeat,linear-gradient(#4a5170,#2f3448); /* one title-bar piece scaled to the dialog's width, never tiled */padding:7px 10px;border-bottom:1px solid var(--edge-lo)}
 .dialog-title h1{margin:0;font-size:16px;letter-spacing:.12em;text-transform:uppercase;text-align:center;text-shadow:0 2px 0 #000}
 .dialog-body{padding:12px 14px}
 #account-form{display:grid;gap:4px}
