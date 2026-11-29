@@ -314,6 +314,28 @@ function displayOf(tile){
   if(tile?.att===18)return {kind:'sprite',sprite:tile.attData[0]+tile.attData[1]*256,direction:tile.attData[2]&3,frame:Math.min(2,tile.attData[3])};
   return null;
 }
+// The waypoint's way, like a GPS line: a dotted trail over the ground along the route's steps
+// on this map, pulsing towards the quest; a diamond on the quest tile, or an arrow where the
+// way leaves this map (a warp or map edge).
+function drawRoute(now){
+  const path=questRoute?.path;if(!path?.length||!current)return;
+  const here=current.state.mapId,steps=[];
+  for(const p of path){if(p[0]!==here)break;steps.push(p);}
+  const leaves=steps.length<path.length,phase=(now/90)%8;
+  ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
+  let px=current.state.x*32+16,py=current.state.y*32+16;
+  ctx.strokeStyle='rgba(0,0,0,0.45)';ctx.lineWidth=7;ctx.beginPath();ctx.moveTo(px,py);for(const [,x,y] of steps)ctx.lineTo(x*32+16,y*32+16);ctx.stroke();
+  ctx.strokeStyle='rgba(77,163,255,0.9)';ctx.lineWidth=3;ctx.setLineDash([2,6]);ctx.lineDashOffset=-phase;
+  ctx.beginPath();ctx.moveTo(px,py);for(const [,x,y] of steps)ctx.lineTo(x*32+16,y*32+16);ctx.stroke();ctx.setLineDash([]);
+  const end=steps.at(-1);
+  if(end){
+    const ex=end[1]*32+16,ey=end[2]*32+16,pulse=3+Math.sin(now/200)*2;
+    ctx.fillStyle='rgba(77,163,255,0.95)';ctx.strokeStyle='#fff';ctx.lineWidth=1.5;
+    if(leaves){ctx.beginPath();ctx.arc(ex,ey,6+pulse/2,0,Math.PI*2);ctx.fill();ctx.stroke();}
+    else{ctx.beginPath();ctx.moveTo(ex,ey-9-pulse);ctx.lineTo(ex+7+pulse/2,ey);ctx.lineTo(ex,ey+9+pulse);ctx.lineTo(ex-7-pulse/2,ey);ctx.closePath();ctx.fill();ctx.stroke();}
+  }
+  ctx.restore();
+}
 function drawDisplays(map,cam){
   // Sprites stand 16 px above their tile, so one more row below the view is checked.
   for(let ty=Math.floor(cam.y/32);ty<=Math.floor((cam.y+383)/32)+1;ty++)for(let tx=Math.floor(cam.x/32);tx<=Math.floor((cam.x+383)/32);tx++){
@@ -380,6 +402,7 @@ function render(){
   syncDoors(opened);drawBlocks(map,cam,'below',frame,opened);
   for(const item of current.groundItems??[])drawObject(ctx,sheets.objects,catalog.get(item.objectId)?.sprite,item.x*32,item.y*32);
   drawDisplays(map,cam);
+  drawRoute(now);
   for(const m of current.combat?.monsters??[]){
     const b=drawActor(m,m.instanceId);
     // modOdyssey.bas: 26×2 hpbar.rsc bar at (XO+3, YO-20) once you have attacked
@@ -474,11 +497,85 @@ function renderLights(){
   setLight('inventory',sidePanel==='inventory'?'active':'dim');
   setLight('magic',sidePanel==='magic'?'active':'dim');
   setLight('skills',sidePanel==='skills'?'active':'dim');
-  setLight('players',current?.players?.some(p=>p.status!==25)?'on':'off');
+  setLight('quests',sidePanel==='quests'?'active':'dim');
   for(const b of document.querySelectorAll('.menu-button'))b.setAttribute('aria-pressed',String(b.dataset.menu===openWindow||b.dataset.menu===sidePanel));
+}
+// ---- Quests (game/quests/quests.mjs) ----------------------------------------------
+// The Quests panel lists every quest with its recommended level, PK area and whether this
+// character has completed it; a quest can be set as the waypoint, and the game then draws
+// the way there (questRoute: the server's path, [[map, x, y], ...], next step first).
+let quests={list:null,waypoint:0,version:null,loading:false},questRoute=null,routeAsked=0,routeTimer=null;
+async function loadQuests(){
+  if(!sessionId||quests.loading)return;quests.loading=true;
+  try{const r=await api(`/api/quests?sessionId=${encodeURIComponent(sessionId)}`);quests={...quests,list:r.quests,waypoint:r.waypoint,version:r.version};}
+  catch(error){announce(error.message,true);}
+  finally{quests.loading=false;}
+  if(sidePanel==='quests')renderSpells();
+}
+async function fetchRoute(){
+  routeAsked=performance.now();
+  if(!sessionId||!quests.waypoint){questRoute=null;return;}
+  try{const r=await api(`/api/quests?sessionId=${encodeURIComponent(sessionId)}&route=1`);
+    questRoute=r.route&&r.route.quest===quests.waypoint?{quest:r.route.quest,path:r.route.path,arrived:false}:null;
+    if(r.route&&!r.route.path)announce(`No way to ${questName(r.route.quest)} could be found from here.`,true);
+    trimRoute();
+  }catch(error){announce(error.message,true);}
+}
+const questName=id=>quests.list?.find(q=>q.id===id)?.name??`quest ${id}`;
+async function setWaypoint(id){
+  const r=await command('/api/quests',{waypoint:id});if(!r)return;
+  quests.waypoint=id;questRoute=null;
+  announce(id?`Waypoint set: ${questName(id)}.`:'Waypoint cleared.');
+  if(id)fetchRoute();
+  if(sidePanel==='quests')renderSpells();
+}
+// Keep the route in step with the player: drop the steps already taken; ask again when they
+// leave the path (at most every 0.7 s).
+function trimRoute(){
+  if(!questRoute?.path||!current)return;
+  const s=current.state,i=questRoute.path.findIndex(([m,x,y])=>m===s.mapId&&x===s.x&&y===s.y);
+  if(i>=0)questRoute.path=questRoute.path.slice(i+1);
+  else{
+    const [m,x,y]=questRoute.path[0]??[];
+    const nextTo=questRoute.path.length&&m===s.mapId&&Math.abs(x-s.x)+Math.abs(y-s.y)<=1;
+    if(!nextTo&&questRoute.path.length){clearTimeout(routeTimer);routeTimer=setTimeout(fetchRoute,Math.max(0,700-(performance.now()-routeAsked)));}
+  }
+  if(!questRoute.path.length&&!questRoute.arrived){questRoute.arrived=true;announce(`You have reached ${questName(questRoute.quest)}.`);}
+}
+// Called on every state update: progress changes reload the list; a new waypoint gets a route.
+function questsTick(){
+  const q=current?.questState;if(!q)return;
+  const key=`${q.version}:${q.completed}:${q.waypoint}`;
+  if(quests.seen!==key){
+    const waypointChanged=quests.seenWaypoint!==q.waypoint;quests.seen=key;quests.seenWaypoint=q.waypoint;quests.waypoint=q.waypoint;
+    if(sidePanel==='quests'||quests.list)loadQuests();
+    if(waypointChanged){questRoute=null;if(q.waypoint)fetchRoute();}
+  }
+  trimRoute();
+}
+function renderQuests(){
+  const list=$('spell-items'),button=$('quest-waypoint');
+  $('spell-list-title').textContent='Quests';
+  if(!quests.list){list.replaceChildren(h('li',{class:'unsupported'},'Loading quests…'));button.disabled=true;return;}
+  const level=current?.character?.level??current?.inventory?.level??1;
+  list.replaceChildren(...(quests.list.length?quests.list.map(q=>h('li',{class:`quest${q.completed?' done':''}${quests.waypoint===q.id?' waypoint':''}`,'aria-selected':String(selectedSpell===`quest:${q.id}`),
+      title:q.description,
+      onclick:()=>{selectedSpell=`quest:${q.id}`;renderSpells();
+        $('object-info').textContent=[q.name,q.description,`Recommended level: ${q.minLevel}${level<q.minLevel?' (above yours)':''}`,q.pk?'PK area: other players can attack you there.':'Not a PK area.',
+          q.completed?'Completed.':q.located?'Double-click or use Set waypoint to be guided there.':'This quest has no location yet.'].filter(Boolean).join('\n');},
+      ondblclick:()=>{if(q.located)setWaypoint(q.id);}},
+      h('span',{},q.name),h('span',{class:'quest-meta'},`${q.completed?'✓ ':''}Lv ${q.minLevel}${q.pk?' PK':''}`)))
+    :[h('li',{class:'unsupported'},'No quests yet.')]));
+  const id=Number(String(selectedSpell??'').replace('quest:',''))||0,q=quests.list.find(x=>x.id===id);
+  const clearing=q&&quests.waypoint===q.id;
+  button.textContent=clearing?'Clear waypoint':'Set waypoint';
+  button.disabled=!q||(!clearing&&!q.located);
+  button.onclick=()=>setWaypoint(clearing?0:q.id);
 }
 function renderSpells(){
   const view=current?.spells,list=$('spell-items');
+  $('spell-hint').hidden=sidePanel==='quests';$('quest-actions').hidden=sidePanel!=='quests';
+  if(sidePanel==='quests')return renderQuests();
   $('spell-list-title').textContent=sidePanel==='skills'?'Skills':'Magic';
   const spells=view?.spells??[];
   const key=Object.fromEntries(Object.entries(prefs.hotkeys).map(([k,v])=>[v,k]));
@@ -562,7 +659,7 @@ function refresh(){
   if(!current)return;
   const s=current.state;
   if(changed('hud',[s.hp,s.maxHp,s.mana,s.maxMana,s.energy,s.maxEnergy,current.character,current.inventory,selectedSlot,current.groundItems?.filter(i=>i.x===s.x&&i.y===s.y)]))renderHud();
-  renderLights();renderCreator();
+  renderLights();renderCreator();questsTick();
   $('spell-list').hidden=sidePanel==='inventory';$('inventory').hidden=sidePanel!=='inventory';
   if(sidePanel!=='inventory'&&changed('spells',[sidePanel,current.spells,current.skills,selectedSpell,prefs.hotkeys]))renderSpells();
   if(openWindow&&changed('window',[openWindow,busy,selectedSlot,guildList,prefs,openWindow==='players'?[current.players,current.inspection]:null,volatileFree()]))renderWindow();
@@ -589,7 +686,7 @@ function closeWindow(redraw=true){
 async function refreshGuilds(){try{guildList=(await api('/api/guilds')).guilds??[];renderWindow();}catch{}}
 for(const b of document.querySelectorAll('.menu-button'))b.addEventListener('click',()=>{
   const m=b.dataset.menu;
-  if(['inventory','magic','skills'].includes(m)){if(sidePanel!==m)selectedSpell=null;sidePanel=m;refresh();return;}
+  if(['inventory','magic','skills','quests'].includes(m)){if(sidePanel!==m)selectedSpell=null;sidePanel=m;if(m==='quests')loadQuests();refresh();return;}
   if(openWindow===m)closeWindow();else showWindow(m);
 });
 for(const b of document.querySelectorAll('.window-close'))b.addEventListener('click',()=>closeWindow());
@@ -862,7 +959,7 @@ document.addEventListener('keydown',e=>{
   if(fkey){
     e.preventDefault();
     // Select an entry, then F-key binds it; its own key then uses it.
-    if(sidePanel!=='inventory'&&selectedSpell!==null&&prefs.hotkeys[e.key]!==selectedSpell){
+    if(sidePanel!=='inventory'&&sidePanel!=='quests'&&selectedSpell!==null&&prefs.hotkeys[e.key]!==selectedSpell){
       for(const [k,v] of Object.entries(prefs.hotkeys))if(v===selectedSpell)delete prefs.hotkeys[k];
       prefs.hotkeys[e.key]=selectedSpell;savePrefs();renderSpells();announce(`Bound to ${e.key}.`);return;
     }

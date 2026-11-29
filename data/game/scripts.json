@@ -35141,6 +35141,40 @@
       "world": true
     },
     {
+      "name": "CompleteQuest",
+      "kind": "SUB",
+      "params": [
+        {
+          "name": "Player",
+          "type": "LONG"
+        },
+        {
+          "name": "Quest",
+          "type": "LONG"
+        }
+      ],
+      "result": "VOID",
+      "index": 207,
+      "world": true
+    },
+    {
+      "name": "QuestCompleted",
+      "kind": "FUNCTION",
+      "params": [
+        {
+          "name": "Player",
+          "type": "LONG"
+        },
+        {
+          "name": "Quest",
+          "type": "LONG"
+        }
+      ],
+      "result": "LONG",
+      "index": 208,
+      "world": true
+    },
+    {
       "name": "GetMapWidth",
       "kind": "FUNCTION",
       "params": [
@@ -35150,7 +35184,7 @@
         }
       ],
       "result": "LONG",
-      "index": 207,
+      "index": 209,
       "world": true
     },
     {
@@ -35171,7 +35205,7 @@
         }
       ],
       "result": "LONG",
-      "index": 208,
+      "index": 210,
       "world": true
     },
     {
@@ -35184,7 +35218,7 @@
         }
       ],
       "result": "LONG",
-      "index": 209,
+      "index": 211,
       "world": true
     },
     {
@@ -35205,7 +35239,7 @@
         }
       ],
       "result": "LONG",
-      "index": 210,
+      "index": 212,
       "world": true
     },
     {
@@ -35218,7 +35252,7 @@
         }
       ],
       "result": "LONG",
-      "index": 211,
+      "index": 213,
       "world": true
     }
   ],

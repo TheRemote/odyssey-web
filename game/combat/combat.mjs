@@ -248,6 +248,18 @@ export class SourceCombat {
     registry.set('GETZONENAME',Object.assign(([id,x,y])=>zone(id,x,y)?.name??'',{routesPlayers:true}));
     registry.set('GETZONEISFRIENDLY',Object.assign(([id,x,y])=>zone(id,x,y)?.flags&1?-1:0,{routesPlayers:true}));
     registry.set('GETZONEISPK',Object.assign(([id,x,y])=>zone(id,x,y)?.flags&64?-1:0,{routesPlayers:true}));
+    // Quests (game/quests/quests.mjs): CompleteQuest(Player, Quest) marks it complete for the
+    // player (once; it clears a waypoint to it) and tells them; QuestCompleted(Player, Quest)
+    // is -1 when they have completed it.
+    const questPlayer=(c,p)=>c.players?.[p]??(p===c.playerId?c.session:null);
+    registry.set('COMPLETEQUEST',Object.assign(([p,id],c)=>{
+      const s=questPlayer(c,p),quest=this.quests?.find(q=>q.id===id);if(!s||!quest)return 0;
+      const progress=s.quests??(s.quests={completed:[],waypoint:0});
+      if(progress.completed.includes(id))return 0;
+      progress.completed.push(id);if(progress.waypoint===id)progress.waypoint=0;
+      broadcast(c,{map:null,player:p,text:text(`Quest complete: ${quest.name}!`),color:14});return 0;
+    },{routesPlayers:true}));
+    registry.set('QUESTCOMPLETED',Object.assign(([p,id],c)=>questPlayer(c,p)?.quests?.completed.includes(id)?-1:0,{routesPlayers:true}));
     registry.set('GETZONEISARENA',Object.assign(([id,x,y])=>zone(id,x,y)?.flags&128?-1:0,{routesPlayers:true}));
     // The first script monster/object index of the area at (x, y): an original map's
     // slot k on a merged map is GetMonsterBase(...) + k.

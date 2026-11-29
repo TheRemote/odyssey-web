@@ -7,6 +7,7 @@ import { gzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import {validateScriptFlags} from './game/scripting/flags.mjs';
+import {QuestRoutes,validateQuest,validProgress,blankQuest,progressOf} from './game/quests/quests.mjs';
 import {Appearance} from './game/players/appearance.mjs';
 import {CharacterIdentity} from './game/players/identity.mjs';
 import {PrivateTells} from './game/chat/tells.mjs';
@@ -190,6 +191,11 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
   const guildChat=new GuildChatSystem({now:Date.now});
   // Guild halls (exported from the original Halls table by tools/export_halls.py).
   const halls=overlay(JSON.parse(await readFile(path.join(ROOT,'data/game/halls.json'),'utf8')),contentEdits.halls);
+  // Quests (game/quests/quests.mjs): data/game/quests.json with the inspector's edits.
+  const quests=overlay(JSON.parse(await readFile(path.join(ROOT,'data/game/quests.json'),'utf8')),contentEdits.quests);
+  const questRoutes=new QuestRoutes(maps);
+  combatEngine.quests=quests;
+  let questsVersion=1;
   const guildService=new GuildService(combatEngine.shared.guilds,{npcNames:npcCatalog.npcs.map(n=>n.name),halls,maps});
   const store=new SessionStore(saveFile);
   const worldStore=new (await import('./game/world/store.mjs')).WorldStore(saveFile?saveFile.replace(/\.json$/,'-world.json'):null);
@@ -268,7 +274,7 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
   // ---- /inspector content helpers ------------------------------------------
   const contentKey=kind=>['magic','prefix','suffix'].includes(kind)?'Number':'id';
   function contentList(kind){
-    return {objects:catalog.objects,monsters:monsterCatalog.monsters,npcs:npcCatalog.npcs,magic:extendedCatalog.tables.Magic,prefix:extendedCatalog.tables.Prefix,suffix:extendedCatalog.tables.Suffix,halls}[kind];
+    return {objects:catalog.objects,monsters:monsterCatalog.monsters,npcs:npcCatalog.npcs,magic:extendedCatalog.tables.Magic,prefix:extendedCatalog.tables.Prefix,suffix:extendedCatalog.tables.Suffix,halls,quests}[kind];
   }
   // ---- Scripts (original EDITSCRIPT / opcode 59–60) -----------------------------
   // The live runtime's rows are what runs; staff edits overlay the original corpus.
@@ -285,7 +291,7 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
   function scriptSource(name){return scriptRuntime.rows.get(name.toUpperCase())?.source??null;}
   function inspectorContent(staff){
     return {access:staff.access,objects:catalog.objects,monsters:monsterCatalog.monsters,npcs:npcCatalog.npcs,magic:extendedCatalog.tables.Magic,
-      prefix:extendedCatalog.tables.Prefix,suffix:extendedCatalog.tables.Suffix,halls,maps:index,classes:characterConfig.classes.map(c=>({id:c.id,name:c.name})),
+      prefix:extendedCatalog.tables.Prefix,suffix:extendedCatalog.tables.Suffix,halls,quests:quests.map(q=>({...q,located:questRoutes.targets.get(q.id)??[]})),maps:index,classes:characterConfig.classes.map(c=>({id:c.id,name:c.name})),
       edited:{...Object.fromEntries(KINDS.map(k=>[k,Object.keys(contentEdits[k]).map(Number)])),scripts:Object.keys(contentEdits.scripts)},
       deletedMaps:Object.entries(contentEdits.maps).filter(([,e])=>e?.deleted===true).map(([id,e])=>({id:Number(id),name:e.name??''})),scripts:[...presentHooks].sort(),scriptEditAccess:2,tileCount:tileCount()};
   }
@@ -298,6 +304,7 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
       originals.set(kind,{objects:()=>load('data/game/catalog.json').objects,monsters:()=>load('data/game/monsters.json').monsters,npcs:()=>load('data/game/npcs.json').npcs,
         magic:()=>load('data/game/extended-catalog.json').tables.Magic,prefix:()=>load('data/game/extended-catalog.json').tables.Prefix,suffix:()=>load('data/game/extended-catalog.json').tables.Suffix,halls:()=>load('data/game/halls.json')}[kind]());
     }
+    if(kind==='quests')return structuredClone(JSON.parse(readFileSync(path.join(ROOT,'data/game/quests.json'),'utf8')).find(r=>r.id===id)??null);
     return structuredClone(originals.get(kind)?.find(r=>r[contentKey(kind)]===id)??null);
   }
   // A map edit from the inspector: the map's name, size, zones, NPC placements, spawn
@@ -323,6 +330,7 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
   }
   function validateRecord(kind,id,record){
     if(kind==='maps')return mergeMapEdit(record,id);
+    if(kind==='quests')return validateQuest(record,id);
     const list=contentList(kind),key=contentKey(kind);
     const template=list.find(r=>r[key]===id)??list[0];
     sameShape(record,template,kind.replace(/s$/,''));
@@ -339,7 +347,15 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
       const entry={id,name:record.name,width:record.width,height:record.height,sources:record.chunks.map(c=>c.source??0),sha256:record.sha256??null};
       const at=index.findIndex(e=>e.id===id);if(at>=0)index[at]=entry;else{index.push(entry);index.sort((a,b)=>a.id-b.id);}
       mapVersions.set(id,createHash('sha256').update(JSON.stringify(maps.get(id))).digest('hex'));
+      questRoutes.index(id);
       if(liveRuntime){liveRuntime.revision++;liveRuntime.publish();}
+      return 'live';
+    }
+    if(kind==='quests'){
+      const at=quests.findIndex(q=>q.id===id);
+      if(record===null){if(at>=0)quests.splice(at,1);}
+      else if(at>=0)quests[at]=structuredClone(record);else{quests.push(structuredClone(record));quests.sort((a,b)=>a.id-b.id);}
+      questsVersion++;if(liveRuntime){liveRuntime.revision++;liveRuntime.publish();}
       return 'live';
     }
     const at=list.findIndex(r=>r[key]===id);if(at>=0)list[at]=structuredClone(record);else list.push(structuredClone(record));
@@ -488,7 +504,7 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
       && spells.validate(s.spellState) && !Object.hasOwn(s,'projectile') && !Object.hasOwn(s,'effect')
       && combatEngine.services.life.validate(s.death)
       && (s.death===undefined || (p.hp===0 && s.character!==undefined))
-      && validateScriptFlags(s) && validSkills(s.skills) && validMagic(s.magic)
+      && validateScriptFlags(s) && validSkills(s.skills) && validMagic(s.magic) && validProgress(s.quests)
       && appearance.validate(s) && identity.validStored(s)
       && !Object.hasOwn(s,'stats') && !Object.hasOwn(s,'combat') && !Object.hasOwn(s,'regenAt') && !Object.hasOwn(s,'tellFloodAt');
   };
@@ -608,7 +624,7 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
     const ordinaryDoors=open.filter(d=>d.type==='ordinary').map(d=>d.key),unlockedDoors=open.filter(d=>d.type==='key').map(d=>d.key);
     const worldState=combatEngine.shared.world.getState(session.state.mapId);
     return {identity:{...identity.describe(session),status:session.status??0},...({account:session.accountUsername?{username:sharedAccounts.getByUsername(session.accountUsername)?.username}:null,ok:true,event:'state',inspection:null,tells:[],mapChat:[],floatTexts:[],visualEffects:[],monsterAttacks:[],actorEvent:null,moveStep:null}),sessionId,...({revision:Math.max(revision,liveRuntime?.revision??0),worldEpoch,self:liveRuntime?.slot(session),players:liveRuntime?.peers(session)??[],projectiles:liveRuntime?.effects(session,projectiles)??[],mapRef:{id:map.id,version:versionOf(map.id)},worldState,guild:guildService.describe(session),outdoorLight:combatEngine.outdoorLight??0,spriteOverride:session.spriteOverride||0}),state:session.state,ordinaryDoors,projectileEffect:projectiles.describe(session),repair:repairs.describe(session,place),unlockedDoors,spells:spells.describe(session),skills:skillsEngine.describe(session),access:session.access??0,death:session.death??null,inventory,groundItems:ground,shop:shops.describe(place),bank:bankEngine.describe(session,place),
-      zone:{name:zone.name,music:zone.music,flags:zone.flags,flags2:zone.flags2},npcs:(map.npcs??[]).filter(n=>inSight(x,y,n.x,n.y)).map(n=>({id:n.id,npc:n.npc,name:npcName(n.npc),x:n.x,y:n.y,radius:n.radius})),character:charactersEngine.describe(session),appearance:appearance.describe(session),combat,persistence:saveFile?'local':'memory',message:'',...extra};
+      zone:{name:zone.name,music:zone.music,flags:zone.flags,flags2:zone.flags2},questState:{version:questsVersion,completed:session.quests?.completed.length??0,waypoint:session.quests?.waypoint??0},npcs:(map.npcs??[]).filter(n=>inSight(x,y,n.x,n.y)).map(n=>({id:n.id,npc:n.npc,name:npcName(n.npc),x:n.x,y:n.y,radius:n.radius})),character:charactersEngine.describe(session),appearance:appearance.describe(session),combat,persistence:saveFile?'local':'memory',message:'',...extra};
   }
   function advanceSession(session,tick=Date.now(),frameCombat=null){
     const shot=projectiles.advance(session,maps.get(session.state.mapId));
@@ -732,6 +748,19 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
       if (req.method==='GET' && url.pathname==='/api/character-config') {
         // Sanitized public subset: no source paths or private annotations.
         return json(200,{classes:characterConfig.classes,world:characterConfig.world});
+      }
+      // Quests: the list with this character's progress; with route=1 also the path to the
+      // waypoint quest ([[map, x, y], ...], the next step first; [] when there; null when
+      // no Quest tile can be reached).
+      if (req.method==='GET' && url.pathname==='/api/quests') {
+        const session=getSession(url.searchParams.get('sessionId')),progress=session.quests??{completed:[],waypoint:0};
+        const list=quests.map(q=>({id:q.id,name:q.name,description:q.description,minLevel:q.minLevel,pk:q.pk,completed:progress.completed.includes(q.id),located:questRoutes.located(q.id)}));
+        let route=null;
+        if(url.searchParams.get('route')==='1'&&progress.waypoint>0){
+          const s=session.state,path=questRoutes.route({mapId:s.mapId,x:s.x,y:s.y},progress.waypoint);
+          route={quest:progress.waypoint,from:[s.mapId,s.x,s.y],path};
+        }
+        return json(200,{version:questsVersion,quests:list,waypoint:progress.waypoint,route});
       }
       if (req.method==='GET' && ['/api/state','/api/shop','/api/bank'].includes(url.pathname)) {
         const id=url.searchParams.get('sessionId');
@@ -929,6 +958,7 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
         if(route==='new'&&post){
           if(!KINDS.includes(data.kind))throw new HttpError(400,'Unknown content kind.');
           if(data.kind==='maps'){const id=Array.from({length:3000},(_,i)=>i+1).find(n=>!maps.stored(n)&&maps.valid(n)&&contentEdits.maps[n]?.deleted!==true);return json(200,{record:blankWorldMap(id)});}
+          if(data.kind==='quests')return json(200,{record:blankQuest(Math.max(0,...quests.map(q=>q.id))+1)});
           const list=contentList(data.kind),key=data.kind==='magic'||data.kind==='prefix'||data.kind==='suffix'?'Number':'id';
           const id=Math.max(0,...list.map(r=>r[key]))+1;
           return json(200,{record:blankLike(list[0],{[key]:id})});
@@ -966,6 +996,8 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
           try{contentStore.save();}catch(error){contentEdits[data.kind][data.id]=before;throw error;}
           const original=originalRecord(data.kind,data.id);
           let applied=original?applyContent(data.kind,data.id,original):'restart';
+          // A quest made in the inspector has no original: reverting deletes it.
+          if(!original&&data.kind==='quests')applied=applyContent('quests',data.id,null);
           // A map made in the inspector has no original: its number becomes a blank map again.
           if(!original&&data.kind==='maps'){
             maps.delete(data.id);const at=index.findIndex(e=>e.id===data.id);if(at>=0)index.splice(at,1);
@@ -975,7 +1007,7 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
         }
         throw new HttpError(404,'Unknown inspector request.');
       }
-      if (req.method==='POST' && ['/api/move','/api/jump','/api/inventory','/api/pickup','/api/trade','/api/bank','/api/character','/api/identity','/api/description','/api/look','/api/tell','/api/chat','/api/appearance','/api/combat','/api/command','/api/cast','/api/skill','/api/click','/api/repair','/api/sell','/api/guild','/api/god','/api/info'].includes(url.pathname)) {
+      if (req.method==='POST' && ['/api/quests','/api/move','/api/jump','/api/inventory','/api/pickup','/api/trade','/api/bank','/api/character','/api/identity','/api/description','/api/look','/api/tell','/api/chat','/api/appearance','/api/combat','/api/command','/api/cast','/api/skill','/api/click','/api/repair','/api/sell','/api/guild','/api/god','/api/info'].includes(url.pathname)) {
         if (req.headers.origin) {
           let host;
           try { host=new URL(req.headers.origin).host; } catch { throw new HttpError(403,'Invalid origin.'); }
@@ -1228,6 +1260,11 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
           if(Object.keys(data).some(k=>!['sessionId','slot','mode'].includes(k))||!Number.isInteger(data.slot)||data.slot<1||data.slot>20||!['one','all'].includes(data.mode??'one'))throw new HttpError(400,'Invalid sale request.');
           return reply(execute(()=>shops.sell(session,placeOf(session),data.slot,data.mode??'one')));
         }
+        if (url.pathname==='/api/quests') {
+          if(Object.keys(data).some(k=>!['sessionId','waypoint'].includes(k))||!Number.isInteger(data.waypoint)||data.waypoint<0||data.waypoint>65535)throw new HttpError(400,'Invalid quest request.');
+          if(data.waypoint&&!quests.some(q=>q.id===data.waypoint))throw new HttpError(400,'No such quest.');
+          return reply(execute(()=>{progressOf(session).waypoint=data.waypoint;return {ok:true,event:'quest'};}));
+        }
         if (url.pathname==='/api/pickup') {
           if (typeof data.key!=='string' || data.key.length>64) throw new HttpError(400,'Invalid ground object key.');
           // Ground items belong to the area under the player (docs/world-merge.md).
@@ -1441,7 +1478,7 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
           if (ASSETS.has(name)) file=[`assets/${name}`,'image/png'];
         }
         // 4x interface art built by tools/hd_interface.py.
-        if (!file && /^\/assets\/hd\/(interface|inventory|stats|InterfaceLights|menu)@4x\.webp$/.test(url.pathname)) file=[url.pathname.slice(1),'image/webp'];
+        if (!file && /^\/assets\/hd\/(interface|inventory|stats|InterfaceLights|QuestLight|menu)@4x\.webp$/.test(url.pathname)) file=[url.pathname.slice(1),'image/webp'];
         // Original client WAVs (DirectXClient/sound1-9.wav, modSound.bas PlayWav).
         if (!file && /^\/sounds\/sound[1-9]\.wav$/.test(url.pathname)) file=[`assets${url.pathname}`,'audio/wav'];
         // Original map music (DirectXClient/mus<N>.mid, modMusic.bas PlayMidi).

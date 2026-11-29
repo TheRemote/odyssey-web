@@ -39,6 +39,8 @@ export const WORLD_NATIVES=[
   ['GetZoneIsFriendly','FUNCTION',[L('Map'),L('X'),L('Y')],'LONG'],
   ['GetZoneIsPK','FUNCTION',[L('Map'),L('X'),L('Y')],'LONG'],
   ['GetZoneIsArena','FUNCTION',[L('Map'),L('X'),L('Y')],'LONG'],
+  ['CompleteQuest','SUB',[L('Player'),L('Quest')],'VOID'],
+  ['QuestCompleted','FUNCTION',[L('Player'),L('Quest')],'LONG'],
   ['GetMapWidth','FUNCTION',[L('Map')],'LONG'],
   ['GetMonsterBase','FUNCTION',[L('Map'),L('X'),L('Y')],'LONG'],
   ['GetPlayerArea','FUNCTION',[L('Player')],'LONG'],

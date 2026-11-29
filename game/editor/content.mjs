@@ -6,7 +6,7 @@ import {randomUUID} from 'node:crypto';
 import path from 'node:path';
 import {readFileSync,writeFileSync,mkdirSync,openSync,closeSync,fsyncSync,renameSync,unlinkSync} from 'node:fs';
 
-export const KINDS=Object.freeze(['maps','objects','monsters','npcs','magic','prefix','suffix','halls']);
+export const KINDS=Object.freeze(['maps','objects','monsters','npcs','magic','prefix','suffix','halls','quests']);
 // Scripts are kept by name: {NAME:{name,source}} or {NAME:{name,deleted:true}}.
 // world: the edited World options ({Key:value}), applied over data/game/world-options.json.
 const EMPTY=()=>({...Object.fromEntries(KINDS.map(k=>[k,{}])),scripts:{},world:{}});

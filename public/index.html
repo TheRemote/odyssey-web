@@ -46,7 +46,8 @@
       <div id="spell-list" class="spell-list" hidden>
         <div class="spell-list-title" id="spell-list-title">Magic</div>
         <ol id="spell-items" tabindex="0" aria-label="Spells and skills. Double-click to cast; press F1–F10 to bind a hotkey."></ol>
-        <p class="spell-hint">Double-click to use · select, then F1–F10 to bind</p>
+        <p class="spell-hint" id="spell-hint">Double-click to use · select, then F1–F10 to bind</p>
+        <div class="quest-actions" id="quest-actions" hidden><button id="quest-waypoint" type="button" disabled>Set waypoint</button></div>
       </div>
       <canvas id="cur-object" class="cur-object" width="32" height="32" aria-hidden="true"></canvas>
       <div id="cur-object-name" class="cur-object-name"></div>
@@ -63,7 +64,7 @@
         <button class="menu-button" data-menu="inventory">Inventory</button>
         <button class="menu-button" data-menu="magic">Magic</button>
         <button class="menu-button" data-menu="skills">Skills</button>
-        <button class="menu-button" data-menu="players">Players</button>
+        <button class="menu-button" data-menu="quests">Quests</button>
       </nav>
       <span class="light" data-light="stats"></span>
       <span class="light" data-light="trade"></span>
@@ -75,7 +76,7 @@
       <span class="light" data-light="inventory"></span>
       <span class="light" data-light="magic"></span>
       <span class="light" data-light="skills"></span>
-      <span class="light" data-light="players"></span>
+      <span class="light" data-light="quests"></span>
       <button id="fullscreen" class="title-button fullscreen" title="Toggle full screen" aria-label="Toggle full screen"></button>
       <button id="account-logout" class="title-button close" title="Log out" aria-label="Log out"></button>
 

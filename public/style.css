@@ -97,7 +97,7 @@ legend{color:var(--accent);padding:0 4px}
 .menu-button[data-menu="inventory"]{top:182px}
 .menu-button[data-menu="magic"]{top:206px}
 .menu-button[data-menu="skills"]{top:230px}
-.menu-button[data-menu="players"]{top:254px}
+.menu-button[data-menu="quests"]{top:254px}
 .light[data-light="stats"]{top:8px}
 .light[data-light="trade"]{top:32px}
 .light[data-light="sell"]{top:56px}
@@ -108,7 +108,16 @@ legend{color:var(--accent);padding:0 4px}
 .light[data-light="inventory"]{top:185px}
 .light[data-light="magic"]{top:209px}
 .light[data-light="skills"]{top:233px}
-.light[data-light="players"]{top:257px}
+.light[data-light="quests"]{top:257px;background:url(/assets/hd/QuestLight@4x.webp) -7px 0/14px 7px}
+.light[data-light="quests"][data-state="active"]{background-position:0 0}
+/* Quests panel */
+.quest-actions{display:flex;justify-content:center;padding:3px;border-top:1px solid #000}
+.quest-actions button{font:bold 11px Verdana,Tahoma,sans-serif;padding:2px 8px;background:#2a2448;color:#dfe3ef;border:1px solid #4a4280;cursor:pointer}
+.quest-actions button:hover:not(:disabled){background:#3a3260;color:#fff}
+.quest-actions button:disabled{opacity:.5;cursor:default}
+.spell-list li.quest .quest-meta{color:#9ab;flex:none}
+.spell-list li.quest.done span:first-child{color:#8c8;text-decoration:line-through}
+.spell-list li.quest.waypoint span:first-child::before{content:"\25C6 ";color:#4da3ff}
 .title-button{position:absolute;top:3px;width:24px;height:18px;padding:0;background:transparent;border:0}
 .title-button:hover{background:#ffffff18}
 .title-button.fullscreen{left:727px}

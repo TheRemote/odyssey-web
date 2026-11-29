@@ -11,7 +11,8 @@ function h(tag,props={},...children){
   for(const [k,v] of Object.entries(props??{})){
     if(v==null||v===false)continue;
     if(k==='class')el.className=v;else if(k.startsWith('on'))el.addEventListener(k.slice(2),v);
-    else if(k in el&&typeof v!=='string')el[k]=v;else el.setAttribute(k,v===true?'':v);
+    // value is always the property: a textarea ignores a value attribute (it showed empty).
+    else if(k==='value'||(k in el&&typeof v!=='string'))el[k]=v;else el.setAttribute(k,v===true?'':v);
   }
   for(const c of children.flat())if(c!=null&&c!==false)el.append(c instanceof Node?c:String(c));
   return el;
@@ -55,7 +56,7 @@ const CLASSES=['Knight','Mage','Rogue','Cleric'];
 const MOD_TYPES={8:'Max HP',9:'Max energy',10:'Max mana',11:'Damage',12:'Defense',13:'Magic defense'};
 const MAP_FLAGS=['Friendly','Indoors','Always dark','Monsters start on map','Double monsters',"Can't attack monsters",'Anyone can fight (PK)','Arena'];
 const MAP_FLAGS2=['Raining','Snowing',"Don't reset",'Flag 3','Flag 4','Flag 5','Flag 6','Flag 7'];
-const ATT_NAMES={0:'None',1:'Wall',2:'Warp',3:'Key door',4:'Door',5:'Keep',6:'No attack',7:'Object',8:'Touch plate',9:'Damage',10:'No monster',11:'Script',12:'Click',13:'Fish',14:'Ore',15:'Wall (arrows pass)',16:'Tree',17:'Directional wall',18:'Display sprite',19:'Light',20:'Light dampening',21:'Display object',22:'Outdoor light'};
+const ATT_NAMES={0:'None',1:'Wall',2:'Warp',3:'Key door',4:'Door',5:'Keep',6:'No attack',7:'Object',8:'Touch plate',9:'Damage',10:'No monster',11:'Script',12:'Click',13:'Fish',14:'Ore',15:'Wall (arrows pass)',16:'Tree',17:'Directional wall',18:'Display sprite',19:'Light',20:'Light dampening',21:'Display object',22:'Outdoor light',23:'Quest'};
 
 /* ---------------------------------------------------------------- generic helpers */
 const kindKey=k=>['magic','prefix','suffix'].includes(k)?'Number':'id';
@@ -134,17 +135,20 @@ $('new-record').addEventListener('click',async()=>{
 
 async function save(kind,id){
   try{
-    const r=await api('/api/inspector/save',{kind,id,record:draft});
+    const record=kind==='quests'?(({located,...q})=>q)(draft):draft;
+    const r=await api('/api/inspector/save',{kind,id,record});
     draft=structuredClone(r.record);
     if(kind==='maps'){const at=content.maps.findIndex(m=>m.id===id),entry={id,name:r.record.name,exits:r.record.exits};if(at>=0)content.maps[at]=entry;else{content.maps.push(entry);content.maps.sort((a,b)=>a.id-b.id);}}
-    else{const list=content[kind],key=kindKey(kind),at=list.findIndex(x=>x[key]===id);if(at>=0)list[at]=structuredClone(r.record);else{list.push(structuredClone(r.record));list.sort((a,b)=>a[key]-b[key]);}}
+    else{const list=content[kind],key=kindKey(kind),at=list.findIndex(x=>x[key]===id),rec=kind==='quests'?{...structuredClone(r.record),located:list[at]?.located??[]}:structuredClone(r.record);if(at>=0)list[at]=rec;else{list.push(rec);list.sort((a,b)=>a[key]-b[key]);}}
     if(!edited(kind,id))content.edited[kind].push(id);
     toast(r.message);renderList();if(kind!=='maps')renderRecord();
   }catch(e){toast(e.message,true);}
 }
 async function revert(kind,id){
   try{
+    if(kind==='quests'&&!confirm('Delete this quest? Its Quest tiles stay on the maps but lead nowhere.'))return;
     const r=await api('/api/inspector/revert',{kind,id});content.edited[kind]=content.edited[kind].filter(x=>x!==id);toast(r.message);
+    if(!r.record&&kind==='quests'){content.quests=content.quests.filter(x=>x.id!==id);selected=null;$('editor').replaceChildren(h('p',{class:'muted'},'Quest deleted.'));}
     if(r.record){draft=structuredClone(r.record);if(kind==='maps')openRecord(id);else{const list=content[kind],at=list.findIndex(x=>x[kindKey(kind)]===id);if(at>=0)list[at]=structuredClone(r.record);renderRecord();}}
     renderList();
   }catch(e){toast(e.message,true);}
@@ -262,7 +266,7 @@ async function openRecord(id){
 function header(title,kind,id,isNew,extra=[]){
   return [h('h2',{},title),h('div',{class:'bar'},
     h('button',{class:'primary',onclick:()=>save(kind,id)},isNew?'Create':'Save'),
-    edited(kind,id)?h('button',{class:'danger',onclick:()=>revert(kind,id)},'Revert to original'):null,
+    edited(kind,id)?h('button',{class:'danger',onclick:()=>revert(kind,id)},kind==='quests'?'Delete quest':'Revert to original'):null,
     edited(kind,id)?h('span',{class:'pill'},'edited'):null,...extra,h('span',{class:'spacer'}),
     h('span',{class:'muted'},kind==='prefix'||kind==='suffix'?'Applies after a server restart.':'Applies to the live world when saved.'))];
 }
@@ -302,6 +306,17 @@ function renderRecord(isNew=false){
   }else if(tab==='prefix'||tab==='suffix'){
     mark('Number','Name','ModificationType','ModificationValue');
     body=[h('div',{class:'form'},txt(['Name'],{label:'Name',max:30}),pick(['ModificationType'],[...new Set([draft.ModificationType,...Object.keys(MOD_TYPES).map(Number)])].map(t=>[t,MOD_TYPES[t]??`Type ${t}`]),{label:'Modifies'}),num(['ModificationValue'],{label:'By',min:-2147483648}))];
+  }else if(tab==='quests'){
+    // Quests (game/quests/quests.mjs): placed on maps with the Quest attribute (23).
+    mark('id','name','description','minLevel','pk','located');
+    const located=content.quests.find(x=>x.id===id)?.located??[];
+    const pk=h('input',{type:'checkbox',checked:draft.pk,onchange:e=>{draft.pk=e.target.checked;}});
+    body=[h('div',{class:'form'},txt(['name'],{label:'Name',max:60}),num(['minLevel'],{label:'Minimum recommended level',min:1,max:255}),
+      h('label',{class:'field check'},pk,' The quest area is a PK area'),txt(['description'],{label:'Description',area:true,max:2000})),
+      h('h3',{},'Location (waypoint)'),
+      located.length?h('ul',{class:'plain'},located.map(l=>h('li',{},h('a',{href:'#',class:'link',onclick:e=>{e.preventDefault();switchTab('maps');openRecord(l.mapId);}},`Map ${l.mapId}`),` at ${l.x}, ${l.y}`)))
+        :h('p',{class:'muted'},`Not placed yet: put a Quest tile (attribute 23, quest ${id}) on a map where the quest takes place.`),
+      h('p',{class:'muted'},`Mark it complete for a player at the end of the quest's script with CompleteQuest(Player, ${id}); QuestCompleted(Player, ${id}) is -1 once they have.`)];
   }else if(tab==='halls'){
     mark('id','name','price','upkeep','start');
     body=[h('div',{class:'form'},txt(['name'],{label:'Name',max:15}),num(['price'],{label:'Price (guild bank)'}),num(['upkeep'],{label:'Daily upkeep'}),
@@ -425,7 +440,7 @@ function hookHelp(n){
 const LAYERS=[['ground','Ground'],['ground2','Ground 2'],['bg1','Background 1'],['bg2','Background 2'],['fg1','Foreground 1'],['fg2','Foreground 2'],['att','Attribute'],['att2','Attribute 2']];
 const SLOT={ground:0,ground2:1,bg1:2,bg2:3,fg1:4,fg2:5,att:6,att2:11}; // packed tile layout
 const MODES=[['tiles','Tiles'],['zones','Zones'],['spawns','Spawn areas'],['npcs','NPCs'],['edges','Edges'],['map','Map']];
-const ZOOMS=[4,3,2,1.5,1,.5,.25]; // largest first: Ctrl+wheel down steps right (out)
+const ZOOMS=[2,1.5,1,.5,.25,.125,.0625]; // largest first: Ctrl+wheel down steps right (out)
 const ed={mode:'tiles',layer:'ground',tile:1,att:1,attData:[0,0,0,0],show:Object.fromEntries(LAYERS.map(([k])=>[k,true])),grid:false,sources:false,zoom:1,
   undo:[],redo:[],drag:null,canvas:null,scroller:null,chunks:new Map(),dirty:new Set(),removed:new Set(),sel:null,cache:new Map(),style:0,frame:0,free:{zone:3001,area:3001},pick:{key:'',n:0}};
 const key=(cx,cy)=>`${cx},${cy}`;
@@ -468,8 +483,9 @@ function chunkCanvas(k){
     if(ed.show.att&&t[6]>0)x.drawImage(sheets.atts,((t[6]-1)%7)*32,Math.floor((t[6]-1)/7)*32,32,32,dx,dy,b,b);
     if(ed.show.att2&&t[11]>0)x.drawImage(sheets.atts,((t[11]-1)%7)*32,Math.floor((t[11]-1)/7)*32,32,32,dx+ts-(full?ts*.6:b),dy+ts-(full?ts*.6:b),full?ts*.6:b,full?ts*.6:b);});
   x.globalAlpha=1;
-  // Zoomed in, each cached block is much bigger (4x: 1536 px square), so keep fewer.
-  ed.cache.set(k,{canvas:cv,style:ed.style});const most=Math.max(24,Math.floor(160/Math.max(1,ed.zoom)**2));while(ed.cache.size>most)ed.cache.delete(ed.cache.keys().next().value);
+  // The cache holds about the same number of pixels at every zoom: fewer, bigger blocks
+  // zoomed in; zoomed far out a whole world map's blocks (each only 6-12 px across).
+  ed.cache.set(k,{canvas:cv,style:ed.style});const most=Math.max(24,Math.floor(160/ed.zoom**2));while(ed.cache.size>most)ed.cache.delete(ed.cache.keys().next().value);
   return cv;
 }
 function hue(n){return `hsl(${(n*137.5)%360} 80% 60%)`;}
@@ -650,6 +666,11 @@ function attFields(){
     // Warps and touch plates point at world positions (any map size).
     case 2:return [field('Map',d[0]*256+d[1],3000,v=>{d[0]=v>>8&255;d[1]=v&255;renderSide();}),field('X',d[2],65535,v=>set(2,v,65535)),field('Y',d[3],65535,v=>set(3,v,65535))];
     case 3:return [field('Key object',d[0]+d[1]*256,65535,v=>{d[0]=v&255;d[1]=v>>8&255;renderSide();})];
+    // Quest: where a quest takes place; the players' waypoint GPS leads here.
+    case 23:{const n=d[0]+d[1]*256,list=content.quests??[];
+      return [h('label',{class:'field wide'},'Quest',h('select',{onchange:e=>{const v=Number(e.target.value);d[0]=v&255;d[1]=v>>8&255;d[2]=0;d[3]=0;renderSide();}},
+        [[0,'(choose a quest)'],...list.map(x=>[x.id,`${x.id} · ${x.name}`])].map(([v,t])=>h('option',{value:v,selected:v===n},t)))),
+        h('p',{class:'muted'},list.length?'Players who set this quest as their waypoint are guided here.':'Make a quest in the Quests tab first.')];}
     // Display object: the object's picture, never a real object (nothing to pick up).
     case 21:{const n=d[0]+d[1]*256,o=content.objects.find(o=>o.id===n);
       return [h('label',{class:'field wide'},'Object (shown only)',h('select',{onchange:e=>{const v=Number(e.target.value);d[0]=v&255;d[1]=v>>8&255;renderSide();}},objectOptions().map(([v,t])=>h('option',{value:v,selected:v===n},t)))),
