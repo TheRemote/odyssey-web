@@ -422,7 +422,7 @@ function hookHelp(n){
 const LAYERS=[['ground','Ground'],['ground2','Ground 2'],['bg1','Background 1'],['bg2','Background 2'],['fg1','Foreground 1'],['fg2','Foreground 2'],['att','Attribute'],['att2','Attribute 2']];
 const SLOT={ground:0,ground2:1,bg1:2,bg2:3,fg1:4,fg2:5,att:6,att2:11}; // packed tile layout
 const MODES=[['tiles','Tiles'],['zones','Zones'],['spawns','Spawn areas'],['npcs','NPCs'],['edges','Edges'],['map','Map']];
-const ZOOMS=[1,.5,.25];
+const ZOOMS=[4,3,2,1.5,1,.5,.25]; // largest first: Ctrl+wheel down steps right (out)
 const ed={mode:'tiles',layer:'ground',tile:1,att:1,attData:[0,0,0,0],show:Object.fromEntries(LAYERS.map(([k])=>[k,true])),grid:false,sources:false,zoom:1,
   undo:[],redo:[],drag:null,canvas:null,scroller:null,chunks:new Map(),dirty:new Set(),removed:new Set(),sel:null,cache:new Map(),style:0,frame:0,free:{zone:3001,area:3001},pick:{key:'',n:0}};
 const key=(cx,cy)=>`${cx},${cy}`;
@@ -461,11 +461,12 @@ function chunkCanvas(k){
     });}
   // Attributes: full tiles while painting them; small corner badges otherwise (hidden when zoomed out).
   const full=ed.mode==='tiles'&&(ed.layer==='att'||ed.layer==='att2');x.globalAlpha=full?.75:.9;
-  if(full||ed.zoom===1)c.tiles.forEach((t,i)=>{const dx=(i%12)*ts,dy=Math.floor(i/12)*ts,b=full?ts:Math.max(4,ts*.4);
+  if(full||ed.zoom>=1)c.tiles.forEach((t,i)=>{const dx=(i%12)*ts,dy=Math.floor(i/12)*ts,b=full?ts:Math.max(4,ts*.4);
     if(ed.show.att&&t[6]>0)x.drawImage(sheets.atts,((t[6]-1)%7)*32,Math.floor((t[6]-1)/7)*32,32,32,dx,dy,b,b);
     if(ed.show.att2&&t[11]>0)x.drawImage(sheets.atts,((t[11]-1)%7)*32,Math.floor((t[11]-1)/7)*32,32,32,dx+ts-(full?ts*.6:b),dy+ts-(full?ts*.6:b),full?ts*.6:b,full?ts*.6:b);});
   x.globalAlpha=1;
-  ed.cache.set(k,{canvas:cv,style:ed.style});while(ed.cache.size>160)ed.cache.delete(ed.cache.keys().next().value);
+  // Zoomed in, each cached block is much bigger (4x: 1536 px square), so keep fewer.
+  ed.cache.set(k,{canvas:cv,style:ed.style});const most=Math.max(24,Math.floor(160/Math.max(1,ed.zoom)**2));while(ed.cache.size>most)ed.cache.delete(ed.cache.keys().next().value);
   return cv;
 }
 function hue(n){return `hsl(${(n*137.5)%360} 80% 60%)`;}
@@ -786,6 +787,9 @@ function openMapEditor(map,{isNew=false,stored=true,free}={}){
   scroller.addEventListener('contextmenu',e=>e.preventDefault());
   scroller.addEventListener('wheel',e=>{if(!e.ctrlKey)return;e.preventDefault();const i=ZOOMS.indexOf(ed.zoom),j=Math.max(0,Math.min(ZOOMS.length-1,i+(e.deltaY>0?1:-1)));if(j!==i)setZoom(ZOOMS[j],[e.clientX,e.clientY]);},{passive:false});
   scroller.addEventListener('mousedown',e=>{
+    // A press on the scrollbars scrolls; it never paints or selects.
+    const r=scroller.getBoundingClientRect();
+    if(e.clientX-r.left-scroller.clientLeft>=scroller.clientWidth||e.clientY-r.top-scroller.clientTop>=scroller.clientHeight)return;
     const [x,y]=tileFromEvent(e);scroller.focus({preventScroll:true});
     if(e.button===1||ed.space){e.preventDefault();ed.drag={kind:'pan',from:[e.clientX,e.clientY],scroll:[scroller.scrollLeft,scroller.scrollTop]};return;}
     if(!inMap(x,y))return;
