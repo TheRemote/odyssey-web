@@ -502,9 +502,17 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
   // Derived stats are recomputed on load, never trusted from disk.
   for(const s of sessions.values()) if(s.character!==undefined) charactersEngine.apply(s);
   function stripRuntime(s){const{stats,combat,regenAt,projectile,effect,tellFloodAt,ip,...rest}=s;return rest;}
+  // A session's combat.maps/parameters/monsters alias the shared monster state, which is
+  // snapshotted once below; copying them with every session cost a copy of all hosted
+  // areas per player per commit (the world maps host many more areas at once).
+  function snapshotSession(s){
+    if(!s.combat)return structuredClone(s);
+    const {maps:_maps,parameters:_parameters,monsters:_monsters,...combat}=s.combat;
+    return structuredClone({...s,combat});
+  }
   function commit(id,mutate,commandId=null){
     const previous={
-      sessions:structuredClone([...sessions]),
+      sessions:[...sessions].map(([sid,s])=>[sid,snapshotSession(s)]),
       shared:{
         maps:structuredClone(combatEngine.shared.maps),
         parameters:structuredClone(combatEngine.shared.parameters),
@@ -536,7 +544,10 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
       const accounts=sharedAccounts.serialize();
       if(JSON.stringify({sessions:[...durable],accounts})!==durableBefore)store.save(durable,{...store.metadata,accounts});
       randomDraws=null;
-    }catch(error){randomReplay.unshift(...randomDraws);randomDraws=null;{sessions.clear();for(const [sid,s] of previous.sessions)sessions.set(sid,s);combatEngine.shared.maps=previous.shared.maps;combatEngine.shared.parameters=previous.shared.parameters;combatEngine.scriptFlags=previous.shared.scriptFlags;combatEngine.scriptIni=previous.shared.scriptIni;combatEngine.outdoorLight=previous.shared.outdoorLight;const guilds=new SharedGuilds({now:combatEngine.now});guilds.deserialize(previous.shared.guilds);combatEngine.shared.guilds=guilds;sharedAccounts.deserialize(previous.shared.accounts);combatEngine.shared.accounts=sharedAccounts;combatEngine.shared.mapTicks=previous.shared.mapTicks;combatEngine.shared.ground.maps=previous.shared.ground.maps;combatEngine.shared.ground.now=previous.shared.ground.now;combatEngine.shared.ground.rng=previous.shared.ground.rng;combatEngine.shared.ground.resetTime=previous.shared.ground.resetTime;combatEngine.shared.doors.maps=previous.shared.doors.maps;combatEngine.shared.doors.now=previous.shared.doors.now;combatEngine.shared.doors.rng=previous.shared.doors.rng;combatEngine.rebind();}throw error;}
+    }catch(error){randomReplay.unshift(...randomDraws);randomDraws=null;{sessions.clear();for(const [sid,s] of previous.sessions)sessions.set(sid,s);combatEngine.shared.maps=previous.shared.maps;combatEngine.shared.parameters=previous.shared.parameters;combatEngine.scriptFlags=previous.shared.scriptFlags;combatEngine.scriptIni=previous.shared.scriptIni;combatEngine.outdoorLight=previous.shared.outdoorLight;const guilds=new SharedGuilds({now:combatEngine.now});guilds.deserialize(previous.shared.guilds);combatEngine.shared.guilds=guilds;sharedAccounts.deserialize(previous.shared.accounts);combatEngine.shared.accounts=sharedAccounts;combatEngine.shared.mapTicks=previous.shared.mapTicks;combatEngine.shared.ground.maps=previous.shared.ground.maps;combatEngine.shared.ground.now=previous.shared.ground.now;combatEngine.shared.ground.rng=previous.shared.ground.rng;combatEngine.shared.ground.resetTime=previous.shared.ground.resetTime;combatEngine.shared.doors.maps=previous.shared.doors.maps;combatEngine.shared.doors.now=previous.shared.doors.now;combatEngine.shared.doors.rng=previous.shared.doors.rng;
+      // Re-alias every restored session's combat view onto the restored shared state.
+      for(const s of sessions.values())if(s.combat){s.combat.maps=combatEngine.shared.maps;s.combat.parameters=combatEngine.shared.parameters;s.combat.monsters=combatEngine.shared.maps[s.combat.areaId]?.monsters??[];}
+      combatEngine.rebind();}throw error;}
     revision=Math.max(revision,liveRuntime?.revision??0)+1;if(liveRuntime){liveRuntime.revision=revision;liveRuntime.publish(id,id===null?{}:result,id===null&&result instanceof Map?result:null,commandId);}
     return result;
   }

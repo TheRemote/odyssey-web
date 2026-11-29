@@ -75,6 +75,9 @@ export class SourceCombat {
   mapState(c,id){const map=this.services.mapSlots.get(id);if(!map)throw new Error(`Undecoded source map ${id}`);return {map,state:c.monsterMaps[id]??(c.monsterMaps[id]=this.simulation.create(map))};}
   syncGround(c){this.shared.ground.maps=new Map(Object.entries(c.sharedGroundMaps).map(([id,state])=>[Number(id),state]));}
   invoke(c,name,args,limits={}){
+    // An absent hook (most zones have no JOINZONE/PARTZONE script) runs nothing and
+    // returns 0, as the runtime would, without staging a copy of the whole context.
+    if(!this.scripts.runtime.rows.has(String(name).toUpperCase()))return 0;
     // Include ordinary drops created since this hook context was prepared.
     c.sharedGroundMaps=Object.fromEntries(this.shared.ground.maps);
     args.forEach((v,i)=>c.parameters[i]=v);const result=this.scripts.execute(name,c,limits);

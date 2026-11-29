@@ -163,7 +163,21 @@ export class MonsterScripts {
   execute(name,context,limits={}) {
     return this.receipt(this.runtime.execute(name,context,limits));
   }
+  // Whether any player's timer is due (the same checks as runDueTimers, on the live
+  // context): with none due there is nothing to stage, so the whole context is not copied.
+  anyDue(context){
+    if(!Number.isSafeInteger(context.now)||context.now<1)throw new Error('Timer lifecycle context unavailable');
+    for(let player=1;player<=80;player++){
+      if(!context.players?.[player]&&!(player===context.playerId&&context.session))continue;
+      const table=player===context.playerId?context.runtimeTimers:context.playerTimers?.[player];
+      if(table===undefined&&player!==context.playerId)continue;
+      if(!Array.isArray(table)||table.length!==20)throw new Error('Timer lifecycle context unavailable');
+      if(table.some(timer=>timer&&timer.due>0&&context.now>=timer.due))return true;
+    }
+    return false;
+  }
   runDueTimers(context,limits={}) {
+    if(!this.anyDue(context))return [];
     const staged=structuredClone(context),results=[];
     const remaining={instructions:20000,memory:1048576,...limits};
     if(!Number.isSafeInteger(staged.now)||staged.now<1)throw new Error('Timer lifecycle context unavailable');

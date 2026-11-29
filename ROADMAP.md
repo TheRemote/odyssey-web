@@ -1,5 +1,17 @@
 # Odyssey Classic web port roadmap
 
+## Status update — 2026-11-29, eleventh pass (the world merge: scrolling world maps)
+
+See [the world merge](docs/world-merge.md) for the design.
+
+- **Scrolling maps.** The 1,520 original 12x12 maps are stitched along their exits into 723 world maps (`tools/stitch_world.mjs`); the overworld around Crendale is one 264x228 map. The view keeps the player centred and stops at a map's edge; rooms smaller than the screen are centred. Warps work as before. Everything uses world coordinates; `data/game/legacy.json` maps each original map number to its world map and block.
+- **Zones** (rectangles: name, music, flags, weather, boot; topmost wins per property) replace per-map Friendly/PK/Arena flags, music and names, one per original map by default. **Spawn areas** keep each original map's monster spawns, 21 monster slots, 80 ground-item slots, doors and reset timer. **NPCs** stand on a tile with a radius; the nearest whose radius reaches you trades, and clicking one opens its menu.
+- **Every original script was converted.** 765 automatically (positions, map comparisons, map-edge bounds, slots of the player's area, stored maps) and 63 by hand (`data/world/script-conversions.json`, each pinned to its original's hash). Tile scripts are renamed to world positions (`MAP<W>_<X>_<Y>`, `MAPCLICK`); an original map's `JOINMAP`/`PARTMAP`/`MAPSAY` became `JOINZONE`/`PARTZONE`/`ZONESAY` of its zone. New natives: `PlayerInArea`, `GetAreaPlayerCount`, `MapAreaMessage(AllBut)`, `NearbyMessage(AllBut)`, `ResetMapArea`, `GetZoneName`/`IsFriendly`/`IsPK`/`IsArena`, `GetMapWidth`/`Height`, `GetMonsterBase`, `GetObjectBase`, `GetPlayerArea`. Say/emote reach players in sight, yell twice as far.
+- **Inspector map editor** for world maps: a scrolling, zoomable view; tiles painted across blocks; zones, spawn areas, NPC placements and edges drawn over the map and edited in place; saves send only changed blocks.
+- **Saves migrate on load:** player positions convert to world coordinates once (the save is marked `worldMerge`); ground items, doors and monster state from before the merge are dropped.
+- **Performance:** a 16-bot soak showed the world maps' extra hosted areas made every command copy far more state. Fixed: session snapshots no longer copy the shared monster state through each player; timers and absent hooks no longer stage a copy of the whole script context. The soak now runs at about 55 ms median / 180 ms p99 event-loop delay (main before the merge: 45 / 188), with no errors.
+- **Verified:** 620/620 tests; every original script runs (2,719, 0 errors, as before); browser checks of scrolling, zones, NPC menus, two players and the editor.
+
 ## Status update — 2026-11-28, tenth pass (combat feedback, status, test accounts)
 
 - **Monsters never showed their attack frame.** Their attack events lacked the monster number and direction, so the client (which checks both against the monster it draws) dropped every one. The events now carry both, and the client animates hits on every screen on the map (misses don't animate, as in the original).

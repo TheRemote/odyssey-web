@@ -46,9 +46,30 @@ phones/tablets).
 Chat commands follow the original client: `/say`, `/emote`, `/yell`, `/broadcast`,
 `/tell name msg`, `/guild chat|invite|join|leave|new|pay`, `/desc`, `/who`,
 `/where`, `/trade`, `/sell`, `/bank`, `/repair`, `/stats`, `/options`, `/help`.
-Saying something on a map runs that map's original `MAPSAY` script (NPC quest
-dialogue). Button lights follow `DrawInterfaceLights` (lit when the map's NPC
-trades, buys, banks or repairs).
+Saying something runs the original `MAPSAY` script of the zone you stand in
+(`ZONESAY<zone>`, NPC quest dialogue). Clicking an NPC within its reach opens its
+trade, bank, repair or sell window. Button lights follow `DrawInterfaceLights`
+(lit when the nearest NPC trades, buys, banks or repairs).
+
+### World maps
+
+The original 1,520 maps of 12x12 tiles are stitched along their exits into 723
+scrolling world maps ([the world merge](docs/world-merge.md)); the overworld around
+Crendale is one 264x228 map. The view stays centred on your character and stops
+scrolling at a map's edge; rooms smaller than the screen are centred. Warps still
+work as before. Each original map's properties live on:
+
+- **Zones** (rectangles) carry the name, music, Friendly/PK/Arena and other flags,
+  weather and boot location. Where zones overlap the topmost one wins, property by
+  property. By default there is one zone per original map, numbered like it.
+- **Spawn areas** carry the monster spawns, and each has the original map's 21 monster
+  slots, 80 ground-item slots, doors and reset timer.
+- **NPC placements** stand on a tile with a radius: you trade with the nearest NPC
+  whose radius reaches you, or click it.
+- Every original script was converted to world coordinates (`MAP<m>_<x>_<y>` and
+  `MAPCLICK` scripts are renamed to their world positions; `JOINMAP`/`PARTMAP`/
+  `MAPSAY` scripts of an original map became `JOINZONE`/`PARTZONE`/`ZONESAY`).
+  `/god warp` and the developer map jump still accept original map numbers.
 
 ## Inspector (staff editors)
 
@@ -57,11 +78,16 @@ higher, granted with `ODYSSEY_ADMINS`). If you're already signed in to the game 
 the same browser, the inspector reuses that session. It replaces the original
 client's built-in editors:
 
-- **Maps:** paint the six tile layers and both attribute layers, using the original
-  attribute data fields (warp, key, object, touch plate, damage, directional wall,
-  light). It supports flood fill, an eyedropper and undo/redo. You can also edit map
-  properties, exits, boot/death locations, flags, music, NPC and monster spawns, or
-  create new maps.
+- **Maps:** a scrolling, zoomable (100/50/25%) view of a whole world map. Paint the six
+  tile layers and both attribute layers across blocks, using the original attribute
+  data fields (warp, key, object, touch plate, damage, directional wall, light);
+  painting an empty block adds it. It supports fill, an eyedropper and undo/redo.
+  The Zones, Spawn areas, NPCs and Edges tabs draw those regions over the map: click to
+  select, drag to move, drag a border to resize, Shift-drag to add one, and edit each in
+  its form (zone name, music, flags, weather and boot, each inheritable; monster
+  spawns; NPC and radius; blocked or warping edges). The Map tab sets the name and size
+  and jumps to an original map. Search the list by name or original map number (`#118`).
+  Saves send only the changed blocks.
 - **Content:** objects, monsters (stats, flags, loot), NPCs (texts, services, sale
   items), spells, prefixes/suffixes and guild halls.
 - **Scripts:** view, edit, create and delete scripts (access level 2+, as the
@@ -92,9 +118,9 @@ Working and verified against the live server (tests and a real browser):
 
 - **Accounts and characters:** creation, password change, bans, staff access levels.
 - **Original new-player flow:** JOINGAME warps players under level 10 to "Welcome to Odyssey Classic!" (map 677).
-- **World:** movement and running, exits, warps, doors, touch plates, and **script tiles** (1,829 original `MAP<m>_<x>_<y>` scripts).
+- **World:** scrolling world maps stitched from the original maps, movement and running, warps, doors, touch plates, and **script tiles** (1,829 original `MAP<m>_<x>_<y>` scripts, converted to world positions).
 - **Combat:** shared monsters and combat with XP and levels, death and resurrection.
-- **PvP:** guild members anywhere, or anyone on PK maps; killers of non-criminals become criminals.
+- **PvP:** guild members anywhere, or anyone in PK zones; killers of non-criminals become criminals.
 - **Items:** inventory and equipment, including rings and **projectile weapons with ammunition**. **Every item's original `USEOBJ`/`GETOBJ`/`DROPOBJ` script** runs.
 - **NPCs:** trade, selling, bank, repair, **NPC chatter** and **MAPSAY quest dialogue**.
 - **Spells:** every class spell, via its unchanged `spell<n>` script.
@@ -113,7 +139,8 @@ original `BROADCAST` script disables broadcasts until a staff member runs
 `node tools/script_coverage.mjs` runs every original script in a live context, as a
 player beyond slot 1. Every script runs cleanly (monster scripts are covered by
 the monster suites). As in the original, every map number 1–3000 exists: a number
-with no saved map is a blank map, so script and staff warps there work.
+with no saved map is a blank map, so script and staff warps there work. Original map
+numbers merged into a bigger map are not maps of their own any more.
 
 There is one game mode: the live multiplayer world. Every player logs in with an
 account (username and password); there are no anonymous sessions.
@@ -181,9 +208,12 @@ public/           browser client and /inspector
 assets/           client artwork, sounds and map music
 data/
   game/           everything the server loads: catalog, monsters, NPCs, spells,
-                  classes, halls, scripts.json (all 2,826 scripts), policies, maps/
+                  classes, halls, scripts.json (all 2,826 scripts, world coordinates),
+                  policies, maps/ (world maps), legacy.json (original map -> world)
+  world/          hand conversions of scripts and monster-script corrections
   source/         original exports the tools regenerate data/game from:
-                  schema.sql, tables/*.csv, maps/ (raw dumps), decoded-maps/, script-memos/
+                  schema.sql, tables/*.csv, maps/ (raw dumps), decoded-maps/, script-memos/,
+                  game/ (original 12x12 maps, scripts and positions before stitching)
 tools/            export/decode/audit tools; tools/debug/ manual probes
 tests/            node:test suites (npm test) and tests/maps (npm run test:maps)
 docs/  qa/        reference notes, history and QA reports
@@ -192,6 +222,7 @@ originalsource/   your OdysseyClassic VB6 source, read by some exporters (git-ig
 ```
 
 Exporters write `data/game/*.json` from `data/source/`, for example
-`python3 tools/export_halls.py`; `tools/decode_maps.py data/source/maps data/game/maps data/source/decoded-maps`
-rebuilds the maps. Nothing in `data/` is served over HTTP.
+`python3 tools/export_halls.py`; `tools/decode_maps.py data/source/maps data/source/game/maps data/source/decoded-maps`
+rebuilds the original maps and `node tools/stitch_world.mjs` stitches them into the world maps
+(and converts the scripts). Nothing in `data/` is served over HTTP.
 See [map extraction and decoding](docs/reference/map-decoding.md).

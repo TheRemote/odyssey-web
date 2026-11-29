@@ -13,9 +13,14 @@ odyssey-web/
     game/                    Everything the server loads at runtime
       catalog.json monsters.json npcs.json extended-catalog.json character-config.json
       monster-world.json halls.json world-options.json scripts.json (the 2,826 original scripts)
-      hook-policy.json spell-policy.json consumable-policy.json monster-script-corrections.json
-      maps/                  map_NNNN.json and index.json
+      hook-policy.json spell-policy.json consumable-policy.json
+      maps/                  World maps (map_NNNN.json, compact 12x12 chunks) and index.json
+      legacy.json            Original map number -> world map and block offset
+    world/                   Hand-made inputs of the world merge (docs/world-merge.md):
+                             script-conversions.json, monster-script-corrections.json
     source/                  Original exports the tools regenerate data/game from
+      game/                  Original-format maps/, scripts.json and positions before
+                             tools/stitch_world.mjs stitches them into data/game
       schema.sql             Original database schema (exporters map CSV columns through it)
       tables/                Original table exports (*.csv, Maps.json)
       maps/                  Raw map memos and manifest.json

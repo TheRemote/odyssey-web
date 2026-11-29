@@ -1,4 +1,7 @@
-"""Regression tests against actual extracted City of Crendale data."""
+"""Regression tests against actual extracted City of Crendale data.
+
+The original-format maps live in data/source/game/maps (tools/stitch_world.mjs
+stitches them into the world maps of data/game/maps)."""
 import importlib.util
 from pathlib import Path
 import unittest
@@ -28,14 +31,14 @@ class MapTests(unittest.TestCase):
         import json
         import struct
         manifest = json.loads((ROOT/'data/source/maps/manifest.json').read_text())
-        index = json.loads((ROOT/'data/game/maps/index.json').read_text())
+        index = json.loads((ROOT/'data/source/game/maps/index.json').read_text())
         self.assertEqual(manifest['count'], manifest['table_rows'])
         self.assertEqual(len(index), manifest['count'])
         self.assertEqual({e['id'] for e in index}, {e['id'] for e in manifest['maps']})
         for entry in index:
             with self.subTest(map_id=entry['id']):
                 stem = f'map_{entry["id"]:04d}'
-                m = json.loads((ROOT/'data/game/maps'/f'{stem}.json').read_text())
+                m = json.loads((ROOT/'data/source/game/maps'/f'{stem}.json').read_text())
                 b = (ROOT/'data/source/decoded-maps'/f'{stem}.bin').read_bytes()
                 self.assertEqual(len(b), 2677)
                 self.assertEqual(hashlib.sha256(b).hexdigest(), entry['sha256'])

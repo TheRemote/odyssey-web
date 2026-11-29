@@ -38,8 +38,10 @@ It is not a database/network decode step.
 
 - `data/source/maps/`: correctly extracted UTF-16 memo objects, with manifest and actual IDs.
 - `data/source/decoded-maps/map_NNNN.bin`: decompressed 2677-byte maps.
-- `data/game/maps/map_NNNN.json`: named fields, 144 tiles, all six tile layers and attributes (what the server loads).
-- `data/game/maps/index.json`: map ID/name/exits/SHA256 catalog.
+- `data/source/game/maps/map_NNNN.json`: named fields, 144 tiles, all six tile layers and attributes (the original 12x12 maps).
+- `data/source/game/maps/index.json`: map ID/name/exits/SHA256 catalog.
+- `data/game/maps/`: the world maps the server loads, stitched from the original maps by
+  `node tools/stitch_world.mjs` (see [the world merge](../world-merge.md)).
 - `data/source/decoded-maps/validation.json`: unresolved exit references preserved from source.
 - `data/source/decoded-maps/crendale-preview.png`: actual maps 1 and 2 rendered from the extracted tile sheet.
 - `tests/fixtures/crendale.memo`: real 1548-byte regression fixture.
@@ -54,7 +56,7 @@ Number was bound only after fetching. Kept untouched for reference.
 From the project root:
 
 ```sh
-mkdir -p data/source/maps data/game/maps data/source/decoded-maps
+mkdir -p data/source/maps data/source/game/maps data/source/decoded-maps
 cc -Wall -Wextra tools/extract_maps.c \
   -I/home/james/.local/mdb/extract/usr/include \
   $(pkg-config --cflags --libs glib-2.0) \
@@ -62,8 +64,9 @@ cc -Wall -Wextra tools/extract_maps.c \
   -Wl,-rpath,/home/james/.local/mdb/extract/usr/lib/x86_64-linux-gnu \
   -lmdb -o tools/extract_maps
 tools/extract_maps originalsource/OdysseyClassic-master/Server/server.dat data/source/maps
-python tools/decode_maps.py data/source/maps data/game/maps data/source/decoded-maps
+python tools/decode_maps.py data/source/maps data/source/game/maps data/source/decoded-maps
 python -m unittest discover -s tests/maps -v
+node tools/stitch_world.mjs   # rebuild the world maps, legacy.json and the converted scripts
 ```
 
 The exporter opens the source read-only and fails on duplicate IDs,
