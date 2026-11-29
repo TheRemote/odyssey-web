@@ -55,6 +55,27 @@ export function layout(maps){
 // Original (map, x, y) -> world {map, x, y}; null when the map does not exist.
 export function legacyPoint(legacy,map,x,y){const at=legacy[map];return at?{map:at.map,x:at.x+x,y:at.y+y}:null;}
 
+// Trees across block seams. Each original map was edited on its own: a trunk on its top
+// row had its treetop on the bottom row of the map above, which the original editor's
+// Trees button (frmMain lblEditMode Case 10) filled with a generic top (56 or 497)
+// whatever the trunk below. Stitched together, such a trunk gets the top that matches
+// it (the Trees button's trunk/top pairs); an empty tile above gets one. Trees inside
+// a block, and treetops over empty space, are left as the original maps had them.
+export const TREE_PAIRS=new Map([[63,56],[504,497],[693,686],[1505,1498],[1499,1492],[659,652],[673,666],[691,684],[1302,1295],[692,685]]);
+const TREE_TOPS=new Set(TREE_PAIRS.values());
+export function matchSeamTrees(chunks){
+  const at=new Map(chunks.map(c=>[`${c.x},${c.y}`,c]));let fixed=0;
+  for(const c of chunks){
+    const above=at.get(`${c.x},${c.y-1}`);if(!above)continue;
+    for(let x=0;x<CHUNK;x++){
+      const trunk=c.tiles[x][2],top=above.tiles[(CHUNK-1)*CHUNK+x];
+      if(!TREE_PAIRS.has(trunk))continue;
+      if(top[4]===TREE_PAIRS.get(trunk))continue;
+      if(top[4]===0||TREE_TOPS.has(top[4])){top[4]=TREE_PAIRS.get(trunk);fixed++;}
+    }
+  }
+  return fixed;
+}
 function buildMap(area,maps,legacy,target){
   const grid=Array.from({length:area.rows},()=>Array(area.cols).fill(0));
   for(const [m,[cx,cy]] of area.cells)grid[cy][cx]=m;
@@ -88,6 +109,7 @@ function buildMap(area,maps,legacy,target){
     }
   }
   const first=maps.get(area.id);
+  matchSeamTrees(chunks);
   return {id:area.id,name:first.name??'',version:1,width:area.cols*CHUNK,height:area.rows*CHUNK,grid,chunks,zones,npcs,spawns,edges};
 }
 

@@ -84,3 +84,17 @@ test('defaults from the original maps: a zone and a spawn area per block, NPCs w
   assert.deepEqual([options.StartLocationMap2,options.StartLocationX2,options.StartLocationY2],[at.map,at.x+2,at.y+7]);
   const halls=JSON.parse(out.get('halls.json'));assert.equal(halls[0].start.map,legacy[251].map);
 });
+
+test('trees across block seams: every trunk on a block\'s top row has its own treetop above',async()=>{
+  const {TREE_PAIRS}=await import('../../tools/stitch_world.mjs');
+  const {readFileSync,readdirSync}=await import('node:fs');
+  const dir=new URL('../../data/game/maps/',import.meta.url);let checked=0;
+  for(const f of readdirSync(dir).filter(n=>/^map_\d+\.json$/.test(n))){
+    const m=JSON.parse(readFileSync(new URL(f,dir),'utf8')),at=new Map(m.chunks.map(c=>[`${c.x},${c.y}`,c]));
+    for(const c of m.chunks){const above=at.get(`${c.x},${c.y-1}`);if(!above)continue;
+      for(let x=0;x<12;x++){const trunk=c.tiles[x][2],top=above.tiles[132+x][4];
+        if(!TREE_PAIRS.has(trunk)||!(top===0||[...TREE_PAIRS.values()].includes(top)))continue; // other foreground: as the original had it
+        checked++;assert.equal(top,TREE_PAIRS.get(trunk),`${m.id}: trunk at ${c.x*12+x},${c.y*12} has treetop ${top}`);}}
+  }
+  assert.ok(checked>500,`${checked} seam trees checked`);
+});

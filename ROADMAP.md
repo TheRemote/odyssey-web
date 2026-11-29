@@ -1,5 +1,15 @@
 # Odyssey Classic web port roadmap
 
+## Status update — 2026-11-29, fifteenth pass (trees across block seams)
+
+- Each original map was edited alone, so a trunk on a map's top row had its treetop on
+  the bottom row of the map above, where the original Trees button put a generic top (56
+  or 497) whatever the trunk. Stitched, 390 such trees showed the wrong top (or none).
+  `tools/stitch_world.mjs` now gives every seam trunk its matching top (the Trees
+  button's pairs); 576 seam trees now match. Left as the original had them: trees
+  inside a block (79 trunks, 225 tops), 19 trunks under other foreground, and 490
+  treetops over empty space or non-trunk tiles. Test added.
+
 ## Status update — 2026-11-29, fourteenth pass (editor Trees/Grass, roaming monsters)
 
 - **Map editor Trees and Grass buttons** (frmMain lblEditMode 10/11): re-roll the trees
