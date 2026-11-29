@@ -17,11 +17,14 @@ test('tells honor flags 40/41 but unlike public speech do not reject death or lo
  for(const mana of [0,1,2,3]){const s=actor('Red Fox',mana),target=actor('Blue Fox');s.death={sourceHp:0};const result=engine.send(s,{target:'Blue Fox',text:'hello'},{1:s,2:target});assert.equal(result.ok,true);assert.equal(s.state.mana,Math.max(0,mana-2));}
 });
 
-test('bounded tell flood debt drains with server time and rejects excess without charging mana',()=>{
+test('tell flooding autosquelches without charging mana until the squelch is lifted',()=>{
  const engine=new PrivateTells(),s=actor('Red Fox',50),target=actor('Blue Fox'),players={1:s,2:target},request={target:'Blue Fox',text:'hello'};
- for(let i=0;i<6;i++)assert.equal(engine.send(s,request,players,1000).ok,true);
- const mana=s.state.mana;assert.equal(engine.send(s,request,players,1000).ok,false);assert.equal(s.state.mana,mana);
- assert.equal(engine.send(s,request,players,2000).ok,true,'debt at exactly five seconds is still allowed');
+ for(let i=0;i<6;i++)assert.equal(engine.send(s,request,players,1000).ok,true,'exactly five seconds ahead is still allowed');
+ const mana=s.state.mana,squelched=engine.send(s,request,players,1000);
+ assert.equal(squelched.ok,false);assert.equal(s.state.mana,mana);assert.equal(s.flags[41],5);
+ assert.deepEqual(squelched.deliveries,[{player:2,text:'Red Fox has been autosquelched!',color:15}]);
+ assert.deepEqual(engine.send(s,request,players,60000).notices,[{text:'Nobody hears your pitiful cries.',color:7}],'squelched until jailtimer lifts it');
+ delete s.flags[41];assert.equal(engine.send(s,request,players,60000).ok,true);
 });
 
 test('tell lookup uses exact case-insensitive names before first ascending slot prefix',()=>{

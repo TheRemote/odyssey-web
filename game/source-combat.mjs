@@ -7,7 +7,7 @@ import {SharedWorld} from './shared-world.mjs';
 import {randomUUID} from 'node:crypto';
 import {MonsterSimulation} from './monster-simulation.mjs';
 import {MonsterScripts} from './monster-scripts.mjs';
-import {MonsterServices} from './monster-services.mjs';
+import {MonsterServices,pvpRefusal} from './monster-services.mjs';
 import {createGameRegistry} from './script-runtime.mjs';
 // The live world's authoritative combat, monster, script and shared-state engine.
 export class SourceCombat {
@@ -70,14 +70,20 @@ export class SourceCombat {
   // Split script output into the host's own notices and deliveries for others.
   fanout(c){
     const own=[],others=[];
+    // modCombat.bas packet 57: "Your <object> breaks!" (yellow) to the owner.
+    for(const {account,name} of this.characters.broken.splice(0)){
+      const slot=Object.entries(c.players??{}).find(([,s])=>s.accountUsername===account)?.[0];
+      if(slot)(c.messages??=[]).push({player:Number(slot),text:`Your ${name} breaks!`,color:14});
+    }
     for(const m of c.messages??[])(m.player===c.playerId?own:others).push({player:m.player,text:m.text,color:m.color});
     for(const b of c.broadcasts??[])for(const [slot,s] of Object.entries(c.players??{})){
-      const p=Number(slot);if(b.player&&b.player!==p)continue;if(b.map!==null&&s.state?.mapId!==b.map)continue;
+      const p=Number(slot);if(b.player&&b.player!==p)continue;if(b.map!==null&&s.state?.mapId!==b.map)continue;if(b.except?.includes(p))continue;
       (p===c.playerId?own:others).push(b.sound?{player:p,sound:b.sound}:{player:p,text:b.text,color:b.color});
     }
     return {own,others};
   }
-  output(c,result){this.sync(c);const {own,others}=this.fanout(c);return {...result,message:own.filter(m=>m.text).map(m=>m.text).join('\n')||result.message||'',deliveries:[...(result.deliveries??[]),...others],floatTexts:c.floatTexts??[],visualEffects:c.visualEffects??[],monsterAttacks:c.monsterAttacks??[]};}
+  // The host's own script lines keep their colour and sound as notices (like runHook).
+  output(c,result){this.sync(c);const {own,others}=this.fanout(c);return {...result,message:result.message||'',notices:[...(result.notices??[]),...own.map(m=>m.sound?{sound:m.sound}:{text:m.text,color:m.color})],deliveries:[...(result.deliveries??[]),...others],floatTexts:c.floatTexts??[],visualEffects:c.visualEffects??[],monsterAttacks:c.monsterAttacks??[]};}
   // Live-world natives that act on shared map state rather than one session.
   installLiveNatives(){
     const registry=this.scripts.runtime.registry;
@@ -213,9 +219,8 @@ export class SourceCombat {
     if(this.ready(session)||!session.name)return reject(this.ready(session)||'Choose a public name first.');
     const target=this.live?.players()[targetId];
     if(!target?.name||this.ready(target))return reject('That traveler is no longer available.');
-    // Do not silently ignore the original CLICKPLAYER spell branches. Their
-    // cross-player spell/lifecycle closure remains an explicit host restriction.
-    if([90,94,96,204,208,196].some(flag=>(session.flags?.[flag]??0)>0))return reject('Targeted click-spell interactions are not yet supported.');
+    // CLICKPLAYER also casts the targeted click spells (cleric resurrect 90 and
+    // damnation 208/196, mage telepathy 94, sacrifice 96, evil eye 204).
     const c=this.context(session);this.invoke(c,'CLICKPLAYER',[c.playerId,targetId]);
     return this.output(c,{ok:true,event:'inspected',message:`${target.name}'s Description:  ${target.description??''}`,inspection:{id:targetId,name:target.name,description:target.description??'',notices:(c.messages??[]).filter(m=>m.player===c.playerId).map(({text,color})=>({text,color}))}});
   }
@@ -232,16 +237,17 @@ export class SourceCombat {
   attackPlayer(session,map,targetSlot){
     const reject=message=>({ok:false,event:'blocked',message});
     if(!this.supported(session,map)||this.ready(session)||session.death||session.state.hp<=0)return reject(this.ready(session)||'You are dead!');
-    if(map.flags&1)return reject('This is a friendly zone.');
     const now=this.now();if(now<=(session.combat.pvpReadyAt??0))return {ok:false,event:'cooldown',message:''};
     const target=this.live.players()[targetSlot];if(!target||target===session||target.death||target.state.mapId!==map.id)return reject('That player is not here.');
     if(!this.walls(map,session.state.x,session.state.y,session.state.direction))return reject('');
+    // Refuse before the swing wears the weapon, as the original did.
+    const refusal=pvpRefusal(map,session,target);if(refusal)return reject(refusal);
     const c=this.context(session);this.enter(c);session.combat.pvpReadyAt=now+850;
-    const before=target.state.hp,damage=this.characters.playerDamage(session);
+    const damage=this.characters.playerDamage(session);
     this.invoke(c,'__HOSTPVP',[c.playerId,targetSlot,Math.max(0,Math.min(255,damage))]);
     const hit=(c.playerAttacks??[]).find(a=>a.attacker===c.playerId&&a.target===targetSlot);
-    if(!hit)return this.output(c,reject((map.flags&64)?'':'Both players must belong to guilds to fight here.'));
-    return this.output(c,{ok:true,event:'player-hit',actorEvent:'player-hit-monster',message:target.state.hp===0&&before>0?`You have killed ${target.name}!`:''});
+    if(!hit)return this.output(c,reject(''));
+    return this.output(c,{ok:true,event:'player-hit',actorEvent:'player-hit-monster',message:''});
   }
   // A projectile reaching another player (client pttProject → packet 79 kinds 3/4,
   // ProcessScriptProjectile): magic uses MagicAttackPlayer, other projectiles
@@ -250,12 +256,12 @@ export class SourceCombat {
     const reject=()=>({ok:false,event:'blocked',message:''});
     if(!Number.isInteger(damage)||damage<0||damage>255||this.ready(session)||session.death)return reject();
     const target=this.live.players()[targetSlot];if(!target||target===session||target.death||target.state.mapId!==map.id)return reject();
-    const c=this.context(session);this.enter(c);const before=target.state.hp;
+    const c=this.context(session);this.enter(c);
     c.projectileAttack=!magic;
     this.invoke(c,magic?'__HOSTMAGICPVP':'__HOSTPVP',[c.playerId,targetSlot,damage]);
     const hit=(c.playerAttacks??[]).find(a=>a.attacker===c.playerId&&a.target===targetSlot);
     if(!hit)return this.output(c,reject());
-    return this.output(c,{ok:true,event:'player-hit',message:target.state.hp===0&&before>0?`You have killed ${target.name}!`:''});
+    return this.output(c,{ok:true,event:'player-hit',message:''});
   }
   // Players a projectile collides with (client pttProject): living, on the map,
   // not the shooter; a guild member's shot passes through guildless players
@@ -277,7 +283,9 @@ export class SourceCombat {
   killPlayer(session,map,position){
     if(!this.supported(session,map)||this.ready(session)||session.death||session.state.hp<=0)return {ok:false,event:'blocked',message:this.ready(session)||'Invalid source death context.'};
     const c=this.context(session);this.enter(c);if(position)Object.assign(session.state,position);
-    this.services.life.kill(c,c.playerId,-1,this.capabilities(c));return this.output(c,{ok:true,event:'death',message:'Awaiting resurrection.'});
+    // Damage tile (modMovement.bas Case 9): SendAll packet 110, then PlayerDied.
+    this.services.life.announceDeath(c,c.playerId);
+    this.services.life.kill(c,c.playerId,-1,this.capabilities(c));return this.output(c,{ok:true,event:'death',message:''});
   }
   playerMoved(session,map){
     if(!this.supported(session,map)||this.ready(session)||session.death)return false;
@@ -324,7 +332,7 @@ export class SourceCombat {
     this.sync(c);
   }
   fork(c){
-    const sim=Object.assign(Object.create(this.simulation),{rng:this.rng,ground:this.shared.ground,hook:(name,args)=>this.invoke(c,name,args),playerDied:(player,killer)=>this.services.life.kill(c,player.index,killer,this.capabilities(c))});
+    const sim=Object.assign(Object.create(this.simulation),{rng:this.rng,ground:this.shared.ground,hook:(name,args)=>this.invoke(c,name,args),playerDied:(player,killer,info)=>{this.services.life.announceDeath(c,player.index,{monsterId:info?.monsterId??0});return this.services.life.kill(c,player.index,killer,this.capabilities(c));}});
     sim.motion=Object.assign(Object.create(this.simulation.motion),{rng:this.rng});return sim;
   }
   // One map phase, followed by independent player lifecycle phases. MapTimer
@@ -349,6 +357,7 @@ export class SourceCombat {
       const c=this.context(session,tick),lifecycle=this.advancePlayer(c,tick);
       const result=this.output(c,{ok:true,event:'tick',message:'',...lifecycle});
       results.set(session,{...previous,...result,message:[previous.message,result.message].filter(Boolean).join('\n'),
+        notices:[...(previous.notices??[]),...(result.notices??[])],deliveries:[...(previous.deliveries??[]),...(result.deliveries??[])],
         monsterAttacks:[...(previous.monsterAttacks??[]),...result.monsterAttacks],
         floatTexts:[...(previous.floatTexts??[]),...result.floatTexts],visualEffects:[...(previous.visualEffects??[]),...result.visualEffects]});
       this.rebind();

@@ -91,7 +91,7 @@ export class Bank {
     if(request.action==='withdrawMoney'&&bank.balance<amount)return fail('Not enough bank balance.');
     if(request.action==='depositMoney'&&bank.balance+amount>MAX_VALUE||request.action==='withdrawMoney'&&funds&&funds.value+amount>MAX_VALUE)return fail('Transfer exceeds the source Long limit.');
     const freeSlot=Array.from({length:20},(_,i)=>i+1).find(n=>!items.some(i=>i.slot===n));
-    if(request.action==='withdrawMoney'&&!funds&&!freeSlot)return fail('Your inventory is full.');
+    if(request.action==='withdrawMoney'&&!funds&&!freeSlot)return fail('Your inventory is full!');
     if(request.action==='depositMoney'){
       const money=items.find(i=>i.objectId===MONEY_OBJECT_ID);
       money.value-=amount;money.quantity=money.value;

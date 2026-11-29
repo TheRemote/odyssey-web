@@ -1,0 +1,106 @@
+// Features found missing in the completion audit: clicking a tile (frmMain
+// picViewport_MouseDown + MAPCLICK), guild stats reset (opcode 102), account
+// deletion (opcode 4), the ban editor (opcode 58), SetPlayerIsDead (cleric
+// resurrection through CLICKPLAYER), and who may see a player's HP (SendHPUpdate).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {start,player,settle} from '../helpers/live-world.mjs';
+
+const CRLF=lines=>lines.join('\r\n');
+const lines=r=>(r.notices??[]).map(n=>n.text);
+
+test('clicking a tile describes it as the original did, and attribute-12 tiles run MAPCLICK',async t=>{
+  const api=await start(t);const a=await player(t,api,'Looker'),b=await player(t,api,'Stander');a.session.access=2;
+  const {commit,combatEngine:engine,maps}=api.internals;
+  commit(a.id,()=>{Object.assign(a.session.state,{mapId:2,x:4,y:4});return {ok:true};});
+  commit(b.id,()=>{Object.assign(b.session.state,{mapId:2,x:6,y:6});return {ok:true};});
+  await api.post('/api/click',{sessionId:a.id,x:6,y:6});await settle();
+  assert.ok(a.notices().includes('You see Stander!'),a.notices().join('|'));
+  await api.post('/api/click',{sessionId:a.id,x:1,y:9});await settle();
+  assert.ok(a.notices().includes('You see nothing special.'));
+  // Ground objects: money shows its amount, a weapon its condition.
+  const map=maps.get(2);
+  engine.shared.ground.place(map,{objectId:6,value:25,prefix:0,suffix:0},3,3);
+  engine.shared.ground.place(map,{objectId:14,value:780,prefix:0,suffix:0},3,3);
+  await api.post('/api/click',{sessionId:a.id,x:3,y:3});await settle();
+  const name=n=>api.internals.catalog.objects.find(o=>o.id===n).name;
+  assert.ok(a.notices().includes(`You see 25 ${name(6)}!`),a.notices().join('|'));
+  assert.ok(a.notices().includes(`You see a ${name(14)}!  Condition: Excellent (100%)`),a.notices().join('|'));
+  for(const body of [{x:12,y:0},{x:-1,y:0},{x:'1',y:2},{x:1,y:2,extra:1}])assert.equal((await api.post('/api/click',{sessionId:a.id,...body})).status,400,JSON.stringify(body));
+  // Map 1541 has the only attribute-12 tiles; a staff-written MAPCLICK script runs there.
+  const tile=maps.get(1541).tiles.find(t=>t.att===12||t.att2===12);
+  const script=`MAPCLICK1541_${tile.x}_${tile.y}`;
+  assert.equal((await api.post('/api/inspector/script-save',{sessionId:a.id,name:script,source:CRLF(['Sub Main(Player As Long)','  PlayerMessage(Player, "Clicked!", White)','End Sub'])})).status,200);
+  commit(a.id,()=>{Object.assign(a.session.state,{mapId:1541,x:tile.x===0?1:0,y:tile.y});return {ok:true};});
+  assert.equal((await api.post('/api/click',{sessionId:a.id,x:tile.x,y:tile.y})).status,200);await settle();
+  assert.ok(a.notices().includes('Clicked!'),a.notices().join('|'));
+});
+
+test('SetPlayerIsDead: a cleric resurrects a fallen player in place through CLICKPLAYER',async t=>{
+  const api=await start(t);const healer=await player(t,api,'Healer',{classId:2}),fallen=await player(t,api,'Fallen');
+  const {commit,combatEngine:engine,maps}=api.internals;
+  commit(healer.id,()=>{Object.assign(healer.session.state,{mapId:2,x:4,y:4});healer.session.flags={90:1};
+    healer.session.inventory.items.push({slot:5,objectId:411,value:0,quantity:1,durability:null,equipped:false,prefix:0,suffix:0});return {ok:true};});
+  commit(fallen.id,()=>{Object.assign(fallen.session.state,{mapId:2,x:5,y:4});return {ok:true};});
+  commit(fallen.id,()=>engine.killPlayer(fallen.session,maps.get(2),null));
+  assert.ok(fallen.session.death);
+  await api.post('/api/look',{sessionId:healer.id,playerId:api.internals.liveRuntime.slot(fallen.session)});await settle();
+  assert.equal(fallen.session.death,undefined,'alive again');
+  assert.ok(fallen.session.state.hp>0);assert.deepEqual([fallen.session.state.mapId,fallen.session.state.x],[2,5],'where they fell, no respawn warp');
+  assert.ok(!healer.session.inventory.items.some(i=>i.objectId===411),'the Living Essence is used');
+  assert.ok(fallen.notices().includes('Fallen has been resurrected by Healer'));
+});
+
+test('guild founders reset the guild kill and death totals',async t=>{
+  const api=await start(t);const a=await player(t,api,'Founder');
+  const guilds=api.internals.combatEngine.shared.guilds;
+  assert.equal((await api.post('/api/guild',{sessionId:a.id,action:'resetStats'})).data.ok,false,'not in a guild');
+  // Make a guild directly (founding needs level 50 and a fortune).
+  guilds.guilds.set(7,{id:7,name:'Testers',bank:0,kills:9,deaths:4,members:{0:{name:'Founder',rank:3}},declarations:[]});
+  a.session.guild=7;a.session.guildRank=3;
+  await api.post('/api/guild',{sessionId:a.id,action:'resetStats'});
+  assert.deepEqual([guilds.guilds.get(7).kills,guilds.guilds.get(7).deaths],[0,0]);
+  // Lords may clear the guild uniform (opcode 101).
+  guilds.guilds.get(7).sprite=200;
+  await api.post('/api/guild',{sessionId:a.id,action:'clearSprite'});
+  assert.equal(guilds.guilds.get(7).sprite,0);
+});
+
+test('deleting an account erases the character and the account, after the password',async t=>{
+  const api=await start(t);const a=await player(t,api,'Short Lived'),watcher=await player(t,api,'Witness');
+  assert.equal((await api.post('/api/account',{action:'delete',sessionId:a.id,password:'wrong'})).status,401);
+  assert.ok(api.internals.sharedAccounts.accounts.has(a.username));
+  const r=await api.post('/api/account',{action:'delete',sessionId:a.id,password:'pw'});
+  assert.equal(r.status,200);await settle();
+  assert.equal(api.internals.sharedAccounts.accounts.has(a.username),false);assert.equal(api.internals.sessions.has(a.id),false);
+  assert.equal((await api.post('/api/account',{action:'login',username:a.username,password:'pw'})).status,401);
+  assert.ok(watcher.notices().includes('Short Lived has left the game!'));
+  // The name is free again.
+  const again=await player(t,api,'Short Lived');assert.equal(again.session.name,'Short Lived');
+});
+
+test('/god editban sets or lifts an account ban, online or not',async t=>{
+  const api=await start(t);const gm=await player(t,api,'Warden'),target=await player(t,api,'Troublemaker');gm.session.access=1;
+  const r=await api.post('/api/god',{sessionId:gm.id,text:`editban ${target.username} 3 spamming`});assert.equal(r.status,200);await settle();
+  const acc=api.internals.sharedAccounts.accounts.get(target.username);
+  assert.equal(acc.ban.reason,'spamming');assert.ok(acc.ban.until>Date.now()+2.9*86400000);
+  assert.equal(api.internals.liveRuntime.clients.has(target.id),false,'a banned player is removed');
+  await api.post('/api/god',{sessionId:gm.id,text:`editban ${target.username} 0`});
+  assert.equal(acc.ban,undefined,'0 days lifts the ban');
+});
+
+test('HP bars: guildmates, allies and staff see an injured guild member\'s HP',async t=>{
+  const api=await start(t);const a=await player(t,api,'Viewer'),b=await player(t,api,'Hurt'),gm=await player(t,api,'Overseer');
+  const {commit,combatEngine:engine,liveRuntime}=api.internals;
+  for(const p of [a,b,gm])commit(p.id,()=>{Object.assign(p.session.state,{mapId:2,x:2+[a,b,gm].indexOf(p),y:2});return {ok:true};});
+  b.session.state.hp=5;
+  const seen=viewer=>liveRuntime.peers(viewer.session).find(p=>p.name==='Hurt');
+  assert.equal(seen(a).hp,undefined,'not in a guild: nobody sees it');
+  engine.shared.guilds.guilds.set(3,{id:3,name:'Red',members:{},declarations:[{guild:4,type:0}]});
+  engine.shared.guilds.guilds.set(4,{id:4,name:'Blue',members:{},declarations:[]});
+  b.session.guild=3;gm.session.access=1;
+  assert.equal(seen(a).hp,undefined,'a guildless viewer does not');
+  assert.equal(seen(gm).hp,5,'staff do');
+  a.session.guild=4;assert.equal(seen(a).hp,5,'an allied guild does (Red declared alliance with Blue)');
+  a.session.guild=3;assert.deepEqual([seen(a).hp,seen(a).maxHp],[5,b.session.state.maxHp],'a guildmate does');
+});

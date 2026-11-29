@@ -8,8 +8,22 @@
   - Cooking, enchanting and smithing are listed for staff only, as in the original; using them runs `SKILL<n>` (none exist in the corpus).
   - Skill levels and experience are saved with the character. `GetPlayerSkillLevel`, `SetPlayerSkillLevel` and `GivePlayerSkillExp` now keep level and experience as the original did (they used to add experience to the level).
   - The Skills panel shows the original "Name - Level N" list with the experience bar. A hotkey's own key now uses a selected spell or skill instead of rebinding it.
+- **Magic levels:** `GetPlayerMagicLevel`/`SetPlayerMagicLevel`/`GivePlayerMagicExp` cover spells 1–255 with level and experience (they took spells 1–10 and added experience onto the level); the Magic list shows "Name - Level: N" with the experience bar.
+- **Completion audit** (every client→server opcode, server→client packet, chat command, error message and form of the original client and server, compared with the port). Found and fixed:
+  - **New players never got `JOINGAME`** on their first session (the browser connects before the character exists), so no newbie-area warp or welcome. Joining now happens once the creator finishes.
+  - **Announcements:** "<name> has joined/left the game!" and "All hail <name>, a new adventurer in this land!" (status 2 for a new character, cleared on disconnect); logout, boot and ban also leave the game (`PARTGAME` ran only on a closed socket). Death messages for monster kills, murders/justice, and damage tiles (with "Dead!" and the death sound on the map); "Your <object> breaks!"; "Level Up!  You are now Level N!".
+  - **`SetPlayerIsDead` did nothing** (it set an unused field): it now kills for 15 s or revives in place, so the cleric resurrection and the other `CLICKPLAYER` click spells (telepathy, sacrifice, evil eye, damnation) work; their "not yet supported" refusal is gone.
+  - **Lost script output:** a tick's own-player script lines (timer scripts such as `jailtimer`) were blanked, and a tick with regeneration or a projectile dropped the monster phase's notices and deliveries. Own lines now keep their colour and sound as notices.
+  - **Chat flood control is the original's:** one timer for say/tell/emote/yell/guild/broadcast (broadcast costs 1500 ms, not 1200); overflowing it autosquelches (Flag 41 = 5, "<name> has been autosquelched!", lifted by `jailtimer`); jailed, squelched or dead speakers get "Nobody hears your pitiful cries.". Guild chat had no checks at all.
+  - **Clicking a tile** describes it ("You see a Rat!", "You see 25 Gold Coins!", "You see a Short Sword!  Condition: Fair (72%)", "You see nothing special.") and runs `MAPCLICK<map>_<x>_<y>` on attribute-12 tiles (`POST /api/click`).
+  - **HP bars** use the original art: a monster's bar once you have attacked it (always for staff); an injured guild member's vertical bar for guildmates, allied guilds and staff (`SendHPUpdate`).
+  - **Guild:** founders reset the guild kills/deaths (opcode 102); lords clear the guild uniform (opcode 101).
+  - **Delete account** (opcode 4) in Options, with the original's two confirmations plus the password; it leaves the guild first (`DeleteCharacter`).
+  - **Ban editor** (opcode 58): `/god editban <account> <days> [reason]` sets or lifts a ban, online or not.
+  - **PvP refusals** in the original order and words (friendly area, not in a guild, too far, target not in a guild), checked before the swing wears the weapon; PgUp/PgDn scroll the chat; several messages use the original wording.
+- **Not ported by design:** `/email`; the anti-cheat/spying commands and reports; the secret admin commands (`/access`, `/create` fake players, `/shutdown`). The 205 tile scripts that still fail warp to maps that are not in the original database either.
 - **Sharper interface:** 4× interface art in `assets/hd/` (`tools/hd_interface.py`).
-- **Tests:** 584/584.
+- **Tests:** 595/595.
 
 ## Status update — 2026-11-28, fifth pass (single live mode, accounts only)
 

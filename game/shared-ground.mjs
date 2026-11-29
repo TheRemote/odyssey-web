@@ -175,7 +175,7 @@ export class SharedGroundItems {
       stack.value+=item.value;stack.quantity=stack.value;
     }else{
       const slot=Array.from({length:20},(_,i)=>i+1).find(n=>!bag.some(i=>i.slot===n));
-      if(!slot)return {ok:false,message:'Your inventory is full.'};
+      if(!slot)return {ok:false,message:'Your inventory is full!'};
       bag.push({slot,objectId:item.objectId,quantity:stackable?item.value:1,equipped:false,value:item.value,
         durability:[1,2,3,4,8].includes(object.type)?item.value:null,...(Object.hasOwn(item,'prefix')?{prefix:item.prefix}:{}),...(Object.hasOwn(item,'suffix')?{suffix:item.suffix}:{})});
     }

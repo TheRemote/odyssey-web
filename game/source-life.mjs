@@ -1,6 +1,31 @@
 // Original PlayerDied / PlayerTimer lifecycle, operating on VM-staged state.
 export class SourceLife {
-  constructor({characters,ground,maps,worldConfig}) {Object.assign(this,{characters,ground,maps,worldConfig});}
+  constructor({characters,ground,maps,worldConfig}) {Object.assign(this,{characters,ground,maps,worldConfig});this.monsterName=()=>'';}
+  // Death announcements, sent once a death is allowed (after MONSTERKILL /
+  // KILLPLAYER) and before PlayerDied, as the original client printed them:
+  // victim 52/53, killer 45, everyone else 61/62 (the victim's map also sees
+  // "Dead!" and hears sound 8), damage tile 110 (SendAll). The victim's own
+  // death sound is played by the client when its HP reaches 0.
+  announceDeath(c,p,{killer=0,monsterId=0}={}){
+    const victim=c.players?.[p]??(p===c.playerId?c.session:null);if(!victim)return;
+    const name=victim.name??'',state=victim.state;
+    const tell=(player,text)=>(c.messages??=[]).push({player,text,color:12});
+    const others=(text,except)=>(c.broadcasts??=[]).push({map:null,text,color:12,except});
+    const fall=except=>{(c.floatTexts??=[]).push({mapId:state.mapId,x:state.x,y:state.y,color:12,text:'Dead!'});(c.broadcasts??=[]).push({map:state.mapId,sound:8,except});};
+    if(monsterId){
+      const monster=this.monsterName(monsterId);
+      tell(p,`The ${monster} has killed you!`);others(`${name} has been killed by a ${monster}!`,[p]);fall([p]);return;
+    }
+    if(killer>=1){
+      const k=c.players?.[killer]?.name??'',justice=victim.status===1;
+      tell(p,justice?`${k} has put you to justice!`:`${k} has murdered you in cold blood!`);
+      tell(killer,justice?`You have put the evil murderer ${name} to justice!`:`You have murdered ${name} in cold blood!`);
+      (c.broadcasts??=[]).push({player:killer,map:null,sound:8});
+      if(killer===p){others(`${k} has died!`,[p]);return;}
+      others(justice?`${k} has put ${name} to justice!`:`${k} has murdered ${name} in cold blood!`,[p,killer]);fall([p,killer]);return;
+    }
+    tell(p,'You have died!');others(`${name} has died!`,[p]);
+  }
   validate(death) {
     return death===undefined||!!death&&Object.keys(death).sort().join(',')==='respawnAt,sourceHp'
       &&Number.isSafeInteger(death.respawnAt)&&death.respawnAt>0

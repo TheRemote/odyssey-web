@@ -36,8 +36,9 @@ phones/tablets).
 | --- | --- |
 | Move / run | Arrow keys or WASD; hold Shift to run |
 | Attack | Ctrl (the monster you face), or click a monster |
-| Pick up | G, or click your own tile |
-| Talk | Enter, type, Enter. `;` starts a broadcast, `'` starts a tell |
+| Pick up | G, or click your own tile when something lies there |
+| Look | Click a tile: "You see …" for players, monsters and items there (and a player's description) |
+| Talk | Enter, type, Enter. `;` starts a broadcast, `'` starts a tell; PgUp/PgDn scroll the chat |
 | Inventory | Click to inspect, double-click to use/equip/unequip, right-click to drop |
 | Spells and skills | Magic/Skills buttons; double-click to cast or use (face water, ore or a tree to fish, mine or chop), select + F1–F10 to bind a hotkey |
 | Windows | Stats, Trade, Sell, Bank, Repair, Guilds, Options, Players buttons; Esc closes |
@@ -94,7 +95,7 @@ Working and verified against the live server (tests and a real browser):
 - **Guilds:** create, invite, join, ranks, kick, bank, declarations, **halls, MOTD, uniforms, daily upkeep**.
 - **Daily cycle:** "A new day dawns…" and the DAYTIMER script; the MINUTETIMER script every minute (day/night light, jail, event timers).
 - **Lighting and weather:** indoor/always-dark maps, map lights, player lights, the day/night outdoor level, rain and snow.
-- **Staff `/god` commands:** every original subcommand and abbreviation (global, chat, warp, warploc/savewarp, nextmap/prevmap, warpme, warptome, boot, ban, unban, bans, motd, float, floatme, resetmap, disband, setname, setsprite, setstatus, setclass, setguildsprite, setmy*), plus `edit*`, which opens `/inspector`.
+- **Staff `/god` commands:** every original subcommand and abbreviation (global, chat, warp, warploc/savewarp, nextmap/prevmap, warpme, warptome, boot, ban, unban, editban (the ban editor), bans, motd, float, floatme, resetmap, disband, setname, setsprite, setstatus, setclass, setguildsprite, setmy*), plus `edit*`, which opens `/inspector`.
 - **Client:** macros (Alt+F1–F10), original sound effects, `/who`, `/ping`, `/motd`, `/ignore`, `/framerate`, and **map music** (`mus<N>.mid` rendered with Windows' `gm.dls` by `tools/render_music.py`).
 
 Staff access comes from the account; grant it with `ODYSSEY_ADMINS="name:4,other:1"`. The
@@ -111,7 +112,12 @@ account (username and password); there are no anonymous sessions.
 
 Known gaps:
 
-- `/helpdes` (anti-cheat process/window spying) and `/email` are not ported.
+- `/email` is not ported (accounts have no e-mail).
+- Not ported by design: the original's anti-cheat and spying (`/helpdes`, `/getp`,
+  `/getwin`, `/getallwin`, scans, speed-hack and cheat reports, client version and
+  computer-ID checks) and its secret admin commands (`/access` granted access 4,
+  `/create` added fake players to the online list, `/shutdown`). Stop the server with
+  SIGTERM/SIGINT instead; it saves the world first.
 - Music is rendered with FluidSynth from Windows' `gm.dls`, tuned toward the Windows
   synth; it is close to, but not identical with, the original's playback.
 

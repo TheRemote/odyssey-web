@@ -112,7 +112,7 @@ export class Inventory {
     // UnEquipObject: back to the first free bag slot, or refuse when the bag is full.
     if (item.slot > 20) {
       const free = freeBagSlot(inventory.items);
-      if (!free) return {ok: false, message: 'Your inventory is full.'};
+      if (!free) return {ok: false, message: 'Your inventory is full!'};
       item.slot = free;
     }
     item.equipped = false;

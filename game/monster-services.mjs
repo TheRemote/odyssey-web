@@ -6,8 +6,18 @@ import {SourceLife} from './source-life.mjs';
 import {SourceMapSlots} from './source-map-slots.mjs';
 const sourceWorld=JSON.parse(readFileSync(new URL('../data/game/monster-world.json',import.meta.url)));
 const playerIndex=n=>Number.isInteger(n)&&n>=1&&n<=80;
+// modCombat.bas CombatAttackPlayer / ProjectileAttackPlayer / MagicAttackPlayer
+// refusals, in the original order (error packets 9, 20, 6, 19). '' when allowed.
+export function pvpRefusal(map,attacker,victim,{ranged=false}={}){
+  const tile=s=>map.tiles.find(t=>t.x===s.state.x&&t.y===s.state.y);
+  if((map.flags&1)||tile(attacker)?.att===6||tile(victim)?.att===6)return 'This is a friendly area, you cannot attack here!';
+  if(!(attacker.guild>0)&&!(map.flags&64))return 'You must be a member of a guild to attack other players.';
+  if(!ranged&&Math.hypot(attacker.state.x-victim.state.x,attacker.state.y-victim.state.y)>2)return 'Player is too far away.';
+  if(!(victim.guild>0)&&!(map.flags&64))return 'That player is not in a guild -- you may not attack non-guild players.';
+  return '';
+}
 export class MonsterServices {
-  constructor({simulation,characters,ground,sharedGround=null,maps,worldConfig=sourceWorld}) {Object.assign(this,{simulation,characters,ground,sharedGround,maps,worldConfig});this.mapSlots=new SourceMapSlots(maps);this.life=new SourceLife({characters,ground,maps,worldConfig});this.life.groundFor=(c,draw)=>this.groundFor(c,draw);}
+  constructor({simulation,characters,ground,sharedGround=null,maps,worldConfig=sourceWorld}) {Object.assign(this,{simulation,characters,ground,sharedGround,maps,worldConfig});this.mapSlots=new SourceMapSlots(maps);this.life=new SourceLife({characters,ground,maps,worldConfig});this.life.monsterName=id=>this.simulation.definitions?.get(id)?.name??'';this.life.groundFor=(c,draw)=>this.groundFor(c,draw);}
   groundFor(c,draw){
     if(!Object.hasOwn(c,'sharedGroundMaps')||!this.sharedGround)throw new Error('Shared script ground context unavailable');
     // Data only enters the VM. Methods/providers stay outside structuredClone.
@@ -108,8 +118,10 @@ export class MonsterServices {
     const playerAttack=magic=>([p,target,raw],c,vm)=>{
       if(!playerIndex(p)||!playerIndex(target))return 0;
       const attacker=playerAt(c,p),victim=playerAt(c,target);if(!attacker||!victim||victim.death)return 0;
-      const map=this.maps.get(attacker.state.mapId),tile=s=>map.tiles.find(t=>t.x===s.state.x&&t.y===s.state.y);
-      if(attacker.death||!map||victim.state.mapId!==map.id||(map.flags&1)||tile(attacker)?.att===6||tile(victim)?.att===6||(!(attacker.guild>0)&&!(map.flags&64))||(!(victim.guild>0)&&!(map.flags&64))||(!magic&&!c.projectileAttack&&Math.hypot(attacker.state.x-victim.state.x,attacker.state.y-victim.state.y)>2))return -1;
+      const map=this.maps.get(attacker.state.mapId);
+      if(attacker.death||!map||victim.state.mapId!==map.id)return -1;
+      const refusal=pvpRefusal(map,attacker,victim,{ranged:magic||!!c.projectileAttack});
+      if(refusal){(c.messages??=[]).push({player:p,text:refusal,color:7});return -1;}
       if(this.call(vm,c,'ATTACKPLAYER',[p,target])!==0)return -1;
       const base=Math.max(0,Math.min(255,raw));
       const damage=Math.max(0,Math.min(255,magic?this.characters.magicArmor(victim,base+(this.worldConfig?.StatConcentration??0),draw):this.characters.playerArmor(victim,base,draw)));
@@ -125,6 +137,7 @@ export class MonsterServices {
             for(const declaration of record.declarations??[])if(declaration.type===1&&declaration.guild===(session===attacker?victim.guild:attacker.guild))declaration[key]=(declaration[key]??0)+1;
           }
         }
+        this.life.announceDeath(c,target,{killer:p});
         const died=this.life.kill(c,target,p,{playerAt,draw,invoke:(name,args)=>this.call(vm,c,name,args)});
         if(died){
           if(oldStatus!==1)attacker.status=1;
@@ -146,7 +159,7 @@ export class MonsterServices {
       const damage=Math.max(0,Math.min(255,this.characters[magic?'magicArmor':'playerArmor'](session,Math.max(0,Math.min(255,raw)),draw)));
       if(damage>=session.state.hp){
         if(this.call(vm,c,`MONSTERKILL${actor.monsterId}`,[actor.monsterId,index,p])===0){
-          actor.target=0;this.life.kill(c,p,-1,{playerAt,draw,invoke:(name,args)=>this.call(vm,c,name,args)});
+          actor.target=0;this.life.announceDeath(c,p,{monsterId:actor.monsterId});this.life.kill(c,p,-1,{playerAt,draw,invoke:(name,args)=>this.call(vm,c,name,args)});
         }
       }else session.state.hp-=damage;
       (c.monsterAttacks??=[]).push({id:randomUUID(),mapId:id,index,instanceId:actor.instanceId,target:{kind:'player',mapId:id,x:session.state.x,y:session.state.y},damage,outcome:session.death?'death':'hit',at:c.now});return 0;

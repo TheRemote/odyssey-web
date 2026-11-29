@@ -16,7 +16,8 @@ test('inspection preserves unchanged CLICKPLAYER achievement messages and source
  assert.equal(result.ok,true);assert.equal(result.inspection.description,'A traveler');assert.deepEqual(result.inspection.notices.map(m=>m.text),["Blue Fox is one of Fank's Henchmen!",'Blue Fox has ruled over ToF Run 2 times!','Blue Fox has slain the Champ single handed!']);
  assert.ok(a.combat.sourceReceipts.flat().some(r=>r.name.toUpperCase()==='CLICKPLAYER'&&r.sourceSha256==='6f465eecee2ccf240801732c3953104d1d5c3a7e836d847174b1d38538f89f60'));
 });
-test('unported targeted click-casting states fail explicitly before claiming an inspection',()=>{
+test('CLICKPLAYER casts the targeted click spells (mage telepathy reads the target\'s weapon)',()=>{
  const f=fixture(()=>.99),a=f.session,b=structuredClone(a);a.name='Red Fox';b.name='Blue Fox';f.combat.shareWorld({players:()=>({1:a,2:b}),slot:s=>s===a?1:2});
- for(const flag of [90,94,96,204,208,196]){a.flags={[flag]:1};const before=structuredClone(a),r=f.combat.inspectPlayer(a,2);assert.equal(r.ok,false);assert.match(r.message,/not yet supported/);assert.deepEqual(a,before);}
+ a.access=0;b.access=0;a.flags={94:1};const r=f.combat.inspectPlayer(a,2);
+ assert.equal(r.ok,true);assert.ok(r.notices.some(n=>/^Weapon: /.test(n.text)),JSON.stringify(r.notices));assert.equal(a.flags?.[94]??0,0,'telepathy is spent');
 });

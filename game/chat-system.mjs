@@ -1,30 +1,22 @@
 // Public say/broadcast and guild chat. Hooks run through SourceCombat.runHook
 // (unchanged MAPSAY<map>/BROADCAST scripts); there is no GUILDCHAT script.
 // Original behavior: Server/modProcess.bas Say/Broadcast/GuildChat, modServer.bas Guild commands.
+import {chatGate} from './flood.mjs';
 
 export class ChatSystem {
   constructor({hooks=null, now=Date.now}={}) {
     this.hooks=hooks; this.now=now;
-    this.tellFloodAt=new Map(); // sessionId -> debt timestamp
-    this.chatFloodAt=new Map(); // sessionId -> debt timestamp
   }
   valid(text){return typeof text==='string'&&text.length>=1&&text.length<=512&&!/[^\x20-\x7e]/.test(text);}
-  canChat(session,now){return session.character&&session.name&&(session.flags?.[40]??0)===0&&(session.flags?.[41]??0)===0&&!session.death;}
-  checkFlood(session,now,isYell){
-    if((session.access??0)!==0)return true;
-    const debt=Math.max(this.chatFloodAt.get(session.id)??0,now);
-    if(debt-now>5000)return false;
-    this.chatFloodAt.set(session.id,debt+(isYell?1200:1000));
-    return true;
-  }
+  canChat(session){return !!(session.character&&session.name);}
 
   // Server/modProcess.bas Case 6: MAPSAY<map> runs first; a nonzero (Stop)
   // result suppresses the public line. Script messages go to the speaker.
   say(session,request,players,map){
     const blocked=message=>({ok:false,event:'blocked',message});
     if(!this.valid(request.text))return blocked('Invalid chat text.');
-    if(!this.canChat(session,this.now()))return blocked('You cannot use public chat while dead or muted.');
-    if(!this.checkFlood(session,this.now(),false))return {ok:false,event:'cooldown',message:'Too many chat messages. Wait for the backlog to drain.'};
+    if(!this.canChat(session))return blocked('Choose a class and public name before public chat.');
+    const gate=chatGate(session,'say',players,this.now());if(gate)return gate;
     if(!map||map.id!==session.state.mapId)return blocked('Chat map context unavailable.');
     const hook=this.hooks?this.hooks.run(session,`MAPSAY${map.id}`,[request.text]):{value:0,notices:[]};
     if(hook.value!==0)return {ok:true,event:'say',notices:hook.notices};
@@ -33,8 +25,8 @@ export class ChatSystem {
   broadcast(session,request,players,map){
     const blocked=message=>({ok:false,event:'blocked',message});
     if(!this.valid(request.text))return blocked('Invalid broadcast text.');
-    if(!this.canChat(session,this.now()))return blocked('You cannot broadcast while dead or muted.');
-    if(!this.checkFlood(session,this.now(),true))return {ok:false,event:'cooldown',message:'Too many broadcast messages. Wait for the backlog to drain.'};
+    if(!this.canChat(session))return blocked('Choose a class and public name before broadcasting.');
+    const gate=chatGate(session,'broadcast',players,this.now());if(gate)return gate;
     if(!map||map.id!==session.state.mapId)return blocked('Broadcast map context unavailable.');
     const hook=this.hooks?this.hooks.run(session,'BROADCAST',[request.text]):{value:0,notices:[]};
     if(hook.value!==0)return {ok:true,event:'broadcast',notices:hook.notices};
@@ -47,10 +39,11 @@ export class ChatSystem {
 export class GuildChatSystem {
   constructor({now=Date.now}={}) {this.now=now;}
   valid(text){return typeof text==='string'&&text.length>=1&&text.length<=512&&!/[^\x20-\x7e]/.test(text);}
-  chat(session,request,guildMembers){
+  chat(session,request,guildMembers,players={}){
     const blocked=message=>({ok:false,event:'blocked',message});
     if(!session.guild)return blocked('You must be in a guild to use guild chat.');
     if(!this.valid(request.text))return blocked('Invalid guild chat text.');
+    const gate=chatGate(session,'guild',players,this.now());if(gate)return gate;
     return {ok:true,event:'guild_chat',chat:{channel:'guild',sender:{id:session.id,name:session.name},text:request.text,guildId:session.guild}};
   }
 }

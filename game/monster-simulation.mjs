@@ -104,7 +104,7 @@ export class MonsterSimulation {
         if(this.hook(`MONSTERKILL${m.monsterId}`,[m.monsterId,m.index,player.index],{map,state:s})!==0)outcome='veto';
         else{
           if(!this.playerDied)throw new Error('Monster player-death context unavailable');
-          this.playerDied(player,-1,{map,state:s,tick});m.target=0;m.targetIsMonster=false;outcome='death';
+          this.playerDied(player,-1,{map,state:s,tick,monsterId:m.monsterId});m.target=0;m.targetIsMonster=false;outcome='death';
         }
       }else victim.hp-=damage;
       events.push({kind:'monster-attack',index:m.index,instanceId:m.instanceId,targetPlayer:player.index,damage,outcome,at:tick});return;

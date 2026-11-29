@@ -76,10 +76,10 @@ function blackKey(image){
   x.putImageData(p,0,0);return c;
 }
 async function loadArtwork(){
-  const names=['tiles','sprites','objects','effects'];
+  const names=['tiles','sprites','objects','effects','hpbar'];
   // Inventory grid and stat bars use the 4x interface art (tools/hd_interface.py).
-  const [tiles,sprites,objects,effects,inventory,stats]=await Promise.all([...names.map(n=>loadImage(`/assets/${n}_rsc.png`)),loadImage('/assets/hd/inventory@4x.webp'),loadImage('/assets/hd/stats@4x.webp')]);
-  return {tiles,overlays:blackKey(tiles),sprites:blackKey(sprites),objects:blackKey(objects),effects:blackKey(effects),inventory,stats};
+  const [tiles,sprites,objects,effects,hpbar,inventory,stats]=await Promise.all([...names.map(n=>loadImage(`/assets/${n}_rsc.png`)),loadImage('/assets/hd/inventory@4x.webp'),loadImage('/assets/hd/stats@4x.webp')]);
+  return {tiles,overlays:blackKey(tiles),sprites:blackKey(sprites),objects:blackKey(objects),effects:blackKey(effects),hpbar,inventory,stats};
 }
 
 /* ------------------------------------------------------------------ sound (original WAVs) */
@@ -188,8 +188,9 @@ function accept(data){
     if(pose){animations.set(actor.instanceId,{...animations.get(actor.instanceId),attack:pose});playSound(e.outcome==='miss'?3:2);}
   }
   if(previous&&previous.state.hp>0&&state.hp<=0)playSound(8);
-  if(previous?.character&&data.character&&(data.character.experience>previous.character.experience||data.character.level>previous.character.level))playSound(8);
-  if(previous?.character&&data.character&&data.character.level>previous.character.level)chat(`You have gained a level! You are now level ${data.character.level}.`,11);
+  // modProcess.bas packet 51 (you killed the monster) plays sound 9 with the new experience.
+  if(previous?.character&&data.character&&(data.character.experience>previous.character.experience||data.character.level>previous.character.level))playSound(9);
+  if(previous?.character&&data.character&&data.character.level>previous.character.level)chat(`Level Up!  You are now Level ${data.character.level}!`,12); // modProcess.bas packet 59
   if(previousMap!==undefined&&previousMap!==state.mapId)playSound(data.moveStep?1:6);
   receiveChat(data);
   sessionId=data.sessionId;saveSession(sessionId);
@@ -241,12 +242,23 @@ function render(){
   for(const item of current.groundItems??[])drawObject(ctx,sheets.objects,catalog.get(item.objectId)?.sprite,item.x*32,item.y*32);
   for(const m of current.combat?.monsters??[]){
     const b=drawActor(m,m.instanceId);
-    // modOdyssey.bas: 26×2 HP bar at (XO+3, YO-20) once the monster is hurt.
-    if(b&&m.maxHp>0&&m.hp<m.maxHp){const x=b.x+3,y=b.y-4;ctx.fillStyle='#400';ctx.fillRect(x,y,26,2);ctx.fillStyle='#e22';ctx.fillRect(x,y,Math.round(26*Math.max(0,m.hp)/m.maxHp),2);}
+    // modOdyssey.bas: 26×2 hpbar.rsc bar at (XO+3, YO-20) once you have attacked
+    // the monster (packet 44 sets HPBar), always for staff.
+    if(b&&m.maxHp>0&&(attackedMonsters.has(m.instanceId)||(current.access??0)>0)){
+      const x=b.x+3,y=b.y-4;ctx.drawImage(sheets.hpbar,0,0,26,2,x,y,26,2);
+      const w=Math.round(26*Math.min(1,Math.max(0,m.hp)/m.maxHp));if(w>0)ctx.drawImage(sheets.hpbar,0,2,w,2,x,y,w,2);
+    }
   }
   const names=[];
   const drawn=new Map();
-  for(const p of current.players??[]){const b=drawActor(p,`player:${p.id}`);if(b)drawn.set(p.id,b);if(b&&p.name)names.push([p.name,b,p.dead?'#808080':nameColor(p)]);}
+  for(const p of current.players??[]){
+    const b=drawActor(p,`player:${p.id}`);if(b)drawn.set(p.id,b);if(b&&p.name)names.push([p.name,b,p.dead?'#808080':nameColor(p)]);
+    // An injured guildmate/ally (or anyone guilded, for staff): 2×26 bar at (XO+3, YO-16).
+    if(b&&!p.dead&&p.hp>0&&p.maxHp>0&&p.hp<p.maxHp){
+      ctx.drawImage(sheets.hpbar,0,4,2,26,b.x+3,b.y,2,26);
+      const lost=Math.round(26-p.hp/p.maxHp*26);if(lost>0)ctx.drawImage(sheets.hpbar,2,4,2,lost,b.x+3,b.y,2,lost);
+    }
+  }
   // A guild uniform (guild sprite) replaces the class look, as in the original.
   const me=drawActor({...state,sprite:current.spriteOverride||current.guild?.guild?.sprite||playerSprite(current.character,current.appearance)},'player');
   if(me&&current.identity?.name)names.push([current.identity.name,me,'#ffff80']);
@@ -468,10 +480,11 @@ function facingMonster(){
   return null;
 }
 let ctrlHeld=false,lastAttackAt=0;
+const attackedMonsters=new Set();
 function attack(monster){
   if(!monster)return;
   const id=Number(String(monster.instanceId).slice(String(monster.instanceId).indexOf(':')+1));
-  command('/api/combat',{action:'attack',instanceId:id});
+  command('/api/combat',{action:'attack',instanceId:id}).then(r=>{if(r)attackedMonsters.add(monster.instanceId);});
 }
 function attackFacing(){
   const now=performance.now();
@@ -613,6 +626,8 @@ document.addEventListener('keydown',e=>{
     if(openWindow){closeWindow();return;}
   }
   if(typing||!current)return;
+  // frmMain Form_KeyDown: PgUp/PgDn scroll the chat back and forth.
+  if(e.key==='PageUp'||e.key==='PageDown'){e.preventDefault();const log=$('chat-log');log.scrollBy({top:(e.key==='PageUp'?-1:1)*Math.max(40,log.clientHeight*0.75)});return;}
   if(e.key==='Control'){ctrlHeld=true;attackFacing();return;}
   if(e.key==='Enter'){e.preventDefault();$('chat-input').focus();return;}
   if(e.key===';'){e.preventDefault();$('chat-input').value='/broadcast ';$('chat-input').focus();return;}
@@ -649,8 +664,11 @@ canvas.addEventListener('click',e=>{
   if(!current)return;
   const r=canvas.getBoundingClientRect(),x=Math.floor((e.clientX-r.left)/r.width*12),y=Math.floor((e.clientY-r.top)/r.height*12);
   const m=current.combat?.monsters?.find(m=>m.x===x&&m.y===y);if(m){attack(m);return;}
-  const p=current.players?.find(p=>p.x===x&&p.y===y&&p.name);if(p){command('/api/look',{playerId:p.id});return;}
-  if(x===current.state.x&&y===current.state.y)pickup();
+  if(x===current.state.x&&y===current.state.y&&current.groundItems?.some(i=>i.x===x&&i.y===y)){pickup();return;}
+  // The original's left click: "You see …" for the tile (and MAPCLICK scripts),
+  // then a player's description (CLICKPLAYER).
+  const p=current.players?.find(p=>p.x===x&&p.y===y&&p.name);
+  command('/api/click',{x,y}).then(()=>{if(p)command('/api/look',{playerId:p.id});});
 });
 for(const b of document.querySelectorAll('#touch-pad [data-direction]'))b.addEventListener('click',e=>move(b.dataset.direction,{running:e.shiftKey}));
 document.querySelector('#touch-pad [data-touch="attack"]').addEventListener('click',attackFacing);
@@ -694,6 +712,16 @@ $('password-change-form').addEventListener('submit',async e=>{
     fb.textContent='';for(const id of ['password-current','password-new','password-confirm'])$(id).value='';
     endSession('Password changed. Please log in with your new password.');
   }catch(error){fb.textContent=error.message;}
+});
+// frmCharacter "Delete Account": two confirmations, as in the original.
+$('account-delete-form').addEventListener('submit',async e=>{
+  e.preventDefault();const fb=$('delete-feedback'),button=$('delete-submit'),step=Number(button.dataset.step??0);
+  if(step===0){button.dataset.step='1';button.textContent='Are you *sure*? Click again';fb.textContent='This will permanently erase your character and account.';return;}
+  if(step===1){button.dataset.step='2';button.textContent='Last chance: delete it';fb.textContent='Last chance to back out.';return;}
+  try{
+    await api('/api/account',{action:'delete',sessionId,password:$('delete-password').value});
+    endSession('Your character and account have been deleted.');
+  }catch(error){fb.textContent=error.message;button.dataset.step='0';button.textContent='Delete account';}
 });
 $('jump').addEventListener('click',()=>{const id=Number($('map-jump').value);if(mapIndex.some(m=>m.id===id))command('/api/jump',{mapId:id});else announce('No such map.',true);});
 $('overlay').addEventListener('change',render);

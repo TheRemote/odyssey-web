@@ -162,6 +162,15 @@
               <div class="button-row"><button id="password-submit" type="submit">Change password</button></div>
             </form>
           </fieldset>
+          <fieldset>
+            <legend>Delete account</legend>
+            <form id="account-delete-form" class="stack">
+              <p class="fine">This permanently erases your character and account.</p>
+              <label for="delete-password">Password</label><input id="delete-password" type="password" maxlength="15" autocomplete="current-password" required>
+              <span id="delete-feedback" class="fine" role="status" aria-live="polite"></span>
+              <div class="button-row"><button id="delete-submit" type="submit" class="danger">Delete account</button></div>
+            </form>
+          </fieldset>
           <fieldset id="dev-tools" hidden>
             <legend>Developer</legend>
             <label class="check"><input type="checkbox" id="overlay"> Tile attributes</label>

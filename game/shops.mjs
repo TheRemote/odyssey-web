@@ -38,7 +38,7 @@ export class Shops {
       if(!payment||(stackable(take)&&payment.value<offer.takeQuantity))return {error:'You cannot afford that exchange.'};
       const stack=stackable(give)&&items.find(i=>i.objectId===give.id&&!i.equipped);
       const slot=stack?.slot??Array.from({length:20},(_,i)=>i+1).find(n=>!items.some(i=>i.slot===n));
-      if(!slot)return {error:'Your inventory is full.'};
+      if(!slot)return {error:'Your inventory is full!'};
       // Fail closed instead of original clamping: a clipped reward is not an exact exchange.
       if(stack&&stack.value+offer.giveQuantity>MAX_VALUE)return {error:'Resulting item stack exceeds the source Long limit.'};
       return {payment,stack,slot};
@@ -103,7 +103,7 @@ export class Shops {
         money.value+=gold;money.quantity=money.value;
       }else{
         const free=Array.from({length:20},(_,i)=>i+1).find(n=>!items.some(i=>i.slot===n));
-        if(!free)return {ok:false,event:'blocked',message:'Your inventory is full.'};
+        if(!free)return {ok:false,event:'blocked',message:'Your inventory is full!'};
         items.push({slot:free,objectId:MONEY,quantity:gold,value:gold,durability:null,equipped:false});
       }
     }

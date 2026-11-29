@@ -3,6 +3,12 @@
 // these functions only render snapshots and forward intents.
 import {drawObject,describeItem,durabilityPercent,nextLevelXp} from './hud.mjs';
 
+// The original asked "Are you sure…?" before destructive actions; the first
+// click arms the button, the second does it.
+function confirmButton(label,question,run,busy){
+  const b=h('button',{type:'button',class:'danger',disabled:busy,onclick:()=>{if(b.dataset.armed){run();return;}b.dataset.armed='1';b.textContent=question;}},label);
+  return b;
+}
 export function h(tag,props={},...children){
   const el=document.createElement(tag);
   for(const [k,v] of Object.entries(props??{})){
@@ -153,7 +159,8 @@ export function renderGuilds(root,{current,guildList,act,busy,refreshList}){
       const motd=h('input',{maxlength:255,placeholder:'New message of the day','aria-label':'Guild message of the day'});
       const sprite=h('input',{type:'number',min:1,max:643,placeholder:'Sprite #','aria-label':'Guild sprite number'});
       parts.push(h('div',{class:'button-row'},motd,h('button',{type:'button',disabled:busy,onclick:()=>motd.value.trim().length>1&&act('/api/guild',{action:'motd',text:motd.value.trim()})},'Set')),
-        h('div',{class:'button-row'},sprite,h('button',{type:'button',disabled:busy,onclick:()=>{const n=Number(sprite.value);if(n>0)act('/api/guild',{action:'sprite',sprite:n});}},`Uniform (${rules.spritePrice.toLocaleString()} gold)`)));
+        h('div',{class:'button-row'},sprite,h('button',{type:'button',disabled:busy,onclick:()=>{const n=Number(sprite.value);if(n>0)act('/api/guild',{action:'sprite',sprite:n});}},`Uniform (${rules.spritePrice.toLocaleString()} gold)`),
+          g.sprite>0?confirmButton('Clear uniform',"Click again: clear your guild's sprite?",()=>act('/api/guild',{action:'clearSprite'}),busy):null));
     }
     parts.push(h('h3',{},'Hall'),h('p',{},g.hall?`Your guild owns ${g.hall.name}. Daily upkeep: ${g.upkeep.toLocaleString()} gold.`:'Your guild has no hall.'));
     if(g.bank<0)parts.push(h('p',{class:'status error'},`The guild owes ${(-g.bank).toLocaleString()} gold. Pay it before the due date or the guild is disbanded.`));
@@ -163,7 +170,8 @@ export function renderGuilds(root,{current,guildList,act,busy,refreshList}){
     if(lord&&g.hall)parts.push(h('div',{class:'button-row'},h('button',{type:'button',disabled:busy,onclick:()=>act('/api/guild',{action:'leaveHall'})},'Move out of hall')));
     parts.push(h('p',{class:'fine'},`Guild chat: /guild chat <message>. Kills ${g.kills} · Deaths ${g.deaths}. Guilds need three members each day or they disband.`),
       h('div',{class:'button-row'},h('button',{type:'button',class:'danger',disabled:busy,onclick:()=>act('/api/guild',{action:'leave'})},'Leave guild'),
-        g.rank===3?h('button',{type:'button',class:'danger',disabled:busy,onclick:()=>act('/api/guild',{action:'disband'})},'Disband guild'):null));
+        g.rank===3?h('button',{type:'button',class:'danger',disabled:busy,onclick:()=>act('/api/guild',{action:'disband'})},'Disband guild'):null,
+        g.rank===3?confirmButton('Reset guild stats','Click again: reset kills and deaths? Personal stats are kept.',()=>act('/api/guild',{action:'resetStats'}),busy):null));
   }else{
     if(view?.invite)parts.push(npcTalk(`You have been invited to join "${view.invite.name}". Joining costs ${rules.joinPrice} gold and requires level ${rules.joinLevel}.`),
       h('div',{class:'button-row'},h('button',{type:'button',class:'primary',disabled:busy,onclick:()=>act('/api/guild',{action:'join'})},'Join'),h('button',{type:'button',disabled:busy,onclick:()=>act('/api/guild',{action:'decline'})},'Decline')));

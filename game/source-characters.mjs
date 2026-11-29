@@ -9,6 +9,9 @@ const cInt = x => {
 };
 export class SourceCharacters {
   constructor(config, objectCatalog, affixes=null) {
+    // Items worn out since the last combat output ("Your X breaks!", packet 57);
+    // SourceCombat.fanout turns them into chat lines for their owners.
+    this.broken = [];
     this.config = structuredClone(config);
     this.classes = new Map(this.config.classes.map(c => [c.id,c]));
     this.objects = new Map(structuredClone(objectCatalog.objects).map(o => [o.id,o]));
@@ -72,7 +75,7 @@ export class SourceCharacters {
   }
   wear(session,item) {
     const o=this.objects.get(item.objectId);item.value=o.flags&2?1:item.value-1;item.durability=item.value;
-    if(item.value<=0)session.inventory.items.splice(session.inventory.items.indexOf(item),1);this.apply(session);
+    if(item.value<=0){session.inventory.items.splice(session.inventory.items.indexOf(item),1);this.broken.push({account:session.accountUsername,name:o.name});}this.apply(session);
   }
   playerArmor(session,damage,rng) {return this.armor(session,damage,rng,false);}
   magicArmor(session,damage,rng) {return this.armor(session,damage,rng,true);}

@@ -148,7 +148,7 @@ export class GuildService {
     const guild=this.sync(session);
     if(!guild)return no('You are not in a guild.');
     if(!Number.isInteger(amount)||amount<1)return no('Enter an amount of gold.');
-    if(!this.pay(session,amount))return no('You do not have enough gold.');
+    if(!this.pay(session,amount))return no('You do not have enough gold to do that!');
     guild.bank=Math.min(MAX,guild.bank+amount);
     return {ok:true,event:'guild',message:`You paid ${amount} gold into the guild bank.`};
   }
@@ -203,6 +203,13 @@ export class GuildService {
     for(const g of this.store.guilds.values())g.declarations=(g.declarations??[]).filter(d=>d.guild!==guild.id);
     for(const s of online)if(s.guild===guild.id){s.guild=0;s.guildRank=0;}
   }
+  // frmGuild cmdResetStats (opcode 102): the founder resets the guild's kill and
+  // death totals; members' personal tallies are kept.
+  resetStats(session){
+    const guild=this.sync(session);if(!guild||session.guildRank<3)return {ok:false,event:'blocked',message:'Only the founder may reset the guild stats.'};
+    guild.kills=0;guild.deaths=0;
+    return {ok:true,event:'guild',message:'Guild kills and deaths reset.'};
+  }
   setMotd(session,text){
     const guild=this.sync(session);if(!guild||session.guildRank<2)return {ok:false,event:'blocked',message:'Only lords and founders may set the message of the day.'};
     if(typeof text!=='string'||text.length<2||text.length>255||/[^\x20-\x7e]/.test(text))return {ok:false,event:'blocked',message:'Use 2–255 plain characters.'};
@@ -236,6 +243,12 @@ export class GuildService {
     return {ok:true,event:'guild',notices:[{text:`${session.name} - ${guild.motdBy??''} - ${date} - ${guild.motd}`,color:14}]};
   }
   // SetPlayerSprite Index, 0: back to the guild uniform (clears a script/god sprite override).
+  // frmGuild cmdSellSprite (opcode 101): a lord clears the guild's uniform; every
+  // member goes back to their own class look.
+  clearSprite(session){
+    const guild=this.sync(session);if(!guild||session.guildRank<2)return {ok:false,event:'blocked',message:'Only lords and founders may clear the guild sprite.'};
+    guild.sprite=0;return {ok:true,event:'guild',message:'Your guild no longer has a uniform.'};
+  }
   restoreSprite(session){
     if(!this.sync(session))return {ok:false,event:'blocked',message:'You are not in a guild!'};
     delete session.spriteOverride;return {ok:true,event:'guild',message:'Your guild sprite has been restored'};

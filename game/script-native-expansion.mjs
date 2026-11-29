@@ -456,7 +456,15 @@ export function registerExpansion(bindings,{maps=null,objects,affixes=null,chara
  add('CreatePlayerMagicProjectile',([index,direction,projectileType,damage],c)=>{if(index<1||index>80||direction<0||direction>3||projectileType<1||projectileType>255||damage<0||damage>255)throw new Error('Projectile context');(c.projectileRequests??=[]).push({player:index,direction,type:projectileType,damage,magic:true});return 0;});
  add('MagicAttackMonster',([attacker,attackee,damage],c)=>{if(attacker<0||attacker>9||attackee<0||attackee>9||damage<0||damage>255)throw new Error('Magic attack context');const actors=liveActors(c,c.mapId);if(attacker>=actors.length||attackee>=actors.length)throw new Error('Magic attack context');const def=monsterDefs.get(actors[attackee].monsterId);if(!def)return 0;let dmg=damage-(def.magicDefense??0);if(dmg<0)dmg=0;if(dmg>255)dmg=255;actors[attackee].hp=Math.max(1,actors[attackee].hp-dmg);actors[attackee].target=c.playerId;return 0;});
  add('GetPlayerIntelligence',([p],c)=>{if(p<1||p>80)return 0;authority(c,p);return c.session?.state?.intelligence??0;});
- add('SetPlayerIsDead',([p,isDead],c)=>{if(p<1||p>80)return 0;authority(c,p);c.session.state.isDead=isDead!==0;return 0;});
+ // modScript.bas SetPlayerIsDead: nonzero = dead for 15 seconds (DeadTick), then
+ // the normal respawn; zero = alive again where they stand, no respawn warp,
+ // with the HP they had before the killing blow (at least 1).
+ add('SetPlayerIsDead',([p,isDead],c)=>{
+  if(p<1||p>80)return 0;authority(c,p);const s=c.session;
+  if(isDead!==0){s.death={respawnAt:(c.now??Date.now())+15000,sourceHp:s.death?.sourceHp??s.state.hp};s.state.hp=0;}
+  else if(s.death){s.state.hp=Math.min(s.state.maxHp,Math.max(1,s.death.sourceHp));delete s.death;}
+  return 0;
+ });
  add('GetGuildBank',([guild],c)=>{if(guild<1||guild>100)throw new Error('Guild context');return 0;});
  add('MonsterMagicAttackPlayer',([map,monster,player,damage],c)=>{if(map<1||map>3000||monster<0||monster>9||player<1||player>80||damage<0||damage>255)throw new Error('Monster magic attack context');if(c.mapId!==map)throw new Error('Monster magic attack context');const actors=liveActors(c,c.mapId);if(monster>=actors.length)throw new Error('Monster magic attack context');let dmg=damage;if(dmg<0)dmg=0;if(dmg>255)dmg=255;c.session.state.hp=Math.max(0,c.session.state.hp-dmg);return 0;});
  add('SetGuildBank',([p,bank],c)=>{if(p<1||p>80)return 0;authority(c,p);if(bank<0||bank>2147483647)return 0;return 0;});

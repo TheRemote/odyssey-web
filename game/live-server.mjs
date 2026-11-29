@@ -1,13 +1,13 @@
 import {worldEvents,resultEvents} from './world-events.mjs';
 // One server clock and bounded, same-origin push connections. No client clock input.
 export class LiveServer {
-  constructor({view,advance,session,onLeave=()=>{},onJoin=()=>{},onError=console.error,world=null,spriteFor=()=>null}){
-    Object.assign(this,{view,advance,session,onLeave,onJoin,onError,world,spriteFor});
+  constructor({view,advance,session,onLeave=()=>{},onJoin=()=>{},onEvict=()=>{},onError=console.error,world=null,spriteFor=()=>null,hpVisible=()=>false}){
+    Object.assign(this,{view,advance,session,onLeave,onJoin,onEvict,onError,world,spriteFor,hpVisible});
     this.clients=new Map();this.faults=new Set();this.revision=0;this.timer=null;this.heartbeat=null;
   }
   players(){return Object.fromEntries([...this.clients].map(([id,c])=>[c.slot,this.session(id)]).filter(([,s])=>s));}
   slot(session){for(const [id,c] of this.clients)if(this.session(id)===session)return c.slot;return null;}
-  peers(session){const own=this.slot(session);return Object.entries(this.players()).filter(([slot,s])=>Number(slot)!==own&&s.state.mapId===session.state.mapId).map(([slot,s])=>({id:Number(slot),mapId:s.state.mapId,x:s.state.x,y:s.state.y,direction:s.state.direction,sprite:s.spriteOverride||this.spriteFor(s)||s.sprite||1,name:s.name??null,dead:!!s.death,guild:s.guild>0?s.guild:0,status:s.status??0}));}
+  peers(session){const own=this.slot(session);return Object.entries(this.players()).filter(([slot,s])=>Number(slot)!==own&&s.state.mapId===session.state.mapId).map(([slot,s])=>({id:Number(slot),mapId:s.state.mapId,x:s.state.x,y:s.state.y,direction:s.state.direction,sprite:s.spriteOverride||this.spriteFor(s)||s.sprite||1,name:s.name??null,dead:!!s.death,guild:s.guild>0?s.guild:0,status:s.status??0,...(this.hpVisible(session,s)?{hp:s.state.hp,maxHp:s.state.maxHp}:{})}));}
   effects(session,engine){return Object.values(this.players()).filter(s=>s.state.mapId===session.state.mapId).flatMap(s=>{const effect=engine.describe(s);return effect?[{...effect,owner:this.slot(s)}]:[];});}
   open(id,req,res){
     let client=this.clients.get(id);const joining=!client;
@@ -23,6 +23,8 @@ export class LiveServer {
   }
   evict(id){
     const client=this.clients.get(id);if(!client)return;
+    // Boot, ban, logout and revoked sessions leave the game like a closed socket.
+    try{this.onEvict(id,client.slot);}catch(error){this.onError(error);}
     this.clients.delete(id);
     for(const stream of client.streams){this.write(stream,'auth-expired',{message:'This session has ended. Log in again.'});stream.res.end();}
     this.revision++;this.publish();

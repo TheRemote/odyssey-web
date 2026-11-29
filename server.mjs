@@ -271,6 +271,41 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
     try{commit(null,()=>new Map([[hostId,withHook({},runLiveHook(sessions.get(hostId),'MINUTETIMER',[]))]]));}catch(error){liveRuntime.fault(error);return false;}
     return true;
   }
+  // modServer.bas JoinGame: everyone else sees "<name> has joined the game!"
+  // ("All hail <name>, a new adventurer in this land!" for a character created
+  // this session, status 2), then JOINGAME runs. Once per connection, when the
+  // stream opens with a finished character or when the creator finishes.
+  // DirectXClient modOdyssey.bas GetDurStringFromValue.
+  function durabilityText(value,maxDur){
+    if(!(maxDur>0))return '';
+    const percent=Math.min(100,Math.floor(value/(maxDur*10)*100));
+    return `${percent>=85?'Excellent':percent>=60?'Fair':percent>=45?'Average':percent>=20?'Seen Better Days':'About to Break'} (${percent}%)`;
+  }
+  const otherSlots=slot=>Object.keys(liveRuntime.players()).map(Number).filter(n=>n!==slot);
+  const createdCharacters=new WeakSet(); // characters created since this server started (original status 2 at creation)
+  function enterGame(id){
+    const client=liveRuntime?.clients.get(id),s=sessions.get(id);
+    if(!client||client.joined||!s?.character||!s.name)return;
+    client.joined=true;const fresh=createdCharacters.has(s);createdCharacters.delete(s);
+    commit(id,()=>{
+      const text=fresh?`All hail ${s.name}, a new adventurer in this land!`:`${s.name} has joined the game!`;
+      const result={ok:true,event:'join',deliveries:s.status===25?[]:otherSlots(client.slot).map(player=>({player,text,color:3}))};
+      if(fresh)s.status=2;
+      return joinGame?withHook(result,runLiveHook(s,'JOINGAME',[])):result;
+    });
+  }
+  // CloseSocket: PARTGAME, status 2 ends, everyone else sees "<name> has left the game!".
+  function leaveGame(id){
+    const client=liveRuntime?.clients.get(id),s=sessions.get(id);
+    if(!client?.joined||client.left||!s)return;
+    client.left=true;
+    commit(id,()=>{
+      const result=joinGame?withHook({ok:true,event:'leave'},runLiveHook(s,'PARTGAME',[])):{ok:true,event:'leave'};
+      if(s.status===2)s.status=0;
+      if(s.status!==25)result.deliveries=[...(result.deliveries??[]),...otherSlots(client.slot).map(player=>({player,text:`${s.name} has left the game!`,color:3}))];
+      return result;
+    });
+  }
   function withHook(result,r){
     if(!r?.present)return result;
     return {...result,notices:[...(result.notices??[]),...r.notices],deliveries:[...(result.deliveries??[]),...r.deliveries],
@@ -299,7 +334,7 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
         const amount=object.data[1]??0,kind=object.data[0],st=session.state;
         const set=(key,max,delta)=>{st[key]=Math.max(0,Math.min(st[max],(st[key]??0)+delta));};
         const effects={0:['hp','maxHp',amount,10],1:['hp','maxHp',-amount,null],2:['mana','maxMana',amount,9],3:['mana','maxMana',-amount,null],4:['energy','maxEnergy',amount,14],5:['energy','maxEnergy',-amount,null]}[kind];
-        if(!effects){result=no('You cannot use that.');break;}
+        if(!effects){result=no('You cannot use that object.');break;}
         set(effects[0],effects[1],effects[2]);
         session.inventory.items=session.inventory.items.filter(i=>i!==item);
         result={ok:true,event:'use',message:`You use the ${object.name}.`,...(effects[3]!==null?{floatTexts:[{mapId:st.mapId,x:st.x,y:st.y,color:effects[3],text:String(amount)}]}:{})};
@@ -307,7 +342,7 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
       }
       case 7:result=keys.use(session,maps.get(session.state.mapId),slot,combatEngine.shared.doors,{skipHook:true});break;
       case 9:result={ok:true,event:'use',message:session.guild>0?'You are already in a guild.':'Open the Guilds window to found a guild with this deed.'};break;
-      default:result=no('You cannot use that.');
+      default:result=no('You cannot use that object.');
     }
     if(result.ok&&session.character)charactersEngine.apply(session);
     return withHook(result,r);
@@ -395,6 +430,7 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
     const auth=sharedAccounts.getSession(id);
     if(tick-session.touched>TTL||!auth||auth.accountUsername!==session.accountUsername||tick-auth.touched>TTL){
       // Revoke under the same durable transaction as logout, before ending SSE.
+      try{leaveGame(id);}catch(error){console.error(error);}
       commit(null,()=>{
         const slot=liveRuntime.clients.get(id)?.slot;if(slot)combatEngine.disconnect(session,slot);
         const account=sharedAccounts.accounts.get(session.accountUsername);if(account)account.player=structuredClone(stripRuntime(session));
@@ -416,17 +452,20 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
     const open=combatEngine.shared.doors.listOpen(session.state.mapId);
     const ordinaryDoors=open.filter(d=>d.type==='ordinary').map(d=>d.key),unlockedDoors=open.filter(d=>d.type==='key').map(d=>d.key);
     const worldState=combatEngine.shared.world.getState(session.state.mapId);
-    return {identity:identity.describe(session),...({account:session.accountUsername?{username:sharedAccounts.getByUsername(session.accountUsername)?.username}:null,ok:true,event:'state',inspection:null,tells:[],mapChat:[],floatTexts:[],visualEffects:[],monsterAttacks:[],actorEvent:null,moveStep:null}),sessionId,...({revision:Math.max(revision,liveRuntime?.revision??0),worldEpoch,self:liveRuntime?.slot(session),players:liveRuntime?.peers(session)??[],projectiles:liveRuntime?.effects(session,projectiles)??[],mapRef:{id:map.id,version:mapVersions.get(map.id)},worldState,guild:guildService.describe(session),outdoorLight:combatEngine.outdoorLight??0,spriteOverride:session.spriteOverride||0}),state:session.state,ordinaryDoors,projectileEffect:projectiles.describe(session),repair:repairs.describe(session,map),unlockedDoors,spells:spells.describe(session),skills:skillsEngine.describe(session),death:session.death??null,inventory,groundItems:ground,shop:shops.describe(map),bank:bankEngine.describe(session,map),character:charactersEngine.describe(session),appearance:appearance.describe(session),combat,persistence:saveFile?'local':'memory',message:'',...extra};
+    return {identity:identity.describe(session),...({account:session.accountUsername?{username:sharedAccounts.getByUsername(session.accountUsername)?.username}:null,ok:true,event:'state',inspection:null,tells:[],mapChat:[],floatTexts:[],visualEffects:[],monsterAttacks:[],actorEvent:null,moveStep:null}),sessionId,...({revision:Math.max(revision,liveRuntime?.revision??0),worldEpoch,self:liveRuntime?.slot(session),players:liveRuntime?.peers(session)??[],projectiles:liveRuntime?.effects(session,projectiles)??[],mapRef:{id:map.id,version:mapVersions.get(map.id)},worldState,guild:guildService.describe(session),outdoorLight:combatEngine.outdoorLight??0,spriteOverride:session.spriteOverride||0}),state:session.state,ordinaryDoors,projectileEffect:projectiles.describe(session),repair:repairs.describe(session,map),unlockedDoors,spells:spells.describe(session),skills:skillsEngine.describe(session),access:session.access??0,death:session.death??null,inventory,groundItems:ground,shop:shops.describe(map),bank:bankEngine.describe(session,map),character:charactersEngine.describe(session),appearance:appearance.describe(session),combat,persistence:saveFile?'local':'memory',message:'',...extra};
   }
   function advanceSession(session,tick=Date.now(),frameCombat=null){
     const shot=projectiles.advance(session,maps.get(session.state.mapId));
     const combat=frameCombat??combatEngine.advance(session,maps.get(session.state.mapId),tick);
     const regen=regeneration.advance(session);
     if(shot?.ok&&session.character)charactersEngine.apply(session);
-    return {...(shot??(regen&&(!combat.ok||combat.event==='tick')?regen:combat)),monsterAttacks:combat.monsterAttacks??[]};
+    const base=shot??(regen&&(!combat.ok||combat.event==='tick')?regen:combat);
+    // A shot or regeneration result leads, but the tick's script output still goes out.
+    const merged=base===combat?{}:Object.fromEntries(['notices','deliveries','floatTexts','visualEffects'].map(k=>[k,[...(base[k]??[]),...(combat[k]??[])]]));
+    return {...base,...merged,monsterAttacks:combat.monsterAttacks??[]};
   }
   {
-      liveRuntime=new LiveServer({spriteFor:s=>{const g=guildService.lookup(s);return g?.guild.sprite>0?g.guild.sprite:null;},session:id=>sessions.get(id),view:(id,extra)=>snapshot(id,sessions.get(id),extra),onJoin:(id)=>{const s=sessions.get(id);if(worldMotd&&s)commit(id,()=>({ok:true,event:'join',notices:[{text:`MOTD: ${worldMotd}`,color:14}]}));if(joinGame&&s?.character&&s.name)commit(id,()=>withHook({ok:true,event:'join'},runLiveHook(s,'JOINGAME',[])));},onLeave:(id,slot)=>{try{commit(id,()=>{const s=sessions.get(id);if(joinGame&&s?.character&&s.name)runLiveHook(s,'PARTGAME',[]);return combatEngine.disconnect(s,slot);});}finally{combatEngine.release(slot);}},advance:()=>{
+      liveRuntime=new LiveServer({hpVisible:(viewer,target)=>target.guild>0&&((viewer.access??0)>0||(viewer.guild>0&&(viewer.guild===target.guild||(combatEngine.shared.guilds.get(target.guild)?.declarations??[]).some(d=>d.type===0&&d.guild===viewer.guild)))),spriteFor:s=>{const g=guildService.lookup(s);return g?.guild.sprite>0?g.guild.sprite:null;},session:id=>sessions.get(id),view:(id,extra)=>snapshot(id,sessions.get(id),extra),onJoin:(id)=>{const s=sessions.get(id);if(worldMotd&&s)commit(id,()=>({ok:true,event:'join',notices:[{text:`MOTD: ${worldMotd}`,color:14}]}));enterGame(id);},onLeave:(id,slot)=>{try{leaveGame(id);commit(id,()=>combatEngine.disconnect(sessions.get(id),slot));}finally{combatEngine.release(slot);}},onEvict:id=>leaveGame(id),advance:()=>{
         const tick=Date.now(),groups=new Map();
         // frmMain.frm: once per calendar day, "A new day dawns…", DAYTIMER and guild upkeep.
         const today=Math.floor((tick-new Date(tick).getTimezoneOffset()*60000)/86400000);
@@ -534,7 +573,7 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
       if (req.method==='POST' && url.pathname==='/api/account') {
         if(req.headers.origin){let host;try{host=new URL(req.headers.origin).host;}catch{throw new HttpError(403,'Invalid origin.');}if(host!==req.headers.host)throw new HttpError(403,'Cross-origin requests are not permitted.');}
         const data=await body(req);
-        const fields=data.action==='password'?['action','sessionId','currentPassword','newPassword']:data.action==='logout'?['action','sessionId']:data.action==='register'?['action','username','password','email']:['action','username','password'];
+        const fields=data.action==='password'?['action','sessionId','currentPassword','newPassword']:data.action==='logout'?['action','sessionId']:data.action==='delete'?['action','sessionId','password']:data.action==='register'?['action','username','password','email']:['action','username','password'];
         if(Object.keys(data).some(k=>!fields.includes(k)))throw new HttpError(400,'Unsupported account fields.');
         if(data.action==='password'){
           const s=getSession(data.sessionId);
@@ -550,8 +589,28 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
           for(const id of changed.revoked)liveRuntime.evict(id);
           return json(200,{ok:true,message:'Password changed. Log in again with the new password.'});
         }
+        // frmCharacter "Delete Account" (opcode 4 → modServer.bas DeleteAccount):
+        // DeleteCharacter leaves the guild (CheckGuild disbands it under three
+        // members), then the account is erased. The web asks for the password too.
+        if(data.action==='delete'){
+          const s=getSession(data.sessionId),account=sharedAccounts.accounts.get(s.accountUsername);
+          if(typeof data.password!=='string'||sharedAccounts.validatePassword(data.password))throw new HttpError(400,'Enter your password to delete the account.');
+          if(!account||!sharedAccounts.verifyPassword(data.password,account.passwordHash))throw new HttpError(401,'Password is incorrect.');
+          leaveGame(data.sessionId);
+          const removed=commit(null,()=>{
+            if(s.guild>0)guildService.leave(s,Object.values(liveRuntime.players()));
+            const slot=liveRuntime.clients.get(data.sessionId)?.slot;if(slot)combatEngine.disconnect(s,slot);
+            const revoked=[...(account.activeSessions??[])];
+            for(const id of revoked){sharedAccounts.logout(id);sessions.delete(id);}
+            sharedAccounts.accounts.delete(s.accountUsername);
+            return {revoked};
+          });
+          for(const id of removed.revoked)liveRuntime.evict(id);
+          return json(200,{ok:true,message:'Your character and account have been deleted.'});
+        }
         if(data.action==='logout'){
           const s=getSession(data.sessionId);
+          leaveGame(data.sessionId);
           commit(null,()=>{const slot=liveRuntime.clients.get(data.sessionId)?.slot;if(slot)combatEngine.disconnect(s,slot);const acc=sharedAccounts.accounts.get(s.accountUsername);if(acc)acc.player=structuredClone(stripRuntime(s));sharedAccounts.logout(data.sessionId);sessions.delete(data.sessionId);});
           liveRuntime.evict(data.sessionId);return json(200,{ok:true,message:'Logged out.'});
         }
@@ -656,7 +715,7 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
         }
         throw new HttpError(404,'Unknown inspector request.');
       }
-      if (req.method==='POST' && ['/api/move','/api/jump','/api/inventory','/api/pickup','/api/trade','/api/bank','/api/character','/api/identity','/api/description','/api/look','/api/tell','/api/chat','/api/appearance','/api/combat','/api/command','/api/cast','/api/skill','/api/repair','/api/sell','/api/guild','/api/god','/api/info'].includes(url.pathname)) {
+      if (req.method==='POST' && ['/api/move','/api/jump','/api/inventory','/api/pickup','/api/trade','/api/bank','/api/character','/api/identity','/api/description','/api/look','/api/tell','/api/chat','/api/appearance','/api/combat','/api/command','/api/cast','/api/skill','/api/click','/api/repair','/api/sell','/api/guild','/api/god','/api/info'].includes(url.pathname)) {
         if (req.headers.origin) {
           let host;
           try { host=new URL(req.headers.origin).host; } catch { throw new HttpError(403,'Invalid origin.'); }
@@ -689,6 +748,34 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
             if(r.error)return withHook({ok:false,event:'blocked',message:`${d.Name} needs a feature that is not ported yet.`},r);
             if(session.character)charactersEngine.apply(session);
             return withHook({ok:true,event:'cast',spellId:data.spellId},r);
+          }));
+        }
+        if(url.pathname==='/api/click') {
+          if(Object.keys(data).some(k=>!['sessionId','x','y'].includes(k))||![data.x,data.y].every(n=>Number.isInteger(n)&&n>=0&&n<=11))throw new HttpError(400,'Click a tile (x and y 0–11).');
+          // frmMain picViewport_MouseDown (left button): what is on the tile, and
+          // packet 91 (MAPCLICK<map>_<x>_<y>) on an attribute-12 tile.
+          return reply(execute(()=>{
+            const map=maps.get(session.state.mapId),{x,y}=data,lines=[];
+            for(const [slot,s] of Object.entries(liveRuntime.players())){
+              if(s===session||!s.name||s.state.mapId!==map.id||s.state.x!==x||s.state.y!==y||[9,25].includes(s.status))continue;
+              const guild=guildService.lookup(s)?.guild;void slot;
+              lines.push(guild?`You see ${s.name}, member of the guild "${guild.name}"!`:`You see ${s.name}!`);
+            }
+            for(const m of combatEngine.shared.maps[map.id]?.monsters??[])if(m.monsterId>0&&m.x===x&&m.y===y)lines.push(`You see a ${combatEngine.monsters.get(m.monsterId)?.name??''}!`);
+            for(const item of combatEngine.shared.ground.list(map)){
+              if(item.x!==x||item.y!==y)continue;
+              const object=inventoryEngine.objects.get(item.objectId);if(!object)continue;
+              const named=affixes.name(item,object);
+              if([6,11].includes(object.type))lines.push(`You see ${item.value} ${object.name}!`);
+              else if([1,2,3,4].includes(object.type))lines.push(`You see a ${named}!  Condition: ${durabilityText(item.value,object.data?.[0]??0)}`);
+              else if(object.type===7)lines.push(`You see a ${named}!!`);
+              else lines.push(`You see a ${object.name}!`);
+            }
+            const tile=map.tiles.find(t=>t.x===x&&t.y===y);
+            let result={ok:true,event:'look',notices:lines.map(text=>({text,color:7}))};
+            if(tile&&(tile.att===12||tile.att2===12))return withHook(result,runLiveHook(session,`MAPCLICK${map.id}_${x}_${y}`,[]));
+            if(!lines.length)result.notices.push({text:'You see nothing special.',color:7});
+            return result;
           }));
         }
         if(url.pathname==='/api/skill') {
@@ -793,18 +880,27 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
                 const id=[...sessions].find(([,s])=>s===t.s)?.[0];setImmediate(()=>{if(id)liveRuntime.evict(id);});
                 return deliver(toAll(`${t.s.name} has been banned by ${session.name}${reason?`: ${reason}`:''}`,15),{text:`You banned ${t.s.name} for ${days} day(s).`,color:15});}
               case 'unban':{const acc=sharedAccounts.accounts.get(String(words[0]??'').toLowerCase());if(!acc?.ban)return {ok:false,event:'blocked',message:'No such ban (use the account name).'};delete acc.ban;return {ok:true,event:'god',message:`${acc.username} has been unbanned.`};}
+              // frmBan / opcode 58 (Change Ban): set an account's ban length (days from
+              // now; 0 lifts it) and reason, online or not. Staff accounts are exempt.
+              case 'editban':{const acc=sharedAccounts.accounts.get(String(words[0]??'').toLowerCase()),days=Number(words[1]);
+                if(!acc||!Number.isInteger(days)||days<0||days>255)return {ok:false,event:'blocked',message:'Usage: /god editban <account> <days 0–255> [reason]'};
+                if((acc.access??0)>=4)return {ok:false,event:'blocked',message:'You cannot ban that account.'};
+                if(days===0){delete acc.ban;return {ok:true,event:'god',message:`${acc.username} has been unbanned.`};}
+                acc.ban={until:Date.now()+days*86400000,reason:words.slice(2).join(' '),by:acc.ban?.by??session.name};
+                const id=[...sessions].find(([,s])=>s.accountUsername===acc.username.toLowerCase())?.[0];if(id)setImmediate(()=>liveRuntime.evict(id));
+                return {ok:true,event:'god',message:`${acc.username} is banned for ${days} day${days===1?'':'s'}.`};}
               case 'bans':{const list=[...sharedAccounts.accounts.values()].filter(a=>a.ban&&a.ban.until>Date.now()).map(a=>`${a.username} until ${new Date(a.ban.until).toUTCString()} (${a.ban.by}: ${a.ban.reason||'no reason'})`);return {ok:true,event:'god',notices:(list.length?list:['There are no active bans.']).map(text=>({text,color:15}))};}
               case 'motd':return need(3,()=>{worldMotd=rest==='motd'?'':rest;return {ok:true,event:'god',message:worldMotd?'Message of the day set.':'Message of the day cleared.'};});
               case 'setname':return need(onSelf?2:3,()=>{const t=find(words[0]),name=words.slice(1).join(' ');if(!t||identity.normalize(name)===null)return {ok:false,event:'blocked',message:'Usage: /god setname <player> <new name>'};t.s.name=identity.normalize(name);return {ok:true,event:'god',message:`Renamed to ${t.s.name}.`};});
               case 'setsprite':return need(2,()=>{const t=find(words[0]),n=Number(words[1]);if(!t||!Number.isInteger(n)||n<1||n>643)return {ok:false,event:'blocked',message:'Usage: /god setsprite <player> <sprite>'};t.s.spriteOverride=n;return {ok:true,event:'god',message:`${t.s.name}'s sprite is now ${n}.`};});
               case 'setstatus':return need(2,()=>{const t=find(words[0]),n=Number(words[1]);if(!t||!Number.isInteger(n)||n<0||n>100)return {ok:false,event:'blocked',message:'Usage: /god setstatus <player> <status>'};t.s.status=n;return {ok:true,event:'god',message:`${t.s.name}'s status is now ${n}.`};});
               case 'setclass':return need(2,()=>{const t=find(words[0]),n=Number(words[1]);if(!t?.s.character||!Number.isInteger(n)||n<1||n>4)return {ok:false,event:'blocked',message:'Usage: /god setclass <player> <1-4>'};t.s.character.classId=n;charactersEngine.apply(t.s);return {ok:true,event:'god',message:`${t.s.name} is now a ${characterConfig.classes[n-1].name}.`};});
-              default:return {ok:false,event:'blocked',message:'Staff commands: global, chat, warp, warpme, warptome, boot, ban, unban, bans, motd, setname, setsprite, setstatus, setclass.'};
+              default:return {ok:false,event:'blocked',message:'Staff commands: global, chat, warp, warpme, warptome, boot, ban, unban, editban, bans, motd, setname, setsprite, setstatus, setclass.'};
             }
           }));
         }
         if(url.pathname==='/api/guild'){
-          const fields={create:['name'],invite:['target'],join:[],decline:[],leave:[],kick:['slot'],rank:['slot','rank'],pay:['amount'],declare:['targetGuildId','type'],undeclare:['targetGuildId'],buyHall:[],leaveHall:[],disband:[],motd:['text'],balance:[],hallInfo:[],viewMotd:[],restoreSprite:[],sprite:['sprite']}[data.action];
+          const fields={create:['name'],invite:['target'],join:[],decline:[],leave:[],kick:['slot'],rank:['slot','rank'],pay:['amount'],declare:['targetGuildId','type'],undeclare:['targetGuildId'],buyHall:[],leaveHall:[],disband:[],motd:['text'],balance:[],hallInfo:[],viewMotd:[],restoreSprite:[],sprite:['sprite'],resetStats:[],clearSprite:[]}[data.action];
           if(!fields)throw new HttpError(400,'Invalid guild action.');
           if(Object.keys(data).some(k=>!['sessionId','action',...fields].includes(k)))throw new HttpError(400,'Unsupported guild fields.');
           if(session.state.hp<=0||session.death)return reply({ok:false,event:'blocked',message:'You are dead!'});
@@ -833,6 +929,8 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
               case 'balance':return guildService.balance(session);
               case 'hallInfo':return guildService.hallReport(session);
               case 'viewMotd':return guildService.viewMotd(session);
+              case 'resetStats':return guildService.resetStats(session);
+              case 'clearSprite':return guildService.clearSprite(session);
               case 'restoreSprite':return guildService.restoreSprite(session);
             }
           }));
@@ -917,7 +1015,7 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
               const record=guildService.sync(session);
               if(!record)return reply({ok:false,event:'blocked',message:'You are not in a guild.'});
               const guildMembers=record.members;
-              return reply(execute(()=>guildChat.chat(session,{text},guildMembers)));
+              return reply(execute(()=>guildChat.chat(session,{text},guildMembers,liveRuntime.players())));
             }
             if(channel==='say'){
               return reply(execute(()=>{
@@ -953,17 +1051,19 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
         }
         if(url.pathname==='/api/identity'){
           if(Object.keys(data).some(k=>!['sessionId','name'].includes(k))||identity.normalize(data.name)===null)throw new HttpError(400,'Invalid character name. Use 3–15 ASCII letters, numbers, spaces or underscores.');
-          return reply(execute(()=>identity.choose(session,data.name,{players:[...sessions.values()],accounts:[...sharedAccounts.accounts.values()],guilds:[...combatEngine.shared.guilds.guilds.values()]})));
+          const named=execute(()=>identity.choose(session,data.name,{players:[...sessions.values()],accounts:[...sharedAccounts.accounts.values()],guilds:[...combatEngine.shared.guilds.guilds.values()]}));
+          const answer=reply(named);if(named?.ok!==false)enterGame(data.sessionId);return answer;
         }
         if (url.pathname==='/api/appearance') {
           if(Object.keys(data).some(k=>!['sessionId','gender'].includes(k)) || ![0,1].includes(data.gender))throw new HttpError(400,'Only original gender 0 or 1 is accepted; sprite and class are server-owned.');
           const result=execute(()=>appearance.choose(session,data.gender));
-          return reply(result);
+          const answer=reply(result);if(result?.ok!==false)enterGame(data.sessionId);return answer;
         }
         if (url.pathname==='/api/character') {
           if (!Number.isInteger(data.classId) || data.classId<1 || data.classId>characterConfig.classes.length) throw new HttpError(400,'Invalid character class.');
           const result=execute(()=>charactersEngine.select(session,data.classId));
-          return reply(result);
+          if(result?.ok!==false)createdCharacters.add(session);
+          const answer=reply(result);if(result?.ok!==false)enterGame(data.sessionId);return answer;
         }
         if (url.pathname==='/api/combat') {
           if(data.action==='shoot'){

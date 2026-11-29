@@ -17,13 +17,18 @@ test('source duplicate and self-referential yell exits remain separate deliverie
  assert.deepEqual(own.map(e=>e.message.direction),['outgoing','incoming']);assert.equal(new Set(peer.map(e=>e.message.id)).size,2,'do not history-deduplicate legitimate source duplicates');
 });
 
-test('emote/yell/tell share the original strict flood threshold and staff bypass',()=>{
+test('say/tell/emote/yell share one FloodTimer; overflowing it autosquelches for everyone to see (modProcess.bas)',()=>{
  const chat=new MapChat(),s=actor(),peer={...actor(),name:'Blue Fox'},players={1:s,2:peer},request={channel:'yell',text:'Hello'};
  for(let i=0;i<5;i++)assert.equal(chat.send(s,request,players,map,10000).ok,true);
- assert.equal(s.tellFloodAt,16000);assert.equal(chat.send(s,{...request,channel:'emote'},players,map,10000).event,'cooldown');
- assert.equal(new PrivateTells().send(s,{target:'Blue Fox',text:'hello'},players,10000).event,'cooldown');
- assert.equal(chat.send(s,{...request,channel:'emote'},players,map,11000).ok,true,'5000 ms is accepted, only >5000 rejects');
- assert.equal(s.state.mana,0);s.access=1;const debt=s.tellFloodAt;assert.equal(chat.send(s,request,players,map,10000).ok,true);assert.equal(s.tellFloodAt,debt);
+ assert.equal(s.tellFloodAt,16000,'yell costs 1200 ms');
+ const squelched=chat.send(s,{...request,channel:'emote'},players,map,10000);
+ assert.equal(squelched.ok,false);assert.equal(s.flags[41],5,'Flag(41)=5; the jailtimer script counts it down');
+ assert.deepEqual(squelched.notices,[{text:'Red Fox has been autosquelched!',color:15}]);
+ assert.deepEqual(squelched.deliveries,[{player:2,text:'Red Fox has been autosquelched!',color:15}]);
+ assert.deepEqual(new PrivateTells().send(s,{target:'Blue Fox',text:'hello'},players,10000).notices,[{text:'Nobody hears your pitiful cries.',color:7}]);
+ const edge=actor();for(let i=0;i<5;i++)chat.send(edge,{channel:'emote',text:'Hi'},{1:edge},map,10000);
+ assert.equal(chat.send(edge,{channel:'emote',text:'Hi'},{1:edge},map,10000).ok,true,'exactly 5000 ms ahead is accepted; only >5000 squelches');
+ const staff=actor();staff.access=1;for(let i=0;i<10;i++)assert.equal(chat.send(staff,request,{1:staff},map,10000).ok,true);assert.equal(staff.tellFloodAt,undefined,'staff are never charged');
 });
 
 test('public chat honors source mute/death/name/connection checks without charging mana',()=>{
