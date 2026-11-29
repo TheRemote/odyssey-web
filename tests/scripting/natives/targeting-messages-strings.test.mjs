@@ -27,9 +27,10 @@ test('Sqr returns VB LONG-rounded root, not truncation, and negative domain roll
  const f=fixture();for(const [n,want] of [[0, 0], [1, 1], [2, 1], [3, 2], [4, 2], [5, 2], [8, 3], [9, 3], [2147483647, 46341]])assert.equal(run(`Main = Sqr(${n})`,f).value,want);
  fails('Main = Sqr(-1)',f,/Sqr domain/i);
 });
-test('Val native floors decimal prefix, strips source whitespace and returns zero on LONG overflow',()=>{
+test('Val native follows VB Val under On Error Resume Next: decimal prefix, blanks, &H/&O, D exponent, type suffix, zero on overflow',()=>{
  const f=fixture();for(const [text,want] of [['',0],['nonnumeric',0],['24 and 57',24],[' 2 45 7',2457],['1.9',1],['-1.9',-2],['.5',0],['-.5',-1],['1e2',100],['3,14',3],['$5',0],['2147483647',2147483647],['2147483648',0],['-2147483648',-2147483648],['1e1000',0]])assert.equal(run(`Main = Val("${text}")`,f).value,want,text);
- for(const text of ['&HFFFF','12%','1D3','é'])fails(`Main = Val("${text}")`,f,/Val.*context|ANSI context/i);
+ for(const [text,want] of [['&HFFFF',-1],['&H8000',-32768],['&HFFFF&',65535],['&H10000',65536],['&HFFFFFFFF',-1],['&H1FFFFFFFF',0],['&O17',15],['&hz',0],['12%',12],['7&',7],['1D3',1000],['2d-1',0]])assert.equal(run(`Main = Val("${text}")`,f).value,want,text);
+ fails('Main = Val("é")',f,/ANSI context/i);
 });
 test('GetEquippedItemSuffix reads raw Byte from equipment slot, not inventory position, without initializing absent fields',()=>{
  const f=fixture(),item={slot:9,objectId:1,value:100,quantity:1,durability:100,equipped:true};f.c.session.inventory.items.push(item);

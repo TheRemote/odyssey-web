@@ -346,6 +346,7 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
     return `${percent>=85?'Excellent':percent>=60?'Fair':percent>=45?'Average':percent>=20?'Seen Better Days':'About to Break'} (${percent}%)`;
   }
   const otherSlots=slot=>Object.keys(liveRuntime.players()).map(Number).filter(n=>n!==slot);
+  const loginFailures=new Map(); // throttle key -> {count, first, until}
   const createdCharacters=new WeakSet(); // characters created since this server started (original status 2 at creation)
   function enterGame(id){
     const client=liveRuntime?.clients.get(id),s=sessions.get(id);
@@ -696,13 +697,21 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
           });
           return json(201,{ok:true,...result,message:'Account created. You may now log in.'});
         }
+        // Failed sign-ins are limited: 5 a minute per account, 20 a minute per address.
+        const now=Date.now(),throttleKeys=[[`user:${String(data.username).toLowerCase()}`,5],[`ip:${req.socket.remoteAddress??''}`,20]];
+        if(throttleKeys.some(([k])=>(loginFailures.get(k)?.until??0)>now))throw new HttpError(429,'Too many failed sign-ins. Wait a minute and try again.');
+        const existingAccount=sharedAccounts.accounts.get(String(data.username).toLowerCase());
+        if(!existingAccount||sharedAccounts.validatePassword(data.password)||!sharedAccounts.verifyPassword(data.password,existingAccount.passwordHash)){
+          for(const [k,limit] of throttleKeys){const r=loginFailures.get(k),rec=!r||now-r.first>60000?{count:0,first:now,until:0}:r;if(++rec.count>=limit)rec.until=now+60000;loginFailures.set(k,rec);}
+          if(loginFailures.size>10000)for(const [k,r] of loginFailures)if(now-r.first>60000&&r.until<now)loginFailures.delete(k);
+          throw new HttpError(401,'Invalid username or password.');
+        }
+        loginFailures.delete(throttleKeys[0][0]);
         const revoked=[...(sharedAccounts.getByUsername(data.username)?.activeSessions??[])];
-        // Logging in again while online: once the password is verified, the old
+        // Logging in again while online (the password was verified above): the old
         // session leaves the game first (PARTGAME, "has left the game!"), then its
         // state is kept for the new one.
-        const existing=sharedAccounts.accounts.get(data.username.toLowerCase());
-        if(revoked.length&&existing&&!sharedAccounts.validatePassword(data.password)&&sharedAccounts.verifyPassword(data.password,existing.passwordHash))
-          for(const sid of revoked)try{leaveGame(sid);}catch(error){console.error(error);}
+        for(const sid of revoked)try{leaveGame(sid);}catch(error){console.error(error);}
         const result=commit(null,()=>{
           const login=sharedAccounts.login(data.username,data.password);if(!login.ok)throw new HttpError(401,login.message);
           // Disconnect hooks run only after credentials are verified, inside rollback.
@@ -992,12 +1001,12 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
               case 'warpme':{const t=find(words[0]);if(!t||t.s===session)return {ok:false,event:'blocked',message:'No such player.'};warp(session,t.s.state.mapId,t.s.state.x,t.s.state.y);return {ok:true,event:'warp'};}
               case 'warptome':{const t=find(words[0]);if(!t||t.s===session)return {ok:false,event:'blocked',message:'No such player.'};warp(t.s,session.state.mapId,session.state.x,session.state.y);return {ok:true,event:'warp',message:`${t.s.name} has been warped to you.`};}
               case 'boot':{const t=find(words[0]);if(!t)return {ok:false,event:'blocked',message:'No such player.'};if((t.s.access??0)>=4)return {ok:false,event:'blocked',message:'You cannot boot that player.'};
-                const reason=words.slice(1).join(' ');const id=[...sessions].find(([,s])=>s===t.s)?.[0];setImmediate(()=>{if(id)liveRuntime.evict(id);});
+                const reason=words.slice(1).join(' ');const id=[...sessions].find(([,s])=>s===t.s)?.[0];setImmediate(()=>{if(id)liveRuntime.evict(id,`You have been booted from The Odyssey by ${session.name}${reason?`: ${reason}`:'!'}`);});
                 return deliver(toAll(`${t.s.name} has been booted by ${session.name}${reason?`: ${reason}`:''}`,15),{text:`You booted ${t.s.name}.`,color:15});}
               case 'ban':{const t=find(words[0]),days=Number(words[1]);if(!t||!Number.isInteger(days)||days<1)return {ok:false,event:'blocked',message:'Usage: /god ban <player> <days> <reason>'};if((t.s.access??0)>=4)return {ok:false,event:'blocked',message:'You cannot ban that player.'};
                 const acc=sharedAccounts.accounts.get(t.s.accountUsername);if(!acc)return {ok:false,event:'blocked',message:'That player has no account.'};
                 const reason=words.slice(2).join(' ');acc.ban={until:Date.now()+days*86400000,reason,by:session.name};
-                const id=[...sessions].find(([,s])=>s===t.s)?.[0];setImmediate(()=>{if(id)liveRuntime.evict(id);});
+                const id=[...sessions].find(([,s])=>s===t.s)?.[0];setImmediate(()=>{if(id)liveRuntime.evict(id,`You have been banned by ${session.name}${reason?`: ${reason}`:'.'}`);});
                 return deliver(toAll(`${t.s.name} has been banned by ${session.name}${reason?`: ${reason}`:''}`,15),{text:`You banned ${t.s.name} for ${days} day(s).`,color:15});}
               case 'unban':{const acc=sharedAccounts.accounts.get(String(words[0]??'').toLowerCase());if(!acc?.ban)return {ok:false,event:'blocked',message:'No such ban (use the account name).'};delete acc.ban;return {ok:true,event:'god',message:`${acc.username} has been unbanned.`};}
               // frmBan / opcode 58 (Change Ban): set an account's ban length (days from
@@ -1007,7 +1016,7 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
                 if((acc.access??0)>=4)return {ok:false,event:'blocked',message:'You cannot ban that account.'};
                 if(days===0){delete acc.ban;return {ok:true,event:'god',message:`${acc.username} has been unbanned.`};}
                 acc.ban={until:Date.now()+days*86400000,reason:words.slice(2).join(' '),by:acc.ban?.by??session.name};
-                const id=[...sessions].find(([,s])=>s.accountUsername===acc.username.toLowerCase())?.[0];if(id)setImmediate(()=>liveRuntime.evict(id));
+                const id=[...sessions].find(([,s])=>s.accountUsername===acc.username.toLowerCase())?.[0];if(id)setImmediate(()=>liveRuntime.evict(id,`You have been banned${acc.ban.reason?`: ${acc.ban.reason}`:'.'}`));
                 return {ok:true,event:'god',message:`${acc.username} is banned for ${days} day${days===1?'':'s'}.`};}
               case 'bans':{const list=[...sharedAccounts.accounts.values()].filter(a=>a.ban&&a.ban.until>Date.now()).map(a=>`${a.username} until ${new Date(a.ban.until).toUTCString()} (${a.ban.by}: ${a.ban.reason||'no reason'})`);return {ok:true,event:'god',notices:(list.length?list:['There are no active bans.']).map(text=>({text,color:15}))};}
               case 'motd':return need(3,()=>{const motd=(rest==='motd'?'':rest).slice(0,255);setWorldOption('MOTD',motd,session);return {ok:true,event:'god',message:motd?'Message of the day set.':'Message of the day cleared.'};});

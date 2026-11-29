@@ -54,7 +54,8 @@ test('SetInvObjectVal mutates genuine raw bag value and synchronizes quantity or
  const f=fixture();f.c.session.inventory.items.push({slot:2,objectId:1,value:100,quantity:1,durability:100,equipped:false},{slot:3,objectId:407,value:5,quantity:5,durability:null,equipped:false});
  run('SetInvObjectVal(p,2,57)',f);assert.equal(f.c.session.inventory.items[1].value,57);assert.equal(f.c.session.inventory.items[1].durability,57);assert.equal(f.c.session.inventory.items[1].quantity,1);
  run('SetInvObjectVal(p,3,2)',f);assert.equal(f.c.session.inventory.items[2].value,2);assert.equal(f.c.session.inventory.items[2].quantity,2);
- fails('SetInvObjectVal(p,3,0)',f,/stack.*context/i);fails('SetInvObjectVal(p,2,-1)',f,/value.*context/i);
+ run('SetInvObjectVal(p,2,-1)',f);assert.equal(f.c.session.inventory.items[1].value,57,'a negative value is ignored');
+ run('SetInvObjectVal(p,3,0)',f);assert.equal(f.c.session.inventory.items.some(i=>i.slot===3),false,'an emptied stack is used up');
  fails('SetInvObjectVal(p,2,9)\nMain = ReadIniInt("blocked-test.ini","test","value",0)',f,/Unsupported native ReadIniInt/);
  const before=structuredClone(f.c);run('SetInvObjectVal(p,20,10)',f);assert.deepEqual(f.c,before);
 });

@@ -156,7 +156,17 @@ export class SourceCombat {
       acc.ban={until:today.getTime()+Math.min(days,36500)*86400000,reason:text(reason),by:'Script Ban'};
       broadcast(c,{map:null,text:`${target.name} has been banned${reason?`: ${reason}`:''}`,color:15});
       const id=[...(this.live?.clients??[])].find(([,client])=>client.slot===p)?.[0];
-      if(id)setImmediate(()=>{try{if(acc.ban)this.live.evict(id);}catch{}});
+      if(id)setImmediate(()=>{try{if(acc.ban)this.live.evict(id,`You have been banned${reason?`: ${reason}`:'.'}`);}catch{}});
+      return 0;
+    },{routesPlayers:true}));
+    // modScript.bas BootPlayer → modSecurity.bas BootPlayer (booter 0, the script):
+    // everyone else sees "<name> has been booted: <reason>"; access 4 cannot be booted.
+    registry.set('BOOTPLAYER',Object.assign(([p,reason],c)=>{
+      const target=c.players?.[p];if(!target||(target.access??0)>=4)return 0;
+      const why=text(reason);
+      broadcast(c,{map:null,text:`${target.name} has been booted${why?`: ${why}`:'!'}`,color:15,except:[p]});
+      const id=[...(this.live?.clients??[])].find(([,client])=>client.slot===p)?.[0];
+      if(id)setImmediate(()=>{try{this.live.evict(id,`You have been booted from The Odyssey${why?`: ${why}`:'!'}`);}catch{}});
       return 0;
     },{routesPlayers:true}));
     // ReadIniStr/WriteIniStr (modScript.bas ReadStrScript/WriteStrScript): the

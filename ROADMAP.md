@@ -1,5 +1,12 @@
 # Odyssey Classic web port roadmap
 
+## Status update — 2026-11-28, ninth pass (top-to-bottom check before fundamental changes)
+
+- **Verified:** a fresh clone passes (606 + 1 skipped without `originalsource/`; Python map tests pass); the suite passed 4 times in a row (parallel and serial, no flakiness); every source file parses; every export (11 JSON exports, the script corpus, all 1,520 maps and decoded binaries) regenerates byte-identical from `data/source` (the corpus only had a stale provenance path, now refreshed); the live 8091 save loads; static serving rejects every traversal probe; security headers (CSP, nosniff, frame-ancestors) are set; the API fuzzer finds no 5xx; all 2,826 scripts run with zero errors; soaks of 5–60 bots (up to 90 s, with restart) show no server errors and stable memory; the browser monkey test shows no client errors.
+- **Fixed:** `BootPlayer` (staff `COMMAND` and the CTF maps) always failed as "unsupported"; it now boots like the original (reason shown to everyone; access 4 exempt), and every boot/ban shows the player why on the sign-in screen. `Val` now follows VB's `Val` under `On Error Resume Next` (hex/octal `&H`/`&O`, `D` exponent, type suffixes) instead of failing the script. `SetInvObjectVal` on a stack to 0 uses it up instead of failing. Three natives still capped maps at 2151 (`SetPlayerDirection`, player float text, base `GetPlayerMap`), which failed on blank maps 2152–3000. Failed sign-ins are throttled (5 a minute per account, 20 per address).
+- **Capacity (measured, not changed):** with players acting about 3 times a second, 20 players run at a median event-loop delay of ~30 ms (p99 ~130 ms); 40 saturate (median ~230 ms). The cost is architectural: the world ticks 20×/s and commits once per occupied map, and every commit snapshots, mirrors and serializes all sessions and accounts and rebuilds a view for every client (`structuredClone` is ~43 % of CPU). Options: one commit per tick, dirty-tracked persistence instead of whole-world checks, and skipping clients whose view inputs did not change.
+- **Tests:** 610/610.
+
 ## Status update — 2026-11-28, eighth pass (bug hunt)
 
 Found with an API fuzzer (every POST route, malformed and edge inputs: no 5xx), a multi-bot soak test (random play on a live server with ticks, monsters, PvP, shops, bank, bows, skills, spells; then a save/reload) and a browser monkey test:

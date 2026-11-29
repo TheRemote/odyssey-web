@@ -164,7 +164,7 @@ export function createGameRegistry(catalog,{affixes=null,world=null,maps=null,ch
   // Single-player snapshot carries facing; no simulated map broadcast.
   add('SetPlayerDirection',([p,direction],c)=>{
     authority(c,p);const state=c.session?.state;
-    if(!state||state.mapId!==c.mapId||!Number.isInteger(c.mapId)||c.mapId<1||c.mapId>2151||!Number.isInteger(state.direction)||state.direction<0||state.direction>3)throw new Error('Invalid/missing direction map context');
+    if(!state||state.mapId!==c.mapId||!Number.isInteger(c.mapId)||c.mapId<1||c.mapId>3000||!Number.isInteger(state.direction)||state.direction<0||state.direction>3)throw new Error('Invalid/missing direction map context');
     if(direction>=0&&direction<=3)state.direction=direction;
     return 0;
   });
@@ -243,13 +243,13 @@ export function createGameRegistry(catalog,{affixes=null,world=null,maps=null,ch
     if(suffix!==0&&(!affixes||!affixes.valid({...item,suffix},object)))throw new Error('Unsupported item suffix/modifier context');
     item.suffix=suffix;return 0;
   });
-  add('GetPlayerMap',([p],c)=>{authority(c,p);const m=c.session?.state?.mapId??c.mapId;if(!Number.isInteger(m)||m<1||m>2151)throw new Error('Invalid map context');return m;});
+  add('GetPlayerMap',([p],c)=>{authority(c,p);const m=c.session?.state?.mapId??c.mapId;if(!Number.isInteger(m)||m<1||m>3000)throw new Error('Invalid map context');return m;});
   add('PlayerMessage',([p,text,color],c,vm)=>{authority(c,p);if(typeof text!=='string'||text.length>4096||/[\x80-\xff]/.test(text))throw new Error('ANSI context');if(color<0)throw new Error('Message bounds');vm.messages.push({player:p,text,color:color%16});return 0;});
   // mbsc.inc / FunctionTable119 -> modScript.bas:1183-1186, opcode112.
   // Single-player delivery only; effects are transactional output, never saves.
   add('CreatePlayerFloatText',([p,text,color],c,vm)=>{
     authority(c,p);const state=c.session?.state;
-    if(!state||state.mapId!==c.mapId||!Number.isInteger(c.mapId)||c.mapId<1||c.mapId>2151||![state.x,state.y].every(v=>Number.isInteger(v)&&v>=0&&v<=11))throw new Error('Invalid float text position/map context');
+    if(!state||state.mapId!==c.mapId||!Number.isInteger(c.mapId)||c.mapId<1||c.mapId>3000||![state.x,state.y].every(v=>Number.isInteger(v)&&v>=0&&v<=11))throw new Error('Invalid float text position/map context');
     if(text.length>4096||/[^\x00-\x7f]/.test(text))throw new Error('Float text ANSI context unavailable or text bounds');
     if(color<0)throw new Error('Float text color bounds');
     if(vm.floatTexts.length>=20)throw new Error('Float text output budget exceeded');

@@ -187,15 +187,23 @@ export function registerExpansion(bindings,{maps=null,objects,affixes=null,chara
  });
  // include59 -> modScript.bas:319-321 GetSqr; nonnegative LONG roots have no exact .5 ties.
  add('Sqr',([value])=>{if(value<0)throw new Error('Sqr domain error');return Math.round(Math.sqrt(value));});
- // include94 -> modScript.bas:1014-1018 StrVal = Int(Val(...)), On Error Resume Next.
- // Decimal/E notation bounded subset; radix/type suffix forms stay explicit errors.
+ // include94 -> modScript.bas:1014-1018 StrVal = Int(Val(...)) under On Error Resume Next,
+ // so it never fails a script. VB Val: blanks are ignored; &H/&O read hex/octal (up to
+ // 16 bits an Integer, so &HFFFF = -1, unless suffixed &); E or D exponents; a type
+ // suffix (% & ! # @) ends the number; an overflow gives 0.
  add('Val',([text])=>{
   ansiText(text);const s=text.replace(/[ \t\r\n]/g,'');
-  if(/^[+-]?&[hHoO]/.test(s))throw new Error('Val radix context unsupported');
-  const match=s.match(/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?/);
-  if(!match)return 0;
-  if(/^[dDeE%!@#$&^]/.test(s.slice(match[0].length)))throw new Error('Val suffix/exponent context unsupported');
-  const value=Math.floor(Number(match[0]));return !Number.isFinite(value)||value < -2147483648||value>2147483647?0:value===0?0:value;
+  let value;
+  const radix=/^&([hHoO])/.exec(s);
+  if(radix){
+    const hex=radix[1].toLowerCase()==='h',digits=s.slice(2).match(hex?/^[0-9a-fA-F]*/:/^[0-7]*/)[0];if(!digits)return 0;
+    const n=parseInt(digits,hex?16:8),long=s.charAt(2+digits.length)==='&';
+    if(!long&&n<=0xFFFF)value=n>0x7FFF?n-0x10000:n;else if(n<=0xFFFFFFFF)value=n>0x7FFFFFFF?n-0x100000000:n;else return 0;
+  }else{
+    const match=s.match(/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eEdD][+-]?\d+)?/);if(!match)return 0;
+    value=Number(match[0].replace(/[dD]/,'e'));
+  }
+  value=Math.floor(value);return !Number.isFinite(value)||value < -2147483648||value>2147483647?0:value===0?0:value;
  });
  // include130 -> modScript.bas:1292-1304, original equipped slots1..5.
  add('GetEquippedItemSuffix',([p,slot],c)=>{
@@ -228,9 +236,10 @@ export function registerExpansion(bindings,{maps=null,objects,affixes=null,chara
  // modScript.bas:1081-1085 slot107. Port duplicated fields must remain consistent.
  add('SetInvObjectVal',([p,slot,value],c)=>{
   authority(c,p);const item=bag(c).find(i=>i.slot===slot&&!i.equipped);if(!item)return 0;
-  if(value<0)throw new Error('Negative inventory value context unsupported');
-  const type=objects.get(item.objectId).type;
-  if([6,11].includes(type)){if(value===0)throw new Error('Zero live stack value context unsupported');item.quantity=value;}
+  const type=objects.get(item.objectId).type,items=bag(c);
+  // A money/ammo stack cannot hold 0 or less here: it is used up. Other values below 0 are ignored.
+  if([6,11].includes(type)){if(value<=0){items.splice(items.indexOf(item),1);return 0;}item.quantity=value;}
+  else if(value<0)return 0;
   else if([1,2,3,4,8].includes(type))item.durability=value;
   item.value=value;return 0;
  });

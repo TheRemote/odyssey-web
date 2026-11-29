@@ -173,3 +173,25 @@ test('a session idle past its 30-day lifetime keeps its progress: it goes to the
   const back=await player(t,api,'Wanderer',{username:a.username,register:false});
   assert.equal(back.session.inventory.level,33);assert.equal(back.session.state.mapId,2,'progress kept');
 });
+
+test('BootPlayer (staff COMMAND and CTF scripts) disconnects the player with the reason; access 4 cannot be booted',async t=>{
+  const api=await start(t,{reconnectGrace:0});const gm=await player(t,api,'Booter'),victim=await player(t,api,'Booted'),watcher=await player(t,api,'Watcher');gm.session.access=4;
+  const slot=api.internals.liveRuntime.slot(victim.session);
+  assert.equal((await api.post('/api/inspector/script-save',{sessionId:gm.id,name:'BOOTTEST',source:CRLF(['Sub Main(Player As Long)',`  BootPlayer(${slot}, "Left Guild in CTF")`,'  BootPlayer(Player, "nope")','End Sub'])})).status,200);
+  const r=api.internals.combatEngine.runHook(gm.session,'BOOTTEST',[]);assert.equal(r.error,undefined,r.error);
+  api.internals.commit(gm.id,()=>({ok:true,event:'test',notices:r.notices,deliveries:r.deliveries}));
+  await settle(400);
+  assert.equal(api.internals.liveRuntime.clients.has(victim.id),false,'disconnected');
+  assert.ok(api.internals.liveRuntime.clients.has(gm.id),'access 4 stays');
+  assert.ok(watcher.notices().includes('Booted has been booted: Left Guild in CTF'),watcher.notices().join('|'));
+  assert.ok(watcher.notices().includes('Booted has left the game!'));
+});
+
+test('position natives work on blank maps above the highest saved map (2152–3000)',async t=>{
+  const api=await start(t);const gm=await player(t,api,'Far Walker');gm.session.access=2;
+  api.internals.commit(gm.id,()=>{Object.assign(gm.session.state,{mapId:2500,x:3,y:4});return {ok:true};});
+  const source=CRLF(['Sub Main(Player As Long)','  SetPlayerDirection(Player, 2)','  CreatePlayerFloatText(Player, "Here", White)','  PlayerMessage(Player, Str(GetPlayerMap(Player)), White)','End Sub']);
+  assert.equal((await api.post('/api/inspector/script-save',{sessionId:gm.id,name:'FARMAP',source})).status,200);
+  const r=api.internals.combatEngine.runHook(gm.session,'FARMAP',[]);
+  assert.equal(r.error,undefined,r.error);assert.deepEqual(r.notices.map(n=>n.text),['2500']);assert.equal(gm.session.state.direction,2);
+});

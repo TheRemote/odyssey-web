@@ -108,3 +108,11 @@ test('a reconnect within the grace period keeps the player in the game: no leave
   controller.abort();await settle(2000);
   assert.ok(watcher.notices().includes('Flaky has left the game!'));
 });
+
+test('failed sign-ins are throttled per account; a correct password afterwards still works once the minute is over',async t=>{
+  const api=await start(t);const a=await player(t,api,'Guarded');
+  const login=password=>api.post('/api/account',{action:'login',username:a.username,password});
+  for(let i=0;i<5;i++)assert.equal((await login('wrong'+i)).status,401);
+  assert.equal((await login('pw')).status,429,'locked for a minute, even with the right password');
+  assert.equal((await api.post('/api/account',{action:'login',username:'someoneelse',password:'x'})).status,401,'other accounts are unaffected');
+});

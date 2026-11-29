@@ -34,13 +34,14 @@ export class LiveServer {
     // Original JOINGAME runs once the player is in the world (modServer.bas:494).
     if(joining)try{this.onJoin(id,client.slot);}catch(error){this.onError(error);}
   }
-  evict(id){
+  // message: shown to the player on the sign-in screen (booted, banned…).
+  evict(id,message='This session has ended. Log in again.'){
     const client=this.clients.get(id);if(!client)return;
     if(client.leaveTimer){clearTimeout(client.leaveTimer);client.leaveTimer=null;}
     // Boot, ban, logout and revoked sessions leave the game like a closed socket.
     try{this.onEvict(id,client.slot);}catch(error){this.onError(error);}
     this.clients.delete(id);
-    for(const stream of client.streams){this.write(stream,'auth-expired',{message:'This session has ended. Log in again.'});stream.res.end();}
+    for(const stream of client.streams){this.write(stream,'auth-expired',{message});stream.res.end();}
     this.revision++;this.publish();
   }
   write(stream,type,value){
