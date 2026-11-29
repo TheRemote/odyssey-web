@@ -99,3 +99,15 @@ label{color:var(--dim)}
 button.link{background:none;border:0;padding:0;color:var(--accent);text-decoration:underline;cursor:pointer}
 button.link:hover:not(:disabled){background:none;color:var(--ink)}
 #script-name{font-family:ui-monospace,Menlo,Consolas,monospace;width:22ch}
+/* World map editor */
+.mapgrid.world{grid-template-columns:minmax(0,1fr) 340px}
+.wm-main{min-width:0}
+.wm-stage{position:relative}
+.wm-scroll{overflow:auto;height:calc(100vh - 290px);min-height:320px;border:1px solid var(--line);background:#07080c;cursor:crosshair;outline:none}
+.wm-scroll:focus-visible{border-color:#ffd866}
+.wm-space{pointer-events:none}
+.wm-canvas{position:absolute;left:1px;top:1px;pointer-events:none;image-rendering:pixelated}
+#map-tools{max-height:calc(100vh - 230px);overflow:auto;padding-right:4px}
+.region-list{max-height:260px;overflow:auto}
+.region-form{border:1px solid var(--line);border-radius:3px;padding:6px 8px;margin:6px 0}
+@media (max-width:900px){.mapgrid.world{grid-template-columns:1fr}.wm-scroll{height:60vh}}

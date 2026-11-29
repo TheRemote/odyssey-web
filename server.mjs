@@ -15,7 +15,7 @@ import {ChatSystem} from './game/chat-system.mjs';
 import {GuildChatSystem} from './game/chat-system.mjs';
 import {GuildService} from './game/guilds.mjs';
 import {normalizeEquipment} from './game/inventory.mjs';
-import {ContentStore,KINDS,overlay,sameShape,validateMap,blankMap,blankLike} from './game/content-editor.mjs';
+import {ContentStore,KINDS,overlay,sameShape,validateWorldMap,blankWorldMap,blankLike} from './game/content-editor.mjs';
 import {MapTable} from './game/map-table.mjs';
 import {expandMap,packMap,tileAt,inBounds,zoneAt,npcNear} from './game/world-map.mjs';
 import {inSight} from './public/viewport.mjs';
@@ -288,8 +288,29 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
     }
     return structuredClone(originals.get(kind)?.find(r=>r[contentKey(kind)]===id)??null);
   }
+  // A map edit from the inspector: the map's name, size, zones, NPC placements, spawn
+  // areas and edges, and only the 12x12 chunks that changed (`chunks`) or were removed
+  // (`removed`: [[x, y], ...]). It is merged over the current map and validated whole.
+  function mergeMapEdit(edit,id){
+    if(!edit||typeof edit!=='object'||Array.isArray(edit))throw new Error('Map data required.');
+    if(!maps.valid(id))throw new Error(maps.retiredTo(id)?`Map ${id} was merged into map ${maps.retiredTo(id).map}.`:'No such map.');
+    const base=maps.stored(id)?packMap(maps.get(id)):blankWorldMap(id);
+    const chunks=new Map(base.chunks.map(c=>[`${c.x},${c.y}`,c]));
+    if(edit.removed!==undefined&&(!Array.isArray(edit.removed)||edit.removed.length>10000||edit.removed.some(r=>!Array.isArray(r)||r.length!==2)))throw new Error('Removed chunks: a list of [x, y] pairs.');
+    for(const [x,y] of edit.removed??[])chunks.delete(`${x},${y}`);
+    if(!Array.isArray(edit.chunks))throw new Error('Chunks: a list of changed chunks required.');
+    for(const c of edit.chunks)chunks.set(`${c?.x},${c?.y}`,c);
+    const width=edit.width??base.width,height=edit.height??base.height;
+    const merged={id:edit.id,name:edit.name,version:base.version??0,width,height,
+      chunks:[...chunks.values()].filter(c=>!(Number.isInteger(c?.x)&&Number.isInteger(c?.y))||(c.x*12<width&&c.y*12<height)),
+      zones:edit.zones,npcs:edit.npcs,spawns:edit.spawns,edges:edit.edges};
+    // Zone and area ids are unique across the world (hooks, saves and monster state use them).
+    const taken={zones:new Set(),areas:new Set()};
+    for(const [n,m] of maps)if(n!==id){for(const z of m.zones??[])taken.zones.add(z.id);for(const a of m.spawns??[])taken.areas.add(a.id);}
+    return validateWorldMap(merged,id,{tileCount:tileCount(),npcIds:new Set(npcCatalog.npcs.map(n=>n.id)),monsterIds:new Set(monsterCatalog.monsters.map(m=>m.id)),knownMonsters:new Set(base.spawns.flatMap(a=>a.monsters.map(s=>s.monster))),taken,retired:n=>maps.retired.has(n)});
+  }
   function validateRecord(kind,id,record){
-    if(kind==='maps')return validateMap(record,id,{tileCount:tileCount(),npcIds:new Set(npcCatalog.npcs.map(n=>n.id))});
+    if(kind==='maps')return mergeMapEdit(record,id);
     const list=contentList(kind),key=contentKey(kind);
     const template=list.find(r=>r[key]===id)??list[0];
     sameShape(record,template,kind.replace(/s$/,''));
@@ -301,10 +322,9 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
   function applyContent(kind,id,record){
     const key=contentKey(kind),list=contentList(kind);
     if(kind==='maps'){
-      const current=maps.stored(id)?maps.get(id):null; // a blank number becomes a stored map
-      if(current){for(const k of Object.keys(current))delete current[k];Object.assign(current,structuredClone(record));}
-      else maps.set(id,structuredClone(record));
-      const entry={id,name:record.name,exits:{...record.exits},sha256:record.sha256??null};
+      // A new map object: the world-map caches (tile index, zones, areas) are per object.
+      maps.set(id,expandMap(record));
+      const entry={id,name:record.name,width:record.width,height:record.height,sources:record.chunks.map(c=>c.source??0),sha256:record.sha256??null};
       const at=index.findIndex(e=>e.id===id);if(at>=0)index[at]=entry;else{index.push(entry);index.sort((a,b)=>a.id-b.id);}
       mapVersions.set(id,createHash('sha256').update(JSON.stringify(maps.get(id))).digest('hex'));
       if(liveRuntime){liveRuntime.revision++;liveRuntime.publish();}
@@ -775,12 +795,20 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
       if(url.pathname.startsWith('/api/inspector/')){
         const post=req.method==='POST';
         if(post&&req.headers.origin){let host;try{host=new URL(req.headers.origin).host;}catch{throw new HttpError(403,'Invalid origin.');}if(host!==req.headers.host)throw new HttpError(403,'Cross-origin requests are not permitted.');}
-        const data=post?await body(req,524288):Object.fromEntries(url.searchParams);
+        // A map save carries the chunks that changed (a large map's edit can be several MB).
+        const data=post?await body(req,url.pathname==='/api/inspector/save'?16*1024*1024:524288):Object.fromEntries(url.searchParams);
         const staff=getSession(data.sessionId);
         if((staff.access??0)<1)throw new HttpError(403,'The inspector is for staff accounts (access level 1 or higher).');
         const route=url.pathname.slice('/api/inspector/'.length);
         if(route==='content'&&!post)return json(200,inspectorContent(staff));
-        if(route==='map'&&!post){const map=maps.get(Number(data.id));if(!map)throw new HttpError(404,'No such map.');return json(200,{map,edited:Object.hasOwn(contentEdits.maps,String(map.id))});}
+        // The map in its compact stored form (12x12 chunks of packed tiles).
+        if(route==='map'&&!post){
+          const id=Number(data.id),map=maps.get(id);
+          if(!map){const to=maps.retiredTo(id);throw new HttpError(404,to?`Map ${id} was merged into map ${to.map} (its block starts at ${to.x}, ${to.y}).`:'No such map.');}
+          // New zones and areas take ids above MaxMaps that no map uses yet.
+          let zone=3000,area=3000;for(const m of maps.values()){for(const z of m.zones??[])zone=Math.max(zone,z.id);for(const a of m.spawns??[])area=Math.max(area,a.id);}
+          return json(200,{map:packMap(map),stored:maps.stored(id),edited:Object.hasOwn(contentEdits.maps,String(id)),free:{zone:zone+1,area:area+1}});
+        }
         if(route==='script'&&!post){
           const name=String(data.name??'').toUpperCase(),source=scriptSource(name);if(source===null)throw new HttpError(404,'No such script.');
           return json(200,{name,source,edited:Object.hasOwn(contentEdits.scripts,name),original:originalScripts.has(name)});
@@ -858,7 +886,7 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
         }
         if(route==='new'&&post){
           if(!KINDS.includes(data.kind))throw new HttpError(400,'Unknown content kind.');
-          if(data.kind==='maps'){const id=Array.from({length:3000},(_,i)=>i+1).find(n=>!maps.stored(n));return json(200,{record:blankMap(id)});}
+          if(data.kind==='maps'){const id=Array.from({length:3000},(_,i)=>i+1).find(n=>!maps.stored(n)&&maps.valid(n));return json(200,{record:blankWorldMap(id)});}
           const list=contentList(data.kind),key=data.kind==='magic'||data.kind==='prefix'||data.kind==='suffix'?'Number':'id';
           const id=Math.max(0,...list.map(r=>r[key]))+1;
           return json(200,{record:blankLike(list[0],{[key]:id})});
@@ -872,15 +900,20 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
           try{contentStore.save();}catch(error){if(before===undefined)delete contentEdits[data.kind][data.id];else contentEdits[data.kind][data.id]=before;throw error;}
           const applied=applyContent(data.kind,data.id,record);
           console.log(`Inspector: ${staff.name??staff.user} saved ${data.kind} ${data.id}`);
-          return json(200,{ok:true,record,applied,message:applied==='live'?'Saved and applied to the live world.':'Saved. Takes effect when the server restarts.'});
+          return json(200,{ok:true,record:data.kind==='maps'?{...record,chunks:undefined}:record,applied,message:applied==='live'?'Saved and applied to the live world.':'Saved. Takes effect when the server restarts.'});
         }
         if(route==='revert'&&post){
           if(!KINDS.includes(data.kind)||!Number.isInteger(data.id)||!Object.hasOwn(contentEdits[data.kind],String(data.id)))throw new HttpError(400,'That record has no edits to revert.');
           const before=contentEdits[data.kind][data.id];delete contentEdits[data.kind][data.id];
           try{contentStore.save();}catch(error){contentEdits[data.kind][data.id]=before;throw error;}
           const original=originalRecord(data.kind,data.id);
-          const applied=original?applyContent(data.kind,data.id,original):'restart';
-          return json(200,{ok:true,record:original,applied,message:'Reverted to the original data.'+(applied==='live'?'':' Takes effect when the server restarts.')});
+          let applied=original?applyContent(data.kind,data.id,original):'restart';
+          // A map made in the inspector has no original: its number becomes a blank map again.
+          if(!original&&data.kind==='maps'){
+            maps.delete(data.id);const at=index.findIndex(e=>e.id===data.id);if(at>=0)index.splice(at,1);
+            mapVersions.delete(data.id);if(liveRuntime){liveRuntime.revision++;liveRuntime.publish();}applied='live';
+          }
+          return json(200,{ok:true,record:data.kind==='maps'&&original?{...original,chunks:undefined}:original,applied,message:'Reverted to the original data.'+(applied==='live'?'':' Takes effect when the server restarts.')});
         }
         throw new HttpError(404,'Unknown inspector request.');
       }

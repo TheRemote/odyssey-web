@@ -6,6 +6,7 @@ import {mkdtempSync,rmSync,readFileSync,existsSync} from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import {createServer} from '../../server.mjs';
+import {tileAt,zoneAt} from '../../game/world-map.mjs';
 
 async function start(t,saveFile){
   const server=await createServer({joinGame:false,saveFile,exposeInternals:true});
@@ -40,33 +41,56 @@ test('map edits validate, apply live with a new content version, persist as an o
   const d=dir(t),saveFile=path.join(d,'save.json');
   let api=await start(t,saveFile);const gm=await staff(api);
   const {data:{map}}=await api.call(`/api/inspector/map?sessionId=${gm}&id=1`);
-  const versionBefore=(await api.call(`/api/inspector/content?sessionId=${gm}`)).data.maps.find(m=>m.id===1);
-  const bad=structuredClone(map);bad.tiles[0].att=999;
-  assert.equal((await api.call('/api/inspector/save',{sessionId:gm,kind:'maps',id:1,record:bad})).status,400);
-  const edit=structuredClone(map);edit.name='Crendale Edited';edit.tiles[13].att=1;
-  const saved=await api.call('/api/inspector/save',{sessionId:gm,kind:'maps',id:1,record:edit});
+  assert.equal(map.width,264,'the overworld, compact (12x12 chunks of packed tiles)');assert.ok(Array.isArray(map.chunks[0].tiles[0]));
+  const merged=await api.call(`/api/inspector/map?sessionId=${gm}&id=2`);assert.equal(merged.status,404);assert.match(merged.data.error,/merged into map 1/);
+  // An edit sends the map's regions and only the chunks that changed.
+  const edit=({chunks=[],...patch}={})=>({id:1,name:map.name,width:map.width,height:map.height,zones:structuredClone(map.zones),npcs:structuredClone(map.npcs),spawns:structuredClone(map.spawns),edges:structuredClone(map.edges),chunks,...patch});
+  const home=map.chunks.find(c=>c.source===1),bad=structuredClone(home);bad.tiles[0][6]=999;
+  assert.equal((await api.call('/api/inspector/save',{sessionId:gm,kind:'maps',id:1,record:edit({chunks:[bad]})})).status,400,'attribute out of range');
+  const otherArea=(await api.call(`/api/inspector/map?sessionId=${gm}&id=500`)).data.map.spawns[0].id;
+  const clash=edit();clash.spawns[0].id=otherArea;
+  const refused=await api.call('/api/inspector/save',{sessionId:gm,kind:'maps',id:1,record:clash});
+  assert.equal(refused.status,400);assert.match(refused.data.error,/another area has that id/);
+  const changed=structuredClone(home);changed.tiles[13][6]=1;
+  const record=edit({name:'Crendale Edited',chunks:[changed]});
+  const zone=record.zones.find(z=>z.id===1);zone.name='Crendale Square';zone.flags=1;
+  record.zones.push({id:3001,name:'Fountain',x1:home.x*12+5,y1:home.y*12+5,x2:home.x*12+6,y2:home.y*12+6,music:12,flags:null,flags2:null,boot:null});
+  const saved=await api.call('/api/inspector/save',{sessionId:gm,kind:'maps',id:1,record});
   assert.equal(saved.status,200,JSON.stringify(saved.data));assert.equal(saved.data.applied,'live');
-  assert.equal(api.internals.maps.get(1).name,'Crendale Edited','the running world uses the edit');
-  assert.equal(api.internals.maps.get(1).tiles[13].att,1);
+  const live=()=>api.internals.maps.get(1);
+  assert.equal(live().name,'Crendale Edited','the running world uses the edit');
+  assert.equal(tileAt(live(),home.x*12+1,home.y*12+1).att,1);
+  assert.equal(tileAt(live(),home.x*12+2,home.y*12+1).att,home.tiles[14][6],'other tiles are unchanged');
+  assert.equal(live().chunks,undefined);assert.equal(live().sources.length,map.chunks.length,'unchanged chunks are kept');
+  const fountain=zoneAt(live(),home.x*12+5,home.y*12+5);
+  assert.deepEqual([fountain.name,fountain.music,fountain.flags],['Fountain',12,1],'the top zone wins where it defines a property; the rest is inherited');
+  assert.equal(zoneAt(live(),home.x*12,home.y*12).name,'Crendale Square');
   const overlayFile=saveFile.replace(/\.json$/,'-content.json');
   assert.ok(existsSync(overlayFile));assert.equal(JSON.parse(readFileSync(overlayFile,'utf8')).maps['1'].name,'Crendale Edited');
-  assert.equal(JSON.parse(readFileSync(new URL('../../data/source/game/maps/map_0001.json',import.meta.url),'utf8')).name,'City of Crendale','exported data untouched');
+  assert.equal(JSON.parse(readFileSync(new URL('../../data/game/maps/map_0001.json',import.meta.url),'utf8')).name,'City of Crendale','exported data untouched');
   // A restart loads the overlay.
   await api.stop();api=await start(t,saveFile);
-  assert.equal(api.internals.maps.get(1).name,'Crendale Edited');
+  assert.equal(live().name,'Crendale Edited');assert.equal(zoneAt(live(),home.x*12+5,home.y*12+5).name,'Fountain');
   const gm2=await staff(api);
   const reverted=await api.call('/api/inspector/revert',{sessionId:gm2,kind:'maps',id:1});
-  assert.equal(reverted.status,200);assert.equal(api.internals.maps.get(1).name,'City of Crendale');assert.equal(versionBefore.name,'City of Crendale');
+  assert.equal(reverted.status,200);assert.equal(live().name,'City of Crendale');assert.equal(zoneAt(live(),home.x*12+5,home.y*12+5).name,'City of Crendale');
 });
 
 test('new maps can be created and object edits reach the live engines',async t=>{
   const api=await start(t,null);const gm=await staff(api);
   const {data:{record}}=await api.call('/api/inspector/new',{sessionId:gm,kind:'maps'});
   assert.ok(!api.internals.maps.stored(record.id),'a blank number, not yet a stored map');
-  record.name='Workshop';record.exits.up=1;
-  assert.equal((await api.call('/api/inspector/save',{sessionId:gm,kind:'maps',id:record.id,record})).status,200);
-  assert.equal(api.internals.maps.get(record.id).name,'Workshop');
+  record.name='Workshop';record.edges.push({x:0,y:0,dir:'up',length:12,to:{map:1,x:108,y:95}});
+  // Growing the map: a second block to the right.
+  record.width=24;record.chunks.push({x:1,y:0,source:0,tiles:Array.from({length:144},()=>[5,0,0,0,0,0,0,0,0,0,0,0])});
+  record.zones[0].x2=23;
+  const saved=await api.call('/api/inspector/save',{sessionId:gm,kind:'maps',id:record.id,record});
+  assert.equal(saved.status,200,JSON.stringify(saved.data));
+  const made=api.internals.maps.get(record.id);
+  assert.equal(made.name,'Workshop');assert.equal(made.width,24);assert.equal(tileAt(made,20,3).ground,5);assert.equal(zoneAt(made,20,3).name,`New map ${record.id}`);
   assert.ok((await (await fetch(api.origin+'/api/maps')).json()).some(m=>m.id===record.id),'new map is listed for players');
+  const removed=await api.call('/api/inspector/revert',{sessionId:gm,kind:'maps',id:record.id});
+  assert.equal(removed.status,200);assert.ok(!api.internals.maps.stored(record.id),'reverting a new map makes its number blank again');
   const {data:content}=await api.call(`/api/inspector/content?sessionId=${gm}`);
   const dagger=structuredClone(content.objects.find(o=>o.id===1));dagger.name='Trusty Dagger';dagger.sellPrice=25;
   const extra={...dagger,surprise:1};

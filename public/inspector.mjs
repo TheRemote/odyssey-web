@@ -101,10 +101,13 @@ function renderList(){
     list.replaceChildren(...content.scripts.filter(n=>n.toLowerCase().includes(f)).slice(0,800).map(n=>h('li',{'aria-selected':String(selected===n),onclick:()=>openScript(n)},h('span',{class:'name'},n),edits.has(n)?h('span',{class:'edited'},'edited'):null)));return;
   }
   const records=tab==='maps'?content.maps:content[tab],key=tab==='maps'?'id':kindKey(tab);
-  const rows=records.filter(r=>String(r[key]).includes(f)||String(nameOf(tab,r)??'').toLowerCase().includes(f)).slice(0,2000);
+  // Maps also match the original map numbers stitched into them ("#123" matches only those).
+  const original=tab==='maps'&&/^#?\d+$/.test(f)?Number(f.replace('#','')):null;
+  const rows=records.filter(r=>(original!==null&&r.sources?.includes(original))||(!f.startsWith('#')&&(String(r[key]).includes(f)||String(nameOf(tab,r)??'').toLowerCase().includes(f)))).slice(0,2000);
   list.replaceChildren(...rows.map(r=>{
     const id=r[key],pic=tab==='objects'?icon('object',r.sprite):tab==='monsters'?icon('sprite',r.sprite):null;
-    return h('li',{'aria-selected':String(selected===id),onclick:()=>openRecord(id)},h('span',{class:'id'},id),pic,h('span',{class:'name'},nameOf(tab,r)||'(unnamed)'),edited(tab,id)?h('span',{class:'edited'},'edited'):null);
+    const size=tab==='maps'&&r.width&&(r.width>12||r.height>12)?h('span',{class:'muted'},` ${r.width/12}×${r.height/12}`):null;
+    return h('li',{'aria-selected':String(selected===id),onclick:()=>openRecord(id)},h('span',{class:'id'},id),pic,h('span',{class:'name'},nameOf(tab,r)||'(unnamed)'),size,edited(tab,id)?h('span',{class:'edited'},'edited'):null);
   }));
 }
 function switchTab(next){
@@ -112,7 +115,7 @@ function switchTab(next){
   if(tab==='world'&&next!=='world'&&!leaveWorldEditor())return;
   script.dirty=false;tab=next;selected=null;draft=null;filter='';$('search').value='';
   for(const b of document.querySelectorAll('#tabs button'))b.setAttribute('aria-selected',String(b.dataset.tab===tab));
-  $('new-record').hidden=tab==='world';$('search').placeholder=tab==='world'?'Flag number or script name':'Search by name or number';worldView.dirty=false;
+  $('new-record').hidden=tab==='world';$('search').placeholder=tab==='world'?'Flag number or script name':tab==='maps'?'Name, map or original map number (#123)':'Search by name or number';worldView.dirty=false;
   $('editor').replaceChildren(h('p',{class:'muted'},tab==='scripts'?'Select a script to view or edit it, or create a new one.':tab==='world'?'Choose the world options, or a world flag to view or change it.':'Select a record on the left, or create a new one.'));
   clearInterval(flagView.timer);
   if(tab==='world'){selected='options';loadFlags();openWorldOptions();flagView.timer=setInterval(()=>{if(tab==='world')loadFlags();},5000);return;}
@@ -124,7 +127,7 @@ $('new-record').addEventListener('click',async()=>{
   if(tab==='world')return;
   if(tab==='scripts')return newScript();
   try{const {record}=await api('/api/inspector/new',{kind:tab});selected=record[tab==='maps'?'id':kindKey(tab)];draft=record;
-    if(tab==='maps')openMapEditor(record,{isNew:true});else renderRecord(true);}catch(e){toast(e.message,true);}
+    if(tab==='maps')openMapEditor(record,{isNew:true,stored:false});else renderRecord(true);}catch(e){toast(e.message,true);}
 });
 
 async function save(kind,id){
@@ -249,7 +252,7 @@ function renderWorldOptions(){
 /* ---------------------------------------------------------------- record editors */
 async function openRecord(id){
   selected=id;renderList();
-  if(tab==='maps'){try{const {map}=await api('/api/inspector/map'+q({id}));draft=structuredClone(map);openMapEditor(map);}catch(e){toast(e.message,true);}return;}
+  if(tab==='maps'){try{const r=await api('/api/inspector/map'+q({id}));openMapEditor(r.map,{stored:r.stored,free:r.free});}catch(e){toast(e.message,true);}return;}
   draft=structuredClone(content[tab].find(r=>r[kindKey(tab)]===id));renderRecord();
 }
 function header(title,kind,id,isNew,extra=[]){
@@ -411,59 +414,212 @@ function hookHelp(n){
   return m?`${what[m[1]]} ${m[2]}.`:'Helper script, called from other scripts and timers.';
 }
 
-/* ---------------------------------------------------------------- map editor (frmMain map edit + frmMapAtt + frmMapProperties) */
+/* ---------------------------------------------------------------- world map editor (frmMain map edit + frmMapAtt + frmMapProperties, world maps) */
+// World maps (docs/world-merge.md): the original 12x12 maps stitched into one scrolling
+// map. Tiles are kept as 12x12 chunks of packed tiles (public/world-map.mjs packTile);
+// zones, NPC placements, spawn areas and edges are rectangles/points over the map.
 const LAYERS=[['ground','Ground'],['ground2','Ground 2'],['bg1','Background 1'],['bg2','Background 2'],['fg1','Foreground 1'],['fg2','Foreground 2'],['att','Attribute'],['att2','Attribute 2']];
-const ed={layer:'ground',tile:1,att:1,attData:[0,0,0,0],show:Object.fromEntries(LAYERS.map(([k])=>[k,true])),grid:false,undo:[],redo:[],painting:false,canvas:null};
-function snapshot(){ed.undo.push(JSON.stringify(draft.tiles));if(ed.undo.length>200)ed.undo.shift();ed.redo=[];}
-function applyUndo(from,to){if(!from.length)return;to.push(JSON.stringify(draft.tiles));draft.tiles=JSON.parse(from.pop());drawMap();}
-function drawMap(){
-  const c=ed.canvas;if(!c)return;const x=c.getContext('2d');x.imageSmoothingEnabled=false;x.fillStyle='#000';x.fillRect(0,0,384,384);
-  for(const l of ['ground','ground2','bg1','bg2','fg1','fg2']){if(!ed.show[l])continue;
-    for(const t of draft.tiles){const v=t[l];if(v>0)x.drawImage(l==='ground'?sheets.tiles:sheets.overlay,((v-1)%7)*32,Math.floor((v-1)/7)*32,32,32,t.x*32,t.y*32,32,32);}}
-  // Attributes: full tiles while painting them, small corner badges otherwise.
-  const full=ed.layer==='att'||ed.layer==='att2';x.globalAlpha=full?.75:.9;
-  for(const t of draft.tiles){
-    if(ed.show.att&&t.att>0)x.drawImage(sheets.atts,((t.att-1)%7)*32,Math.floor((t.att-1)/7)*32,32,32,t.x*32,t.y*32,full?32:13,full?32:13);
-    if(ed.show.att2&&t.att2>0)x.drawImage(sheets.atts,((t.att2-1)%7)*32,Math.floor((t.att2-1)/7)*32,32,32,t.x*32+(full?12:19),t.y*32+(full?12:19),full?20:13,full?20:13);
-  }
+const SLOT={ground:0,ground2:1,bg1:2,bg2:3,fg1:4,fg2:5,att:6,att2:11}; // packed tile layout
+const MODES=[['tiles','Tiles'],['zones','Zones'],['spawns','Spawn areas'],['npcs','NPCs'],['edges','Edges'],['map','Map']];
+const ZOOMS=[1,.5,.25];
+const ed={mode:'tiles',layer:'ground',tile:1,att:1,attData:[0,0,0,0],show:Object.fromEntries(LAYERS.map(([k])=>[k,true])),grid:false,sources:false,zoom:1,
+  undo:[],redo:[],drag:null,canvas:null,scroller:null,chunks:new Map(),dirty:new Set(),removed:new Set(),sel:null,cache:new Map(),style:0,frame:0,free:{zone:3001,area:3001},pick:{key:'',n:0}};
+const key=(cx,cy)=>`${cx},${cy}`;
+const blankPacked=()=>Array.from({length:144},()=>Array(12).fill(0));
+function packedAt(x,y){const c=ed.chunks.get(key(Math.floor(x/12),Math.floor(y/12)));return c?c.tiles[(y%12)*12+x%12]:null;}
+const inMap=(x,y)=>x>=0&&y>=0&&x<draft.width&&y<draft.height;
+const regionList=mode=>mode==='zones'?draft.zones:mode==='spawns'?draft.spawns:mode==='npcs'?draft.npcs:mode==='edges'?draft.edges:null;
+const selectedRegion=()=>ed.sel&&regionList(ed.sel.mode)?.[ed.sel.index];
+
+// ---- undo: tile strokes keep the chunks they touched; region edits keep the regions
+function metaJSON(){return JSON.stringify({name:draft.name,width:draft.width,height:draft.height,zones:draft.zones,npcs:draft.npcs,spawns:draft.spawns,edges:draft.edges});}
+function beginUndo(){const entry={chunks:new Map(),meta:null};ed.undo.push(entry);if(ed.undo.length>100)ed.undo.shift();ed.redo=[];return entry;}
+function rememberChunk(entry,k){if(entry&&!entry.chunks.has(k)){const c=ed.chunks.get(k);entry.chunks.set(k,c?JSON.stringify(c):null);}}
+function snapshotMeta(){const e=beginUndo();e.meta=metaJSON();}
+function applyUndo(from,to){
+  const e=from.pop();if(!e)return;const back={chunks:new Map(),meta:e.meta?metaJSON():null};
+  for(const [k,saved] of e.chunks){const c=ed.chunks.get(k);back.chunks.set(k,c?JSON.stringify(c):null);if(saved)ed.chunks.set(k,JSON.parse(saved));else ed.chunks.delete(k);markChunk(k);}
+  if(e.meta){Object.assign(draft,JSON.parse(e.meta));if(ed.sel&&!selectedRegion())ed.sel=null;renderSide();}
+  to.push(back);sizeSpace();draw();
+}
+function markChunk(k){ed.dirty.add(k);if(ed.chunks.has(k))ed.removed.delete(k);else ed.removed.add(k);ed.cache.delete(k);}
+
+// ---- drawing: each chunk is drawn once into a small canvas at the current zoom
+const TS=()=>32*ed.zoom;
+function chunkCanvas(k){
+  const hit=ed.cache.get(k);if(hit&&hit.style===ed.style){ed.cache.delete(k);ed.cache.set(k,hit);return hit.canvas;}
+  const c=ed.chunks.get(k),ts=TS(),cv=document.createElement('canvas');cv.width=cv.height=12*ts;const x=cv.getContext('2d');x.imageSmoothingEnabled=false;
+  x.fillStyle='#000';x.fillRect(0,0,cv.width,cv.height);
+  for(const [l] of LAYERS.slice(0,6)){if(!ed.show[l])continue;const s=SLOT[l],sheet=l==='ground'?sheets.tiles:sheets.overlay;
+    c.tiles.forEach((t,i)=>{const v=t[s];if(v>0)x.drawImage(sheet,((v-1)%7)*32,Math.floor((v-1)/7)*32,32,32,(i%12)*ts,Math.floor(i/12)*ts,ts,ts);});}
+  // Attributes: full tiles while painting them; small corner badges otherwise (hidden when zoomed out).
+  const full=ed.mode==='tiles'&&(ed.layer==='att'||ed.layer==='att2');x.globalAlpha=full?.75:.9;
+  if(full||ed.zoom===1)c.tiles.forEach((t,i)=>{const dx=(i%12)*ts,dy=Math.floor(i/12)*ts,b=full?ts:Math.max(4,ts*.4);
+    if(ed.show.att&&t[6]>0)x.drawImage(sheets.atts,((t[6]-1)%7)*32,Math.floor((t[6]-1)/7)*32,32,32,dx,dy,b,b);
+    if(ed.show.att2&&t[11]>0)x.drawImage(sheets.atts,((t[11]-1)%7)*32,Math.floor((t[11]-1)/7)*32,32,32,dx+ts-(full?ts*.6:b),dy+ts-(full?ts*.6:b),full?ts*.6:b,full?ts*.6:b);});
   x.globalAlpha=1;
-  if(ed.grid){x.strokeStyle='#ffffff30';for(let i=1;i<12;i++){x.beginPath();x.moveTo(i*32+.5,0);x.lineTo(i*32+.5,384);x.moveTo(0,i*32+.5);x.lineTo(384,i*32+.5);x.stroke();}}
+  ed.cache.set(k,{canvas:cv,style:ed.style});while(ed.cache.size>160)ed.cache.delete(ed.cache.keys().next().value);
+  return cv;
 }
-function tileAt(e){const r=ed.canvas.getBoundingClientRect(),tx=Math.floor((e.clientX-r.left)/r.width*12),ty=Math.floor((e.clientY-r.top)/r.height*12);return tx>=0&&tx<12&&ty>=0&&ty<12?draft.tiles[ty*12+tx]:null;}
-function paint(t){
-  if(!t)return false;
-  if(ed.layer==='att'||ed.layer==='att2'){const same=t[ed.layer]===ed.att&&(ed.layer==='att2'||t.attData.every((v,i)=>v===ed.attData[i]));if(same)return false;t[ed.layer]=ed.att;if(ed.layer==='att')t.attData=ed.att?[...ed.attData]:[0,0,0,0];return true;}
-  if(t[ed.layer]===ed.tile)return false;t[ed.layer]=ed.tile;return true;
+function hue(n){return `hsl(${(n*137.5)%360} 80% 60%)`;}
+function draw(){cancelAnimationFrame(ed.frame);ed.frame=requestAnimationFrame(paintNow);}
+function paintNow(){
+  const c=ed.canvas,s=ed.scroller;if(!c||!s||!c.isConnected)return;
+  const w=s.clientWidth,hgt=s.clientHeight;if(c.width!==w||c.height!==hgt){c.width=w;c.height=hgt;}
+  const x=c.getContext('2d'),ts=TS(),ox=s.scrollLeft,oy=s.scrollTop;x.imageSmoothingEnabled=false;
+  x.fillStyle='#07080c';x.fillRect(0,0,w,hgt);
+  const cx0=Math.floor(ox/(12*ts)),cy0=Math.floor(oy/(12*ts)),cx1=Math.min(draft.width/12-1,Math.floor((ox+w)/(12*ts))),cy1=Math.min(draft.height/12-1,Math.floor((oy+hgt)/(12*ts)));
+  for(let cy=cy0;cy<=cy1;cy++)for(let cx=cx0;cx<=cx1;cx++){
+    const k=key(cx,cy),dx=cx*12*ts-ox,dy=cy*12*ts-oy;
+    if(ed.chunks.has(k))x.drawImage(chunkCanvas(k),dx,dy);
+    else{x.fillStyle='#14161d';x.fillRect(dx,dy,12*ts,12*ts);x.strokeStyle='#ffffff10';x.beginPath();x.moveTo(dx,dy);x.lineTo(dx+12*ts,dy+12*ts);x.stroke();}
+  }
+  // Tile grid, block grid and original map numbers
+  if(ed.grid&&ts>=16){x.strokeStyle='#ffffff22';x.beginPath();
+    for(let tx=Math.floor(ox/ts);tx*ts<ox+w;tx++){x.moveTo(tx*ts-ox+.5,0);x.lineTo(tx*ts-ox+.5,hgt);}for(let ty=Math.floor(oy/ts);ty*ts<oy+hgt;ty++){x.moveTo(0,ty*ts-oy+.5);x.lineTo(w,ty*ts-oy+.5);}x.stroke();}
+  x.strokeStyle='#ffffff38';x.beginPath();
+  for(let cx=cx0;cx<=cx1+1;cx++){x.moveTo(cx*12*ts-ox+.5,0);x.lineTo(cx*12*ts-ox+.5,hgt);}for(let cy=cy0;cy<=cy1+1;cy++){x.moveTo(0,cy*12*ts-oy+.5);x.lineTo(w,cy*12*ts-oy+.5);}x.stroke();
+  if(ed.sources){x.font='bold 11px system-ui';x.textBaseline='top';
+    for(let cy=cy0;cy<=cy1;cy++)for(let cx=cx0;cx<=cx1;cx++){const ch=ed.chunks.get(key(cx,cy));if(!ch?.source)continue;const t=`#${ch.source}`,dx=cx*12*ts-ox+3,dy=cy*12*ts-oy+3;
+      x.fillStyle='#000a';x.fillRect(dx-2,dy-1,x.measureText(t).width+4,14);x.fillStyle='#ffd866';x.fillText(t,dx,dy);}}
+  const R=r=>[r.x1*ts-ox,r.y1*ts-oy,(r.x2-r.x1+1)*ts,(r.y2-r.y1+1)*ts];
+  // Regions of the current mode (and NPC markers everywhere)
+  if(ed.mode==='zones'||ed.mode==='spawns'){
+    regionList(ed.mode).forEach((r,i)=>{const sel=ed.sel?.mode===ed.mode&&ed.sel.index===i,[rx,ry,rw,rh]=R(r);
+      if(rx>w||ry>hgt||rx+rw<0||ry+rh<0)return;
+      x.strokeStyle=sel?'#fff':hue(r.id);x.lineWidth=sel?2:1;x.setLineDash(sel?[]:[4,3]);x.strokeRect(rx+.5,ry+.5,rw-1,rh-1);x.setLineDash([]);
+      if(sel){x.fillStyle='#ffffff22';x.fillRect(rx,ry,rw,rh);x.fillStyle='#fff';for(const [hx,hy] of [[rx,ry],[rx+rw,ry],[rx,ry+rh],[rx+rw,ry+rh]])x.fillRect(hx-3,hy-3,6,6);}
+      if(ts>=16||sel){const label=ed.mode==='zones'?`${r.id} ${r.name??'(inherits)'}`:`area ${r.id}`;x.font='11px system-ui';x.textBaseline='top';x.fillStyle='#000b';x.fillRect(rx+2,ry+2,x.measureText(label).width+4,13);x.fillStyle=sel?'#fff':hue(r.id);x.fillText(label,rx+4,ry+3);}
+      x.lineWidth=1;});
+  }
+  if(ed.drag?.kind==='new'&&ed.drag.rect){const [rx,ry,rw,rh]=R(ed.drag.rect);x.strokeStyle='#ffd866';x.lineWidth=2;x.strokeRect(rx+1,ry+1,rw-2,rh-2);x.lineWidth=1;}
+  draft.npcs.forEach((n,i)=>{const sel=ed.sel?.mode==='npcs'&&ed.sel.index===i,px=n.x*ts-ox,py=n.y*ts-oy;
+    if(ed.mode==='npcs'){x.strokeStyle=sel?'#fff':'#80ff8077';x.setLineDash([3,3]);x.strokeRect((n.x-n.radius)*ts-ox+.5,(n.y-n.radius)*ts-oy+.5,(2*n.radius+1)*ts-1,(2*n.radius+1)*ts-1);x.setLineDash([]);}
+    x.fillStyle=sel?'#fff':'#80ff80';x.beginPath();x.arc(px+ts/2,py+ts/2,Math.max(3,ts/4),0,7);x.fill();
+    if(ed.mode==='npcs'&&ts>=16){const name=content.npcs.find(r=>r.id===n.npc)?.name??`NPC ${n.npc}`;x.font='11px system-ui';x.fillStyle='#000b';x.fillRect(px,py-14,x.measureText(name).width+4,13);x.fillStyle='#ffff80';x.fillText(name,px+2,py-13);}});
+  if(ed.mode==='edges')draft.edges.forEach((e,i)=>{const sel=ed.sel?.mode==='edges'&&ed.sel.index===i,vertical=e.dir==='left'||e.dir==='right';
+    const px=e.x*ts-ox,py=e.y*ts-oy,len=e.length*ts;x.fillStyle=sel?'#fff':e.block?'#ff5050':'#40d0ff';
+    const t=Math.max(3,ts/6);
+    if(e.dir==='up')x.fillRect(px,py,len,t);if(e.dir==='down')x.fillRect(px,py+ts-t,len,t);if(e.dir==='left')x.fillRect(px,py,t,len);if(e.dir==='right')x.fillRect(px+ts-t,py,t,len);
+    if(sel){x.strokeStyle='#fff';x.strokeRect(px+.5,py+.5,(vertical?ts:len)-1,(vertical?len:ts)-1);}});
+  if(ed.hover){const [hx,hy]=ed.hover;x.strokeStyle='#ffd866';x.strokeRect(hx*ts-ox+.5,hy*ts-oy+.5,ts-1,ts-1);}
 }
-function fill(start){
-  const key=t=>ed.layer==='att'?`${t.att}:${t.attData}`:String(t[ed.layer]),target=key(start),seen=new Set(),stack=[start];snapshot();
-  while(stack.length){const t=stack.pop();if(seen.has(t)||key(t)!==target)continue;seen.add(t);paint(t);for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const nx=t.x+dx,ny=t.y+dy;if(nx>=0&&nx<12&&ny>=0&&ny<12)stack.push(draft.tiles[ny*12+nx]);}}
-  drawMap();
+function sizeSpace(){const sp=ed.scroller?.firstChild;if(sp){sp.style.width=draft.width*TS()+'px';sp.style.height=draft.height*TS()+'px';}}
+function tileFromEvent(e){const r=ed.scroller.getBoundingClientRect(),ts=TS();return [Math.floor((e.clientX-r.left+ed.scroller.scrollLeft)/ts),Math.floor((e.clientY-r.top+ed.scroller.scrollTop)/ts)];}
+function scrollToTile(x,y){const ts=TS(),s=ed.scroller;s.scrollLeft=Math.max(0,x*ts-s.clientWidth/2);s.scrollTop=Math.max(0,y*ts-s.clientHeight/2);draw();}
+function setZoom(z,at){
+  const s=ed.scroller,old=TS(),r=s.getBoundingClientRect(),ax=at?at[0]-r.left:s.clientWidth/2,ay=at?at[1]-r.top:s.clientHeight/2;
+  const wx=(s.scrollLeft+ax)/old,wy=(s.scrollTop+ay)/old;ed.zoom=z;ed.cache.clear();sizeSpace();
+  s.scrollLeft=wx*TS()-ax;s.scrollTop=wy*TS()-ay;renderBar();draw();
 }
-function eyedrop(t){
-  if(ed.layer==='att'){ed.att=t.att;ed.attData=[...t.attData];}else if(ed.layer==='att2')ed.att=t.att2;else ed.tile=t[ed.layer];
-  renderTools();
+
+// ---- tiles
+function paintTile(x,y,entry){
+  if(!inMap(x,y))return false;
+  const k=key(Math.floor(x/12),Math.floor(y/12));
+  if(!ed.chunks.has(k)){if(ed.layer!=='ground'&&!ed.tile&&!ed.att)return false;rememberChunk(entry,k);ed.chunks.set(k,{x:Math.floor(x/12),y:Math.floor(y/12),source:0,tiles:blankPacked()});markChunk(k);}
+  const t=packedAt(x,y);
+  if(ed.layer==='att'){const same=t[6]===ed.att&&t.slice(7,11).every((v,i)=>v===(ed.att?ed.attData[i]:0));if(same)return false;rememberChunk(entry,k);t[6]=ed.att;for(let i=0;i<4;i++)t[7+i]=ed.att?ed.attData[i]:0;}
+  else if(ed.layer==='att2'){if(t[11]===ed.att)return false;rememberChunk(entry,k);t[11]=ed.att;}
+  else{const s=SLOT[ed.layer];if(t[s]===ed.tile)return false;rememberChunk(entry,k);t[s]=ed.tile;}
+  markChunk(k);return true;
 }
-function describeTile(t){
-  if(!t)return '';
-  const data=t.attData;let extra='';
-  if(t.att===2)extra=` → map ${data[0]*256+data[1]} (${data[2]}, ${data[3]})`;
-  if(t.att===3)extra=` → key object ${data[0]+data[1]*256}`;
-  if(t.att===8)extra=` → opens (${data[0]}, ${data[1]})${data[2]?` · hall ${data[2]}`:''}`;
-  if(t.att===9)extra=` → ${data[0]} damage`;
-  const script=t.att===11||t.att2===11?`\nScript MAP${draft.id}_${t.x}_${t.y}${content.scripts.includes(`MAP${draft.id}_${t.x}_${t.y}`)?'':' (no script exists)'}`:'';
-  return `Tile (${t.x}, ${t.y}) · ground ${t.ground}/${t.ground2} · background ${t.bg1}/${t.bg2} · foreground ${t.fg1}/${t.fg2}\n${ATT_NAMES[t.att]??t.att}${extra} · attribute 2: ${ATT_NAMES[t.att2]??t.att2} · data [${data.join(', ')}]${script}`;
+// Shift-click fill: connected tiles of the same value inside the 12x12 block (as the original's per-map fill).
+function fillTiles(x0,y0){
+  const t0=packedAt(x0,y0);if(!t0)return;
+  const val=t=>ed.layer==='att'?t.slice(6,11).join():String(t[SLOT[ed.layer]]),target=val(t0),bx=Math.floor(x0/12)*12,by=Math.floor(y0/12)*12;
+  const entry=beginUndo(),seen=new Set(),stack=[[x0,y0]];
+  while(stack.length){const [x,y]=stack.pop(),k=`${x},${y}`;if(seen.has(k))continue;seen.add(k);const t=packedAt(x,y);if(!t||val(t)!==target)continue;paintTile(x,y,entry);
+    for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,ny=y+dy;if(nx>=bx&&nx<bx+12&&ny>=by&&ny<by+12)stack.push([nx,ny]);}}
+  draw();
 }
-// frmMapAtt: friendly fields that encode the four attribute bytes.
+function eyedrop(x,y){const t=packedAt(x,y);if(!t)return;
+  if(ed.layer==='att'){ed.att=t[6];ed.attData=t.slice(7,11);}else if(ed.layer==='att2')ed.att=t[11];else ed.tile=t[SLOT[ed.layer]];renderSide();}
+function zoneStack(x,y){return draft.zones.filter(z=>x>=z.x1&&x<=z.x2&&y>=z.y1&&y<=z.y2);}
+function zoneProps(x,y){const stack=zoneStack(x,y).reverse(),get=p=>{for(const z of stack)if(z[p]!==null&&z[p]!==undefined)return z[p];return p==='name'?'':p==='boot'?null:0;};
+  return {name:get('name'),music:get('music'),flags:get('flags'),flags2:get('flags2'),boot:get('boot'),ids:stack.map(z=>z.id)};}
+function areaAtTile(x,y){return draft.spawns.find(a=>x>=a.x1&&x<=a.x2&&y>=a.y1&&y<=a.y2)??null;}
+function describe(x,y){
+  if(!inMap(x,y))return '';
+  const t=packedAt(x,y),ch=ed.chunks.get(key(Math.floor(x/12),Math.floor(y/12))),z=zoneProps(x,y),a=areaAtTile(x,y);
+  const where=`(${x}, ${y}) · block ${Math.floor(x/12)},${Math.floor(y/12)}${ch?.source?` · original map ${ch.source} (${x%12}, ${y%12})`:''}`;
+  const zone=`Zone: ${z.ids.length?`${z.name||'(no name)'} [${z.ids.join(' › ')}] · music ${z.music} · flags ${(MAP_FLAGS.filter((_,i)=>z.flags&(1<<i)).join(', '))||'none'}`:'none'} · area ${a?a.id:'none'}`;
+  if(!t)return `${where} · empty (impassable; paint to add a block)\n${zone}`;
+  const d=t.slice(7,11);let extra='';
+  if(t[6]===2)extra=` → map ${d[0]*256+d[1]} (${d[2]}, ${d[3]})`;
+  if(t[6]===3)extra=` → key object ${d[0]+d[1]*256}`;
+  if(t[6]===8)extra=` → opens (${d[0]}, ${d[1]})${d[2]?` · hall ${d[2]}`:''}`;
+  if(t[6]===9)extra=` → ${d[0]} damage`;
+  const name=`MAP${draft.id}_${x}_${y}`,script=t[6]===11||t[11]===11?`\nScript ${name}${content.scripts.includes(name)?'':' (no script exists)'}`:'';
+  return `${where} · ground ${t[0]}/${t[1]} · background ${t[2]}/${t[3]} · foreground ${t[4]}/${t[5]}\n${ATT_NAMES[t[6]]??t[6]}${extra} · attribute 2: ${ATT_NAMES[t[11]]??t[11]} · data [${d.join(', ')}]\n${zone}${script}`;
+}
+
+// ---- regions: click selects (repeat to cycle), drag moves/resizes the selection, Shift-drag makes a new one
+function regionsAt(mode,x,y){
+  const list=regionList(mode),hits=[];
+  list.forEach((r,i)=>{
+    if(mode==='npcs'?(r.x===x&&r.y===y):mode==='edges'?(e=>{const v=e.dir==='left'||e.dir==='right';return v?x===e.x&&y>=e.y&&y<e.y+e.length:y===e.y&&x>=e.x&&x<e.x+e.length;})(r):(x>=r.x1&&x<=r.x2&&y>=r.y1&&y<=r.y2))hits.push(i);});
+  if(mode==='npcs'&&!hits.length){let best=-1,bd=Infinity;list.forEach((n,i)=>{const d=Math.max(Math.abs(n.x-x),Math.abs(n.y-y));if(d<=n.radius&&d<bd){bd=d;best=i;}});if(best>=0)hits.push(best);}
+  return mode==='zones'?hits.reverse():hits; // topmost zone first
+}
+function select(mode,index){ed.sel=index===null||index<0?null:{mode,index};renderSide();draw();}
+function regionDown(e,x,y){
+  const mode=ed.mode,r=selectedRegion();
+  if(e.shiftKey){ed.drag={kind:'new',from:[x,y],rect:{x1:x,y1:y,x2:x,y2:y}};draw();return;}
+  if(r&&ed.sel.mode===mode){
+    if(mode==='zones'||mode==='spawns'){
+      const inside=x>=r.x1&&x<=r.x2&&y>=r.y1&&y<=r.y2;
+      if(inside){const sides={l:x===r.x1,r:x===r.x2,t:y===r.y1,b:y===r.y2};const resize=(sides.l||sides.r||sides.t||sides.b)&&(r.x2>r.x1||r.y2>r.y1)&&!e.altKey;
+        snapshotMeta();ed.drag={kind:resize?'resize':'move',sides,from:[x,y],start:{...r}};return;}
+    }else if((mode==='npcs'&&r.x===x&&r.y===y)||(mode==='edges'&&regionsAt('edges',x,y).includes(ed.sel.index))){snapshotMeta();ed.drag={kind:'move',from:[x,y],start:{...r}};return;}
+  }
+  const hits=regionsAt(mode,x,y),k=`${mode}:${x},${y}`;
+  ed.pick.n=ed.pick.key===k?ed.pick.n+1:0;ed.pick.key=k;
+  select(mode,hits.length?hits[ed.pick.n%hits.length]:null);
+}
+function regionMove(x,y){
+  const d=ed.drag,r=selectedRegion();if(!d)return;
+  if(d.kind==='new'){const [fx,fy]=d.from;d.rect={x1:Math.max(0,Math.min(fx,x)),y1:Math.max(0,Math.min(fy,y)),x2:Math.min(draft.width-1,Math.max(fx,x)),y2:Math.min(draft.height-1,Math.max(fy,y))};draw();return;}
+  if(!r)return;const dx=x-d.from[0],dy=y-d.from[1],s=d.start;
+  if(ed.mode==='npcs'||ed.mode==='edges'){r.x=Math.max(0,Math.min(draft.width-1,s.x+dx));r.y=Math.max(0,Math.min(draft.height-1,s.y+dy));}
+  else if(d.kind==='move'){const w=s.x2-s.x1,hh=s.y2-s.y1;r.x1=Math.max(0,Math.min(draft.width-1-w,s.x1+dx));r.y1=Math.max(0,Math.min(draft.height-1-hh,s.y1+dy));r.x2=r.x1+w;r.y2=r.y1+hh;}
+  else{const c=(v,max)=>Math.max(0,Math.min(max,v));
+    if(d.sides.l)r.x1=Math.min(c(s.x1+dx,draft.width-1),r.x2);if(d.sides.r)r.x2=Math.max(c(s.x2+dx,draft.width-1),r.x1);
+    if(d.sides.t)r.y1=Math.min(c(s.y1+dy,draft.height-1),r.y2);if(d.sides.b)r.y2=Math.max(c(s.y2+dy,draft.height-1),r.y1);}
+  draw();
+}
+function regionUp(){
+  const d=ed.drag;ed.drag=null;if(!d)return;
+  if(d.kind==='new'){const r=d.rect;snapshotMeta();
+    if(ed.mode==='zones'){const id=nextId('zone');draft.zones.push({id,name:`Zone ${id}`,...r,music:null,flags:null,flags2:null,boot:null});select('zones',draft.zones.length-1);}
+    else if(ed.mode==='spawns'){const id=nextId('area');draft.spawns.push({id,...r,monsters:Array.from({length:10},()=>({monster:0,rate:0})),flags:0,flags2:0});select('spawns',draft.spawns.length-1);}
+    else if(ed.mode==='npcs'){const id=Math.max(0,...draft.npcs.map(n=>n.id))+1;draft.npcs.push({id,npc:content.npcs[0]?.id??1,x:r.x1,y:r.y1,radius:Math.max(1,r.x2-r.x1,r.y2-r.y1)});select('npcs',draft.npcs.length-1);}
+    else if(ed.mode==='edges'){
+      const horizontal=r.x2-r.x1>=r.y2-r.y1,x=r.x1,y=r.y1,length=horizontal?r.x2-r.x1+1:r.y2-r.y1+1;
+      const dir=horizontal?(y===draft.height-1?'down':'up'):(x===draft.width-1?'right':'left');
+      draft.edges.push({x,y,dir,length,block:true});select('edges',draft.edges.length-1);}
+    return;
+  }
+  renderSide();
+}
+function nextId(kind){
+  const used=new Set(kind==='zone'?draft.zones.map(z=>z.id):draft.spawns.map(a=>a.id));
+  let n=ed.free[kind];while(used.has(n))n++;ed.free[kind]=n+1;return n;
+}
+function removeSelected(){const list=regionList(ed.sel?.mode);if(!list||!selectedRegion())return;snapshotMeta();list.splice(ed.sel.index,1);select(ed.sel.mode,null);}
+function reorder(delta){const list=regionList(ed.sel?.mode),i=ed.sel?.index,j=i+delta;if(!list||j<0||j>=list.length)return;snapshotMeta();[list[i],list[j]]=[list[j],list[i]];select(ed.sel.mode,j);}
+
+// ---- side panel
 function attFields(){
-  const d=ed.attData,set=(i,v)=>{ed.attData[i]=Math.max(0,Math.min(255,v|0));renderTools();};
+  const d=ed.attData,set=(i,v,max=255)=>{ed.attData[i]=Math.max(0,Math.min(max,v|0));renderSide();};
   const field=(label,value,max,onchange)=>h('label',{class:'field'},label,h('input',{type:'number',min:0,max,value,onchange:e=>onchange(Number(e.target.value))}));
   const bit=(label,i,b)=>h('label',{},h('input',{type:'checkbox',checked:!!(d[i]&(1<<b)),onchange:e=>{d[i]=e.target.checked?d[i]|(1<<b):d[i]&~(1<<b);}}),label);
   switch(ed.att){
-    case 2:return [field('Map',d[0]*256+d[1],65535,v=>{d[0]=v>>8&255;d[1]=v&255;renderTools();}),field('X',d[2],11,v=>set(2,v)),field('Y',d[3],11,v=>set(3,v))];
-    case 3:return [field('Key object',d[0]+d[1]*256,65535,v=>{d[0]=v&255;d[1]=v>>8&255;renderTools();})];
-    case 7:return [field('Object',d[0]+d[1]*256,65535,v=>{d[0]=v&255;d[1]=v>>8&255;renderTools();}),field('Value',d[2]*256+d[3],65535,v=>{d[2]=v>>8&255;d[3]=v&255;renderTools();})];
-    case 8:return [field('Opens X',d[0],11,v=>set(0,v)),field('Opens Y',d[1],11,v=>set(1,v)),field('Hall (0 = anyone)',d[2],255,v=>set(2,v))];
+    // Warps and touch plates point at world positions (any map size).
+    case 2:return [field('Map',d[0]*256+d[1],3000,v=>{d[0]=v>>8&255;d[1]=v&255;renderSide();}),field('X',d[2],65535,v=>set(2,v,65535)),field('Y',d[3],65535,v=>set(3,v,65535))];
+    case 3:return [field('Key object',d[0]+d[1]*256,65535,v=>{d[0]=v&255;d[1]=v>>8&255;renderSide();})];
+    case 7:return [field('Object',d[0]+d[1]*256,65535,v=>{d[0]=v&255;d[1]=v>>8&255;renderSide();}),field('Value',d[2]*256+d[3],65535,v=>{d[2]=v>>8&255;d[3]=v&255;renderSide();})];
+    case 8:return [field('Opens X',d[0],65535,v=>set(0,v,65535)),field('Opens Y',d[1],65535,v=>set(1,v,65535)),field('Hall (0 = anyone)',d[2],255,v=>set(2,v))];
     case 9:return [field('Damage',d[0],255,v=>set(0,v))];
     case 17:return [h('div',{class:'checks'},[0,1,2,3,4,5,6,7].map(b=>bit(`Direction bit ${b}`,0,b)),bit('Keep',1,0),bit('No monster',2,0))];
     case 19:return [field('Radius',d[0],255,v=>set(0,v)),field('Intensity',d[1],255,v=>set(1,v)),h('div',{class:'checks'},bit('Blocks movement',2,0))];
@@ -471,57 +627,188 @@ function attFields(){
     default:return ed.att===0?[]:[h('div',{class:'checks'},[0,1,2,3].map(i=>field(`Data ${i+1}`,d[i],255,v=>set(i,v))))];
   }
 }
-function renderTools(){
-  const box=$('map-tools');if(!box)return;
-  const layerButtons=h('div',{class:'layers'},LAYERS.map(([k,l])=>h('button',{'aria-pressed':String(ed.layer===k),onclick:()=>{ed.layer=k;renderTools();drawMap();}},l)));
-  const visible=h('div',{class:'checks'},LAYERS.map(([k,l])=>h('label',{},h('input',{type:'checkbox',checked:ed.show[k],onchange:e=>{ed.show[k]=e.target.checked;drawMap();}}),l)),
-    h('label',{},h('input',{type:'checkbox',checked:ed.grid,onchange:e=>{ed.grid=e.target.checked;drawMap();}}),'Grid'));
+function tileTools(){
+  const layerButtons=h('div',{class:'layers'},LAYERS.map(([k,l])=>h('button',{'aria-pressed':String(ed.layer===k),onclick:()=>{ed.layer=k;ed.style++;renderSide();draw();}},l)));
+  const visible=h('div',{class:'checks'},LAYERS.map(([k,l])=>h('label',{},h('input',{type:'checkbox',checked:ed.show[k],onchange:e=>{ed.show[k]=e.target.checked;ed.style++;draw();}}),l)));
   let palette;
   if(ed.layer==='att'||ed.layer==='att2'){
-    palette=[h('div',{class:'atts'},Object.entries(ATT_NAMES).map(([n,l])=>h('button',{'aria-pressed':String(ed.att===Number(n)),onclick:()=>{ed.att=Number(n);if(ed.layer==='att')ed.attData=[0,0,0,0];renderTools();}},Number(n)?icon('att',Number(n),20):null,`${n} ${l}`))),
+    palette=[h('div',{class:'atts'},Object.entries(ATT_NAMES).map(([n,l])=>h('button',{'aria-pressed':String(ed.att===Number(n)),onclick:()=>{ed.att=Number(n);if(ed.layer==='att')ed.attData=[0,0,0,0];renderSide();}},Number(n)?icon('att',Number(n),20):null,`${n} · ${l}`))),
       ed.layer==='att'?h('div',{class:'form'},attFields()):h('p',{class:'muted'},'Attribute 2 has no data of its own; walls, doors and scripts still apply.')];
   }else{
     const sel=h('div');sel.style.cssText=`position:absolute;width:32px;height:32px;outline:2px solid #ff0;pointer-events:none;left:${((ed.tile-1)%7)*32}px;top:${Math.floor((ed.tile-1)/7)*32}px`;sel.hidden=!ed.tile;
     const sheet=h('img',{src:'/assets/tiles_rsc.png',width:224,alt:'Tile palette'});sheet.style.cssText='display:block;image-rendering:pixelated;cursor:pointer';
-    sheet.addEventListener('click',e=>{const r=sheet.getBoundingClientRect();ed.tile=Math.floor((e.clientY-r.top)/32)*7+Math.floor((e.clientX-r.left)/32)+1;renderTools();});
+    sheet.addEventListener('click',e=>{const r=sheet.getBoundingClientRect();ed.tile=Math.floor((e.clientY-r.top)/32)*7+Math.floor((e.clientX-r.left)/32)+1;renderSide();});
     const wrap=h('div',{class:'palette-wrap'},h('div',{class:'palette-inner'},sheet,sel));
-    palette=[h('div',{class:'bar'},h('div',{class:'swatch'},icon('tile',ed.tile,32),h('span',{},ed.tile?`Tile ${ed.tile}`:'Eraser')),h('button',{onclick:()=>{ed.tile=0;renderTools();}},'Eraser'),
-      h('label',{},'Tile # ',h('input',{type:'number',min:0,max:content.tileCount,value:ed.tile,onchange:e=>{ed.tile=Number(e.target.value)|0;renderTools();}}))),wrap];
+    palette=[h('div',{class:'bar'},h('div',{class:'swatch'},icon('tile',ed.tile,32),h('span',{},ed.tile?`Tile ${ed.tile}`:'Eraser')),h('button',{onclick:()=>{ed.tile=0;renderSide();}},'Eraser'),
+      h('label',{},'Tile # ',h('input',{type:'number',min:0,max:content.tileCount,value:ed.tile,onchange:e=>{ed.tile=Number(e.target.value)|0;renderSide();}}))),wrap];
     requestAnimationFrame(()=>{if(ed.tile)wrap.scrollTop=Math.max(0,Math.floor((ed.tile-1)/7)*32-150);});
   }
-  box.replaceChildren(h('h3',{},'Paint layer'),layerButtons,h('h3',{},'Show'),visible,h('h3',{},ed.layer.startsWith('att')?'Attribute':'Tile'),...palette,
-    h('p',{class:'muted'},'Left-drag paints · Shift-click fills · Right-click picks · Ctrl+Z / Ctrl+Y undo/redo'));
+  return [h('h3',{},'Paint layer'),layerButtons,h('h3',{},'Show'),visible,h('h3',{},ed.layer.startsWith('att')?'Attribute':'Tile'),...palette,
+    h('p',{class:'muted'},'Left-drag paints (painting an empty block adds it) · Shift-click fills within the block · Right-click picks')];
 }
-function openMapEditor(map,{isNew=false}={}){
-  ed.undo=[];ed.redo=[];
-  const id=map.id,canvas=h('canvas',{width:384,height:384});ed.canvas=canvas;
+// A zone property that can inherit from the zones below it (null).
+function inheritable(z,prop,label,input){
+  const inherit=z[prop]===null;
+  return h('div',{class:'field wide'},h('label',{},h('input',{type:'checkbox',checked:inherit,onchange:e=>{snapshotMeta();z[prop]=e.target.checked?null:prop==='name'?'':0;renderSide();draw();}}),`${label}: inherit from the zones below`),inherit?null:input());
+}
+function numField(obj,prop,label,{min=0,max=65535,after}={}){
+  return h('label',{class:'field'},label,h('input',{type:'number',min,max,value:obj[prop]??0,onchange:e=>{const n=Number(e.target.value);if(Number.isInteger(n)&&n>=min&&n<=max){snapshotMeta();obj[prop]=n;after?.();draw();}else e.target.value=obj[prop];}}));
+}
+function rectFields(r){return h('div',{class:'form'},['x1','y1','x2','y2'].map(p=>numField(r,p,p.toUpperCase(),{max:(p[0]==='x'?draft.width:draft.height)-1,after:()=>{if(r.x1>r.x2)[r.x1,r.x2]=[r.x2,r.x1];if(r.y1>r.y2)[r.y1,r.y2]=[r.y2,r.y1];}})));}
+function bitBoxes(obj,prop,names,allowed=0xff){
+  return h('div',{class:'checks'},names.map((n,i)=>(allowed&(1<<i))?h('label',{},h('input',{type:'checkbox',checked:!!((obj[prop]??0)&(1<<i)),onchange:e=>{snapshotMeta();obj[prop]=e.target.checked?(obj[prop]??0)|(1<<i):(obj[prop]??0)&~(1<<i);}}),n):null));
+}
+function zoneForm(z){
+  return [h('h3',{},`Zone ${z.id}`),h('p',{class:'muted'},`Hooks: JOINZONE${z.id}, PARTZONE${z.id}, ZONESAY${z.id}. Where zones overlap, the topmost one (later in the list) that sets a property wins.`),
+    rectFields(z),
+    inheritable(z,'name','Name',()=>h('input',{maxlength:60,value:z.name,onchange:e=>{snapshotMeta();z.name=e.target.value;draw();}})),
+    inheritable(z,'music','Music',()=>numField(z,'music','Music (mus<N>.mid, 0 = none)',{max:255})),
+    inheritable(z,'flags','Flags',()=>bitBoxes(z,'flags',MAP_FLAGS)),
+    inheritable(z,'flags2','Weather',()=>bitBoxes(z,'flags2',MAP_FLAGS2,0b11)),
+    h('div',{class:'field wide'},h('label',{},h('input',{type:'checkbox',checked:!!z.boot,onchange:e=>{snapshotMeta();z.boot=e.target.checked?{map:draft.id,x:Math.floor((z.x1+z.x2)/2),y:Math.floor((z.y1+z.y2)/2)}:null;renderSide();}}),'Boot location (where players are sent when booted or respawned here)'),
+      z.boot?h('div',{class:'form'},numField(z.boot,'map','Map',{min:1,max:3000}),numField(z.boot,'x','X'),numField(z.boot,'y','Y')):null)];
+}
+function spawnForm(a){
+  return [h('h3',{},`Spawn area ${a.id}`),h('p',{class:'muted'},'Monsters spawn inside the area. It has its own 21 monster slots, 80 ground-item slots, doors and reset timer (as one original map had). Areas should not overlap: the first one listed wins.'),
+    rectFields(a),h('h3',{},'Flags'),bitBoxes(a,'flags',MAP_FLAGS,8|16),bitBoxes(a,'flags2',MAP_FLAGS2,4),
+    h('h3',{},'Monster spawns'),h('div',{class:'rows'},a.monsters.map((s,i)=>h('div',{class:'row'},`Slot ${i+1}`,
+      h('label',{class:'field'},'Monster',h('select',{onchange:e=>{snapshotMeta();s.monster=Number(e.target.value);}},[...monsterOptions(),...(s.monster&&!content.monsters.some(m=>m.id===s.monster)?[[s.monster,`${s.monster} · (missing)`]]:[])].map(([v,t])=>h('option',{value:v,selected:v===s.monster},t)))),
+      numField(s,'rate','Rate (1 in N)',{max:255}))))];
+}
+function npcForm(n){
+  return [h('h3',{},`NPC placement ${n.id}`),h('p',{class:'muted'},'Players within the radius talk and trade with this NPC (or click it); the nearest placement wins.'),
+    h('label',{class:'field'},'NPC',h('select',{onchange:e=>{snapshotMeta();n.npc=Number(e.target.value);draw();}},content.npcs.map(r=>h('option',{value:r.id,selected:r.id===n.npc},`${r.id} · ${r.name}`)))),
+    h('div',{class:'form'},numField(n,'x','X',{max:draft.width-1}),numField(n,'y','Y',{max:draft.height-1}),numField(n,'radius','Radius (tiles)',{max:64}))];
+}
+function edgeForm(e){
+  const warp=!e.block;
+  return [h('h3',{},'Edge'),h('p',{class:'muted'},'Walking off these tiles in the given direction warps the player, or is blocked. A warp strip lands at the destination plus the step along the strip.'),
+    h('div',{class:'form'},numField(e,'x','X',{max:draft.width-1}),numField(e,'y','Y',{max:draft.height-1}),numField(e,'length','Length',{min:1,max:1200}),
+      h('label',{class:'field'},'Direction',h('select',{onchange:ev=>{snapshotMeta();e.dir=ev.target.value;draw();}},['up','down','left','right'].map(d=>h('option',{value:d,selected:d===e.dir},d))))),
+    h('div',{class:'checks'},h('label',{},h('input',{type:'radio',name:'edge-kind',checked:!warp,onchange:()=>{snapshotMeta();delete e.to;e.block=true;renderSide();draw();}}),'Blocked'),
+      h('label',{},h('input',{type:'radio',name:'edge-kind',checked:warp,onchange:()=>{snapshotMeta();delete e.block;e.to={map:1,x:0,y:0};renderSide();draw();}}),'Warps to')),
+    warp?h('div',{class:'form'},numField(e.to,'map','Map',{min:1,max:3000}),numField(e.to,'x','X'),numField(e.to,'y','Y')):null];
+}
+function regionTools(){
+  const mode=ed.mode,list=regionList(mode),r=selectedRegion(),label={zones:'zone',spawns:'spawn area',npcs:'NPC placement',edges:'edge'}[mode];
+  const name=(x,i)=>mode==='zones'?`${x.id} · ${x.name??'(inherits name)'}`:mode==='spawns'?`${x.id} · ${x.x2-x.x1+1}×${x.y2-x.y1+1} at ${x.x1},${x.y1}${x.monsters.some(s=>s.monster)?'':' · no monsters'}`:
+    mode==='npcs'?`${content.npcs.find(n=>n.id===x.npc)?.name??x.npc} at ${x.x},${x.y}`:`${x.dir} ${x.length} at ${x.x},${x.y} ${x.block?'blocked':`→ ${x.to.map} (${x.to.x}, ${x.to.y})`}`;
+  const rows=list.map((x,i)=>h('li',{'aria-selected':String(ed.sel?.index===i&&ed.sel.mode===mode),onclick:()=>{select(mode,i);const c=x.x1!==undefined?[(x.x1+x.x2)/2,(x.y1+x.y2)/2]:[x.x,x.y];scrollToTile(Math.floor(c[0]),Math.floor(c[1]));}},h('span',{class:'name'},name(x,i))));
+  return [h('p',{class:'muted'},`Click ${mode==='edges'?'an':'a'} ${label} to select it (click again to cycle through stacked ones) · drag it to move${mode==='zones'||mode==='spawns'?', drag its border to resize (Alt-drag always moves)':''} · Shift-drag to add one · Delete removes it`),
+    h('div',{class:'bar'},h('button',{disabled:!r,onclick:removeSelected},'Delete'),mode==='zones'?[h('button',{disabled:!r,onclick:()=>reorder(1),title:'Draw it above the next zone'},'Raise'),h('button',{disabled:!r,onclick:()=>reorder(-1)},'Lower')]:null),
+    r?h('div',{class:'region-form'},...(mode==='zones'?zoneForm(r):mode==='spawns'?spawnForm(r):mode==='npcs'?npcForm(r):edgeForm(r))):null,
+    h('h3',{},`${list.length} ${label}${list.length===1?'':'s'}`),h('ol',{class:'list region-list'},rows)];
+}
+function mapTools(){
+  const blocks=(p)=>h('label',{class:'field'},p==='width'?'Width (blocks of 12)':'Height (blocks of 12)',h('input',{type:'number',min:1,max:100,value:draft[p]/12,onchange:e=>resize(p,Number(e.target.value))}));
+  return [h('h3',{},'Map'),h('div',{class:'form'},h('label',{class:'field wide'},'Name',h('input',{maxlength:60,value:draft.name,onchange:e=>{snapshotMeta();draft.name=e.target.value;}})),blocks('width'),blocks('height')),
+    h('p',{class:'muted'},'Zone names, music, flags and boot locations are set per zone (Zones tab). Shrinking the map removes the blocks, zones, areas and NPCs outside it.'),
+    h('h3',{},'Go to an original map'),h('div',{class:'bar'},h('input',{type:'number',min:1,max:3000,placeholder:'Original map #',onchange:e=>{const n=Number(e.target.value),c=[...ed.chunks.values()].find(c=>c.source===n);if(c)scrollToTile(c.x*12+6,c.y*12+6);else toast(`Original map ${n} is not part of this map.`,true);}})),
+    h('p',{class:'muted'},`${ed.chunks.size} blocks · ${draft.zones.length} zones · ${draft.spawns.length} spawn areas · ${draft.npcs.length} NPCs · ${draft.edges.length} edges`)];
+}
+function resize(p,blocks){
+  if(!Number.isInteger(blocks)||blocks<1||blocks>100)return;
+  const size=blocks*12;if(size===draft[p])return;
+  const shrinking=size<draft[p];
+  if(shrinking&&!confirm(`Shrink the map to ${blocks} blocks? Blocks and regions outside it are removed.`)){renderSide();return;}
+  const entry=beginUndo();entry.meta=metaJSON();draft[p]=size;
+  for(const [k,c] of [...ed.chunks])if(c.x*12>=draft.width||c.y*12>=draft.height){rememberChunk(entry,k);ed.chunks.delete(k);markChunk(k);}
+  const W=draft.width,H=draft.height,fits=r=>r.x1<W&&r.y1<H;
+  for(const list of [draft.zones,draft.spawns]){for(let i=list.length-1;i>=0;i--){const r=list[i];if(!fits(r))list.splice(i,1);else{r.x2=Math.min(r.x2,W-1);r.y2=Math.min(r.y2,H-1);}}}
+  draft.npcs=draft.npcs.filter(n=>n.x<W&&n.y<H);draft.edges=draft.edges.filter(e=>e.x<W&&e.y<H).map(e=>({...e,length:Math.min(e.length,(e.dir==='left'||e.dir==='right'?H-e.y:W-e.x))}));
+  ed.sel=null;sizeSpace();renderSide();draw();
+}
+function renderSide(){
+  const box=$('map-tools');if(!box)return;
+  const modes=h('div',{class:'layers'},MODES.map(([k,l])=>h('button',{'aria-pressed':String(ed.mode===k),onclick:()=>{ed.mode=k;ed.style++;if(ed.sel&&ed.sel.mode!==k)ed.sel=null;renderSide();draw();}},l)));
+  box.replaceChildren(modes,...(ed.mode==='tiles'?tileTools():ed.mode==='map'?mapTools():regionTools()).flat().filter(Boolean));
+}
+function renderBar(){
+  const bar=$('map-view');if(!bar)return;
+  bar.replaceChildren(h('span',{class:'muted'},'Zoom'),...ZOOMS.map(z=>h('button',{'aria-pressed':String(ed.zoom===z),onclick:()=>setZoom(z)},`${z*100}%`)),
+    h('label',{},h('input',{type:'checkbox',checked:ed.grid,onchange:e=>{ed.grid=e.target.checked;draw();}}),'Tile grid'),
+    h('label',{},h('input',{type:'checkbox',checked:ed.sources,onchange:e=>{ed.sources=e.target.checked;draw();}}),'Original map numbers'),
+    h('span',{class:'muted'},'Middle-drag or Space-drag pans · Ctrl+wheel zooms'));
+}
+function openMapEditor(map,{isNew=false,stored=true,free}={}){
+  const {chunks,...meta}=structuredClone(map);
+  draft=meta;ed.chunks=new Map(chunks.map(c=>[key(c.x,c.y),c]));ed.dirty=new Set();ed.removed=new Set();ed.undo=[];ed.redo=[];ed.sel=null;ed.cache.clear();ed.style++;
+  if(free)ed.free={...free};
+  // A blank number (never saved) has to send its block on the first save.
+  if(isNew||!stored)for(const k of ed.chunks.keys())ed.dirty.add(k);
+  const id=map.id,canvas=h('canvas',{class:'wm-canvas'}),space=h('div',{class:'wm-space'}),scroller=h('div',{class:'wm-scroll',tabindex:0},space);
+  ed.canvas=canvas;ed.scroller=scroller;
   const hover=h('div',{class:'hover'});
-  canvas.addEventListener('contextmenu',e=>e.preventDefault());
-  canvas.addEventListener('mousedown',e=>{const t=tileAt(e);if(!t)return;
-    if(e.button===2){eyedrop(t);return;}
-    if(e.shiftKey){fill(t);return;}
-    snapshot();ed.painting=true;if(paint(t))drawMap();});
-  canvas.addEventListener('mousemove',e=>{const t=tileAt(e);hover.textContent=describeTile(t);if(ed.painting&&paint(t))drawMap();});
-  addEventListener('mouseup',()=>{ed.painting=false;});
-  const props=mapProperties();
-  $('editor').replaceChildren(...header(`${isNew?'New map':draft.name||'(unnamed)'} · #${id}`,'maps',id,isNew,[
-    h('button',{onclick:()=>applyUndo(ed.undo,ed.redo)},'Undo'),h('button',{onclick:()=>applyUndo(ed.redo,ed.undo)},'Redo')]),
-    h('div',{class:'mapgrid'},h('div',{},h('div',{class:'stage'},canvas),hover),h('div',{id:'map-tools'})),h('h3',{},'Properties'),props);
-  renderTools();drawMap();
+  scroller.addEventListener('scroll',draw);
+  scroller.addEventListener('contextmenu',e=>e.preventDefault());
+  scroller.addEventListener('wheel',e=>{if(!e.ctrlKey)return;e.preventDefault();const i=ZOOMS.indexOf(ed.zoom),j=Math.max(0,Math.min(ZOOMS.length-1,i+(e.deltaY>0?1:-1)));if(j!==i)setZoom(ZOOMS[j],[e.clientX,e.clientY]);},{passive:false});
+  scroller.addEventListener('mousedown',e=>{
+    const [x,y]=tileFromEvent(e);scroller.focus({preventScroll:true});
+    if(e.button===1||ed.space){e.preventDefault();ed.drag={kind:'pan',from:[e.clientX,e.clientY],scroll:[scroller.scrollLeft,scroller.scrollTop]};return;}
+    if(!inMap(x,y))return;
+    if(ed.mode==='tiles'){
+      if(e.button===2){eyedrop(x,y);return;}
+      if(e.shiftKey){fillTiles(x,y);return;}
+      const entry=beginUndo();ed.drag={kind:'paint',entry,last:[x,y]};if(paintTile(x,y,entry))draw();return;
+    }
+    if(e.button===0&&ed.mode!=='map')regionDown(e,x,y);
+  });
+  scroller.addEventListener('mousemove',e=>{
+    if(ed.drag?.kind==='pan'){scroller.scrollLeft=ed.drag.scroll[0]-(e.clientX-ed.drag.from[0]);scroller.scrollTop=ed.drag.scroll[1]-(e.clientY-ed.drag.from[1]);return;}
+    const [x,y]=tileFromEvent(e);
+    if(!ed.hover||ed.hover[0]!==x||ed.hover[1]!==y){ed.hover=[x,y];hover.textContent=describe(x,y);draw();}
+    if(ed.drag?.kind==='paint'){
+      // Paint every tile on the line from the last one (fast drags leave no gaps).
+      const [lx,ly]=ed.drag.last,n=Math.max(Math.abs(x-lx),Math.abs(y-ly));let any=false;
+      for(let i=1;i<=n;i++)any=paintTile(Math.round(lx+(x-lx)*i/n),Math.round(ly+(y-ly)*i/n),ed.drag.entry)||any;
+      ed.drag.last=[x,y];if(any)draw();
+    }else if(ed.drag)regionMove(x,y);
+  });
+  scroller.addEventListener('mouseleave',()=>{ed.hover=null;draw();});
+  const props=h('div',{id:'map-tools'});
+  $('editor').replaceChildren(h('h2',{},`${isNew?'New map':draft.name||'(unnamed)'} · #${id}`),h('div',{class:'bar'},
+    h('button',{class:'primary',onclick:()=>saveWorldMap(id)},isNew||!stored?'Create':'Save'),
+    edited('maps',id)?h('button',{class:'danger',onclick:()=>revertWorldMap(id)},isNew?'Delete':'Revert to original'):null,
+    edited('maps',id)?h('span',{class:'pill'},'edited'):null,
+    h('button',{onclick:()=>applyUndo(ed.undo,ed.redo)},'Undo'),h('button',{onclick:()=>applyUndo(ed.redo,ed.undo)},'Redo'),h('span',{class:'spacer'}),
+    h('span',{class:'muted'},`${draft.width}×${draft.height} tiles · applies to the live world when saved`)),
+    h('div',{class:'mapgrid world'},h('div',{class:'wm-main'},h('div',{class:'bar',id:'map-view'}),h('div',{class:'wm-stage'},scroller,canvas),hover),props));
+  sizeSpace();renderBar();renderSide();
+  // Start at the map's first zone (its main original map), like the original editor opening a map.
+  requestAnimationFrame(()=>{const z=draft.zones[0];if(z)scrollToTile(Math.floor((z.x1+z.x2)/2),Math.floor((z.y1+z.y2)/2));else draw();});
 }
-function mapProperties(){
-  return h('div',{},h('div',{class:'form'},txt(['name'],{label:'Name',max:30}),num(['midi'],{label:'Music (mus<N>.mid, 0 = none)',max:255}),pick(['npc'],npcOptions(),{label:'NPC'})),
-    h('h3',{},'Exits'),h('div',{class:'form'},['up','down','left','right'].map(d=>num(['exits',d],{label:d[0].toUpperCase()+d.slice(1),max:3000}))),
-    h('h3',{},'Boot and death locations'),h('div',{class:'form'},num(['boot','map'],{label:'Boot map',max:3000}),num(['boot','x'],{label:'Boot X',max:11}),num(['boot','y'],{label:'Boot Y',max:11}),
-      num(['death','map'],{label:'Death map',max:3000}),num(['death','x'],{label:'Death X',max:11}),num(['death','y'],{label:'Death Y',max:11})),
-    h('h3',{},'Flags'),bits(['flags'],MAP_FLAGS,{label:'Map flags'}),bits(['flags2'],MAP_FLAGS2,{label:'Weather and reset'}),
-    h('h3',{},'Monster spawns'),h('div',{class:'rows'},draft.monsterSpawns.map((s,i)=>h('div',{class:'row'},`Slot ${i+1}`,pick(['monsterSpawns',i,'monster'],monsterOptions(),{label:'Monster'}),num(['monsterSpawns',i,'rate'],{label:'Rate (1 in N)',max:255})))));
+async function saveWorldMap(id){
+  const record={id,name:draft.name,width:draft.width,height:draft.height,zones:draft.zones,npcs:draft.npcs,spawns:draft.spawns,edges:draft.edges,
+    chunks:[...ed.dirty].filter(k=>ed.chunks.has(k)).map(k=>ed.chunks.get(k)),removed:[...ed.removed].map(k=>k.split(',').map(Number))};
+  try{
+    const r=await api('/api/inspector/save',{kind:'maps',id,record});
+    ed.dirty.clear();ed.removed.clear();
+    const entry={id,name:r.record.name,width:r.record.width,height:r.record.height,sources:[...ed.chunks.values()].map(c=>c.source)},at=content.maps.findIndex(m=>m.id===id);
+    if(at>=0)content.maps[at]=entry;else{content.maps.push(entry);content.maps.sort((a,b)=>a.id-b.id);}
+    if(!edited('maps',id))content.edited.maps.push(id);
+    toast(r.message);renderList();
+    const h2=document.querySelector('#editor h2');if(h2)h2.textContent=`${draft.name||'(unnamed)'} · #${id}`;
+  }catch(e){toast(e.message,true);}
+}
+async function revertWorldMap(id){
+  if(!confirm('Discard every edit to this map?'))return;
+  try{
+    const r=await api('/api/inspector/revert',{kind:'maps',id});content.edited.maps=content.edited.maps.filter(x=>x!==id);toast(r.message);
+    if(r.record)openRecord(id);else{content.maps=content.maps.filter(m=>m.id!==id);selected=null;$('editor').replaceChildren(h('p',{class:'muted'},'Map deleted; its number is blank again.'));}
+    renderList();
+  }catch(e){toast(e.message,true);}
 }
 addEventListener('keydown',e=>{
-  if(tab!=='maps'||!ed.canvas||e.target.closest('input,textarea,select'))return;
+  if(tab!=='maps'||!ed.canvas?.isConnected||e.target.closest('input,textarea,select'))return;
+  if(e.key===' '){ed.space=true;if(e.target===ed.scroller)e.preventDefault();}
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();applyUndo(ed.undo,ed.redo);}
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='y'){e.preventDefault();applyUndo(ed.redo,ed.undo);}
+  if((e.key==='Delete'||e.key==='Backspace')&&ed.sel){e.preventDefault();removeSelected();}
+  if(e.key==='Escape'&&ed.sel)select(ed.sel.mode,null);
 });
+addEventListener('keyup',e=>{if(e.key===' ')ed.space=false;});
+addEventListener('mouseup',()=>{if(!ed.drag)return;const d=ed.drag;if(d.kind==='pan'||d.kind==='paint'){if(d.kind==='paint'&&!d.entry.chunks.size)ed.undo.pop();ed.drag=null;return;}regionUp();});
+addEventListener('resize',()=>draw());
 
 /* ---------------------------------------------------------------- start */
 $('login-form').addEventListener('submit',async e=>{
