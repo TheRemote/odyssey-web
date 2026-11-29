@@ -6,6 +6,7 @@ import {SharedWorld} from './shared-world.mjs';
 // Source-wide authoritative monster/world facade. No map/species allowlists.
 import {randomUUID} from 'node:crypto';
 import {MonsterSimulation,hitFloat} from './monster-simulation.mjs';
+import {LEASH} from './monster-motion.mjs';
 import {MonsterScripts} from './monster-scripts.mjs';
 import {MonsterServices,pvpRefusal} from './monster-services.mjs';
 import {createGameRegistry} from './script-runtime.mjs';
@@ -20,6 +21,8 @@ export class SourceCombat {
     this.monsters=new Map(catalog.monsters.map(m=>[m.id,structuredClone(m)]));
     this.maps=maps;this.now=now;this.rng=rng;this.characters=characters;this.ground=ground;this.hooks=hooks;
     this.simulation=new MonsterSimulation(catalog,{rng:this.rng,characters:this.characters,ground:this.ground,sharedGround:this.sharedGround});
+    // A monster of another area on the tile blocks too (monsters roam past their areas).
+    this.simulation.othersAt=(area,x,y)=>{if(!area?.world)return false;const m=this.monsterTile(area.mapId,x,y);return !!m&&!this.shared.maps[area.id]?.monsters.includes(m);};
     this.sharedGround=new SharedGroundItems(options.catalog||catalog,{rng:this.rng,hooks:this.hooks,affixes:this.characters.affixes,resetTime:this.ground.resetTime});
     this.services=new MonsterServices({simulation:this.simulation,characters:this.characters,ground:this.ground,sharedGround:this.sharedGround,maps});
     this.sharedDoors=new SharedDoors({now:this.now,rng:this.rng});
@@ -44,13 +47,16 @@ export class SourceCombat {
   openDoorKeys(tick=this.now()){const keys=[];for(const st of this.shared.doors.maps.values())for(const kind of ['ordinary','key'])for(const [k,d] of Object.entries(st?.[kind]??{}))if((d?.until??0)>=tick)keys.push(k);return keys;}
   tile(map,x,y){return tileAt(map,x,y);}
   // Areas of the player's world map within sight of (x, y) (monsters there are live).
-  areasInSight(mapId,x,y){return areas(this.maps.get(mapId)??{spawns:[]}).filter(a=>a.x1<=x+SIGHT&&a.x2>=x-SIGHT&&a.y1<=y+SIGHT&&a.y2>=y-SIGHT);}
+  // extra: LEASH for monsters, which roam up to LEASH tiles outside their area.
+  areasInSight(mapId,x,y,extra=0){const r=SIGHT+extra;return areas(this.maps.get(mapId)??{spawns:[]}).filter(a=>a.x1<=x+r&&a.x2>=x-r&&a.y1<=y+r&&a.y2>=y-r);}
+  // The live monster on a world tile, from whichever area it belongs to.
+  monsterTile(mapId,x,y){for(const a of areas(this.maps.get(mapId)??{spawns:[]}))if(a.x1-LEASH<=x&&a.x2+LEASH>=x&&a.y1-LEASH<=y&&a.y2+LEASH>=y){const m=this.shared.maps[a.id]?.monsters.find(m=>m.monsterId>0&&m.x===x&&m.y===y);if(m)return m;}return null;}
   // Directional walls (Att 17) between a tile and its neighbour.
   walls(map,x,y,direction){return this.simulation.motion.walls(map,x,y,direction);}
   // Live actor occupancy for the player-move block (IsVacant includes monsters).
   // The live monster object standing on a tile of the player's map, if any.
-  monsterOn(session,x,y){const area=this.services.mapSlots.at(session.state.mapId,x,y);return area?this.shared.maps[area.id]?.monsters.find(m=>m.x===x&&m.y===y)??null:null;}
-  monsterAt(session,x,y){const area=this.services.mapSlots.at(session.state.mapId,x,y);return !!area&&!!this.shared.maps[area.id]?.monsters.some(m=>m.x===x&&m.y===y);}
+  monsterOn(session,x,y){return this.monsterTile(session.state.mapId,x,y);}
+  monsterAt(session,x,y){return !!this.monsterTile(session.state.mapId,x,y);}
   rebind(){if(this.live)for(const session of Object.values(this.live.players()))if(session.combat){session.combat.maps=this.shared.maps;session.combat.parameters=this.shared.parameters;session.combat.monsters=this.shared.maps[session.combat.areaId]?.monsters??[];}}
   release(index){if(!this.shared)return;for(const [id,state] of Object.entries(this.shared.maps))if(state.occupants.includes(index))this.simulation.part(this.services.mapSlots.get(Number(id)),state,index,this.now());}
   disconnect(session,index){if(!session?.combat)return;const c=this.context(session),position={mapId:session.state.mapId,x:session.state.x,y:session.state.y,direction:session.state.direction},caps=this.capabilities(c);
@@ -278,7 +284,7 @@ export class SourceCombat {
   // A live monster on the map (any area within sight of the player): {area, state, monster}.
   findMonster(c,map,match){
     const s=c.session.state;
-    for(const area of this.areasInSight(map.id,s.x,s.y)){const {state}=this.mapState(c,area.id),monster=state.monsters.find(match);if(monster)return {area,state,monster};}
+    for(const area of this.areasInSight(map.id,s.x,s.y,LEASH)){const {state}=this.mapState(c,area.id),monster=state.monsters.find(match);if(monster)return {area,state,monster};}
     return null;
   }
   attack(session,map,instanceId){
@@ -349,7 +355,7 @@ export class SourceCombat {
   playerMoved(session,map){
     if(!this.supported(session,map)||this.ready(session)||session.death)return false;
     const c=this.context(session);this.enter(c);let acquired=false;
-    for(const area of this.areasInSight(map.id,session.state.x,session.state.y)){const current=this.mapState(c,area.id);if(this.fork(c).playerMoved(current.map,current.state,{index:c.playerId,session}))acquired=true;}
+    for(const area of this.areasInSight(map.id,session.state.x,session.state.y,LEASH)){const current=this.mapState(c,area.id);if(this.fork(c).playerMoved(current.map,current.state,{index:c.playerId,session}))acquired=true;}
     this.sync(c);return acquired;
   }
   magicHit(session,map,monster,rawDamage){
@@ -405,7 +411,7 @@ export class SourceCombat {
       const map=this.maps.get(session.state.mapId);
       if(!this.supported(session,map)||this.ready(session)){results.set(session,{ok:false,event:'blocked',message:this.ready(session)});continue;}
       const c=this.context(session,tick);this.enter(c);
-      for(const area of this.areasInSight(map.id,session.state.x,session.state.y))if(!hosts.has(area.id))hosts.set(area.id,session);
+      for(const area of this.areasInSight(map.id,session.state.x,session.state.y,LEASH))if(!hosts.has(area.id))hosts.set(area.id,session);
       results.set(session,{ok:true,event:'tick',message:''});
     }
     const merge=(a,b)=>({...a,...b,message:[a.message,b.message].filter(Boolean).join('\n'),
@@ -460,13 +466,13 @@ export class SourceCombat {
   advance(session,map,tick=this.now()){
     if(!this.supported(session,map)||this.ready(session))return {ok:false,event:'blocked',message:this.ready(session)};
     const c=this.context(session,tick);this.enter(c);
-    const events=this.areasInSight(map.id,session.state.x,session.state.y).flatMap(area=>this.advanceArea(c,area.id,tick)),lifecycle=this.advancePlayer(c,tick);
+    const events=this.areasInSight(map.id,session.state.x,session.state.y,LEASH).flatMap(area=>this.advanceArea(c,area.id,tick)),lifecycle=this.advancePlayer(c,tick);
     return this.output(c,{ok:true,event:'tick',message:'',sourceEvents:events,...lifecycle});
   }
   // The monsters a player can see: every area within sight, with script indices.
   describe(session,map){
     const supported=this.supported(session,map),me=this.live?this.live.slot(session):1,s=session.state;
-    const monsters=supported?this.areasInSight(map.id,s.x,s.y).flatMap(area=>(this.shared.maps[area.id]?.monsters??[]).filter(m=>inSight(s.x,s.y,m.x,m.y)).map(m=>{const d=this.monsters.get(m.monsterId);
+    const monsters=supported?this.areasInSight(map.id,s.x,s.y,LEASH).flatMap(area=>(this.shared.maps[area.id]?.monsters??[]).filter(m=>inSight(s.x,s.y,m.x,m.y)).map(m=>{const d=this.monsters.get(m.monsterId);
       return {...m,index:monsterIndex(area,m.index),name:d.name,sprite:d.sprite,maxHp:d.hp,targeted:m.target===me&&!m.targetIsMonster};})):[];
     return {supported,message:'Original data-driven monster spawning, AI and script contexts.',monsters};
   }

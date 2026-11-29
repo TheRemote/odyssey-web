@@ -1,5 +1,17 @@
 # Odyssey Classic web port roadmap
 
+## Status update — 2026-11-29, fourteenth pass (editor Trees/Grass, roaming monsters)
+
+- **Map editor Trees and Grass buttons** (frmMain lblEditMode 10/11): re-roll the trees
+  (trunk among the original 11, with its treetop on the tile above) or the grass ground
+  tiles (33, 568–595: 4 in 5 plain, else flowered) of the 12x12 block last clicked, as the
+  original did for its map. Undoable; saved with the map.
+- **Monsters roam past their area:** up to 10 tiles (`LEASH`) outside their spawn area,
+  chasing or wandering; an idle monster outside its area heads back three steps in four.
+  Monster lookups (attacks, clicks, blocking, aggro, visibility, simulation) search
+  areas within the leash, and monsters of different areas no longer stack on one tile.
+  Tests: the leash holds and strays return. Soak: no errors, 17 ms median loop delay.
+
 ## Status update — 2026-11-29, thirteenth pass (smoother movement and a faster server)
 
 Measured in a real browser while walking and running on the overworld (frame times, camera

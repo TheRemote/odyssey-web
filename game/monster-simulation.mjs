@@ -2,7 +2,9 @@
 // until script/combat/lifecycle integration passes the completion contract.
 // Server/modConstants.bas:21-22; modServer.bas:1552-1564.
 import {randomUUID} from 'node:crypto';
-import {MonsterMotion} from './monster-motion.mjs';
+import {MonsterMotion,LEASH} from './monster-motion.mjs';
+// A monster may roam up to LEASH tiles outside its area (game/monster-motion.mjs).
+const withinLeash=(map,x,y)=>map.world?x>=map.x1-LEASH&&x<=map.x2+LEASH&&y>=map.y1-LEASH&&y<=map.y2+LEASH&&x>=0&&y>=0&&x<(map.world.width??12)&&y<(map.world.height??12):inArea(map,x,y);
 import {tileAt,zoneAt,inArea,monsterIndex} from './world-map.mjs';
 // Hooks get the world map and the script monster index (area ordinal * 21 + slot).
 const hookIndex=(map,slot)=>map.world?monsterIndex(map,slot):slot;
@@ -24,7 +26,8 @@ export class MonsterSimulation {
     this.definitions=new Map(catalog.monsters.map(m=>[m.id,structuredClone(m)]));
     this.rng=rng;this.hook=hook;this.characters=characters;this.playerDied=playerDied;this.ground=ground;this.sharedGround=sharedGround;
     this.motion=new MonsterMotion(rng);
-    this.motion.occupied=(ctx,x,y)=>ctx.state.monsters.some(m=>m.x===x&&m.y===y)
+    // othersAt(area, x, y): a monster of another area there (monsters roam past their area).
+    this.motion.occupied=(ctx,x,y)=>ctx.state.monsters.some(m=>m.x===x&&m.y===y)||!!this.othersAt?.(ctx.map,x,y)
       ||ctx.players.some(p=>p.session.state.mapId===hookMap(ctx.map)&&!p.session.death&&p.session.state.x===x&&p.session.state.y===y);
   }
   update(map,s,players,m,tick,events) {
@@ -181,7 +184,7 @@ export class MonsterSimulation {
     return !!s&&s.mapId===map.id&&Number.isSafeInteger(s.serial)&&s.serial>=0
       &&Array.isArray(s.spawnTimers)&&s.spawnTimers.length===5&&s.spawnTimers.every(t=>Number.isFinite(t)&&t>=0)
       &&Array.isArray(s.monsters)&&s.monsters.length<=21&&s.monsters.every(m=>
-        this.definitions.has(m.monsterId)&&integer(m.index,0,20)&&Number.isInteger(m.x)&&Number.isInteger(m.y)&&inArea(map,m.x,m.y)
+        this.definitions.has(m.monsterId)&&integer(m.index,0,20)&&Number.isInteger(m.x)&&Number.isInteger(m.y)&&withinLeash(map,m.x,m.y)
         &&integer(m.direction,0,3)&&integer(m.hp,0,65535)&&integer(m.target,0,m.targetIsMonster?20:255)
         &&typeof m.targetIsMonster==='boolean'&&typeof m.instanceId==='string'
         &&[m.moveTimer,m.attackTimer].every(t=>Number.isFinite(t)&&t>=0))

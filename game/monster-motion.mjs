@@ -1,11 +1,15 @@
 // Monster movement rules shared by the live monster simulation (modMonsters.bas
 // MonsterHasNoTarget / MonsterHasTarget chase block, modServer.bas IsVacant).
 // `ctx` is opaque here; callers supply occupied(ctx,x,y) for live actors.
-// World merge: `map` is a monster area (game/world-map.mjs areas()); monsters stay
-// inside their area's rectangle as they stayed on their own map. A plain world
-// map bounds them by its size.
+// World merge: `map` is a monster area (game/world-map.mjs areas()). The original
+// kept monsters on their own map; on a scrolling world they may roam up to LEASH
+// tiles outside their area (chasing or wandering), and an idle monster outside its
+// area wanders its way back. A plain world map bounds them by its size.
 import {tileAt} from './world-map.mjs';
-const bounds=m=>m.world?{x1:m.x1,y1:m.y1,x2:m.x2,y2:m.y2}:{x1:0,y1:0,x2:(m.width??12)-1,y2:(m.height??12)-1};
+export const LEASH=10;
+const bounds=m=>m.world?{x1:Math.max(0,m.x1-LEASH),y1:Math.max(0,m.y1-LEASH),x2:Math.min((m.world.width??12)-1,m.x2+LEASH),y2:Math.min((m.world.height??12)-1,m.y2+LEASH)}
+  :{x1:0,y1:0,x2:(m.width??12)-1,y2:(m.height??12)-1};
+const home=m=>m.world?{x1:m.x1,y1:m.y1,x2:m.x2,y2:m.y2}:bounds(m);
 export class MonsterMotion {
   constructor(rng=Math.random){this.rng=rng;}
   tile(map,x,y){return tileAt(map,x,y);}
@@ -59,9 +63,12 @@ export class MonsterMotion {
   sideStepV(v){if(this.rng()<0.5){if(!v(0))v(1);}else{if(!v(1))v(0);}}
   // MonsterHasNoTarget (modMonsters.bas:45-129): 30% chance per move tick to step
   // one tile in a random direction; a blocked step still re-faces the monster.
+  // Outside its area, three steps in four head back toward it (the larger gap first).
   wander(ctx,map,m){
     if(this.rng()>=0.3)return;
-    m.direction=Math.floor(this.rng()*4);
+    const h=home(map),gx=m.x<h.x1?h.x1-m.x:m.x>h.x2?h.x2-m.x:0,gy=m.y<h.y1?h.y1-m.y:m.y>h.y2?h.y2-m.y:0;
+    if((gx||gy)&&this.rng()<0.75)m.direction=Math.abs(gx)>=Math.abs(gy)?(gx>0?3:2):(gy>0?1:0);
+    else m.direction=Math.floor(this.rng()*4);
     const [dx,dy]=[[0,-1],[0,1],[-1,0],[1,0]][m.direction];
     if(this.walls(map,m.x,m.y,m.direction)&&this.isVacant(ctx,map,m.x+dx,m.y+dy)){m.x+=dx;m.y+=dy;}
   }
