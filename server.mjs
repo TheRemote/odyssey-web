@@ -71,7 +71,17 @@ async function body(req,limit=4096) {
   return parsed;
 }
 
-export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'public'),random=()=>Math.random(),testGrants=false,devJump=true,exposeInternals=false,joinGame=true,admins={},reconnectGrace=5000}={}) {
+export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'public'),random=()=>Math.random(),testGrants=false,devJump=true,exposeInternals=false,joinGame=true,admins={},reconnectGrace=5000,trustProxy=false}={}) {
+  // The client's address. Behind a reverse proxy on this machine (Apache in front, the
+  // game on 127.0.0.1) every request comes from loopback: with trustProxy, a loopback
+  // request's address is the last X-Forwarded-For entry, the one the proxy added (a
+  // client cannot forge it; earlier entries can be). Used for login throttling and IP bans.
+  const clientIp=req=>{
+    const socket=String(req.socket.remoteAddress??'').replace(/^::ffff:/,'');
+    if(!trustProxy||!['127.0.0.1','::1'].includes(socket))return socket;
+    const forwarded=String(req.headers['x-forwarded-for']??'').split(',').map(a=>a.trim()).filter(Boolean).at(-1);
+    return forwarded&&/^[0-9a-fA-F.:]{2,45}$/.test(forwarded)?forwarded.replace(/^::ffff:/,''):socket;
+  };
   let liveRuntime=null,revision=0,commandSerial=0,worldDay=null,lastMinute=Date.now();const worldEpoch=randomUUID();
   let worldSaveInterval=null;
   const randomReplay=[];
@@ -703,7 +713,7 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
         if(req.headers.origin){let origin;try{origin=new URL(req.headers.origin).host;}catch{throw new HttpError(403,'Invalid origin.');}if(origin!==req.headers.host)throw new HttpError(403,'Cross-origin connections are not permitted.');}
         const id=url.searchParams.get('sessionId'),session=getSession(id);
         // Player.IP for GetPlayerIP (staff MULECHECK); runtime only, never saved.
-        session.ip=String(req.socket.remoteAddress??'').replace(/^::ffff:/,'');
+        session.ip=clientIp(req);
         return liveRuntime.open(id,req,res);
       }
       if (req.method==='GET' && url.pathname==='/api/character-config') {
@@ -775,7 +785,7 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
           return json(201,{ok:true,...result,message:'Account created. You may now log in.'});
         }
         // Failed sign-ins are limited: 5 a minute per account, 20 a minute per address.
-        const now=Date.now(),throttleKeys=[[`user:${String(data.username).toLowerCase()}`,5],[`ip:${req.socket.remoteAddress??''}`,20]];
+        const now=Date.now(),throttleKeys=[[`user:${String(data.username).toLowerCase()}`,5],[`ip:${clientIp(req)}`,20]];
         if(throttleKeys.some(([k])=>(loginFailures.get(k)?.until??0)>now))throw new HttpError(429,'Too many failed sign-ins. Wait a minute and try again.');
         const existingAccount=sharedAccounts.accounts.get(String(data.username).toLowerCase());
         if(!existingAccount||sharedAccounts.validatePassword(data.password)||!sharedAccounts.verifyPassword(data.password,existingAccount.passwordHash)){
@@ -1420,7 +1430,7 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
 
 if (process.argv[1] && path.resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
   // Teleporting between maps is a developer tool; enable with ODYSSEY_DEV=1.
-  const server=await createServer({saveFile:process.env.SAVE_FILE||path.join(ROOT,'.saves/sessions.json'),devJump:process.env.ODYSSEY_DEV==='1',
+  const server=await createServer({saveFile:process.env.SAVE_FILE||path.join(ROOT,'.saves/sessions.json'),devJump:process.env.ODYSSEY_DEV==='1',trustProxy:process.env.TRUST_PROXY==='1',
     // ODYSSEY_ADMINS="alice:4,bob:2" grants staff access levels (1–4) to those accounts.
     admins:Object.fromEntries((process.env.ODYSSEY_ADMINS??'').split(',').map(e=>e.trim().split(':')).filter(([n,l])=>n&&Number.isInteger(Number(l))).map(([n,l])=>[n.toLowerCase(),Math.max(0,Math.min(4,Number(l)))]))});
   const port=Number(process.env.PORT||8091), host=process.env.HOST||'127.0.0.1';

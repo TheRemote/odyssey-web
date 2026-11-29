@@ -43,3 +43,22 @@ test('real HTTP API serves maps and per-account players without exposing private
   assert.equal((await post('/api/move', {sessionId:a.id,direction:'up'}, {Origin:'https://evil.example'})).status, 403);
   assert.equal((await post('/api/session', {})).status, 404, 'players log in with an account; there are no anonymous sessions');
 });
+
+test('behind a trusted local proxy the client address is the last X-Forwarded-For entry',async t=>{
+  const {createServer}=await import('../../server.mjs');
+  const make=async trustProxy=>{const server=await createServer({joinGame:false,exposeInternals:true,trustProxy});await new Promise(r=>server.listen(0,'127.0.0.1',r));t.after(()=>new Promise(r=>{server.closeAllConnections();server.close(r);}));return {server,origin:`http://127.0.0.1:${server.address().port}`};};
+  const login=async(origin,xff,username)=>{
+    await fetch(origin+'/api/account',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'register',username,password:'pw'})});
+    const r=await fetch(origin+'/api/account',{method:'POST',headers:{'Content-Type':'application/json','X-Forwarded-For':xff},body:JSON.stringify({action:'login',username,password:'pw'})});
+    const id=(await r.json()).sessionId;
+    // The address is recorded when the event stream connects (GetPlayerIP).
+    const controller=new AbortController();t.after(()=>controller.abort());
+    await fetch(`${origin}/api/events?sessionId=${id}`,{headers:{'X-Forwarded-For':xff},signal:controller.signal});
+    return id;
+  };
+  const trusted=await make(true),plain=await make(false);
+  const a=await login(trusted.origin,'6.6.6.6, 203.0.113.9','proxyuser1');
+  assert.equal(trusted.server.internals.sessions.get(a).ip,'203.0.113.9','the address the proxy added, not a forged earlier entry');
+  const b=await login(plain.origin,'203.0.113.9','proxyuser2');
+  assert.equal(plain.server.internals.sessions.get(b).ip,'127.0.0.1','without trustProxy the header is ignored');
+});
