@@ -324,7 +324,29 @@ function renderRecord(isNew=false){
       h('p',{class:'muted'},'A map belongs to a hall when it has a touch plate whose third value is this hall number.')];
   }
   const extras=rest().filter(Boolean);
-  ed.replaceChildren(...[...header(`${isNew?'New ':''}${nameOf(tab,draft)||'(unnamed)'} · #${id}`,tab,id,isNew),...body,extras.length?h('h3',{},'Other fields'):null,extras.length?h('div',{class:'form'},extras):null].filter(Boolean));
+  const usage=(tab==='objects'||tab==='monsters')&&!isNew?h('div',{class:'usage'},h('h3',{},'Used in'),h('p',{class:'muted'},'Looking…')):null;
+  ed.replaceChildren(...[...header(`${isNew?'New ':''}${nameOf(tab,draft)||'(unnamed)'} · #${id}`,tab,id,isNew),...body,usage,extras.length?h('h3',{},'Other fields'):null,extras.length?h('div',{class:'form'},extras):null].filter(Boolean));
+  if(usage)showUsage(usage,tab,id);
+}
+
+// Where this object/monster is used (server: game/editor/usage.mjs), with links.
+async function goToTile(mapId,x,y){switchTab('maps');await openRecord(mapId);requestAnimationFrame(()=>requestAnimationFrame(()=>{if(ed.canvas?.isConnected){ed.hover=[x,y];scrollToTile(x,y);}}));}
+async function showUsage(box,kind,id){
+  let used;try{used=(await api('/api/inspector/usage'+q({kind,id}))).used;}catch(e){box.lastChild.textContent=e.message;return;}
+  if(!box.isConnected||selected!==id)return;
+  const link=(text,go)=>h('a',{href:'#',class:'link',onclick:e=>{e.preventDefault();go();}},text);
+  const open=(t,rid)=>()=>{switchTab(t);openRecord(rid);};
+  const groups=[
+    ['On maps',used.filter(u=>u.kind==='map'),u=>h('li',{},link(`${u.mapName||'Map'} #${u.map}${u.area&&u.area!==u.mapName?` › ${u.area}`:''}`,()=>goToTile(u.map,...u.at[0])),
+      ` — ${u.as} ×${u.count}: `,...u.at.flatMap(([x,y],i)=>[i?', ':'',link(`${x},${y}`,()=>goToTile(u.map,x,y))]),u.count>u.at.length?' …':'')],
+    ['Monster spawn areas',used.filter(u=>u.kind==='spawn'),u=>h('li',{},link(`${u.mapName||'Map'} #${u.map}${u.area&&u.area!==u.mapName?` › ${u.area}`:''}`,()=>goToTile(u.map,...u.at[0])),` — ${u.slots} spawn slot${u.slots>1?'s':''}`)],
+    ['NPC trades',used.filter(u=>u.kind==='npc'),u=>h('li',{},link(u.name||`NPC ${u.id}`,open('npcs',u.id)),` ${u.as}`)],
+    ['Monster loot',used.filter(u=>u.kind==='loot'),u=>h('li',{},link(u.name||`Monster ${u.id}`,open('monsters',u.id)))],
+    ['Other objects',used.filter(u=>u.kind==='object'),u=>h('li',{},link(u.name||`Object ${u.id}`,open('objects',u.id)))],
+    ['Scripts (calls with this number written in)',used.filter(u=>u.kind==='script'),u=>h('li',{},link(u.name,()=>{switchTab('scripts');openScript(u.name);}),` — ${u.lines.map(l=>`${l.call} line ${l.line}`).join(', ')}${u.count>u.lines.length?' …':''}`)],
+  ].filter(([,list])=>list.length);
+  box.replaceChildren(h('h3',{},'Used in'),...(groups.length?groups.flatMap(([title,list,row])=>[h('h4',{},`${title} (${list.length})`),h('ul',{class:'plain'},list.slice(0,200).map(row)),list.length>200?h('p',{class:'muted'},`…and ${list.length-200} more.`):null].filter(Boolean))
+    :[h('p',{class:'muted'},'Not used anywhere (scripts are only searched for calls with the number written in).')]));
 }
 
 /* ---------------------------------------------------------------- scripts (original EDITSCRIPT) */

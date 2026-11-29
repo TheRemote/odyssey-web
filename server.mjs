@@ -7,6 +7,7 @@ import { gzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import {validateScriptFlags} from './game/scripting/flags.mjs';
+import {objectUsage,monsterUsage} from './game/editor/usage.mjs';
 import {QuestRoutes,validateQuest,validProgress,blankQuest,progressOf} from './game/quests/quests.mjs';
 import {Appearance} from './game/players/appearance.mjs';
 import {CharacterIdentity} from './game/players/identity.mjs';
@@ -873,6 +874,14 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
         const route=url.pathname.slice('/api/inspector/'.length);
         if(route==='content'&&!post)return json(200,inspectorContent(staff));
         // The map in its compact stored form (12x12 chunks of packed tiles).
+        // Where an object or monster is used (game/editor/usage.mjs), from the live data.
+        if(route==='usage'&&!post){
+          const id=Number(data.id);if(!['objects','monsters'].includes(data.kind)||!Number.isInteger(id)||id<1||id>65535)throw new HttpError(400,'Invalid usage request.');
+          const used=data.kind==='objects'
+            ?objectUsage(id,{maps,npcs:npcCatalog.npcs,monsters:monsterCatalog.monsters,objects:catalog.objects,rows:scriptRuntime.rows})
+            :monsterUsage(id,{maps,rows:scriptRuntime.rows});
+          return json(200,{used});
+        }
         if(route==='map'&&!post){
           const id=Number(data.id),map=maps.get(id);
           if(!map){const to=maps.retiredTo(id);throw new HttpError(404,to?`Map ${id} was merged into map ${to.map} (its block starts at ${to.x}, ${to.y}).`:'No such map.');}

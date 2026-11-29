@@ -116,3 +116,4 @@ button.link:hover:not(:disabled){background:none;color:var(--ink)}
 .field.check{display:flex;align-items:center;gap:8px;align-self:end}
 ul.plain{margin:4px 0 8px;padding-left:18px}
 ul.plain li{margin:2px 0}
+.usage h4{margin:10px 0 2px;font-size:12px;color:var(--faint);text-transform:uppercase;letter-spacing:.04em}
