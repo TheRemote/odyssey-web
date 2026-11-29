@@ -84,7 +84,7 @@ test('original monster announcements deliver to actual world/map recipients with
   assert.deepEqual(context.runtimeTimers[0],{due:18000,name:'khargres2',player:1});
 });
 test('corrected spawn callers still reject missing world capabilities and preserve pending timer state',()=>{
-  const scripts=new MonsterScripts(scriptRuntime.registry),context={playerId:1,mapId:30,session:{state:{mapId:30}},parameters:[1,0,0,0,0,0],now:18000,runtimeTimers:[{due:18000,name:'khargres2',player:1},...Array(19).fill(null)],monsterMaps:{}};
+  const scripts=new MonsterScripts(scriptRuntime.registry),context={playerId:1,mapId:30,session:{state:{mapId:30,x:5,y:5}},parameters:[1,0,0,0,0,0],now:18000,runtimeTimers:[{due:18000,name:'khargres2',player:1},...Array(19).fill(null)],monsterMaps:{}};
   const before=structuredClone(context);
   assert.throws(()=>scripts.execute('MONSTERDIE254',context),/Monster map capability unavailable/);assert.deepEqual(context,before);
   assert.throws(()=>scripts.runDueTimers(context),/Monster map capability unavailable/);assert.deepEqual(context,before);

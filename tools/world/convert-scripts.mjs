@@ -40,6 +40,9 @@ export const WORLD_NATIVES=[
   ['GetZoneIsPK','FUNCTION',[L('Map'),L('X'),L('Y')],'LONG'],
   ['GetZoneIsArena','FUNCTION',[L('Map'),L('X'),L('Y')],'LONG'],
   ['GetMapWidth','FUNCTION',[L('Map')],'LONG'],
+  ['GetMonsterBase','FUNCTION',[L('Map'),L('X'),L('Y')],'LONG'],
+  ['GetPlayerArea','FUNCTION',[L('Player')],'LONG'],
+  ['GetObjectBase','FUNCTION',[L('Map'),L('X'),L('Y')],'LONG'],
   ['GetMapHeight','FUNCTION',[L('Map')],'LONG'],
 ];
 
@@ -85,6 +88,7 @@ export function convertScripts({root,legacy,worldMaps}){
     else if(status==='converted')report.converted.push(row.name);
     else report.unchanged++;
     parse(source,name);
+    if(result.dead&&status==='manual')status='converted';
     rows.push({...row,name,source,sourceSha256:sha(source),...(source!==row.source?{originalName:row.name,worldConversion:status}:name!==row.name?{originalName:row.name}:{})});
   }
   // Only hooks whose name carries an original map are renamed; other names keep their spelling.
@@ -132,8 +136,9 @@ export function convertSource(row,{legacy,single,spawnBase,monsterHomes=new Map(
   // The player is on the hook's own map while it runs, except in PARTMAP.
   const homeKnown=!!homeAt&&home.kind!=='PARTMAP';
   const homeSingle=(homeKnown&&single(home.map))||(lives.length>1&&lives.every(single));
-  // A hook for a map that no longer exists can never run.
-  if(home&&!homeAt&&home.kind!=='monster')return {source,edits:0,issues:[]};
+  // A hook for a map that no longer exists can never run: its fixed positions are still
+  // converted (it can be called by name), and nothing that depends on its map is flagged.
+  const deadHook=!!home&&!homeAt&&home.kind!=='monster';
   const tokenAt=new Map(tokens.map((t,i)=>[t.offset,i]));
   const text=n=>source.slice(start(n),end(n));
   function start(n){return n.kind==='binary'?start(n.left):n.loc.offset;}
@@ -146,11 +151,11 @@ export function convertSource(row,{legacy,single,spawnBase,monsterHomes=new Map(
     throw new Error(`Cannot measure ${n.kind}`);
   }
   // Assignments and loop variables, for a light data-flow view of variables.
-  const assigned=new Map(),loopVars=new Map(),params=new Set();
+  const assigned=new Map(),loopVars=new Map(),params=new Set(),spelling=new Map();
   const visit=(n,fn)=>{if(!n||typeof n!=='object')return;if(Array.isArray(n)){for(const v of n)visit(v,fn);return;}fn(n);for(const [k,v] of Object.entries(n))if(k!=='loc'&&v&&typeof v==='object')visit(v,fn);};
   for(const p of ast.procedures)for(const q of p.params)params.add(q.name.toUpperCase());
   visit(ast,n=>{
-    if(n.kind==='assign')(assigned.get(n.name.toUpperCase())??assigned.set(n.name.toUpperCase(),[]).get(n.name.toUpperCase())).push(n.value);
+    if(n.kind==='assign'){(assigned.get(n.name.toUpperCase())??assigned.set(n.name.toUpperCase(),[]).get(n.name.toUpperCase())).push(n.value);spelling.set(n.name.toUpperCase(),n.name);}
     if(n.kind==='for')loopVars.set(n.name.toUpperCase(),n);
   });
   const callName=n=>n?.kind==='call'?n.name.toUpperCase():null;
@@ -182,14 +187,32 @@ export function convertSource(row,{legacy,single,spawnBase,monsterHomes=new Map(
     return 'unknown';
   }
   const playerOf=n=>callName(n)==='GETPLAYERMAP'&&n.args.length===1?text(n.args[0]):null;
+  // Which axis a world-valued expression measures: 'x', 'y' or null.
+  function axisOf(n,seen=new Set()){
+    const c=callName(n);if(['GETPLAYERX','GETMONSTERX','GETOBJX'].includes(c))return 'x';if(['GETPLAYERY','GETMONSTERY','GETOBJY'].includes(c))return 'y';
+    if(n?.kind==='binary'&&['+','-'].includes(n.op))return axisOf(n.left,seen)??axisOf(n.right,seen);
+    if(n?.kind==='variable'){const v=n.name.toUpperCase();if(seen.has(v))return null;seen.add(v);
+      const axes=new Set((assigned.get(v)??[]).map(x=>axisOf(x,new Set(seen))).filter(Boolean));return axes.size===1?[...axes][0]:null;}
+    return null;
+  }
+  // The map a script's own player is on, as script text (for map-size bounds).
+  const ownMap=()=>{for(const [v,values] of assigned)if(values.length===1&&callName(values[0])==='GETPLAYERMAP')return spelling.get(v);
+    for(const p of ast.procedures)for(const q of p.params)if(/^player$/i.test(q.name))return `GetPlayerMap(${q.name})`;return null;};
+  // A variable assigned exactly one number (Map = 90): its value.
+  const constant=n=>{if(n?.kind!=='variable')return null;const v=assigned.get(n.name.toUpperCase());return v?.length===1&&v[0].kind==='number'?Number(v[0].value):null;};
+  const singleConstant=n=>{const v=constant(n);return v!==null&&(!legacy[v]||single(v));};
+  // The player whose map an expression is: GetPlayerMap(P) or a variable set once from it.
+  const mapPlayer=n=>playerOf(n)??(n?.kind==='variable'?storedPlayer(n,{loc:{offset:Infinity}}):null);
   // V = GetPlayerMap(P) assigned once, P a plain name, and no warp between it and the use.
-  const warps=[];visit(ast,n=>{if(callName(n)==='PLAYERWARP')warps.push(n.loc.offset);});
+  const warps=[];visit(ast,n=>{if(callName(n)==='PLAYERWARP')warps.push(n);});
   function storedPlayer(variable,use){
     if(variable.kind!=='variable')return null;
     const values=assigned.get(variable.name.toUpperCase());if(values?.length!==1||callName(values[0])!=='GETPLAYERMAP')return null;
     const p=values[0].args[0];if(p?.kind!=='variable'||(assigned.get(p.name.toUpperCase())?.length??0)>1)return null;
     const from=values[0].loc.offset,to=use.loc.offset;
-    return warps.some(w=>w>from&&w<to)||to<from?null:p.name;
+    // A warp in between moves the player, unless it keeps them on the same map.
+    const sameMap=w=>{const m=w.args[1];return m&&(m.kind==='variable'&&m.name.toUpperCase()===variable.name.toUpperCase()||playerOf(m)!==null);};
+    return warps.some(w=>w.loc.offset>from&&w.loc.offset<to&&!sameMap(w))||to<from?null:p.name;
   }
   const replace=(n,value)=>edits.push([start(n),end(n),String(value)]);
   const issue=(n,why)=>issues.push(`line ${n.loc.line}: ${why}`);
@@ -201,6 +224,7 @@ export function convertSource(row,{legacy,single,spawnBase,monsterHomes=new Map(
     const name=callName(n);
     if(COORD[name]){
       const [mi,xi,yi]=COORD[name],map=n.args[mi],x=n.args[xi],y=n.args[yi];if(!map||!x||!y)return;
+      if(singleConstant(map))return;
       const mk=kind(map),xk=kind(x),yk=kind(y);
       if(mk==='literal'){
         const m=Number(map.value),at=legacy[m];if(!at||single(m))return;
@@ -222,6 +246,7 @@ export function convertSource(row,{legacy,single,spawnBase,monsterHomes=new Map(
     }
     if(MONSTER[name]||OBJECT[name]){
       const [mi,ii]=(MONSTER[name]??OBJECT[name]),map=n.args[mi],index=n.args[ii];if(!map||!index)return;
+      if(singleConstant(map))return;
       const mk=kind(map),ik=kind(index);
       if(mk==='literal'){
         const m=Number(map.value),at=legacy[m];if(!at||single(m))return;
@@ -231,7 +256,13 @@ export function convertSource(row,{legacy,single,spawnBase,monsterHomes=new Map(
         else if(ik==='variable-literal')return issue(n,`${n.name} with a fixed slot (via a variable) on merged map ${m}`);
         return;
       }
-      if(['literal','variable-literal','loop'].includes(ik)&&!homeSingle)return issue(n,`${n.name} with a fixed slot on the player's map`);
+      if(['literal','variable-literal','loop'].includes(ik)&&!homeSingle){
+        const player=mapPlayer(map);
+        if(!player)return issue(n,`${n.name} with a fixed slot on the player's map`);
+        // Slot k of the area the player stands in (docs/world-merge.md: index = area ordinal * slots + k).
+        const base=`${MONSTER[name]?'GetMonsterBase':'GetObjectBase'}(${text(map)}, GetPlayerX(${player}), GetPlayerY(${player}))`;
+        return replace(index,index.kind==='number'?`${base} + ${index.value}`:`(${base} + ${text(index)})`);
+      }
       return;
     }
     if(CONTEXT[name]!==undefined){
@@ -267,8 +298,9 @@ export function convertSource(row,{legacy,single,spawnBase,monsterHomes=new Map(
   const COMPARE=new Set(['=','<>','<','>','<=','>=']);
   function mapsIn(n,out=new Set()){visit(n,x=>{if(x.kind==='binary'&&COMPARE.has(x.op)){const [a,b]=[x.left,x.right];
     for(const [p,q] of [[a,b],[b,a]])if((callName(p)==='GETPLAYERMAP'||kind(p)==='map')&&q.kind==='number')out.add(Number(q.value));}});return out;}
-  function convertCondition(cond){
-    const allMaps=[...mapsIn(cond)],maps=allMaps.filter(m=>legacy[m]),context=maps.length===1?maps[0]:null;
+  // inherited: the original map an enclosing condition established (If GetPlayerMap(P) = m).
+  function convertCondition(cond,inherited=null){
+    const allMaps=[...mapsIn(cond)],maps=allMaps.filter(m=>legacy[m]),context=maps.length===1?maps[0]:maps.length?null:inherited;
     if(allMaps.length&&!maps.length)return null; // only maps that no longer exist
     visit(cond,n=>{
       if(n.kind!=='binary'||!COMPARE.has(n.op))return;
@@ -288,7 +320,16 @@ export function convertSource(row,{legacy,single,spawnBase,monsterHomes=new Map(
           // Lower bounds hold in world coordinates too; anything else is a position or an
           // old-map edge (10/11) that needs the map's real size.
           if((n.op==='<'&&value<=1)||(n.op==='>='&&value<=1)||(n.op==='>'&&value===0&&false))continue;
+          const a=axisOf(p),m=ownMap();
+          // A position on an original map the condition (or an enclosing one) names:
+          // shift by that map's block offset.
+          const named=offsetFor(context);
+          if(a&&named){if(!named.single&&named[a])replace(q,named[a]+value);continue;}
           if(homeSingle)continue;
+          if(a&&m&&[10,11,12].includes(value)&&['>','>=','<','<='].includes(n.op)){
+            const k=12-value,size=`GetMap${a==='x'?'Width':'Height'}(${m})`;replace(q,k?`(${size} - ${k})`:size);continue;
+          }
+          if(a&&homeKnown){if(homeAt[a])replace(q,homeAt[a]+value);continue;}
           issue(n,`compares ${p.kind==='variable'?p.name:p.name} (a world position) with ${value}`);continue;
         }
         if(axis){
@@ -308,11 +349,15 @@ export function convertSource(row,{legacy,single,spawnBase,monsterHomes=new Map(
   // Walk statements; a condition's map context applies to the calls it guards.
   function walkStatements(list,context){
     for(const s of list??[]){
-      if(s.kind==='if'){const c=convertCondition(s.condition);walkExpr(s.condition,c??context,true);walkStatements(s.yes,c??context);walkStatements(s.no,context);continue;}
-      if(s.kind==='while'){const c=convertCondition(s.condition);walkExpr(s.condition,c??context,true);walkStatements(s.body,context);continue;}
+      if(s.kind==='if'){const c=convertCondition(s.condition,context);walkExpr(s.condition,c??context,true);walkStatements(s.yes,c??context);walkStatements(s.no,context);continue;}
+      if(s.kind==='while'){const c=convertCondition(s.condition,context);walkExpr(s.condition,c??context,true);walkStatements(s.body,context);continue;}
       if(s.kind==='select'){
         const sel=s.value;
-        if(callName(sel)==='GETPLAYERMAP'||kind(sel)==='map')for(const c of s.cases)for(const v of c.values??[])if(v.kind==='number'&&legacy[v.value]&&!single(Number(v.value)))issue(v,`Select Case on the player's map with merged map ${v.value}`);
+        const merged=(s.cases.flatMap(c=>c.values??[])).some(v=>v.kind==='number'&&legacy[v.value]&&!single(Number(v.value)));
+        // Each Case is an original map: select on the area the player stands in instead
+        // (an area's id is its original map number; a single room's is its map number).
+        if(merged&&callName(sel)==='GETPLAYERMAP'&&sel.args.length===1)replace(sel,`GetPlayerArea(${text(sel.args[0])})`);
+        else if(merged&&kind(sel)==='map')for(const c of s.cases)for(const v of c.values??[])if(v.kind==='number'&&legacy[v.value]&&!single(Number(v.value)))issue(v,`Select Case on the player's map with merged map ${v.value}`);
         walkExpr(sel,context);walkStatements(s.preamble,context);for(const c of s.cases){for(const v of c.values??[])walkExpr(v,context);walkStatements(c.body,context);}continue;
       }
       if(s.kind==='for'){walkExpr(s.from,context);walkExpr(s.to,context);walkStatements(s.body,context);continue;}
@@ -327,5 +372,5 @@ export function convertSource(row,{legacy,single,spawnBase,monsterHomes=new Map(
   edits.sort((a,b)=>a[0]-b[0]||b[1]-a[1]);
   const kept=[];for(const e of edits){const last=kept.at(-1);if(last&&e[0]<last[1]){if(e[1]>last[1])throw new Error(`${row.name}: overlapping rewrites`);continue;}kept.push(e);}
   let out=source;for(const [a,b,t] of kept.reverse())out=out.slice(0,a)+t+out.slice(b);
-  return {source:out,edits:kept.length,issues};
+  return {source:out,edits:kept.length,issues:deadHook?[]:issues,dead:deadHook};
 }

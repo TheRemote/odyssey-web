@@ -9,7 +9,7 @@ import {MonsterSimulation,hitFloat} from './monster-simulation.mjs';
 import {MonsterScripts} from './monster-scripts.mjs';
 import {MonsterServices,pvpRefusal} from './monster-services.mjs';
 import {createGameRegistry} from './script-runtime.mjs';
-import {tileAt,zoneAt,inBounds,areas,monsterIndex,monsterSlot} from './world-map.mjs';
+import {tileAt,zoneAt,inBounds,areas,areaAt,monsterIndex,objectIndex,monsterSlot} from './world-map.mjs';
 import {inSight,SIGHT} from '../public/viewport.mjs';
 // World merge (docs/world-merge.md): positions are world coordinates on world maps;
 // monster, ground-item and door state is per area (shared.maps is keyed by area id).
@@ -224,6 +224,12 @@ export class SourceCombat {
     registry.set('GETZONEISFRIENDLY',Object.assign(([id,x,y])=>zone(id,x,y)?.flags&1?-1:0,{routesPlayers:true}));
     registry.set('GETZONEISPK',Object.assign(([id,x,y])=>zone(id,x,y)?.flags&64?-1:0,{routesPlayers:true}));
     registry.set('GETZONEISARENA',Object.assign(([id,x,y])=>zone(id,x,y)?.flags&128?-1:0,{routesPlayers:true}));
+    // The first script monster/object index of the area at (x, y): an original map's
+    // slot k on a merged map is GetMonsterBase(...) + k.
+    // The area a player stands in: its id is the original map number of that block.
+    registry.set('GETPLAYERAREA',Object.assign(([p],c)=>{const s=c.players?.[p]??(p===c.playerId?c.session:null);return s?this.services.mapSlots.of(s)?.id??0:0;},{routesPlayers:true}));
+    registry.set('GETMONSTERBASE',Object.assign(([id,x,y])=>{const a=this.services.mapSlots.at(id,x,y);return a?monsterIndex(a,0):0;},{routesPlayers:true}));
+    registry.set('GETOBJECTBASE',Object.assign(([id,x,y])=>{const a=this.services.mapSlots.at(id,x,y);return a?objectIndex(a,0):0;},{routesPlayers:true}));
     registry.set('GETMAPWIDTH',Object.assign(([id])=>this.maps.get(id)?.width??0,{routesPlayers:true}));
     registry.set('GETMAPHEIGHT',Object.assign(([id])=>this.maps.get(id)?.height??0,{routesPlayers:true}));
     registry.set('SETOUTDOORLIGHT',Object.assign(([light])=>{if(Number.isInteger(light))this.outdoorLight=light&255;return 0;},{routesPlayers:true}));

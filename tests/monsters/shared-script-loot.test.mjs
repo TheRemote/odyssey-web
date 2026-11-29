@@ -35,7 +35,9 @@ test('unchanged MONSTERDIE1/RareDrop creates shared rare loot without erasing th
   assert.equal(a.groundLoot,undefined,'scripted loot cannot be stranded in the killer record');
   assert.equal(b.groundLoot,undefined);
   const receipts=a.combat.sourceReceipts.flat();
-  for(const [name,sha] of [['MONSTERDIE1','5c7cb9ccc9ff63299e08fd68a72734fa664e6b5482225a92db6f6d8bb6a57bdc'],['RAREDROP','6f061fd686f1258d7b8285433b12a7d11a7709c0df50c0b18cea5466393fdde2']])assert.ok(receipts.some(r=>r.name.toUpperCase()===name&&r.sourceSha256===sha));
+  // The executed sources are the world corpus's (RAREDROP is converted to world coordinates).
+  const corpus=new Map(JSON.parse(readFileSync(new URL('../../data/game/scripts.json',import.meta.url))).rows.map(r=>[r.name.toUpperCase(),r.sourceSha256]));
+  for(const name of ['MONSTERDIE1','RAREDROP'])assert.ok(receipts.some(r=>r.name.toUpperCase()===name&&r.sourceSha256===corpus.get(name)),name);
 });
 
 function run(f,source,{fail=false}={}){

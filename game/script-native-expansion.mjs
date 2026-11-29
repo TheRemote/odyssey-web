@@ -2,7 +2,7 @@
 import {validFlags} from './script-flags.mjs';
 import {giveObject} from './inventory.mjs';
 import {readSkill,setSkillLevel,giveSkillExp,readMagic,setMagicLevel,giveMagicExp} from './skills.mjs';
-import {tileAt as worldTile,inBounds,zoneAt} from './world-map.mjs';
+import {tileAt as worldTile,inBounds,zoneAt,areaAt,monsterIndex,objectIndex} from './world-map.mjs';
 const KEYS={8:'maxHp',9:'maxEnergy',10:'maxMana',11:'physicalAttack',12:'totalDefense',13:'magicDefense'};
 export function registerExpansion(bindings,{maps=null,objects,affixes=null,characters=null,monsterCatalog=null,bank=null,ground=null,guilds=null,magicName=()=>''}={}){
  const add=(name,fn)=>{const k=name.toUpperCase();if(!bindings.has(k))bindings.set(k,fn);};
@@ -15,8 +15,9 @@ export function registerExpansion(bindings,{maps=null,objects,affixes=null,chara
  // World maps (docs/world-merge.md): positions are inside the map's size; warp tiles
  // hold world coordinates, so AttData values may exceed a byte.
  const validXY=(x,y,id)=>Number.isInteger(x)&&Number.isInteger(y)&&x>=0&&y>=0&&(id===undefined||inBounds(readMap(id),x,y));
+ const VOID=Object.freeze({att:1,att2:0,attData:Object.freeze([0,0,0,0])}); // an empty grid square of a world map: impassable
  const tileAt=(id,x,y)=>{
-  const tile=worldTile(readMap(id),x,y);
+  const tile=worldTile(readMap(id),x,y)??(inBounds(readMap(id),x,y)?VOID:undefined);
   if(!tile||![tile.att,tile.att2].every(v=>Number.isInteger(v)&&v>=0&&v<=255)||!Array.isArray(tile.attData)||tile.attData.length!==4||tile.attData.some(v=>!Number.isInteger(v)||v<0||v>65535))throw new Error('Invalid tile context');
   return tile;
  };
@@ -86,7 +87,10 @@ export function registerExpansion(bindings,{maps=null,objects,affixes=null,chara
 
  // HELPERS
  // modScript.bas:1723-1729 / include slot173.
- add('GetMapName',([id])=>readMap(id).name);
+ add('GetMapName',([id])=>{
+  const moved=maps?.retiredTo?.(id);if(moved){const w=maps.get(moved.map);return w?.zones?.find(z=>z.id===id)?.name??'';}
+  return readMap(id).name;
+ });
  // modScript.bas:52-62, slots95/170. Never mutate shared decoded maps.
  add('GetTileAtt',([id,x,y],c)=>validXY(x,y,id)?effectiveTile(id,x,y,c).att:0);
  add('GetTileAtt2',([id,x,y])=>validXY(x,y,id)?tileAt(id,x,y).att2:0);
@@ -490,6 +494,10 @@ export function registerExpansion(bindings,{maps=null,objects,affixes=null,chara
  add('GetMapWidth',([id])=>maps?.get(id)?.width??(maps?.get(id)?12:0));
  add('GetMapHeight',([id])=>maps?.get(id)?.height??(maps?.get(id)?12:0));
  add('ResetMapArea',()=>0);
+ const areaOf=(id,x,y)=>{const map=maps?.get(id);return map&&inBounds(map,x,y)?areaAt(map,x,y):null;};
+ add('GetPlayerArea',([p],c)=>{const s=rosterOf(c).find(([n])=>n===p)?.[1];return s?areaOf(s.state.mapId,s.state.x,s.state.y)?.id??0:0;});
+ add('GetMonsterBase',([id,x,y])=>{const a=areaOf(id,x,y);return a?monsterIndex(a,0):0;});
+ add('GetObjectBase',([id,x,y])=>{const a=areaOf(id,x,y);return a?objectIndex(a,0):0;});
  add('ResetMap',([id],c)=>{if(id<1||id>3000)throw new Error('Invalid/missing map capability context');if(c.session.combat?.mapId===id)c.session.combat.monsters=[];if(c.session.groundLoot?.items)c.session.groundLoot.items=c.session.groundLoot.items.filter(i=>i.mapId!==id);return 0;});
  add('SetPlayerMana',([p,value],c)=>{if(p<1||p>80)return 0;authority(c,p);if(!c.session?.state||!Number.isInteger(c.session.state.mana))throw new Error('Missing vital context');c.session.state.mana=Math.min(255,Math.max(0,value));return 0;});
  add('GetPlayerMana',([p],c)=>{if(p<1||p>80)return 0;authority(c,p);return c.session?.state?.mana??0;});
