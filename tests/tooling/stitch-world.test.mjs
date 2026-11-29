@@ -30,11 +30,15 @@ test('every original map is one 12x12 block of exactly one world map; single roo
   }
   assert.equal(seen.size,maps.size);
   for(const [old,now] of SUPERSEDED){assert.ok(!seen.has(old));assert.deepEqual(legacy[old],legacy[now],`map ${old} lands where ${now} is`);}
-  // The Crags (500): the passage block 2990 sits between 508 and 506, so Small Clearing 516
-  // joins 513 and 518 and Under the Water Fall 540 joins 518, all seamless.
+  // The Crags (500): the passage runs 508 -> block 2990 -> Hellish Cemetery 707 (opened on both
+  // sides) -> 506; The Lost City 525 sits under the cemetery, west of 503; Small Clearing 516
+  // and Under the Water Fall 540 join 513/518, all seamless.
   const at=n=>[legacy[n].map,legacy[n].x/CHUNK,legacy[n].y/CHUNK];
-  assert.deepEqual([508,2990,506,513,516,503,518,540].map(at),[[500,5,1],[500,6,1],[500,7,1],[500,5,2],[500,6,2],[500,7,2],[500,6,3],[500,7,3]]);
-  assert.ok(!world.get(500).edges.some(e=>[516,540].includes(e.to?.map)),'no edges to 516 or 540');
+  assert.deepEqual([708,508,2990,707,506,513,516,525,503,518,540].map(at),
+    [[500,7,0],[500,5,1],[500,6,1],[500,7,1],[500,8,1],[500,5,2],[500,6,2],[500,7,2],[500,8,2],[500,6,3],[500,7,3]]);
+  assert.deepEqual(world.get(500).edges.filter(e=>e.to).map(e=>e.to.map),[543],'only the one-way exit up to the Fire Gate warps');
+  const cemetery=world.get(500).chunks.find(c=>c.source===707);
+  for(const x of [0,11])for(const y of [4,5,6,7])assert.equal(cemetery.tiles[y*CHUNK+x][6],0,`cemetery opening ${x},${y}`);
   // Shadecall Bog 384/395/396 sit in the overworld's Calindori column, joined seamlessly.
   assert.deepEqual([384,395,396].map(n=>legacy[n]),[{map:1,x:60,y:132},{map:1,x:60,y:144},{map:1,x:60,y:156}]);
   const overworld=world.get(1);

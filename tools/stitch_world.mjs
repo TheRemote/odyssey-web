@@ -34,11 +34,18 @@ export const SUPERSEDED=new Map([[358,384],[438,395],[439,396]]);
 // through edges, as was Under the Water Fall 540 (east of 518, where 505 sat). A passage
 // block between 508 and 506 (a copy of 506, the same straight cave passage, joining both)
 // shifts The Crags' eastern part one column east: 516 and 540 then take their own squares.
-export const FILLERS=[{id:2990,copyOf:506,name:'The Crags',between:[508,'right',506]}];
-// Exits the layout must not join seamlessly (they stay edges): The Lost City 525/707/708 is
-// its own map reached from 503's west side, as before; joined, it would take the squares
-// the passage block needs.
-export const APART=new Set(['503:left','525:right']);
+//
+// The Lost City 525 joins 503's west side, with the Hellish Cemetery (707, then 708) above
+// it, so that column takes the square west of 503 and the cemetery sits on the passage's
+// row: the cave passage runs from 508 through the passage block, through the cemetery
+// (its west and east walls opened at the passage's floor rows) into 506.
+export const FILLERS=[{id:2990,copyOf:506,name:'The Crags',between:[508,'right',707]}];
+// Extra two-way joins: [map, side, map on that side].
+export const JOINS=[[707,'right',506]];
+// Walls opened (edge overlays, gravestones and wall attributes removed): map -> [[x, rows]].
+export const OPENINGS=new Map([[707,[[0,[4,5,6,7]],[11,[4,5,6,7]]]]]);
+// Exits the layout must not join seamlessly (they stay edges).
+export const APART=new Set();
 const KEEP_ATTS=new Set([0,1,5,6,9,10,13,14,15,16,17,19,20,22]); // no warps, doors, scripts or objects
 export function supersede(maps){
   for(const old of SUPERSEDED.keys())maps.delete(old);
@@ -49,6 +56,11 @@ export function supersede(maps){
     maps.set(f.id,{...structuredClone(from),id:f.id,name:f.name,npc:0,monsterSpawns:[],tiles,
       exits:{up:0,down:0,[back]:a,[dir]:b}});
     maps.get(a).exits[dir]=f.id;maps.get(b).exits[back]=f.id;
+  }
+  for(const [a,dir,b] of JOINS){if(maps.has(a)&&maps.has(b)){maps.get(a).exits[dir]=b;maps.get(b).exits[OPPOSITE[dir]]=a;}}
+  for(const [id,cols] of OPENINGS){
+    const m=maps.get(id);if(!m)continue;
+    for(const [x,rows] of cols)for(const y of rows){const t=m.tiles.find(t=>t.x===x&&t.y===y);if(t)Object.assign(t,{bg1:0,bg2:0,fg1:0,fg2:0,att:0,attData:[0,0,0,0]});}
   }
   return maps;
 }

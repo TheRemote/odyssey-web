@@ -275,7 +275,7 @@
       1798,
       1998
     ],
-    "sha256": "e3f04b2c406cb8e27e2a9c86dbb87432422b0afec09f571d212c16986e4e414f"
+    "sha256": "1b5b4ed5c86a4eadecb7eba696da7d0eb2320409fdbfb3c5e642c772333106a1"
   },
   {
     "id": 3,
@@ -2228,7 +2228,7 @@
   {
     "id": 500,
     "name": "The Crags",
-    "width": 168,
+    "width": 180,
     "height": 84,
     "sources": [
       500,
@@ -2252,6 +2252,7 @@
       520,
       521,
       522,
+      525,
       526,
       527,
       528,
@@ -2271,9 +2272,11 @@
       563,
       564,
       565,
+      707,
+      708,
       2990
     ],
-    "sha256": "a76695317f8d5a3f597f89f4834aafbf82019325b0277c39cd00d84c97f97b31"
+    "sha256": "19d53e2489ae85eaaeb0db44764a87207a76f305486300f3d49284d14700606e"
   },
   {
     "id": 509,
@@ -2287,18 +2290,6 @@
       524
     ],
     "sha256": "0fffac80121ee96dbe74ac0091b99265f4962444c07ca3c2f934dcbcea904916"
-  },
-  {
-    "id": 525,
-    "name": "The Lost City",
-    "width": 12,
-    "height": 36,
-    "sources": [
-      525,
-      707,
-      708
-    ],
-    "sha256": "70c1d6856ca07a43b30d0514ff1424632ac4e9614cdab4c62395f26a082c91f1"
   },
   {
     "id": 533,
@@ -2348,7 +2339,7 @@
     "sources": [
       543
     ],
-    "sha256": "053460eba50a98ac431b2a382e4ddce7d064024f971ef06771d145154f4aa479"
+    "sha256": "bbcb82df840914143ba6b5f49f780d57238e14a67e7650e425fa70458d87b393"
   },
   {
     "id": 544,
@@ -2358,7 +2349,7 @@
     "sources": [
       544
     ],
-    "sha256": "90fa4013beed4cf0a0755c8b4e5ef446b799816b52139f701f765ed7dfe3a643"
+    "sha256": "a149b7a8fdf65bbb97fd3da8e4617c98940b39896e5ff98ec256f557c0d0707b"
   },
   {
     "id": 545,
@@ -2370,7 +2361,7 @@
       546,
       547
     ],
-    "sha256": "7d3ff3e6d531814a0db9990d3940db6a1b539415b39c88477489a26621e1bfb4"
+    "sha256": "d19a8e948735bdd09b17858987ac348161416b8c8146acec89faef6adbf54a26"
   },
   {
     "id": 548,
@@ -2400,7 +2391,7 @@
     "sources": [
       550
     ],
-    "sha256": "160d7e41896d773622840112c885d0c566e676607ecf2d074c6279916ae74872"
+    "sha256": "8f5c10a6aded058f150110b2518c4fbf1cccc38c44fc5a061534011b43495f7b"
   },
   {
     "id": 551,
@@ -2410,7 +2401,7 @@
     "sources": [
       551
     ],
-    "sha256": "20fd820ad0e7afd59175fe538461362ade89e4f3baaefb579e433e2ef1259492"
+    "sha256": "22a1176849f7f907d3334c9d6093b37d4782b94654900e5945080f72d87c7d0b"
   },
   {
     "id": 552,
@@ -2461,7 +2452,7 @@
     "sources": [
       556
     ],
-    "sha256": "536f87481c24f327189bd3d1f20d1eabf257be58ee512bb91505e3a4ef26c7ff"
+    "sha256": "0139cf1bed2edc9b8ce46e0f0a3e7d2285ac57455497c7325f95f0a5a9e4af10"
   },
   {
     "id": 557,
@@ -2471,7 +2462,7 @@
     "sources": [
       557
     ],
-    "sha256": "337ce74f86c9c5c06a174853c67d4a3bd52af236e8b4e348a6e00784328165b5"
+    "sha256": "0b6bdf9d10a670adbd063bacabcb3dbe3cf9e6abc07f7d2c502c9915d319334a"
   },
   {
     "id": 566,
@@ -2484,7 +2475,7 @@
       568,
       569
     ],
-    "sha256": "ee4fcea01a45954cb8dbf8c3fc4c63a0e78dceae334e9a2bd81805f312dc6b68"
+    "sha256": "ff81edc6a0965ac3d1914c5c0aa2a5b7a8ee4dc80abd1402c4f0c7237e4a75ae"
   },
   {
     "id": 570,
@@ -2494,7 +2485,7 @@
     "sources": [
       570
     ],
-    "sha256": "7d47df87278cd1b2d7180ef6ef1fef6f3a19bdd7db79f42c6dd116b11db489a4"
+    "sha256": "dbb59401a721400278ae4dce6e1085874ea4c767476595fd8d82da8dd1f864c8"
   },
   {
     "id": 571,
@@ -2504,7 +2495,7 @@
     "sources": [
       571
     ],
-    "sha256": "b0460e190add97524dedb370be2924aacf53376c8324106caac6f9d0e9311974"
+    "sha256": "4377d9abf1e71631708a0cca6f8eb3fb628f19d2d60cfafc4cd539f4cfb06f9f"
   },
   {
     "id": 572,
@@ -2514,7 +2505,7 @@
     "sources": [
       572
     ],
-    "sha256": "0cd245d7bba2d87f9163e33e3a720c75c147c05fb81e06f9aec8aadd1dcd2a5e"
+    "sha256": "e2609ef6df3a0e7f8b881b14847729e0bb517f1b73db91ab3d37252946306773"
   },
   {
     "id": 573,
@@ -3023,7 +3014,7 @@
       647,
       648
     ],
-    "sha256": "4b077a73f533305c03dc27960491a91ac7f51eed3f053e4b3a6f389b1f1b87b4"
+    "sha256": "10216c831ecd03caf5f558b6727444ca222a5409ba3b4ae2392c23f9e5d964ce"
   },
   {
     "id": 649,
@@ -4821,7 +4812,7 @@
       1035,
       1036
     ],
-    "sha256": "294d2d4cdd81c02b4a0d79d63c2046821ecb5f0e1f8837b5ea165f3f7aea426d"
+    "sha256": "939bbee813a11b2ac7b36947e17dfab6bb0aa77021992356dfb0dbadb52c69d8"
   },
   {
     "id": 1075,
@@ -6218,7 +6209,7 @@
     "sources": [
       1440
     ],
-    "sha256": "223cd726238ded31d293bc4fdb7b3b762b11b8fae967527ef02637825a30ee46"
+    "sha256": "7202478daf6d08525120749b6c1a8e44200255909c8a3f470c6b4fdb0fab1663"
   },
   {
     "id": 1441,
@@ -6228,7 +6219,7 @@
     "sources": [
       1441
     ],
-    "sha256": "04daddc62659eb0f62fbd42b2d59a64ecce31e067619b234508e5da46db39ca4"
+    "sha256": "ca8c182aec6bb88862f50f1436618b36fd9f54d3b17edab6c2b09a7e43563d5b"
   },
   {
     "id": 1442,
@@ -7029,7 +7020,7 @@
       1672,
       1673
     ],
-    "sha256": "3db188ec1042037f653d36aa75c92397a1a1aaf2c8efb2d6398f40e0741ef693"
+    "sha256": "17f328a874d5413e2d6a03f987c7710be1487415f38bb11da3ae177994742965"
   },
   {
     "id": 1677,
@@ -7772,7 +7763,7 @@
     "sources": [
       1983
     ],
-    "sha256": "8c42e5fa22b44ccca4163084df83c2af61f89bcc6d59a080f997821b335d223d"
+    "sha256": "6e78aa67701e06b092810765b1c4ee78841c5d779271e635f96e83236f0a7579"
   },
   {
     "id": 1984,
@@ -7890,7 +7881,7 @@
       2116,
       2118
     ],
-    "sha256": "1ef4510eaabc9b12b0bb85bd724efcdb3ec4f9b5ac14d4e35e124da3f50a19eb"
+    "sha256": "8cefc43d12a12b7678d5be2c589f7f6f0bdcfc8aeb4b375a32ca67709e9d5fce"
   },
   {
     "id": 2117,
