@@ -101,14 +101,15 @@ function renderList(){
     const edits=new Set(content.edited.scripts??[]);
     list.replaceChildren(...content.scripts.filter(n=>n.toLowerCase().includes(f)).slice(0,800).map(n=>h('li',{'aria-selected':String(selected===n),onclick:()=>openScript(n)},h('span',{class:'name'},n),edits.has(n)?h('span',{class:'edited'},'edited'):null)));return;
   }
-  const records=tab==='maps'?content.maps:content[tab],key=tab==='maps'?'id':kindKey(tab);
+  // Deleted maps stay listed (marked) so they can be restored.
+  const records=tab==='maps'?[...content.maps,...(content.deletedMaps??[]).map(d=>({...d,deleted:true}))].sort((a,b)=>a.id-b.id):content[tab],key=tab==='maps'?'id':kindKey(tab);
   // Maps also match the original map numbers stitched into them ("#123" matches only those).
   const original=tab==='maps'&&/^#?\d+$/.test(f)?Number(f.replace('#','')):null;
   const rows=records.filter(r=>(original!==null&&r.sources?.includes(original))||(!f.startsWith('#')&&(String(r[key]).includes(f)||String(nameOf(tab,r)??'').toLowerCase().includes(f)))).slice(0,2000);
   list.replaceChildren(...rows.map(r=>{
     const id=r[key],pic=tab==='objects'?icon('object',r.sprite):tab==='monsters'?icon('sprite',r.sprite):null;
     const size=tab==='maps'&&r.width&&(r.width>12||r.height>12)?h('span',{class:'muted'},` ${r.width/12}×${r.height/12}`):null;
-    return h('li',{'aria-selected':String(selected===id),onclick:()=>openRecord(id)},h('span',{class:'id'},id),pic,h('span',{class:'name'},nameOf(tab,r)||'(unnamed)'),size,edited(tab,id)?h('span',{class:'edited'},'edited'):null);
+    return h('li',{'aria-selected':String(selected===id),onclick:()=>openRecord(id)},h('span',{class:'id'},id),pic,h('span',{class:'name'},nameOf(tab,r)||'(unnamed)'),size,r.deleted?h('span',{class:'edited'},'deleted'):edited(tab,id)?h('span',{class:'edited'},'edited'):null);
   }));
 }
 function switchTab(next){
@@ -253,7 +254,9 @@ function renderWorldOptions(){
 /* ---------------------------------------------------------------- record editors */
 async function openRecord(id){
   selected=id;renderList();
-  if(tab==='maps'){try{const r=await api('/api/inspector/map'+q({id}));openMapEditor(r.map,{stored:r.stored,free:r.free});}catch(e){toast(e.message,true);}return;}
+  if(tab==='maps'){try{const r=await api('/api/inspector/map'+q({id}));
+    if(r.deleted){$('editor').replaceChildren(h('h2',{},`${r.deleted.name||'(unnamed)'} · #${id}`),h('p',{class:'muted'},'This map was deleted: its number is a blank map. Restoring brings back the original map.'),h('div',{class:'bar'},h('button',{class:'primary',onclick:()=>revertWorldMap(id,true)},'Restore map')));return;}
+    openMapEditor(r.map,{stored:r.stored,free:r.free,original:r.original});}catch(e){toast(e.message,true);}return;}
   draft=structuredClone(content[tab].find(r=>r[kindKey(tab)]===id));renderRecord();
 }
 function header(title,kind,id,isNew,extra=[]){
@@ -774,7 +777,7 @@ function renderBar(){
     h('label',{},h('input',{type:'checkbox',checked:ed.sources,onchange:e=>{ed.sources=e.target.checked;draw();}}),'Original map numbers'),
     h('span',{class:'muted'},'Middle-drag or Space-drag pans · Ctrl+wheel zooms'));
 }
-function openMapEditor(map,{isNew=false,stored=true,free}={}){
+function openMapEditor(map,{isNew=false,stored=true,free,original=false}={}){
   const {chunks,...meta}=structuredClone(map);
   draft=meta;ed.chunks=new Map(chunks.map(c=>[key(c.x,c.y),c]));ed.dirty=new Set();ed.removed=new Set();ed.undo=[];ed.redo=[];ed.sel=null;ed.block=null;ed.cache.clear();ed.style++;
   if(free)ed.free={...free};
@@ -816,7 +819,8 @@ function openMapEditor(map,{isNew=false,stored=true,free}={}){
   const props=h('div',{id:'map-tools'});
   $('editor').replaceChildren(h('h2',{},`${isNew?'New map':draft.name||'(unnamed)'} · #${id}`),h('div',{class:'bar'},
     h('button',{class:'primary',onclick:()=>saveWorldMap(id)},isNew||!stored?'Create':'Save'),
-    edited('maps',id)?h('button',{class:'danger',onclick:()=>revertWorldMap(id)},isNew?'Delete':'Revert to original'):null,
+    edited('maps',id)?h('button',{class:'danger',onclick:()=>revertWorldMap(id)},original?'Revert to original':'Delete'):null,
+    stored&&original?h('button',{class:'danger',onclick:()=>deleteWorldMap(id,draft.name)},'Delete map'):null,
     edited('maps',id)?h('span',{class:'pill'},'edited'):null,
     h('button',{onclick:()=>applyUndo(ed.undo,ed.redo)},'Undo'),h('button',{onclick:()=>applyUndo(ed.redo,ed.undo)},'Redo'),h('span',{class:'spacer'}),
     h('span',{class:'muted'},`${draft.width}×${draft.height} tiles · applies to the live world when saved`)),
@@ -838,10 +842,24 @@ async function saveWorldMap(id){
     const h2=document.querySelector('#editor h2');if(h2)h2.textContent=`${draft.name||'(unnamed)'} · #${id}`;
   }catch(e){toast(e.message,true);}
 }
-async function revertWorldMap(id){
-  if(!confirm('Discard every edit to this map?'))return;
+// Delete an original map: its number becomes blank. Typing the number guards against a
+// slip (a world map like map 1 holds a whole region).
+async function deleteWorldMap(id,name){
+  const typed=prompt(`Delete map ${id} (${name||'unnamed'})?\nIts number becomes a blank map; anyone there stays on a blank map until warped. Restoring it later brings the original back (your edits to it are lost).\n\nType ${id} to delete it:`);
+  if(typed===null)return;if(typed.trim()!==String(id)){toast('The number did not match; nothing was deleted.',true);return;}
+  try{
+    const r=await api('/api/inspector/delete',{kind:'maps',id});toast(r.message);
+    content.maps=content.maps.filter(m=>m.id!==id);(content.deletedMaps??=[]).push({id,name:name??''});
+    if(!edited('maps',id))content.edited.maps.push(id);
+    renderList();openRecord(id);
+  }catch(e){toast(e.message,true);}
+}
+async function revertWorldMap(id,restore=false){
+  if(!confirm(restore?'Restore the original map?':'Discard every edit to this map?'))return;
   try{
     const r=await api('/api/inspector/revert',{kind:'maps',id});content.edited.maps=content.edited.maps.filter(x=>x!==id);toast(r.message);
+    if(content.deletedMaps)content.deletedMaps=content.deletedMaps.filter(d=>d.id!==id);
+    if(r.record&&!content.maps.some(m=>m.id===id)){content.maps.push({id,name:r.record.name,width:r.record.width,height:r.record.height,sources:[]});content.maps.sort((a,b)=>a.id-b.id);}
     if(r.record)openRecord(id);else{content.maps=content.maps.filter(m=>m.id!==id);selected=null;$('editor').replaceChildren(h('p',{class:'muted'},'Map deleted; its number is blank again.'));}
     renderList();
   }catch(e){toast(e.message,true);}

@@ -100,3 +100,30 @@ test('new maps can be created and object edits reach the live engines',async t=>
   assert.equal(api.internals.combatEngine.characters.objects.get(1).sellPrice,25);
   assert.equal((await (await fetch(api.origin+'/api/catalog')).json()).objects.find(o=>o.id===1).name,'Trusty Dagger');
 });
+
+test('deleting a map blanks its number, persists, and reverting restores the original',async t=>{
+  const saveFile=path.join(dir(t),'sessions.json');
+  let api=await start(t,saveFile);const gm=await staff(api);
+  assert.equal(api.internals.maps.get(3).name,"Lord Bob's House");
+  assert.equal((await api.call('/api/inspector/delete',{sessionId:gm,kind:'maps',id:3,extra:1})).status,400);
+  assert.equal((await api.call('/api/inspector/delete',{sessionId:await staff(api,0),kind:'maps',id:3})).status,403,'staff only');
+  const r=await api.call('/api/inspector/delete',{sessionId:gm,kind:'maps',id:3});
+  assert.equal(r.status,200,JSON.stringify(r.data));
+  assert.ok(!api.internals.maps.stored(3),'the number is a blank map');assert.equal(api.internals.maps.get(3).name,'');
+  let content=(await api.call(`/api/inspector/content?sessionId=${gm}`)).data;
+  assert.ok(!content.maps.some(m=>m.id===3),'not in the map list');assert.deepEqual(content.deletedMaps,[{id:3,name:"Lord Bob's House"}]);
+  assert.ok(!(await (await fetch(api.origin+'/api/maps')).json()).some(m=>m.id===3),'not listed for players');
+  const opened=await api.call(`/api/inspector/map?sessionId=${gm}&id=3`);assert.deepEqual(opened.data.deleted,{name:"Lord Bob's House"});
+  const fresh=await api.call('/api/inspector/new',{sessionId:gm,kind:'maps'});assert.notEqual(fresh.data.record.id,3,'a new map never takes a deleted number');
+  // A restart keeps it deleted.
+  await api.stop();api=await start(t,saveFile);const gm2=await staff(api);
+  assert.ok(!api.internals.maps.stored(3));
+  const back=await api.call('/api/inspector/revert',{sessionId:gm2,kind:'maps',id:3});
+  assert.equal(back.status,200);assert.equal(api.internals.maps.get(3).name,"Lord Bob's House");assert.ok(api.internals.maps.stored(3));
+  content=(await api.call(`/api/inspector/content?sessionId=${gm2}`)).data;
+  assert.ok(content.maps.some(m=>m.id===3));assert.deepEqual(content.deletedMaps,[]);
+  // A map made in the inspector has no original to come back to: it is removed with revert.
+  const {data:{record}}=await api.call('/api/inspector/new',{sessionId:gm2,kind:'maps'});
+  await api.call('/api/inspector/save',{sessionId:gm2,kind:'maps',id:record.id,record});
+  assert.equal((await api.call('/api/inspector/delete',{sessionId:gm2,kind:'maps',id:record.id})).status,400);
+});

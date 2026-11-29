@@ -143,8 +143,11 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
   for(const [id,edited] of Object.entries(contentEdits.maps)){
     // Inspector edits are stored compactly; edits from before the world merge (12x12
     // original-format maps) no longer apply and are ignored.
+    const n=Number(id);
+    // A deleted map ({deleted:true, name}): its number is blank, as if never saved.
+    if(edited?.deleted===true){maps.delete(n);const at=index.findIndex(e=>e.id===n);if(at>=0)index.splice(at,1);continue;}
     if(!Array.isArray(edited?.chunks)){console.error(`Map ${id} edit predates the world merge; ignored.`);continue;}
-    const n=Number(id);maps.set(n,expandMap(edited));
+    maps.set(n,expandMap(edited));
     const entry={id:n,name:edited.name,width:edited.width,height:edited.height,sources:edited.chunks.map(c=>c.source??0),sha256:edited.sha256??null};
     const at=index.findIndex(e=>e.id===n);if(at>=0)index[at]=entry;else{index.push(entry);index.sort((a,b)=>a.id-b.id);}
   }
@@ -283,7 +286,8 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
   function inspectorContent(staff){
     return {access:staff.access,objects:catalog.objects,monsters:monsterCatalog.monsters,npcs:npcCatalog.npcs,magic:extendedCatalog.tables.Magic,
       prefix:extendedCatalog.tables.Prefix,suffix:extendedCatalog.tables.Suffix,halls,maps:index,classes:characterConfig.classes.map(c=>({id:c.id,name:c.name})),
-      edited:{...Object.fromEntries(KINDS.map(k=>[k,Object.keys(contentEdits[k]).map(Number)])),scripts:Object.keys(contentEdits.scripts)},scripts:[...presentHooks].sort(),scriptEditAccess:2,tileCount:tileCount()};
+      edited:{...Object.fromEntries(KINDS.map(k=>[k,Object.keys(contentEdits[k]).map(Number)])),scripts:Object.keys(contentEdits.scripts)},
+      deletedMaps:Object.entries(contentEdits.maps).filter(([,e])=>e?.deleted===true).map(([id,e])=>({id:Number(id),name:e.name??''})),scripts:[...presentHooks].sort(),scriptEditAccess:2,tileCount:tileCount()};
   }
   function tileCount(){return 31904/32*7;}
   const originals=new Map();
@@ -845,7 +849,7 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
           if(!map){const to=maps.retiredTo(id);throw new HttpError(404,to?`Map ${id} was merged into map ${to.map} (its block starts at ${to.x}, ${to.y}).`:'No such map.');}
           // New zones and areas take ids above MaxMaps that no map uses yet.
           let zone=3000,area=3000;for(const m of maps.values()){for(const z of m.zones??[])zone=Math.max(zone,z.id);for(const a of m.spawns??[])area=Math.max(area,a.id);}
-          return json(200,{map:packMap(map),stored:maps.stored(id),edited:Object.hasOwn(contentEdits.maps,String(id)),free:{zone:zone+1,area:area+1}});
+          return json(200,{map:packMap(map),stored:maps.stored(id),edited:Object.hasOwn(contentEdits.maps,String(id)),deleted:contentEdits.maps[id]?.deleted===true?{name:contentEdits.maps[id].name??''}:null,original:!!originalRecord('maps',id),free:{zone:zone+1,area:area+1}});
         }
         if(route==='script'&&!post){
           const name=String(data.name??'').toUpperCase(),source=scriptSource(name);if(source===null)throw new HttpError(404,'No such script.');
@@ -924,7 +928,7 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
         }
         if(route==='new'&&post){
           if(!KINDS.includes(data.kind))throw new HttpError(400,'Unknown content kind.');
-          if(data.kind==='maps'){const id=Array.from({length:3000},(_,i)=>i+1).find(n=>!maps.stored(n)&&maps.valid(n));return json(200,{record:blankWorldMap(id)});}
+          if(data.kind==='maps'){const id=Array.from({length:3000},(_,i)=>i+1).find(n=>!maps.stored(n)&&maps.valid(n)&&contentEdits.maps[n]?.deleted!==true);return json(200,{record:blankWorldMap(id)});}
           const list=contentList(data.kind),key=data.kind==='magic'||data.kind==='prefix'||data.kind==='suffix'?'Number':'id';
           const id=Math.max(0,...list.map(r=>r[key]))+1;
           return json(200,{record:blankLike(list[0],{[key]:id})});
@@ -939,6 +943,22 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
           const applied=applyContent(data.kind,data.id,record);
           console.log(`Inspector: ${staff.name??staff.user} saved ${data.kind} ${data.id}`);
           return json(200,{ok:true,record:data.kind==='maps'?{...record,chunks:undefined}:record,applied,message:applied==='live'?'Saved and applied to the live world.':'Saved. Takes effect when the server restarts.'});
+        }
+        // Delete a map: its number becomes blank (as in the original, every number 1-3000
+        // is a map; players there stand on a blank map until warped). Reverting it
+        // restores the original. A map made in the inspector is simply removed (revert).
+        if(route==='delete'&&post){
+          const id=data.id;
+          if(Object.keys(data).some(k=>!['sessionId','kind','id'].includes(k)))throw new HttpError(400,'Invalid delete request.');
+          if(data.kind!=='maps'||!Number.isInteger(id)||!maps.stored(id))throw new HttpError(400,'Only a saved map can be deleted.');
+          if(!originalRecord('maps',id))throw new HttpError(400,'This map was made in the inspector: use Delete (revert) to remove it.');
+          const name=maps.get(id).name??'',before=contentEdits.maps[id];
+          contentEdits.maps[id]={deleted:true,name};
+          try{contentStore.save();}catch(error){if(before===undefined)delete contentEdits.maps[id];else contentEdits.maps[id]=before;throw error;}
+          maps.delete(id);const at=index.findIndex(e=>e.id===id);if(at>=0)index.splice(at,1);
+          mapVersions.delete(id);if(liveRuntime){liveRuntime.revision++;liveRuntime.publish();}
+          console.log(`Inspector: ${staff.name??staff.user} deleted map ${id} (${name})`);
+          return json(200,{ok:true,message:`Map ${id} deleted; its number is blank. Revert it to bring the original back.`});
         }
         if(route==='revert'&&post){
           if(!KINDS.includes(data.kind)||!Number.isInteger(data.id)||!Object.hasOwn(contentEdits[data.kind],String(data.id)))throw new HttpError(400,'That record has no edits to revert.');
