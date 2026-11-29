@@ -7,6 +7,10 @@ Two kinds:
             --fix makes them pure black (transparent).
   holes   - for the attribute icons: pure-black pixels enclosed by the icon's drawing (letter
             outlines) are see-through. --fix makes them RGB 10,10,10 (looks black, draws solid).
+  pinholes- (--pinholes) a lone black pixel or pair inside a drawing, every pixel around it
+            coloured and no other black within 2 px. Filled in sprites and objects (a speck of
+            ground showing through a robe or a blade); left in tiles (gaps in foliage and flower
+            beds look right with grass behind them) and effects (hollow sparks).
 
 Needs numpy and Pillow:  python3 tools/art_cleanup.py [--fix] [--sample DIR] [--sheets atts,objects]
 
@@ -78,6 +82,49 @@ def enclosed_black(A):
     return out
 
 
+def lone_holes(A):
+    """High-confidence pinholes: a pure-black group of 1-2 pixels (8-connected) inside one cell,
+    every pixel around it coloured, and no other black pixel within 2 px of it (so dithering,
+    checkerboard shading and outlines are never touched). Filled with RGB 10,10,10 they still
+    look black, but the ground no longer shows through."""
+    H, W, _ = A.shape
+    black = A.sum(axis=2) == 0
+    seen = np.zeros_like(black)
+    out = []
+    for y0, x0 in zip(*np.nonzero(black)):
+        if seen[y0, x0]:
+            continue
+        stack = [(y0, x0)]
+        seen[y0, x0] = True
+        group = []
+        while stack:
+            y, x = stack.pop()
+            group.append((y, x))
+            for dy in (-1, 0, 1):
+                for dx in (-1, 0, 1):
+                    ny, nx = y + dy, x + dx
+                    if (0 <= ny < H and 0 <= nx < W and ny // CELL == y0 // CELL and nx // CELL == x0 // CELL
+                            and black[ny, nx] and not seen[ny, nx]):
+                        seen[ny, nx] = True
+                        stack.append((ny, nx))
+        if len(group) > 2:
+            continue
+        cy, cx = y0 // CELL * CELL, x0 // CELL * CELL
+        ok = True
+        members = set(group)
+        for y, x in group:
+            if y - cy < 2 or y - cy > CELL - 3 or x - cx < 2 or x - cx > CELL - 3:
+                ok = False  # too near the cell edge to know what surrounds it
+                break
+            for dy in range(-2, 3):
+                for dx in range(-2, 3):
+                    if (y + dy, x + dx) not in members and black[y + dy, x + dx]:
+                        ok = False
+        if ok:
+            out.extend(group)
+    return out
+
+
 def main():
     fix = '--fix' in sys.argv
     sheets = sys.argv[sys.argv.index('--sheets') + 1].split(',') if '--sheets' in sys.argv else (['atts', 'objects'] if fix else SHEETS)
@@ -87,7 +134,7 @@ def main():
         im = Image.open(path)
         A = np.array(im.convert('RGB'))
         found = specks(A)
-        holes = enclosed_black(A) if name == 'atts' else []
+        holes = enclosed_black(A) if name == 'atts' else (lone_holes(A) if '--pinholes' in sys.argv else [])
         cells = {(y // CELL, x // CELL) for y, x in found + holes}
         print(f'{name}: {len(found)} speck pixels, {len(holes)} hole pixels, in {len(cells)} cells')
         if sample and (found or holes):
