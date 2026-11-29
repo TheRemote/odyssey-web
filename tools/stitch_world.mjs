@@ -34,7 +34,7 @@ export const SUPERSEDED=new Map([[358,384],[438,395],[439,396]]);
 // through edges, as was Under the Water Fall 540 (east of 518, where 505 sat). A passage
 // block between 508 and 506 (a copy of 506, the same straight cave passage, joining both)
 // shifts The Crags' eastern part one column east: 516 and 540 then take their own squares.
-export const FILLERS=[{id:2999,copyOf:506,name:'The Crags',between:[508,'right',506]}];
+export const FILLERS=[{id:2990,copyOf:506,name:'The Crags',between:[508,'right',506]}];
 // Exits the layout must not join seamlessly (they stay edges): The Lost City 525/707/708 is
 // its own map reached from 503's west side, as before; joined, it would take the squares
 // the passage block needs.
