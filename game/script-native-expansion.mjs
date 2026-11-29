@@ -1,9 +1,9 @@
 // Source-backed bounded native expansion. No FS/network/process script powers.
 import {validFlags} from './script-flags.mjs';
 import {giveObject} from './inventory.mjs';
-import {readSkill,setSkillLevel,giveSkillExp} from './skills.mjs';
+import {readSkill,setSkillLevel,giveSkillExp,readMagic,setMagicLevel,giveMagicExp} from './skills.mjs';
 const KEYS={8:'maxHp',9:'maxEnergy',10:'maxMana',11:'physicalAttack',12:'totalDefense',13:'magicDefense'};
-export function registerExpansion(bindings,{maps=null,objects,affixes=null,characters=null,monsterCatalog=null,bank=null,ground=null,guilds=null}={}){
+export function registerExpansion(bindings,{maps=null,objects,affixes=null,characters=null,monsterCatalog=null,bank=null,ground=null,guilds=null,magicName=()=>''}={}){
  const add=(name,fn)=>{const k=name.toUpperCase();if(!bindings.has(k))bindings.set(k,fn);};
  const authority=(c,p)=>{if(!Number.isInteger(p)||p<1||p!==c.playerId)throw new Error('Player authority/context unavailable');};
  const readMap=id=>{
@@ -515,24 +515,14 @@ export function registerExpansion(bindings,{maps=null,objects,affixes=null,chara
   const engine = characterEngine(c);
   return engine.magicDefense(c.session);
 });
- add('GetPlayerMagicLevel',([p,magic],c)=>{
-  if(p<1||p>80)return 0;
-  authority(c,p);
-  if(!Number.isInteger(magic)||magic<1||magic>10)return 0;
-  return c.session.magicLevels?.[magic] ?? 0;
-});
+ // modScript.bas GetPlayerMagicLevel: spells 1-255.
+ add('GetPlayerMagicLevel',([p,magic],c)=>{if(p<1||p>80)return 0;authority(c,p);return readMagic(c.session,magic)?.level??0;});
  add('GetPlayerSkillLevel',([p,skill],c)=>{if(p<1||p>80)return 0;authority(c,p);return readSkill(c.session,skill)?.level??0;});
  add('GetPlayerStamina',([p],c)=>{if(p<1||p>80)return 0;authority(c,p);return c.session?.state?.stamina??0;});
  add('GetTime',()=>Date.now());
  add('GivePlayerEliteExp',([p,exp],c)=>{if(p<1||p>80)return 0;authority(c,p);c.session.state.eliteExp=(c.session.state.eliteExp??0)+exp;return 0;});
- add('GivePlayerMagicExp',([p,magic,exp],c)=>{
-  if(p<1||p>80)return 0;
-  authority(c,p);
-  if(!Number.isInteger(magic)||magic<1||magic>10||!Number.isInteger(exp)||exp<0)return 0;
-  c.session.magicLevels = c.session.magicLevels ?? {};
-  c.session.magicLevels[magic] = (c.session.magicLevels[magic] ?? 0) + exp;
-  return 0;
-});
+ // modScript.bas GivePlayerMagicExp: experience toward the next magic level.
+ add('GivePlayerMagicExp',([p,magic,exp],c,vm)=>{if(p<1||p>80)return 0;authority(c,p);const notice=giveMagicExp(c.session,magic,exp,magicName(magic));if(notice)vm.messages.push({player:c.playerId,...notice});return 0;});
  // modScript.bas GivePlayerSkillExp: below level 255, add experience; reaching
  // Int(5*Level^1.3) raises the level and resets experience.
  add('GivePlayerSkillExp',([p,skill,exp],c,vm)=>{if(p<1||p>80)return 0;authority(c,p);const notice=giveSkillExp(c.session,skill,exp);if(notice)vm.messages.push({player:c.playerId,...notice});return 0;});
@@ -542,14 +532,8 @@ export function registerExpansion(bindings,{maps=null,objects,affixes=null,chara
   // Single-player port: map object values not persisted; validated no-op.
   return 0;
 });
- add('SetPlayerMagicLevel',([p,magic,level],c)=>{
-  if(p<1||p>80)return 0;
-  authority(c,p);
-  if(!Number.isInteger(magic)||magic<1||magic>10||!Number.isInteger(level)||level<0||level>255)return 0;
-  c.session.magicLevels = c.session.magicLevels ?? {};
-  c.session.magicLevels[magic] = level;
-  return 0;
-});
+ // modScript.bas SetPlayerMagicLevel: level 0-255, experience reset.
+ add('SetPlayerMagicLevel',([p,magic,level],c,vm)=>{if(p<1||p>80)return 0;authority(c,p);const notice=setMagicLevel(c.session,magic,level,magicName(magic));if(notice)vm.messages.push({player:c.playerId,...notice});return 0;});
  add('SetPlayerStamina',([p,value],c)=>{if(p<1||p>80)return 0;authority(c,p);c.session.state.stamina=Math.min(255,Math.max(0,value));return 0;});
  add('SetPlayerWisdom',([p,value],c)=>{if(p<1||p>80)return 0;authority(c,p);c.session.state.wisdom=Math.min(255,Math.max(0,value));return 0;});
  // BINDINGS

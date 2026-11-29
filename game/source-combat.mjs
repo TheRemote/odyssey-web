@@ -23,7 +23,7 @@ export class SourceCombat {
     this.sharedAccounts=new SharedAccounts({now:this.now});
     this.sharedWorld=new SharedWorld({now:this.now,rng:this.rng,resetTime:this.ground.resetTime});
     const objects={objects:[...this.characters.objects.values()]};
-    const registry=createGameRegistry(objects,{affixes:this.characters.affixes,world:this.characters.config.world,maps,characters:this.characters,monsterCatalog:catalog,ground:this.ground,bank:options.bank});
+    const registry=createGameRegistry(objects,{affixes:this.characters.affixes,world:this.characters.config.world,maps,characters:this.characters,monsterCatalog:catalog,ground:this.ground,bank:options.bank,magicName:options.magicName});
     this.scripts=new MonsterScripts(registry,{rng:this.rng,simulation:this.simulation,maps,services:this.services});
     this.shared={maps:{},parameters:[0,0,0,0,0,0],guilds:this.sharedGuilds,mapTicks:{},ground:this.sharedGround,doors:this.sharedDoors,accounts:this.sharedAccounts,world:this.sharedWorld};
     this.simulation.sharedGround=this.sharedGround;

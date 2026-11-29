@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import {readFileSync,mkdtempSync} from 'node:fs';
 import {tmpdir} from 'node:os';
-import {Skills,SKILL_OBJECTS,nextSkillLevel,validSkills,readSkill,giveSkillExp,setSkillLevel} from '../../game/skills.mjs';
+import {Skills,SKILL_OBJECTS,nextSkillLevel,validSkills,readSkill,giveSkillExp,setSkillLevel,validMagic,readMagic,giveMagicExp,setMagicLevel} from '../../game/skills.mjs';
 import {start,player,settle} from '../helpers/live-world.mjs';
 
 const ROOT=new URL('../../',import.meta.url);
@@ -150,7 +150,7 @@ test('live: /api/skill chops lumber in Crendale, other players see the swing and
   assert.deepEqual(readSkill(back.session,3),{level:1,experience:0},'saved with the character');
 });
 
-test('live: skill natives keep level and experience like the original',async t=>{
+test('live: skill and magic natives keep level and experience like the original',async t=>{
   const api=await start(t);const gm=await player(t,api,'Skill Tester');gm.session.access=2;
   const source=CRLF(['Sub Main(Player As Long)','  GivePlayerSkillExp(Player, 1, 1)','  GivePlayerSkillExp(Player, 1, 3)',
     '  PlayerMessage(Player, Str(GetPlayerSkillLevel(Player, 1)), White)','  SetPlayerSkillLevel(Player, 2, 9)','  PlayerMessage(Player, Str(GetPlayerSkillLevel(Player, 2)), White)','End Sub']);
@@ -159,4 +159,24 @@ test('live: skill natives keep level and experience like the original',async t=>
   assert.equal(r.error,undefined);
   assert.deepEqual(r.notices.map(n=>n.text),['Your fishing skill has increased to level 1!','1','Your mining skill has increased to level 9!','9']);
   assert.deepEqual(readSkill(gm.session,1),{level:1,experience:3});assert.deepEqual(readSkill(gm.session,2),{level:9,experience:0});
+  const magic=CRLF(['Sub Main(Player As Long)','  GivePlayerMagicExp(Player, 117, 1)','  GivePlayerMagicExp(Player, 117, 2)','  SetPlayerMagicLevel(Player, 175, 12)',
+    '  PlayerMessage(Player, StrCat(Str(GetPlayerMagicLevel(Player, 117)), Str(GetPlayerMagicLevel(Player, 175))), White)','End Sub']);
+  assert.equal((await api.post('/api/inspector/script-save',{sessionId:gm.id,name:'MAGICTEST',source:magic})).status,200);
+  const m=api.internals.combatEngine.runHook(gm.session,'MAGICTEST',[]);assert.equal(m.error,undefined);
+  const names=JSON.parse(readFileSync(new URL('data/game/extended-catalog.json',ROOT),'utf8')).tables.Magic,name=n=>names.find(d=>d.Number===n).Name;
+  assert.deepEqual(m.notices.map(n=>n.text),[`Your ${name(117)} has increased to level 1!`,`Your ${name(175)} has increased to level 12!`,'112']);
+  assert.deepEqual(readMagic(gm.session,117),{level:1,experience:2});
+  const state=await fetch(`${api.origin}/api/state?sessionId=${gm.id}`).then(r=>r.json());
+  for(const spell of state.spells.spells)assert.equal(spell.magicLevel,readMagic(gm.session,spell.id).level,'the Magic list shows the player\'s magic level');
+});
+
+test('magic levels: spells 1-255 keep level and experience; the level-up line names the spell',()=>{
+  const session={};
+  assert.equal(giveMagicExp(session,200,1,'Fireball')?.text,'Your Fireball has increased to level 1!');
+  assert.equal(giveMagicExp(session,200,4,'Fireball'),null);assert.deepEqual(readMagic(session,200),{level:1,experience:4});
+  assert.equal(giveMagicExp(session,200,1,'Fireball')?.text,'Your Fireball has increased to level 2!');assert.deepEqual(readMagic(session,200),{level:2,experience:0});
+  assert.equal(setMagicLevel(session,12,30,'Heal')?.text,'Your Heal has increased to level 30!');
+  assert.equal(setMagicLevel(session,256,1,'x'),null);assert.equal(giveMagicExp(session,0,1,'x'),null);assert.equal(readMagic(session,256),null);
+  assert.equal(validMagic(session.magic),true);assert.equal(validMagic({256:{level:1,experience:0}}),false);
+  assert.equal(readSkill(session,1).level,0,'magic and skills are separate');
 });

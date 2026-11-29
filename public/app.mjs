@@ -319,21 +319,23 @@ function renderSpells(){
   $('spell-list-title').textContent=sidePanel==='skills'?'Skills':'Magic';
   const spells=view?.spells??[];
   const key=Object.fromEntries(Object.entries(prefs.hotkeys).map(([k,v])=>[v,k]));
-  if(sidePanel==='skills'){list.replaceChildren(...(current?.skills??[]).map(s=>skillItem(s,key)));return;}
-  list.replaceChildren(...(spells.length?spells.map(s=>h('li',{class:s.supported?'':'unsupported','aria-selected':String(selectedSpell===s.id),title:`${s.description}${s.supported?'':' (not available yet)'}`,
-    onclick:()=>{selectedSpell=s.id;renderSpells();$('object-info').textContent=`${s.name} (level ${s.level})\n${s.description}${s.supported?'':'\nThis ability is not available in the web port yet.'}`;},
-    ondblclick:()=>cast(s.id)},h('span',{},s.name),key[s.id]?h('kbd',{},key[s.id]):null)):[h('li',{class:'unsupported'},current?.character?'No abilities yet.':'Choose a class first.')]));
+  if(sidePanel==='skills'){list.replaceChildren(...(current?.skills??[]).map(s=>levelRow({id:`skill:${s.id}`,label:`${s.name} - Level ${s.level}`,level:s.level,experience:s.experience,next:s.next,title:s.description,
+    info:`Level ${s.level}\n${s.description}\nSelect it, then press F1–F10 to hotkey this skill.`,use:()=>useSkill(s.id)},key)));return;}
+  // DrawMagicList: "Name - Level: <magic level>"; the info line shows the required level.
+  list.replaceChildren(...(spells.length?spells.map(s=>levelRow({id:s.id,label:`${s.name} - Level: ${s.magicLevel??0}`,level:s.magicLevel??0,experience:s.experience??0,next:s.next??0,
+    unsupported:!s.supported,title:`${s.description}${s.supported?'':' (not available yet)'}`,
+    info:`Level ${s.level}\n${s.description}${s.supported?'':'\nThis ability is not available in the web port yet.'}\nSelect it, then press F1–F10 to hotkey this spell.`,use:()=>cast(s.id)},key))
+    :[h('li',{class:'unsupported'},current?.character?'No abilities yet.':'Choose a class first.')]));
 }
-// DrawSkillsList: "Name - Level N" over the experience bar (stats art, 150x12)
-// with "percent% experience/next" on it. Hotkeys are stored as "skill:<n>".
-function skillItem(s,key){
-  const id=`skill:${s.id}`,percent=s.level>0&&s.next>0?Math.min(1,s.experience/s.next):0;
+// DrawSkillsList / DrawMagicList row: the label over the experience bar (stats
+// art, 150x12) with "percent% experience/next" on it. Skill hotkeys are "skill:<n>".
+function levelRow({id,label,level,experience,next,title,info,use,unsupported=false},key){
+  const percent=level>0&&next>0?Math.min(1,experience/next):0;
   const rest=h('span',{class:'skill-rest'});rest.style.width=`${(1-percent)*100}%`;
-  return h('li',{class:'skill','aria-selected':String(selectedSpell===id),title:s.description,
-    onclick:()=>{selectedSpell=id;renderSpells();$('object-info').textContent=`Level ${s.level}\n${s.description}\nSelect it, then press F1–F10 to hotkey this skill.`;},
-    ondblclick:()=>useSkill(s.id)},
-    h('span',{},`${s.name} - Level ${s.level}`),key[id]?h('kbd',{},key[id]):null,
-    h('span',{class:'skill-bar'},rest,h('span',{class:'skill-text'},`${Math.floor(percent*100)}% ${s.experience}/${s.next}`)));
+  return h('li',{class:unsupported?'skill unsupported':'skill','aria-selected':String(selectedSpell===id),title,
+    onclick:()=>{selectedSpell=id;renderSpells();$('object-info').textContent=info;},ondblclick:use},
+    h('span',{},label),key[id]?h('kbd',{},key[id]):null,
+    h('span',{class:'skill-bar'},rest,h('span',{class:'skill-text'},`${Math.floor(percent*100)}% ${experience}/${next}`)));
 }
 function useSkill(n){if(current)command('/api/skill',{skillId:n});}
 function context(){return {current,catalog,objects:sheets?.objects,selected:selectedSlot,busy:!ready||busy,act:command,guildList,refreshList:refreshGuilds};}

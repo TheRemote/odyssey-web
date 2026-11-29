@@ -53,7 +53,7 @@ function commit(target,staged,field='') {
 const PLAYER_FIRST=new Set(['PLAYER','INDEX','ATTACKER']);
 // A player-first native may act only on the record its context belongs to.
 function authority(c,p){if(!Number.isInteger(p)||p<1||p!==c.playerId)throw new Error('Player authority/context unavailable');}
-export function createGameRegistry(catalog,{affixes=null,world=null,maps=null,characters=null,monsterCatalog=null,bank=null,ground=null,guilds=null}={}) {
+export function createGameRegistry(catalog,{affixes=null,world=null,maps=null,characters=null,monsterCatalog=null,bank=null,ground=null,guilds=null,magicName}={}) {
   const objects=new Map(catalog.objects.map(o=>[o.id,o]));const bindings=new Map();
   const strength=world?.StatStrength;
   const add=(name,fn)=>bindings.set(upper(name),fn);
@@ -295,7 +295,7 @@ export function createGameRegistry(catalog,{affixes=null,world=null,maps=null,ch
     const slot=c.runtimeTimers.findIndex(t=>t===null);if(slot<0)throw new Error('Timer slots exhausted; original silent loss not accepted');
     c.runtimeTimers[slot]={due:c.now+Math.max(0,Math.min(86400,seconds))*1000,name,player:p};return 0;
   });
-  registerExpansion(bindings,{maps,objects,affixes,characters,monsterCatalog,bank,ground,guilds});
+  registerExpansion(bindings,{maps,objects,affixes,characters,monsterCatalog,bank,ground,guilds,magicName});
   return bindings;
 }
 export class ScriptRuntime {

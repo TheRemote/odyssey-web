@@ -15,6 +15,7 @@
 import {giveObject} from './inventory.mjs';
 
 export const MAX_SKILL=10;
+export const MAX_MAGIC=255;
 export const SKILL_OBJECTS=Object.freeze({smallFish:153,mediumFish:152,largeFish:148,lumber:215,lowOre:216,medOre:217,highOre:218});
 export const SKILLS=Object.freeze({
   1:Object.freeze({name:'Fishing',noun:'fishing',tile:13,verb:'fish',script:'CATCHFISH',float:'Caught',description:'Catch Fish or whatever else may be lurking in the water.'}),
@@ -28,32 +29,42 @@ const DIRECTIONS=[[0,-1],[0,1],[-1,0],[1,0]];
 const LONG_MAX=2147483647;
 const YELLOW=14,WHITE=15,LIGHT_RED=12,LIGHT_CYAN=11;
 const validSkill=n=>Number.isInteger(n)&&n>=1&&n<=MAX_SKILL;
+const validMagicNumber=n=>Number.isInteger(n)&&n>=1&&n<=MAX_MAGIC;
 
 // Experience needed for the next level (VB Int(5 * Level ^ 1.3)).
 export const nextSkillLevel=level=>Math.floor(5*level**1.3);
-// Saved as session.skills = {"<n>": {level: 0-255, experience: 0-Long}}.
-export function validSkills(skills){
-  return skills===undefined||(!!skills&&typeof skills==='object'&&!Array.isArray(skills)&&Object.entries(skills).every(([k,r])=>validSkill(Number(k))&&String(Number(k))===k
-    &&r&&typeof r==='object'&&Number.isInteger(r.level)&&r.level>=0&&r.level<=255&&Number.isInteger(r.experience)&&r.experience>=0&&r.experience<=LONG_MAX&&Object.keys(r).length===2));
+// Skills and magic share the original SkillData record (Level 0-255, Experience
+// Long). Saved as session.skills (1-10) and session.magic (spell 1-255):
+// {"<n>": {level, experience}}. modServer.bas saves negative experience as 0.
+function book(field,valid){
+  const write=(session,n,record)=>{(session[field]??={})[n]=record;};
+  return {
+    valid:records=>records===undefined||(!!records&&typeof records==='object'&&!Array.isArray(records)&&Object.entries(records).every(([k,r])=>valid(Number(k))&&String(Number(k))===k
+      &&r&&typeof r==='object'&&Number.isInteger(r.level)&&r.level>=0&&r.level<=255&&Number.isInteger(r.experience)&&r.experience>=0&&r.experience<=LONG_MAX&&Object.keys(r).length===2)),
+    read:(session,n)=>{if(!valid(n))return null;const r=session?.[field]?.[n];return {level:r?.level??0,experience:r?.experience??0};},
+    // modScript.bas Set*Level: level 0-255, experience reset. True when set.
+    set(session,n,level){if(!valid(n)||!Number.isInteger(level)||level<0||level>255)return false;write(session,n,{level,experience:0});return true;},
+    // modScript.bas Give*Exp: below level 255, add; reaching Int(5*Level^1.3)
+    // raises the level and resets experience. Returns the new level on a level up.
+    give(session,n,amount){
+      const r=this.read(session,n);if(!r||r.level>=255||!Number.isInteger(amount))return null;
+      r.experience=Math.max(0,Math.min(LONG_MAX,r.experience+amount));
+      if(r.experience>=nextSkillLevel(r.level)){r.level++;r.experience=0;write(session,n,r);return r.level;}
+      write(session,n,r);return null;
+    }};
 }
-export function readSkill(session,n){
-  if(!validSkill(n))return null;
-  const r=session?.skills?.[n];return {level:r?.level??0,experience:r?.experience??0};
-}
-function write(session,n,record){(session.skills??={})[n]=record;}
-function levelUpNotice(n,level){const s=SKILLS[n];return s?{text:`Your ${s.noun} skill has increased to level ${level}!`,color:LIGHT_RED}:null;}
-// modScript.bas SetPlayerSkillLevel. Returns the level-up chat line, if any.
-export function setSkillLevel(session,n,level){
-  if(!validSkill(n)||!Number.isInteger(level)||level<0||level>255)return null;
-  write(session,n,{level,experience:0});return levelUpNotice(n,level);
-}
-// modScript.bas GivePlayerSkillExp and the +1 of a successful use.
-export function giveSkillExp(session,n,amount){
-  const r=readSkill(session,n);if(!r||r.level>=255||!Number.isInteger(amount))return null;
-  r.experience=Math.max(0,Math.min(LONG_MAX,r.experience+amount));
-  if(r.experience>=nextSkillLevel(r.level)){r.level++;r.experience=0;write(session,n,r);return levelUpNotice(n,r.level);}
-  write(session,n,r);return null;
-}
+const skills=book('skills',validSkill),magic=book('magic',validMagicNumber);
+// DirectXClient/modSkills.bas ProcessSkillLevelUp (skills 1-6) and ProcessMagicLevelUp lines.
+const skillLine=(n,level)=>SKILLS[n]?{text:`Your ${SKILLS[n].noun} skill has increased to level ${level}!`,color:LIGHT_RED}:null;
+const magicLine=(name,level)=>({text:`Your ${name} has increased to level ${level}!`,color:LIGHT_RED});
+
+export const validSkills=skills.valid,readSkill=skills.read;
+export function setSkillLevel(session,n,level){return skills.set(session,n,level)?skillLine(n,level):null;}
+export function giveSkillExp(session,n,amount){const level=skills.give(session,n,amount);return level===null?null:skillLine(n,level);}
+export const validMagic=magic.valid,readMagic=magic.read;
+// name: the spell's name as the client knows it ('' for an undefined spell).
+export function setMagicLevel(session,n,level,name=''){return magic.set(session,n,level)?magicLine(name,level):null;}
+export function giveMagicExp(session,n,amount,name=''){const level=magic.give(session,n,amount);return level===null?null:magicLine(name,level);}
 
 export class Skills {
   // world: tile lookup; objects: catalog Map; rng: [0,1) draws; now: ms clock.

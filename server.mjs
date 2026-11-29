@@ -141,14 +141,14 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
   const {Spells}=await import('./game/spells.mjs');
   const spells=new Spells(structuredClone(extendedCatalog),JSON.parse(await readFile(path.join(ROOT,'data/game/spell-policy.json'),'utf8')));
   spells.present=presentHooks; // includes scripts staff add in the inspector
-  const {Skills,validSkills}=await import('./game/skills.mjs');
+  const {Skills,validSkills,validMagic}=await import('./game/skills.mjs');
   const skillsEngine=new Skills({world,objects:inventoryEngine.objects,rng});
   const {Keys}=await import('./game/keys.mjs');
   const keys=new Keys(catalog,hookPolicy);
   const {Regeneration}=await import('./game/regeneration.mjs');
   const regeneration=new Regeneration(characterConfig,hookPolicy);
   const {SourceCombat}=await import('./game/source-combat.mjs');
-  const combatEngine=new SourceCombat(monsterCatalog,maps,{rng,bank:bankEngine,characters:charactersEngine,ground:groundItems,hooks,catalog});
+  const combatEngine=new SourceCombat(monsterCatalog,maps,{rng,bank:bankEngine,characters:charactersEngine,ground:groundItems,hooks,catalog,magicName:n=>spells.definitions.find(d=>d.Number===n)?.Name??''});
   const sharedAccounts=new SharedAccounts({now:Date.now});
   combatEngine.shared.accounts=sharedAccounts;
   world.doors=combatEngine.shared.doors;
@@ -332,7 +332,7 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
       && spells.validate(s.spellState) && !Object.hasOwn(s,'projectile') && !Object.hasOwn(s,'effect')
       && combatEngine.services.life.validate(s.death)
       && (s.death===undefined || (p.hp===0 && s.character!==undefined))
-      && validateScriptFlags(s) && validSkills(s.skills)
+      && validateScriptFlags(s) && validSkills(s.skills) && validMagic(s.magic)
       && appearance.validate(s) && identity.validStored(s)
       && !Object.hasOwn(s,'stats') && !Object.hasOwn(s,'combat') && !Object.hasOwn(s,'regenAt') && !Object.hasOwn(s,'tellFloodAt');
   };
