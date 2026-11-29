@@ -30,6 +30,16 @@ test('an Indestructible item never breaks and shows "Indestructible", not its du
   characters.broken.length=0;
   for(let i=0;i<10;i++)characters.wear(session,item);
   assert.equal(session.inventory.items.length,1);assert.equal(item.value,1);assert.equal(characters.broken.length,0);
-  assert.match(describeItem(item,dagger),/Indestructible/);assert.doesNotMatch(describeItem(item,dagger),/Durability/);
-  const sword=weapon(0);assert.match(describeItem({...item,objectId:sword.id},sword),/Durability \d+%/);
+  assert.match(describeItem(item,dagger),/Condition: Indestructible/);assert.doesNotMatch(describeItem(item,dagger),/%/);
+  const sword=weapon(0);assert.match(describeItem({...item,objectId:sword.id},sword),/Condition: \w[\w ]* \(\d+%\)/);
+});
+
+test('item text follows the original layout (modInterface.bas RealDrawCurInvObject)',()=>{
+  const gold=object(6);
+  assert.equal(describeItem({objectId:6,quantity:285,value:285,durability:null},gold).split('\n').slice(0,2).join('\n'),'Gold Coins\n[285]');
+  const sword=weapon(0),text=describeItem({objectId:sword.id,quantity:1,value:sword.data[0]*10,durability:sword.data[0]*10},sword,config.classes);
+  assert.match(text,new RegExp(`^${sword.name}\nWeapon \\(\\+${sword.data[1]} Damage\\)\nCondition: Excellent \\(100%\\)\nRequirements:  `));
+  const ammo=catalog.objects.find(o=>o.type===11);
+  assert.match(describeItem({objectId:ammo.id,quantity:40,value:40,durability:null},ammo),new RegExp(`^${ammo.name}\nAmmunition\n\\[40\\]\n\\+${ammo.data[0]} Damage`));
+  assert.match(describeItem({objectId:6,quantity:1,value:1,durability:null,bonuses:[{stat:'HP',value:5},{stat:'Damage',value:2}]},gold),/^Gold Coins\nBonus \(\+5 HP, \+2 Damage\)/);
 });

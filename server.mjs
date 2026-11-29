@@ -589,7 +589,7 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
     const map=maps.get(session.state.mapId),place=placeOf(session),{x,y}=session.state;
     let combat=combatEngine.describe(session,map);
     combat={...combat,monsters:combat.monsters.map(({moveTimer,attackTimer,target,targetIsMonster,...actor})=>actor)};
-    const inventory={...session.inventory,items:session.inventory.items.map(i=>({...i,...(i.prefix || i.suffix ? {displayName:affixes.name(i,inventoryEngine.objects.get(i.objectId)),modifierEffects:affixes.effects(i)}:{})}))};
+    const inventory={...session.inventory,items:session.inventory.items.map(i=>({...i,...(i.prefix || i.suffix ? {displayName:affixes.name(i,inventoryEngine.objects.get(i.objectId)),modifierEffects:affixes.effects(i),bonuses:affixes.bonuses(i)}:{})}))};
     // Ground items of every area within sight, then only the visible ones.
     const ground=combatEngine.areasInSight(map.id,x,y).flatMap(area=>combatEngine.shared.ground.list(area)).filter(i=>inSight(x,y,i.x,i.y));
     const zone=zoneAt(map,x,y),npcName=id=>npcCatalog.npcs.find(n=>n.id===id)?.name??'';

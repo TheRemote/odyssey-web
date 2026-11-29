@@ -23,5 +23,8 @@ export class Affixes {
   for(const k of ['prefix','suffix'])if(item[k]){const r=this.tables[k].get(item[k]);if(!r || !Object.hasOwn(KEYS,r.ModificationType))throw new Error('Unsupported modifier.');result[KEYS[r.ModificationType]]+=r.ModificationValue;}
   return result;
  }
+ // The original's bonus line order: prefix first, then suffix (modInterface.bas).
+ bonuses(item){const LABEL={8:'HP',9:'Energy',10:'Mana',11:'Damage',12:'Defense',13:'Magic Defense'};
+  return ['prefix','suffix'].map(k=>item[k]?this.tables[k].get(item[k]):null).filter(r=>r&&LABEL[r.ModificationType]).map(r=>({stat:LABEL[r.ModificationType],value:r.ModificationValue}));}
  name(item,object){return [this.tables.prefix.get(item.prefix)?.Name,object.name,this.tables.suffix.get(item.suffix)?.Name].filter(v=>v!==undefined).join(' ');}
 }

@@ -427,7 +427,7 @@ function renderHud(){
   prepare(curCtx,32,32);if(object)drawObject(curCtx,sheets.objects,object.sprite,0,0);
   $('cur-object-name').textContent=item?(item.displayName||object?.name||''):'';
   const ground=current.groundItems?.find(i=>i.x===current.state.x&&i.y===current.state.y);
-  const info=item?describeItem(item,object):ground?`On the ground: ${catalog.get(ground.objectId)?.name??'an object'}${ground.quantity>1?` × ${ground.quantity}`:''}\nPress G to pick it up.`:helpText();
+  const info=item?describeItem(item,object,characterConfig?.classes):ground?`On the ground: ${catalog.get(ground.objectId)?.name??'an object'}${ground.quantity>1?` × ${ground.quantity}`:''}\nPress G to pick it up.`:helpText();
   if($('object-info').textContent!==info)$('object-info').textContent=info;
 }
 function helpText(){

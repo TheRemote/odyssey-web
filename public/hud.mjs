@@ -88,21 +88,41 @@ export function durabilityPercent(item,object){
   if(!(max>0)||item.durability==null)return null;
   return Math.min(100,Math.floor(item.durability/max*100));
 }
-export function describeItem(item,object){
+// DirectXClient modInterface.bas RealDrawCurInvObject: the item text in the original
+// layout. classes: the class list (for "Cannot be used by").
+//   Money [285] · ammunition · "Weapon (+N Damage)" · "Armor (+N Defense, +N Magic Defense)"
+//   · "(Ring) +N Damage" · Condition (DurString) · Requirements, then the object's flags and
+//   its sell price.
+export function durabilityString(item,object){
+  if(object.flags&2)return 'Indestructible';
+  const b=durabilityPercent(item,object)??0;
+  return `${b>=88?'Excellent':b>=65?'Fair':b>=45?'Average':b>=20?'Seen Better Days':'About to Break'} (${b}%)`;
+}
+function requirements(object,classes=[]){
+  let text=object.levelRequired>0?`Requirements:  Level ${object.levelRequired}`:'Requirements:  <None>';
+  const barred=classes.filter((c,i)=>object.classRestrictionMask&(1<<i)).map(c=>c.name);
+  if(barred.length)text+=`\nCannot be used by: ${barred.join(', ')}`;
+  return text;
+}
+export function describeItem(item,object,classes=[]){
   if(!item)return '';
-  const name=item.displayName||object?.name||`Object ${item.objectId}`;
-  const lines=[name];
-  const kind=TYPE_NAMES[object?.type]??'Object';
-  const parts=[kind];
-  if([6,11].includes(object?.type))parts.push(`Quantity ${item.quantity}`);
-  // modOdyssey.bas DurString: an Indestructible object (flags bit 1) shows that instead of
-  // its durability (each use sets it to 1 rather than wearing it down, so it never breaks).
-  const dur=durabilityPercent(item,object);
-  if(dur!==null)parts.push(object.flags&2?'Indestructible':`Durability ${dur}%`);
-  if(object?.levelRequired>0)parts.push(`Requires level ${object.levelRequired}`);
-  if(item.equipped)parts.push('Equipped');
-  lines.push(parts.join(' · '));
-  if(item.modifierEffects){const mods=Object.entries(item.modifierEffects).filter(([,n])=>n).map(([k,n])=>`${k} +${n}`);if(mods.length)lines.push(mods.join(' · '));}
-  if(object?.description)lines.push(object.description);
+  const lines=[item.displayName||object?.name||`Object ${item.objectId}`];
+  if(item.bonuses?.length)lines.push(`Bonus (${item.bonuses.map(b=>`+${b.value} ${b.stat}`).join(', ')})`);
+  if(!object)return lines.join('\n');
+  const d=object.data??[],condition=`Condition: ${durabilityString(item,object)}`,req=requirements(object,classes);
+  switch(object.type){
+    case 6:lines.push(`[${item.value}]`);break;
+    case 11:lines.push('Ammunition',`[${item.value}]`,`+${d[0]??0} Damage`,req);break;
+    case 1:lines.push(`Weapon (+${d[1]??0} Damage)`,condition,req);break;
+    case 10:lines.push(`Projectile Weapon (+${d[0]??0} Damage)`,req);break;
+    case 2:case 3:case 4:lines.push(`${{2:'Shield',3:'Armor',4:'Helm'}[object.type]} (+${d[1]??0} Defense, +${d[2]??0} Magic Defense)`,condition,req);break;
+    case 8:lines.push(`(Ring) +${d[2]??0} ${(d[0]??0)===0?'Damage':'Defense'}`,condition,req);break;
+  }
+  const f=object.flags??0;
+  if(f&1)lines.push('Cannot be repaired');
+  if(f&4)lines.push('Does not drop on death');
+  if(f&8)lines.push('Two Handed - Cannot use a shield');
+  if(f&64)lines.push('Cannot be traded');
+  if(object.sellPrice>0)lines.push(`Sells for ${object.sellPrice} gold`);
   return lines.join('\n');
 }
