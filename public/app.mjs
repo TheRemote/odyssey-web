@@ -847,7 +847,7 @@ canvas.addEventListener('click',e=>{
   if(!current)return;
   // Screen pixel -> world tile through the camera (the view scrolls with the player).
   const r=canvas.getBoundingClientRect(),x=Math.floor(((e.clientX-r.left)/r.width*384+view.x)/32),y=Math.floor(((e.clientY-r.top)/r.height*384+view.y)/32);
-  const m=current.combat?.monsters?.find(m=>m.x===x&&m.y===y);if(m){attack(m);return;}
+  // frmMain picViewport_MouseDown: a left click only looks ("You see a <monster>!"); Ctrl attacks.
   if(x===current.state.x&&y===current.state.y&&current.groundItems?.some(i=>i.x===x&&i.y===y)){pickup();return;}
   // The original's left click: "You see …" for the tile (and MAPCLICK scripts),
   // then a player's description (CLICKPLAYER).

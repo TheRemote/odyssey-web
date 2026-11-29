@@ -94,3 +94,10 @@ test('a kill shows the experience gained over the killer, in light magenta, to e
     const shown=new FloatTexts();shown.accept([f],home.mapId,0);assert.equal(shown.items.length,1,'shown even when one digit');
   }
 });
+
+test('clicking a monster names it ("You see a ...!"), as the original left click did',async t=>{
+  const {api,hitter,rat}=await arena(t);
+  const name=api.internals.combatEngine.monsters.get(rat.monsterId).name;
+  const r=await api.post('/api/click',{sessionId:hitter.id,x:rat.x,y:rat.y});assert.equal(r.status,200);await settle();
+  assert.ok(hitter.notices().includes(`You see a ${name}!`),hitter.notices().join('|'));
+});
