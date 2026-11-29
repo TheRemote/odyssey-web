@@ -51,3 +51,12 @@ test('Double Monsters fills the odd spawn slots, from the spawn area or the zone
   assert.deepEqual(spawnAll(w=>{w.spawns.find(a=>a.id===1).flags=16;}),[true,true],'the spawn area flag');
   assert.deepEqual(spawnAll(w=>{w.spawns.find(a=>a.id===1).flags=0;w.zones.find(z=>z.id===1).flags=16;}),[true,true],'the zone flag');
 });
+
+test('a spawn of a monster missing from the original table spawns nothing instead of failing the tick',()=>{
+  const world=expandMap(JSON.parse(readFileSync(new URL('../../data/game/maps/map_2120.json',import.meta.url),'utf8')));
+  const area=areas(world).find(a=>a.monsterSpawns.some(s=>s.monster===364));
+  assert.ok(area,'Ancient Battlegrounds still spawns monster 364 (not in the original table)');
+  const index=2*area.monsterSpawns.findIndex(s=>s.monster===364),sim=new MonsterSimulation(monsters,{rng:()=>0.5}),s=sim.create(area);
+  assert.equal(sim.naturalSpawn(area,s,index),null);
+  assert.equal(s.monsters.length,0);
+});

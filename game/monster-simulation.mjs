@@ -29,6 +29,7 @@ export function hitFloat(mapId,x,y,result){
 // 21 empty records, copied in every rollback snapshot).
 export const emptyRemnant=index=>({index,monsterId:0,x:0,y:0,hp:0,direction:0,target:0,targetIsMonster:false,moveTimer:0,attackTimer:0});
 export const remnantAt=(s,index)=>s.remnants?.[index]??emptyRemnant(index);
+const missingSpawns=new Set();
 export class MonsterSimulation {
   constructor(catalog,{rng=Math.random,hook=null,characters=null,playerDied=null,ground=null,sharedGround=null}={}) {
     this.definitions=new Map(catalog.monsters.map(m=>[m.id,structuredClone(m)]));
@@ -274,7 +275,10 @@ export class MonsterSimulation {
     if(index%2&&!doubleMonsters(map))return null;
     const id=map.monsterSpawns[Math.floor(index/2)]?.monster;
     if(!id)return null;
-    if(!this.definitions.has(id))throw new Error(`Undefined original monster reference ${id} on map ${map.id}`);
+    // Ancient Battlegrounds (original maps 2120, 2129) spawn monsters 363 and 364, which are
+    // not in the original monster table: nothing spawns there (logged once) rather than
+    // failing the whole tick for everyone on the map.
+    if(!this.definitions.has(id)){const key=`${map.id}:${id}`;if(!missingSpawns.has(key)){missingSpawns.add(key);console.warn(`Area ${map.id} spawns undefined monster ${id}; skipped.`);}return null;}
     // An area's rectangle; a plain map (original format) is one 12x12 block.
     const r=map.world?{x:map.x1,y:map.y1,w:map.width,h:map.height}:{x:0,y:0,w:map.width??12,h:map.height??12};
     const draw=()=>[r.x+Math.floor(this.rng()*r.w),r.y+Math.floor(this.rng()*r.h)];

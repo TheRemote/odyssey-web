@@ -357,7 +357,15 @@ export class ScriptRuntime {
       const vars=new Map(),types=new Map();
       const declare=(name,type,value)=>{charge(proc,64+name.length*2);const key=upper(name);if(types.has(key))error(`Duplicate local ${name}`,proc);types.set(key,type);vars.set(key,value);};
       // A STRING parameter fed an empty (0) Parameter slot is a NULL BSTR, i.e. "".
-      proc.params.forEach((p,i)=>declare(p.name,p.type,typed(p.type==='STRING'&&args[i]===0?'':args[i],p.type)));
+      // Main's parameters come from the shared Parameter() table, whose slots beyond the
+      // ones a hook passes keep the previous script's values (a JOINZONE script declared
+      // like a ZONESAY one reads a stale player number as its message). A stale value of
+      // the other type reads as that type's empty value instead of failing the hook.
+      const isMain=upper(proc.name??'')==='MAIN';
+      proc.params.forEach((p,i)=>{let v=args[i];
+        if(p.type==='STRING'&&(v===0||(isMain&&typeof v==='number')))v='';
+        else if(isMain&&p.type==='LONG'&&typeof v==='string')v=0;
+        declare(p.name,p.type,typed(v,p.type));});
       // MBSC zero-initializes locals at entry (Token.cpp:358-377): LONG loads
       // 0; STRING holds a NULL BSTR pointer that native boundaries marshal as
       // "" (modScript.bas:96-105).

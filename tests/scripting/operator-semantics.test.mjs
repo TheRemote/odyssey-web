@@ -171,3 +171,14 @@ test('corpus lines exercising new operators keep parsing and executing unchanged
   assert.ok(andRow, 'a corpus & idiom line must exist');
   parse(andRow.source, andRow.name);
 });
+
+test('Main parameters read stale Parameter() slots of the other type as empty values',()=>{
+  // JOINZONE305 is declared like a ZONESAY script (player, message As String) but is run
+  // with only the player: slot 1 still holds the previous script's value.
+  const stale=(source,parameters)=>run(source,{parameters,randomValues:[],randomIndex:0}).value;
+  assert.equal(stale('Function Main(P As Long, M As String) As Long\nIf M = "" Then Main = 7\nEnd Function',[1,5,0,0,0,0]),7,'a stale number reads as ""');
+  assert.equal(stale('Function Main(P As Long, M As String) As Long\nIf M = "hi" Then Main = 8\nEnd Function',[1,'hi',0,0,0,0]),8,'a stale string of the right type is kept');
+  assert.equal(stale('Function Main(P As Long, N As Long) As Long\nMain = N + 1\nEnd Function',[1,'text',0,0,0,0]),1,'a stale string reads as 0');
+  // Ordinary procedure calls keep their strict type checks.
+  assert.throws(()=>stale('Function F(S As String) As Long\nF = 1\nEnd Function\nFunction Main(P As Long) As Long\nMain = F(5)\nEnd Function',[1,0,0,0,0,0]),/Cannot convert/);
+});
