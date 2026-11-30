@@ -2,7 +2,7 @@ import http from 'node:http';
 import { randomUUID,createHash } from 'node:crypto';
 import {LiveServer} from './game/live/live-server.mjs';
 import { readFile, stat } from 'node:fs/promises';
-import { readFileSync, createReadStream, existsSync } from 'node:fs';
+import { readFileSync, createReadStream, existsSync, writeFileSync, mkdirSync, openSync, closeSync, fsyncSync, renameSync, unlinkSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -315,6 +315,8 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
     const quest=quests.find(q=>q.id===id);if(!quest)return null;
     const key=guideKey(id),cached=guideCache.get(id);if(cached?.key===key)return cached.work;
     const entry={key,work:null,ready:null,maps:new Set()};
+    // What it is made from, taken before the search: an edit during it leaves it stale on disk.
+    const basis=guideBase(),versions=new Map(mapVersions),everyMap=allMapsHash();
     entry.work=(async()=>{
       const found=maps.has(GUIDE_START.mapId)?await questRoutes.detailAsync(GUIDE_START,id,{limit:2500000}):null;
       const steps=found?buildGuide(found,GUIDE_START,guideNames):[];
@@ -322,10 +324,52 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
         maps:Object.fromEntries([...new Set(steps.map(s=>s.mapId))].map(m=>[m,versionOf(m)])),raw:found};
       // The maps its way uses: an edit to one of them makes the guide again.
       for(const [m] of found?.path??[])entry.maps.add(m);
-      if(guideCache.get(id)===entry)entry.ready=guide;
+      entry.saved={id,base:basis,used:Object.fromEntries([...entry.maps].map(m=>[m,versions.get(m)??null])),allMaps:found?null:everyMap,guide};
+      if(guideCache.get(id)===entry){entry.ready=guide;saveGuidesSoon();}
       return guide;
     })();
     guideCache.set(id,entry);return entry.work;
+  }
+  // The guides are kept on disk (<save>-guides.json) so a restart uses them as they were. Each is
+  // kept with what it was made from: the route and guide code, the quests, scripts, objects, NPCs
+  // and monsters, and the versions of the maps its way crosses (every map, for a quest with no
+  // way yet). At start a guide is used again only when all of that is unchanged; an edit while
+  // the server runs makes it again as before, and the new one replaces it on disk.
+  const guideFile=saveFile?saveFile.replace(/\.json$/,'-guides.json'):null;
+  const GUIDE_CODE=createHash('sha256').update(JSON.stringify(GUIDE_START));
+  for(const f of ['game/quests/quests.mjs','game/quests/guide.mjs'])GUIDE_CODE.update(readFileSync(path.join(ROOT,f)));
+  const guideCode=GUIDE_CODE.digest('hex');
+  let guideBasis=null;
+  function guideBase(){
+    if(guideBasis?.all===guideAll)return guideBasis.hash;
+    const h=createHash('sha256').update(guideCode).update(JSON.stringify(quests));
+    for(const [k,row] of [...scriptRuntime.rows].sort(([a],[b])=>a<b?-1:a>b?1:0))h.update(`\0${k}\0`).update(row.source??'');
+    h.update(JSON.stringify([catalog.objects,npcCatalog.npcs,monsterCatalog.monsters]));
+    guideBasis={all:guideAll,hash:h.digest('hex')};return guideBasis.hash;
+  }
+  function allMapsHash(){const h=createHash('sha256');for(const id of [...maps.keys()].sort((a,b)=>a-b))h.update(`${id}:${versionOf(id)};`);return h.digest('hex');}
+  let guideSaveTimer=null;
+  function saveGuidesSoon(){if(!guideFile||guideSaveTimer)return;guideSaveTimer=setTimeout(saveGuides,1000);guideSaveTimer.unref?.();}
+  function saveGuides(){
+    guideSaveTimer=null;if(!guideFile)return;
+    const out=[];for(const q of quests){const e=guideCache.get(q.id);if(e?.ready&&e.saved)out.push(e.saved);}
+    const dir=path.dirname(guideFile),tmp=path.join(dir,`.guides-${randomUUID()}.tmp`);let fd;
+    try{mkdirSync(dir,{recursive:true,mode:0o700});fd=openSync(tmp,'wx',0o600);writeFileSync(fd,JSON.stringify({version:1,guides:out}));fsyncSync(fd);closeSync(fd);fd=undefined;renameSync(tmp,guideFile);}
+    catch(error){if(fd!==undefined)closeSync(fd);try{unlinkSync(tmp);}catch{}console.error('Could not save the quest guides:',error.message);}
+  }
+  function loadGuides(){
+    if(!guideFile)return 0;
+    let data;try{data=JSON.parse(readFileSync(guideFile,'utf8'));}catch(error){if(error.code!=='ENOENT')console.error('Quest guides on disk not used:',error.message);return 0;}
+    if(data?.version!==1||!Array.isArray(data.guides))return 0;
+    const base=guideBase();let everyMap=null,kept=0;
+    for(const saved of data.guides){
+      if(!quests.some(q=>q.id===saved?.id)||saved.base!==base||!saved.guide)continue;
+      if(!Object.entries(saved.used??{}).every(([m,v])=>versionOf(Number(m))===v))continue;
+      if(saved.allMaps!==null&&saved.allMaps!==(everyMap??=allMapsHash()))continue;
+      const guide=saved.guide;
+      guideCache.set(saved.id,{key:guideKey(saved.id),work:Promise.resolve(guide),ready:guide,maps:new Set(Object.keys(saved.used).map(Number)),saved});kept++;
+    }
+    return kept;
   }
   let warming=null;
   function warmGuides(){if(warming)return;warming=(async()=>{try{for(let again=true;again;){again=false;
@@ -339,6 +383,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
     else for(const q of quests){const e=guideCache.get(q.id);if(!e?.ready?.raw||e.maps.has(mapId))guideRev.set(q.id,(guideRev.get(q.id)??0)+1);}
     warmSoon();
   };
+  const guidesKept=loadGuides();if(guidesKept)console.log(`Quest guides: ${guidesKept} of ${quests.length} kept from the last run.`);
   // The player's way: the rest of the quest's way when they stand on it; otherwise a short search
   // to the nearest point of it, then the rest; a full (capped) search only when there is no
   // way worked out yet or it can't be joined.
@@ -428,6 +473,8 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
     }
     const at=list.findIndex(r=>r[key]===id);if(at>=0)list[at]=structuredClone(record);else list.push(structuredClone(record));
     const engines=new Set([inventoryEngine,bankEngine,shops,keys,repairs,charactersEngine,groundItems,combatEngine.characters,combatEngine.ground,combatEngine.sharedGround.ground]);
+    // Objects, NPCs and monsters are keys, traders, drops and names in the guides.
+    if(kind==='objects'||kind==='npcs'||kind==='monsters')guideChanged();
     if(kind==='objects'){for(const e of engines)if(e.objects instanceof Map)e.objects.set(id,structuredClone(record));return 'live';}
     if(kind==='npcs'){for(const e of engines)if(e.npcs instanceof Map)e.npcs.set(id,structuredClone(record));return 'live';}
     if(kind==='monsters'){combatEngine.simulation?.definitions?.set(id,structuredClone(record));combatEngine.monsters?.set?.(id,structuredClone(record));return 'live';}
@@ -1641,9 +1688,9 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
       if (!error.status) console.error(error);
     }
   });
-  {const close=server.close.bind(server);server.close=(...args)=>{liveRuntime.stop();return close(...args);};server.on('listening',()=>{liveRuntime.start();if(warmQuestGuides)setTimeout(warmGuides,3000).unref?.();});server.on('close',()=>liveRuntime.stop());if(worldSaveInterval){server.on('close',()=>{if(worldSaveInterval){clearInterval(worldSaveInterval);worldSaveInterval=null;saveWorldNow();}});}}
+  {const close=server.close.bind(server);server.close=(...args)=>{liveRuntime.stop();return close(...args);};server.on('listening',()=>{liveRuntime.start();if(warmQuestGuides)setTimeout(warmGuides,3000).unref?.();});server.on('close',()=>{liveRuntime.stop();if(guideSaveTimer){clearTimeout(guideSaveTimer);saveGuides();}});if(worldSaveInterval){server.on('close',()=>{if(worldSaveInterval){clearInterval(worldSaveInterval);worldSaveInterval=null;saveWorldNow();}});}}
   // Test/tooling only: never enabled by the production entry point.
-  if(exposeInternals)server.internals={combatEngine,sessions,skills:skillsEngine,bank:bankEngine,guildService:guildService,get liveRuntime(){return liveRuntime;},maps,catalog,commit,guildService,sharedAccounts,runMinuteTimer,saveWorldNow};
+  if(exposeInternals)server.internals={combatEngine,sessions,skills:skillsEngine,bank:bankEngine,guildService:guildService,get liveRuntime(){return liveRuntime;},maps,catalog,commit,guildService,sharedAccounts,runMinuteTimer,saveWorldNow,guidesKept,saveGuides};
   return server;
 }
 

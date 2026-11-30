@@ -4,7 +4,7 @@
 // where there is no plain way, and is written out step by step.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtempSync} from 'node:fs';
+import {mkdtempSync,existsSync,readFileSync,writeFileSync} from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {createServer} from '../../server.mjs';
@@ -127,4 +127,40 @@ test('guides on the site: /quests pages, the public guide API, and the in-game r
   pc.session.lastMove=0;assert.equal((await call('/api/move',{sessionId:pc.id,direction:'up'})).status,200);await settle(300);
   assert.deepEqual(pc.session.quests.completed,[record.id],'stepping on the reward tile completes it');
   assert.ok(updates().some(e=>e.set?.some(f=>f.path.at(-1)==='completed'&&f.value===1)),'completion streamed');
+});
+
+test('guides are kept on disk: a restart with nothing changed uses them; a change makes them again',async t=>{
+  const dir=mkdtempSync(path.join(process.env.TMPDIR||os.tmpdir(),'guides-kept-'));
+  const saveFile=path.join(dir,'sessions.json');
+  const start=async()=>{const server=await createServer({joinGame:false,saveFile,exposeInternals:true});await new Promise(r=>server.listen(0,'127.0.0.1',r));
+    const origin=`http://127.0.0.1:${server.address().port}`;
+    const call=async(route,body)=>{const r=await fetch(origin+route,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{});return {status:r.status,data:await r.json().catch(()=>null)};};
+    const stop=()=>new Promise(r=>{server.closeAllConnections();server.close(r);});return {server,call,stop};};
+  let {server,call,stop}=await start();
+  const user=`k${crypto.randomUUID().replaceAll('-','').slice(0,12)}`;
+  await call('/api/account',{action:'register',username:user,password:'pw'});
+  const gm=(await call('/api/account',{action:'login',username:user,password:'pw'})).data.sessionId;server.internals.sessions.get(gm).access=2;
+  const {data:{record}}=await call('/api/inspector/new',{sessionId:gm,kind:'quests'});
+  Object.assign(record,{name:'Kept Errand',description:'Visit Lord Bob.',minLevel:3,pk:false});
+  assert.equal((await call('/api/inspector/save',{sessionId:gm,kind:'quests',id:record.id,record})).status,200);
+  assert.equal((await call('/api/inspector/script-save',{sessionId:gm,name:'MAP3_5_5',source:`Sub Main(Player As Long)\nCompleteQuest(Player, ${record.id})\nEnd Sub`})).status,200);
+  const m=(await call(`/api/inspector/map?sessionId=${gm}&id=3`)).data.map,c=m.chunks[0];c.tiles[5*12+5][6]=11;
+  const mapRecord={id:3,name:m.name,width:m.width,height:m.height,zones:m.zones,npcs:m.npcs,spawns:m.spawns,edges:m.edges,chunks:[c]};
+  assert.equal((await call('/api/inspector/save',{sessionId:gm,kind:'maps',id:3,record:mapRecord})).status,200);
+  const first=(await call(`/api/quest-guide?id=${record.id}`)).data;assert.equal(first.found,true);
+  assert.equal(server.internals.guidesKept,0);
+  await stop();
+  assert.ok(existsSync(path.join(dir,'sessions-guides.json')),'written when the server closes');
+  // Restart, nothing changed: the guide from disk, the same as before.
+  ({server,call,stop}=await start());
+  assert.equal(server.internals.guidesKept,1);
+  assert.deepEqual((await call(`/api/quest-guide?id=${record.id}`)).data,first);
+  await stop();
+  // A change made while it was down (the quest's text): made again, not taken from disk.
+  const contentFile=path.join(dir,'sessions-content.json'),content=JSON.parse(readFileSync(contentFile,'utf8'));
+  content.quests[record.id].description='Visit Lord Bob soon.';writeFileSync(contentFile,JSON.stringify(content));
+  ({server,call,stop}=await start());t.after(stop);
+  assert.equal(server.internals.guidesKept,0);
+  const again=(await call(`/api/quest-guide?id=${record.id}`)).data;
+  assert.equal(again.quest.description,'Visit Lord Bob soon.');assert.deepEqual(again.steps,first.steps);
 });
