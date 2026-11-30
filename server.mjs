@@ -9,6 +9,7 @@ import path from 'node:path';
 import {validateScriptFlags} from './game/scripting/flags.mjs';
 import {objectUsage,monsterUsage,npcUsage} from './game/editor/usage.mjs';
 import {QuestRoutes,validateQuest,validProgress,blankQuest,progressOf} from './game/quests/quests.mjs';
+import {buildGuide,noteText,needs as guideNeeds} from './game/quests/guide.mjs';
 import {Appearance} from './game/players/appearance.mjs';
 import {CharacterIdentity} from './game/players/identity.mjs';
 import {PrivateTells} from './game/chat/tells.mjs';
@@ -32,6 +33,9 @@ const PUBLIC = new Map([
   ['/', ['public/index.html','text/html; charset=utf-8']],
   ['/favicon.ico',['public/favicon.ico','image/x-icon']],
   ['/inspector',['public/inspector.html','text/html; charset=utf-8']],
+  ['/quests',['public/quests.html','text/html; charset=utf-8']],
+  ['/quests.mjs',['public/quests.mjs','text/javascript; charset=utf-8']],
+  ['/quests.css',['public/quests.css','text/css; charset=utf-8']],
   ['/inspector.mjs',['public/inspector.mjs','text/javascript; charset=utf-8']],
   ['/inspector.css',['public/inspector.css','text/css; charset=utf-8']],
   ['/style.css',['public/style.css','text/css; charset=utf-8']],
@@ -73,7 +77,7 @@ async function body(req,limit=4096) {
   return parsed;
 }
 
-export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'public'),random=()=>Math.random(),testGrants=false,devJump=true,exposeInternals=false,joinGame=true,admins={},reconnectGrace=5000,trustProxy=false}={}) {
+export async function createServer({warmQuestGuides=false,saveFile=null,publicRoot=path.join(ROOT,'public'),random=()=>Math.random(),testGrants=false,devJump=true,exposeInternals=false,joinGame=true,admins={},reconnectGrace=5000,trustProxy=false}={}) {
   // The client's address. Behind a reverse proxy on this machine (Apache in front, the
   // game on 127.0.0.1) every request comes from loopback: with trustProxy, a loopback
   // request's address is the last X-Forwarded-For entry, the one the proxy added (a
@@ -194,7 +198,7 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
   const halls=overlay(JSON.parse(await readFile(path.join(ROOT,'data/game/halls.json'),'utf8')),contentEdits.halls);
   // Quests (game/quests/quests.mjs): data/game/quests.json with the inspector's edits.
   const quests=overlay(JSON.parse(await readFile(path.join(ROOT,'data/game/quests.json'),'utf8')),contentEdits.quests);
-  const questRoutes=new QuestRoutes(maps);
+  const questRoutes=new QuestRoutes(maps,{monsters:id=>monsterCatalog.monsters.find(m=>m.id===id),npcs:()=>npcCatalog.npcs,objects:id=>inventoryEngine.objects.get(id)});
   combatEngine.quests=quests;
   let questsVersion=1;
   const guildService=new GuildService(combatEngine.shared.guilds,{npcNames:npcCatalog.npcs.map(n=>n.name),halls,maps});
@@ -289,6 +293,68 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
     if(original){scriptRuntime.rows.set(key,original);presentHooks.add(key);}else{scriptRuntime.rows.delete(key);presentHooks.delete(key);}
   }
   for(const [key,edit] of Object.entries(contentEdits.scripts))applyScript(key,edit);
+  // Quest routes read the scripts (CompleteQuest, script warps); a script edit re-reads them.
+  questRoutes.setScripts(()=>scriptRuntime.rows);
+  // Names for route notes and the written guides (/quests).
+  const guideNames={map:id=>maps.get(id)?.name||`map ${id}`,object:id=>inventoryEngine.objects.get(id)?.name??`object ${id}`,
+    monster:id=>monsterCatalog.monsters.find(m=>m.id===id)?.name??`monster ${id}`,npc:id=>npcCatalog.npcs.find(n=>n.id===id)?.name??`NPC ${id}`,
+    zone:(m,x,y)=>{const map=maps.get(m);return map?zoneAt(map,x,y)?.name??'':'';},
+    monstersAt:(m,points)=>{const map=maps.get(m),found=new Set();
+      for(const sp of map?.spawns??[])if(points.some(([x,y])=>x>=sp.x1&&x<=sp.x2&&y>=sp.y1&&y<=sp.y2))for(const {monster} of sp.monsters??[])if(monster)found.add(guideNames.monster(monster));
+      return [...found].slice(0,6);}};
+  const describeNotes=found=>found.notes.map(n=>({kind:n.kind,at:n.at??found.path[n.step],text:noteText(n,guideNames)}));
+  // Each quest's way from the centre of Crendale: the written guide (/quests) and the spine the
+  // in-game waypoint joins. Worked out in the background, one quest at a time, after the server
+  // starts and after any map, script or quest edit (the search gives the event loop back).
+  const GUIDE_START={mapId:1,x:125,y:89};
+  // Per quest: a revision (bumped when an edit may change its way) and the guide for it.
+  const guideRev=new Map(),guideCache=new Map();let guideAll=0;
+  const guideKey=id=>`${guideAll}:${guideRev.get(id)??0}`;
+  async function questGuide(id){
+    const quest=quests.find(q=>q.id===id);if(!quest)return null;
+    const key=guideKey(id),cached=guideCache.get(id);if(cached?.key===key)return cached.work;
+    const entry={key,work:null,ready:null,maps:new Set()};
+    entry.work=(async()=>{
+      const found=maps.has(GUIDE_START.mapId)?await questRoutes.detailAsync(GUIDE_START,id,{limit:2500000}):null;
+      const steps=found?buildGuide(found,GUIDE_START,guideNames):[];
+      const guide={quest:{id:quest.id,name:quest.name,description:quest.description,minLevel:quest.minLevel,pk:quest.pk},found:!!found,partial:!!found?.partial,needs:found?guideNeeds(found,guideNames):[],steps,
+        maps:Object.fromEntries([...new Set(steps.map(s=>s.mapId))].map(m=>[m,versionOf(m)])),raw:found};
+      // The maps its way uses: an edit to one of them makes the guide again.
+      for(const [m] of found?.path??[])entry.maps.add(m);
+      if(guideCache.get(id)===entry)entry.ready=guide;
+      return guide;
+    })();
+    guideCache.set(id,entry);return entry.work;
+  }
+  let warming=null;
+  function warmGuides(){if(warming)return;warming=(async()=>{try{for(let again=true;again;){again=false;
+    for(const q of [...quests]){const before=guideKey(q.id);await questGuide(q.id);if(guideKey(q.id)!==before)again=true;}}}catch(error){console.error(error);}finally{warming=null;}})();}
+  // After edits the guides are worked out again once the editing pauses (20 s).
+  let warmTimer=null;const warmSoon=()=>{if(!warmQuestGuides)return;clearTimeout(warmTimer);warmTimer=setTimeout(warmGuides,20000);warmTimer.unref?.();};
+  // A map edit redoes the guides whose way uses that map (and any without a way yet); a script
+  // or quest edit, all of them (scripts decide where quests end and where tiles lead).
+  const guideChanged=mapId=>{
+    if(mapId===undefined)guideAll++;
+    else for(const q of quests){const e=guideCache.get(q.id);if(!e?.ready?.raw||e.maps.has(mapId))guideRev.set(q.id,(guideRev.get(q.id)??0)+1);}
+    warmSoon();
+  };
+  // The player's way: the rest of the quest's way when they stand on it; otherwise a short search
+  // to the nearest point of it, then the rest; a full (capped) search only when there is no
+  // way worked out yet or it can't be joined.
+  function playerRoute(session,questId){
+    const s=session.state,from={mapId:s.mapId,x:s.x,y:s.y},keys=[...new Set((session.inventory?.items??[]).map(i=>i.objectId))];
+    const e=guideCache.get(questId),raw=e?.key===guideKey(questId)?e.ready?.raw:null;
+    if(raw){
+      const full=[[GUIDE_START.mapId,GUIDE_START.x,GUIDE_START.y],...raw.path],last=new Map();
+      full.forEach(([m,x,y],i)=>last.set(`${m}:${x}:${y}`,i));
+      const rest=j=>({path:full.slice(j+1),notes:raw.notes.filter(n=>n.step+1>j)});
+      const here=last.get(`${from.mapId}:${from.x}:${from.y}`);if(here!==undefined)return {...rest(here),end:raw.end};
+      const ends=[...last].map(([k,i])=>{const [mapId,x,y]=k.split(':').map(Number);return {mapId,x,y,i};});
+      const join=questRoutes.detail(from,questId,{keys,ends,limit:150000,rounds:4,replan:false});
+      if(join){const j=join.end.i,r=rest(j);return {path:[...join.path,...r.path],notes:[...join.notes,...r.notes],end:raw.end};}
+    }
+    return questRoutes.detail(from,questId,{keys,limit:150000,rounds:4,replan:false});
+  }
   function scriptSource(name){return scriptRuntime.rows.get(name.toUpperCase())?.source??null;}
   function inspectorContent(staff){
     return {access:staff.access,objects:catalog.objects,monsters:monsterCatalog.monsters,npcs:npcCatalog.npcs,magic:extendedCatalog.tables.Magic,
@@ -348,7 +414,7 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
       const entry={id,name:record.name,width:record.width,height:record.height,sources:record.chunks.map(c=>c.source??0),sha256:record.sha256??null};
       const at=index.findIndex(e=>e.id===id);if(at>=0)index[at]=entry;else{index.push(entry);index.sort((a,b)=>a.id-b.id);}
       mapVersions.set(id,createHash('sha256').update(JSON.stringify(maps.get(id))).digest('hex'));
-      questRoutes.index(id);
+      questRoutes.index(id);guideChanged(id);
       if(liveRuntime){liveRuntime.revision++;liveRuntime.publish();}
       return 'live';
     }
@@ -356,7 +422,7 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
       const at=quests.findIndex(q=>q.id===id);
       if(record===null){if(at>=0)quests.splice(at,1);}
       else if(at>=0)quests[at]=structuredClone(record);else{quests.push(structuredClone(record));quests.sort((a,b)=>a.id-b.id);}
-      questsVersion++;if(liveRuntime){liveRuntime.revision++;liveRuntime.publish();}
+      questsVersion++;guideChanged();if(liveRuntime){liveRuntime.revision++;liveRuntime.publish();}
       return 'live';
     }
     const at=list.findIndex(r=>r[key]===id);if(at>=0)list[at]=structuredClone(record);else list.push(structuredClone(record));
@@ -759,13 +825,19 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
       // Quests: the list with this character's progress; with route=1 also the path to the
       // waypoint quest ([[map, x, y], ...], the next step first; [] when there; null when
       // no Quest tile can be reached).
+      // Written guides for the /quests pages: public, no sign-in.
+      if (req.method==='GET' && url.pathname==='/api/quest-guides')return json(200,{quests:quests.map(q=>({id:q.id,name:q.name,description:q.description,minLevel:q.minLevel,pk:q.pk,located:questRoutes.located(q.id)}))});
+      if (req.method==='GET' && url.pathname==='/api/quest-guide'){
+        const id=Number(url.searchParams.get('id'));if(!Number.isInteger(id)||id<1||id>65535)throw new HttpError(400,'Invalid quest.');
+        const guide=await questGuide(id);if(!guide)throw new HttpError(404,'No such quest.');const {raw,...page}=guide;return json(200,page);
+      }
       if (req.method==='GET' && url.pathname==='/api/quests') {
         const session=getSession(url.searchParams.get('sessionId')),progress=session.quests??{completed:[],waypoint:0};
         const list=quests.map(q=>({id:q.id,name:q.name,description:q.description,minLevel:q.minLevel,pk:q.pk,completed:progress.completed.includes(q.id),located:questRoutes.located(q.id)}));
         let route=null;
         if(url.searchParams.get('route')==='1'&&progress.waypoint>0){
-          const s=session.state,path=questRoutes.route({mapId:s.mapId,x:s.x,y:s.y},progress.waypoint);
-          route={quest:progress.waypoint,from:[s.mapId,s.x,s.y],path};
+          const s=session.state,found=playerRoute(session,progress.waypoint);
+          route={quest:progress.waypoint,from:[s.mapId,s.x,s.y],path:found?.path??null,notes:found?describeNotes(found):[]};
         }
         return json(200,{version:questsVersion,quests:list,waypoint:progress.waypoint,route});
       }
@@ -923,7 +995,7 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
           }
           if(edit===undefined)delete contentEdits.scripts[key];else contentEdits.scripts[key]=edit;
           try{contentStore.save();}catch(error){if(before===undefined)delete contentEdits.scripts[key];else contentEdits.scripts[key]=before;throw error;}
-          applyScript(key,edit);
+          applyScript(key,edit);questRoutes.reindex();guideChanged();
           console.log(`[god] ${staff.name??staff.user} (${route==='script-revert'?'Revert':'Change'} Script) ${key}`);
           const exists=scriptRuntime.rows.has(key);
           return json(200,{ok:true,name:key,exists,edited:edit!==undefined,original:originalScripts.has(key),source:exists?scriptSource(key):'',
@@ -1486,7 +1558,8 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
         return reply(result);
       }
       if (req.method==='GET' || req.method==='HEAD') {
-        let file=PUBLIC.get(url.pathname);
+        // /quests/ and /quests/<number>: the quest guide pages (one page, it reads the address).
+        let file=PUBLIC.get(/^\/quests(\/(\d{1,5})?)?$/.test(url.pathname)?'/quests':url.pathname);
         // Exact filename allowlist: never expose raw DB exports or traversal paths.
         if (!file && url.pathname.startsWith('/assets/')) {
           const name=url.pathname.slice(8);
@@ -1517,7 +1590,7 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
       if (!error.status) console.error(error);
     }
   });
-  {const close=server.close.bind(server);server.close=(...args)=>{liveRuntime.stop();return close(...args);};server.on('listening',()=>liveRuntime.start());server.on('close',()=>liveRuntime.stop());if(worldSaveInterval){server.on('close',()=>{if(worldSaveInterval){clearInterval(worldSaveInterval);worldSaveInterval=null;saveWorldNow();}});}}
+  {const close=server.close.bind(server);server.close=(...args)=>{liveRuntime.stop();return close(...args);};server.on('listening',()=>{liveRuntime.start();if(warmQuestGuides)setTimeout(warmGuides,3000).unref?.();});server.on('close',()=>liveRuntime.stop());if(worldSaveInterval){server.on('close',()=>{if(worldSaveInterval){clearInterval(worldSaveInterval);worldSaveInterval=null;saveWorldNow();}});}}
   // Test/tooling only: never enabled by the production entry point.
   if(exposeInternals)server.internals={combatEngine,sessions,skills:skillsEngine,bank:bankEngine,guildService:guildService,get liveRuntime(){return liveRuntime;},maps,catalog,commit,guildService,sharedAccounts,runMinuteTimer,saveWorldNow};
   return server;
@@ -1543,7 +1616,7 @@ async function sendRange(req,res,file,type){
 
 if (process.argv[1] && path.resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
   // Teleporting between maps is a developer tool; enable with ODYSSEY_DEV=1.
-  const server=await createServer({saveFile:process.env.SAVE_FILE||path.join(ROOT,'.saves/sessions.json'),devJump:process.env.ODYSSEY_DEV==='1',trustProxy:process.env.TRUST_PROXY==='1',
+  const server=await createServer({warmQuestGuides:true,saveFile:process.env.SAVE_FILE||path.join(ROOT,'.saves/sessions.json'),devJump:process.env.ODYSSEY_DEV==='1',trustProxy:process.env.TRUST_PROXY==='1',
     // ODYSSEY_ADMINS="alice:4,bob:2" grants staff access levels (1–4) to those accounts.
     admins:Object.fromEntries((process.env.ODYSSEY_ADMINS??'').split(',').map(e=>e.trim().split(':')).filter(([n,l])=>n&&Number.isInteger(Number(l))).map(([n,l])=>[n.toLowerCase(),Math.max(0,Math.min(4,Number(l)))]))});
   const port=Number(process.env.PORT||8091), host=process.env.HOST||'127.0.0.1';

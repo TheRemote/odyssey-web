@@ -125,6 +125,7 @@ Working and verified against the live server (tests and a real browser):
 - **NPCs:** trade, selling, bank, repair, **NPC chatter** and **MAPSAY quest dialogue**.
 - **Spells:** every class spell, via its unchanged `spell<n>` script.
 - **Script commands:** the original **`COMMAND` scripts**, including `/party …`, quests, rolls and the staff `/globaltimer`.
+- **Quests (a web-port addition):** quests edited in the inspector, a waypoint that leads through the whole quest (warps, mazes, levers and touch plates, fetching keys before their doors) to where `CompleteQuest` is called, and step-by-step guides with map pictures at `/quests/` (linked from the in-game Quests panel). `tools/original_quests.py` added the original dungeons as quests.
 - **Chat:** say, emote, yell, tell, broadcast, guild chat, Look and descriptions.
 - **Guilds:** create, invite, join, ranks, kick, bank, declarations, **halls, MOTD, uniforms, daily upkeep**.
 - **Daily cycle:** "A new day dawns…" and the DAYTIMER script; the MINUTETIMER script every minute (day/night light, jail, event timers).

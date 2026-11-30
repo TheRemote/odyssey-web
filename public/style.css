@@ -114,6 +114,9 @@ legend{color:var(--accent);padding:0 4px}
 .quest-actions button{font:bold 11px Verdana,Tahoma,sans-serif;padding:2px 8px;background:#2a2448;color:#dfe3ef;border:1px solid #4a4280;cursor:pointer}
 .quest-actions button:hover:not(:disabled){background:#3a3260;color:#fff}
 .quest-actions button:disabled{opacity:.5;cursor:default}
+.quest-actions{gap:6px}
+.quest-guide{font:bold 11px Verdana,Tahoma,sans-serif;padding:2px 8px;background:#2a2448;color:#dfe3ef;border:1px solid #4a4280;text-decoration:none}
+.quest-guide:hover{background:#3a3260;color:#fff}
 .spell-list li.quest .quest-meta{color:#9ab;flex:none}
 .spell-list li.quest.done span:first-child{color:#8c8;text-decoration:line-through}
 .spell-list li.quest.waypoint span:first-child::before{content:"\25C6 ";color:#4da3ff}

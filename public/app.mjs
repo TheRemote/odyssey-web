@@ -351,6 +351,9 @@ function drawRoute(now){
   ctx.strokeStyle='rgba(0,0,0,0.45)';ctx.lineWidth=7;ctx.beginPath();ctx.moveTo(px,py);for(const [,x,y] of steps)ctx.lineTo(x*32+16,y*32+16);ctx.stroke();
   ctx.strokeStyle='rgba(77,163,255,0.9)';ctx.lineWidth=3;ctx.setLineDash([2,6]);ctx.lineDashOffset=-phase;
   ctx.beginPath();ctx.moveTo(px,py);for(const [,x,y] of steps)ctx.lineTo(x*32+16,y*32+16);ctx.stroke();ctx.setLineDash([]);
+  // Places on this map where something is to be done: a yellow ring.
+  for(const n of questRoute.notes??[]){const [m,x,y]=n.at??[];if(m!==here||['warp','edge'].includes(n.kind))continue;
+    ctx.strokeStyle='rgba(255,214,77,0.95)';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x*32+16,y*32+16,11+Math.sin(now/250)*2,0,Math.PI*2);ctx.stroke();}
   const end=steps.at(-1);
   if(end){
     const ex=end[1]*32+16,ey=end[2]*32+16,pulse=3+Math.sin(now/200)*2;
@@ -540,8 +543,9 @@ async function fetchRoute(){
   routeAsked=performance.now();
   if(!sessionId||!quests.waypoint){questRoute=null;return;}
   try{const r=await api(`/api/quests?sessionId=${encodeURIComponent(sessionId)}&route=1`);
-    questRoute=r.route&&r.route.quest===quests.waypoint?{quest:r.route.quest,path:r.route.path,arrived:false}:null;
-    if(r.route&&!r.route.path)announce(`No way to ${questName(r.route.quest)} could be found from here.`,true);
+    const told=questRoute?.quest===r.route?.quest?questRoute.told:new Set();
+    questRoute=r.route&&r.route.quest===quests.waypoint?{quest:r.route.quest,path:r.route.path,notes:r.route.notes??[],told,arrived:false}:null;
+    if(r.route&&!r.route.path)announce(`No way to ${questName(r.route.quest)} could be found from here. Its guide (Quests, Guide) shows the way from Crendale.`,true);
     trimRoute();
   }catch(error){announce(error.message,true);}
 }
@@ -558,6 +562,10 @@ async function setWaypoint(id,{quiet=false}={}){
 function trimRoute(){
   if(!questRoute?.path||!current)return;
   const s=current.state,i=questRoute.path.findIndex(([m,x,y])=>m===s.mapId&&x===s.x&&y===s.y);
+  // What to do here (pick up a key, use it on a door, step on a script tile, defeat a monster):
+  // told once, when the player reaches that point of the way or the tile before it.
+  for(const n of questRoute.notes??[]){const [m,x,y]=n.at??[];const key=`${n.kind}:${m}:${x}:${y}`;
+    if(!questRoute.told.has(key)&&m===s.mapId&&Math.abs(x-s.x)+Math.abs(y-s.y)<=1&&n.text){questRoute.told.add(key);announce(n.text);}}
   if(i>=0)questRoute.path=questRoute.path.slice(i+1);
   else{
     const [m,x,y]=questRoute.path[0]??[];
@@ -587,7 +595,7 @@ function renderQuests(){
       title:q.description,
       onclick:()=>{selectedSpell=`quest:${q.id}`;renderSpells();
         $('object-info').textContent=[q.name,q.description,`Recommended level: ${q.minLevel}${level<q.minLevel?' (above yours)':''}`,q.pk?'PK area: other players can attack you there.':'Not a PK area.',
-          q.completed?'Completed.':q.located?'Double-click or use Set waypoint to be guided there.':'This quest has no location yet.'].filter(Boolean).join('\n');},
+          q.completed?'Completed.':q.located?'Double-click or use Set waypoint to be guided through it. Guide opens its step-by-step guide.':'This quest has no location yet.'].filter(Boolean).join('\n');},
       ondblclick:()=>{if(q.located)setWaypoint(q.id);}},
       h('span',{},q.name),h('span',{class:'quest-meta'},`${q.completed?'✓ ':''}Lv ${q.minLevel}${q.pk?' PK':''}`)))
     :[h('li',{class:'unsupported'},'No quests yet.')]));
@@ -596,6 +604,8 @@ function renderQuests(){
   button.textContent=clearing?'Clear waypoint':'Set waypoint';
   button.disabled=!q||(!clearing&&!q.located);
   button.onclick=()=>{canvas.focus();setWaypoint(clearing?0:q.id);};
+  // The step-by-step guide for the selected quest (the site's /quests pages), in a new tab.
+  const guide=$('quest-guide');guide.hidden=!q;if(q)guide.href=`/quests/${q.id}`;
 }
 function renderSpells(){
   const view=current?.spells,list=$('spell-items');
