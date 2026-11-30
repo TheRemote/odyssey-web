@@ -34,6 +34,7 @@ export function noteText(note,names){
   const dest=note.to?goes(note)??names.map(note.to[0]):'';
   const spot=a=>`(${a[1]}, ${a[2]})`;
   switch(note.kind){
+    case 'retrigger':return `You arrive on a warp tile at ${spot(note.at)}: step off it and back on.`;
     case 'warp':return `Step onto the warp at ${spot(note.at)} to go to ${dest}.`;
     case 'edge':return `Walk off the ${note.dir} edge into ${dest}.`;
     case 'script':return `Step onto the tile at ${spot(note.at)}, which takes you to ${dest}${requirementText(note.requires,names)}.`;
@@ -84,7 +85,7 @@ export function buildGuide(detail,start,names,{startName='the centre of Crendale
     steps.push({text,mapId:cur.mapId,mapName:cur.mapName,points:cur.points,marks,monsters:names.monstersAt(cur.mapId,cur.points)});
     cur=null;
   };
-  const MOVES=new Set(['warp','edge','script','click','kill']);
+  const MOVES=new Set(['warp','edge','script','click','kill','retrigger']);
   const begin=(m,point)=>{cur={mapId:m,mapName:names.map(m),points:point?[point]:[]};};
   for(let i=0;i<path.length;i++){
     const [m,x,y]=path[i],notes=byStep.get(i)??[];

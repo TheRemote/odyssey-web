@@ -187,3 +187,31 @@ test('reach: which maps the main world leads to, on foot or past something locke
   assert.deepEqual(into3,[['warp',[1,9,9],2],['warp',[5,1,1],0]]);
   assert.deepEqual(links.get(4).map(l=>[l.kind,l.dir,l.level]),[['edge','right',1]]);
 });
+
+test('a warp landed on by a warp: stepping off and back on sets it off (reach and the quest way)',()=>{
+  // Map 1's warp at (3,3) lands on map 2's warp tile at (1,1), which leads to map 3.
+  const a=grid(1,(x,y)=>x===3&&y===3?{att:2,attData:[0,2,1,1]}:{});
+  const b=grid(2,(x,y)=>x===1&&y===1?{att:2,attData:[0,3,0,0]}:{});
+  const c=grid(3,(x,y)=>x===5&&y===5?{att:11}:{});
+  const r=new QuestRoutes(new Map([[1,a],[2,b],[3,c]]),lookups);r.setScripts(()=>rows({MAP3_5_5:'Sub Main(Player As Long)\nCompleteQuest(Player, 9)\nEnd Sub'}));
+  const run=r.reach({mapId:1,x:0,y:0});let s=run.next();while(!s.done)s=run.next();
+  assert.equal(s.value.level.get(3),1);
+  const d=r.detail({mapId:1,x:0,y:0},9);
+  assert.deepEqual(d.path.at(-1),[3,5,5]);
+  const kinds=d.notes.map(n=>n.kind);assert.deepEqual(kinds,['warp','retrigger','warp']);
+  assert.equal(noteText(d.notes[1],names),'You arrive on a warp tile at (1, 1): step off it and back on.');
+});
+
+test('a warp tile a touch plate opens: closed it warps away; the way steps on the plate, then walks over it',()=>{
+  // Column 6 is warp tiles back to (0,0); the plate at (2,2) opens (6,5). Past it, the end.
+  const a=grid(1,(x,y)=>x===6?{att:2,attData:[0,1,0,0]}:x===2&&y===2?{att:8,attData:[6,5,0,0]}:x===10&&y===5?{att:2,attData:[0,2,1,1]}:{});
+  const b=grid(2,(x,y)=>x===5&&y===5?{att:11}:{});
+  const r=new QuestRoutes(new Map([[1,a],[2,b]]),lookups);r.setScripts(()=>rows({MAP2_5_5:'Sub Main(Player As Long)\nCompleteQuest(Player, 3)\nEnd Sub'}));
+  const run=r.reach({mapId:1,x:0,y:0});let s=run.next();while(!s.done)s=run.next();
+  assert.equal(s.value.level.get(2),2,'past something opened');
+  const d=r.detail({mapId:1,x:0,y:0},3);
+  assert.deepEqual(d.path.at(-1),[2,5,5]);
+  const plate=d.path.findIndex(([m,x,y])=>m===1&&x===2&&y===2),gate=d.path.findIndex(([m,x,y])=>m===1&&x===6&&y===5);
+  assert.ok(plate>=0&&gate>plate,'the plate first, then over the opened warp tile');
+  assert.ok(d.notes.some(n=>n.kind==='key'&&n.from==='plate'));
+});

@@ -156,11 +156,13 @@ export class QuestRoutes {
         if(++work%20000===0)yield;
         const pk=queue[q],m=Math.floor(pk/(W*W)),y=Math.floor((pk%(W*W))/W),x=pk%W;
         const map=this.maps.get(m),info=this.info.get(m),here=tileAt(map,x,y);if(!here)continue;
-        const i=y*map.width+x,start=m===from.mapId&&x===from.x&&y===from.y,arrivedHere=start||landed.has(pk);
+        // Past locked ways, a warp tile a plate or lever opens counts as opened (plain floor).
+        const i=y*map.width+x,start=m===from.mapId&&x===from.x&&y===from.y,arrivedHere=start||landed.has(pk)||(locked&&here.att===WARP&&this.openable.has(openerId(m,x,y)));
         const go=(tm,tx,ty,kind,land=true)=>offer(tm,tx,ty,{kind,from:[m,x,y],landed:land});
-        if(here.att===WARP&&!arrivedHere){const [hi,lo,wx,wy]=here.attData;go(hi*256+lo,wx,wy,'warp');continue;}
+        // Landing on a warp or script tile doesn't set it off, but stepping off and back on does.
+        if(here.att===WARP){const [hi,lo,wx,wy]=here.attData;go(hi*256+lo,wx,wy,'warp');if(!arrivedHere)continue;}
         const step=info?.steps.get(i);
-        if(step&&!arrivedHere){if(ok(step.requires))for(const d of step.to)go(d.mapId,d.x,d.y,'script');if(step.always)continue;}
+        if(step){if(ok(step.requires))for(const d of step.to)go(d.mapId,d.x,d.y,'script');if(step.always&&!arrivedHere)continue;}
         for(const k of info?.kills??[])if(x>=k.x1&&x<=k.x2&&y>=k.y1&&y<=k.y2)for(const d of k.to)go(d.mapId,d.x,d.y,'kill');
         for(const k of info?.clicks.get(i)??[])if(ok(k.requires))for(const d of k.to)go(d.mapId,d.x,d.y,'click');
         for(const [dir,dx,dy,enterBit,leaveBit] of DIRS){
@@ -321,17 +323,22 @@ export class QuestRoutes {
         const i=y*map.width+x;
         // A warp tile or a script tile that always warps moves the player on: no walking from it.
         const arrived=(notes.get(sk)??[]).at(-1);
-        if(here.att===WARP&&arrived?.kind!=='warp'&&arrived?.kind!=='script'&&!(m===from.mapId&&x===from.x&&y===from.y)){
+        const landed=arrived?.kind==='warp'||arrived?.kind==='script'||(m===from.mapId&&x===from.x&&y===from.y);
+        // A warp tile a touch plate or lever opens is plain floor while open (movement.mjs: an
+        // opened door slot clears the tile's attribute); the way reaches it as such only then.
+        const openWarp=here.att===WARP&&this.openable.has(openerId(m,x,y));
+        if(here.att===WARP&&(!openWarp||(landed&&!has(si,openerId(m,x,y))))){
+          // Landing on a warp tile doesn't set it off; stepping off and back on does (2 steps).
           const [hi,lo,wx,wy]=here.attData,wm=hi*256+lo,wmap=this.maps.get(wm);
-          if(wmap?.tiles&&inBounds(wmap,wx,wy))offer(wm,wx,wy,si,sk,c+1,{kind:'warp',at:[m,x,y],to:[wm,wx,wy]});
-          continue;
+          if(wmap?.tiles&&inBounds(wmap,wx,wy))offer(wm,wx,wy,si,sk,c+(landed?3:1),landed?[{kind:'retrigger',at:[m,x,y]},{kind:'warp',at:[m,x,y],to:[wm,wx,wy]}]:{kind:'warp',at:[m,x,y],to:[wm,wx,wy]});
+          if(!landed)continue;
         }
         const step=info?.steps.get(i),entered=!(m===from.mapId&&x===from.x&&y===from.y)&&arrived?.kind!=='script';
         // A script's HasObj check is a door too: the object is fetched like a key.
         const needs=req=>{let extra=0;const locked=[];for(const o of req?.objects??[])if(!has(si,o)){if(wanted.has(o))return null;locked.push({kind:'locked',key:o,at:[m,x,y],requirement:true});extra=DOOR;}return {extra,locked};};
-        if(step&&entered){const n=needs(step.requires);
-          if(n)for(const d of step.to)if(this.maps.get(d.mapId)?.tiles)offer(d.mapId,d.x,d.y,si,sk,c+SPECIAL+n.extra,[...n.locked,{kind:'script',at:[m,x,y],to:[d.mapId,d.x,d.y],requires:step.requires}]);
-          if(step.always)continue;}
+        if(step){const n=needs(step.requires);
+          if(n)for(const d of step.to)if(this.maps.get(d.mapId)?.tiles)offer(d.mapId,d.x,d.y,si,sk,c+SPECIAL+n.extra+(entered?0:2),[...n.locked,...(entered?[]:[{kind:'retrigger',at:[m,x,y]}]),{kind:'script',at:[m,x,y],to:[d.mapId,d.x,d.y],requires:step.requires}]);
+          if(step.always&&entered)continue;}
         // Keys: one lying here or given by a script here, a monster here that drops one, an NPC.
         for(const k of info?.keys.get(i)??[])if(wanted.has(k.key)&&!has(si,k.key)){const ni=withKey(si,k.key);if(ni!==si)offer(m,x,y,ni,sk,c,k.kind==='npc'?{kind:'npc',key:k.key,npc:k.npc,at:[m,x,y]}:{kind:'key',key:k.key,from:k.kind,at:[m,x,y],target:k.target,click:k.click});}
         for(const l of info?.loot??[])if(wanted.has(l.key)&&x>=l.x1&&x<=l.x2&&y>=l.y1&&y<=l.y2&&!has(si,l.key)){const ni=withKey(si,l.key);if(ni!==si)offer(m,x,y,ni,sk,c+SPECIAL,{kind:'loot',key:l.key,monster:l.monster,at:[m,x,y]});}
@@ -348,6 +355,12 @@ export class QuestRoutes {
           if(!to||(to.att===17&&(to.attData[0]&(1<<enterBit))))continue;
           const edgeNote=edge?.to?{kind:'edge',dir,at:[m,x,y],to:[tm,tx,ty]}:null;let note=null,extra=0;
           if(to.att===KEY_DOOR){const k=to.attData[0]+to.attData[1]*256;if(wanted.has(k)&&!has(si,k))continue;note={kind:has(si,k)?'door':'locked',key:k,at:[tm,tx,ty]};if(!has(si,k))extra=DOOR;}
+          else if(to.att===WARP&&this.openable.has(openerId(tm,tx,ty))){
+            // Closed, it warps at once; opened (after its plate or lever), it is plain floor.
+            const k=openerId(tm,tx,ty),[hi,lo,wx,wy]=to.attData,wm=hi*256+lo;
+            if(!has(si,k)&&this.maps.get(wm)?.tiles&&inBounds(this.maps.get(wm),wx,wy))offer(wm,wx,wy,si,sk,c+2,[edgeNote,{kind:'warp',at:[tm,tx,ty],to:[wm,wx,wy]}]);
+            if(wanted.has(k)&&!has(si,k))continue;note={kind:has(si,k)?'opened':'locked',key:k,at:[tm,tx,ty]};if(!has(si,k))extra=GATE;
+          }
           else if(!this.passable(to)){
             // A wall a lever or touch plate opens: passable once the way has passed the trigger.
             const k=openerId(tm,tx,ty);if(!this.openable.has(k)||!this.passable({...to,att:0}))continue;
