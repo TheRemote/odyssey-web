@@ -77,7 +77,4 @@ test('map music streams byte ranges and revalidates (a replaced track reaches ev
   assert.equal((await fetch(origin+'/music/mus2.opus',{headers:{'If-None-Match':etag}})).status,304,'an unchanged track revalidates without downloading');
   assert.equal((await fetch(origin+'/music/mus99.opus')).status,404);
   assert.equal(whole.headers.get('content-type'),'audio/ogg');
-  // A track not yet recorded to Opus is sent as its MP3.
-  const pending=[...Array(40).keys()].find(n=>existsSync(new URL(`../../assets/music/mus${n}.mp3`,import.meta.url))&&!existsSync(new URL(`../../assets/music/mus${n}.opus`,import.meta.url)));
-  if(pending!==undefined){const r=await fetch(origin+`/music/mus${pending}.opus`);assert.equal(r.status,200);assert.equal(r.headers.get('content-type'),'audio/mpeg');await r.arrayBuffer();}
 });

@@ -543,9 +543,29 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
     const {maps:_maps,parameters:_parameters,monsters:_monsters,...combat}=s.combat;
     return structuredClone({...s,combat});
   }
-  function commit(id,mutate,commandId=null){
+  // Durable state as JSON, per saved session and per account, as last saved (or loaded):
+  // a commit compares only what it may have changed against these instead of serialising
+  // every session and account twice (the 50 ms tick commits, and the save grows with
+  // every account ever made, online or not).
+  const accountJson=acc=>JSON.stringify({...acc,activeSessions:[...(acc.activeSessions??[])]});
+  const authJson=()=>JSON.stringify([...sharedAccounts.sessions]);
+  const durableCache={sessions:new Map(),accounts:new Map(),auth:null,ids:''};
+  const verifyScope=process.env.ODYSSEY_VERIFY_COMMITS==='1'||(exposeInternals&&process.env.ODYSSEY_VERIFY_COMMITS!=='0');
+  // As loaded: the first commit saves only what it changes.
+  for(const [sid,s] of sessions)durableCache.sessions.set(sid,JSON.stringify(stripRuntime(s)));
+  for(const [lower,a] of sharedAccounts.accounts)durableCache.accounts.set(lower,accountJson(a));
+  durableCache.auth=authJson();durableCache.ids=[...sessions.keys()].join();
+  // scope: the session ids this commit can change (the live tick: the players online). Other
+  // sessions, their accounts and the sign-in tokens are left out of the rollback snapshot,
+  // the account mirror and the save check. Under tests a scoped commit that changes one of
+  // them anyway fails, so the narrowing stays honest.
+  function commit(id,mutate,commandId=null,{scope=null}={}){
+    const inScope=scope?new Set([...scope,...(id===null?[]:[id])].filter(sid=>sessions.has(sid))):null;
+    const scopedAccounts=inScope?new Set([...inScope].map(sid=>sessions.get(sid).accountUsername)):null;
+    const outside=verifyScope&&inScope?()=>JSON.stringify([[...sessions].filter(([sid])=>!inScope.has(sid)).map(([sid,s])=>[sid,stripRuntime(s)]),[...sharedAccounts.accounts].filter(([lower])=>!scopedAccounts.has(lower)).map(([,a])=>accountJson(a)),authJson()]):null;
+    const outsideBefore=outside?.();
     const previous={
-      sessions:[...sessions].map(([sid,s])=>[sid,snapshotSession(s)]),
+      sessions:[...sessions].filter(([sid])=>!inScope||inScope.has(sid)).map(([sid,s])=>[sid,snapshotSession(s)]),
       shared:{
         maps:structuredClone(combatEngine.shared.maps),
         parameters:structuredClone(combatEngine.shared.parameters),
@@ -563,21 +583,29 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
           rng:combatEngine.shared.doors.rng,
           listeners:[]
         },
-        accounts:combatEngine.shared.accounts.serialize(),
+        accounts:inScope?null:combatEngine.shared.accounts.serialize(),
+        scopedAccounts:inScope?[...scopedAccounts].map(lower=>[lower,sharedAccounts.accounts.get(lower)]).filter(([,a])=>a).map(([lower,a])=>[lower,{...structuredClone({...a,activeSessions:[...a.activeSessions]}),activeSessions:new Set(a.activeSessions)}]):null,
         scriptFlags:structuredClone(combatEngine.scriptFlags??{}),scriptIni:structuredClone(combatEngine.scriptIni??{}),outdoorLight:combatEngine.outdoorLight??0
       }
     };
-    const durableBefore=JSON.stringify({sessions:[...sessions].map(([sid,s])=>[sid,stripRuntime(s)]),accounts:sharedAccounts.serialize()});
     let result;
     randomDraws=[];
     try{
       result=mutate();combatEngine.rebind();
-      const durable=new Map([...sessions].map(([sid,s])=>[sid,stripRuntime(s)]));
-      for(const [sid,s] of durable){const acc=sharedAccounts.accounts.get(s.accountUsername);if(acc)acc.player=structuredClone(s);}
-      const accounts=sharedAccounts.serialize();
-      if(JSON.stringify({sessions:[...durable],accounts})!==durableBefore)store.save(durable,{...store.metadata,accounts});
+      if(outside&&outside()!==outsideBefore)throw new Error('A scoped commit changed a session or account outside its scope.');
+      // The account keeps a copy of its player for the next sign-in.
+      for(const [sid,s] of sessions)if(!inScope||inScope.has(sid)){const acc=sharedAccounts.accounts.get(s.accountUsername);if(acc)acc.player=structuredClone(stripRuntime(s));}
+      const seen={sessions:new Map(),accounts:new Map(),auth:inScope?durableCache.auth:authJson(),ids:inScope?durableCache.ids:[...sessions.keys()].join()};
+      let changed=seen.auth!==durableCache.auth||seen.ids!==durableCache.ids;
+      for(const [sid,s] of sessions)if(!inScope||inScope.has(sid)){const json=JSON.stringify(stripRuntime(s));seen.sessions.set(sid,json);if(json!==durableCache.sessions.get(sid))changed=true;}
+      for(const [lower,a] of sharedAccounts.accounts)if(!scopedAccounts||scopedAccounts.has(lower)){const json=accountJson(a);seen.accounts.set(lower,json);if(json!==durableCache.accounts.get(lower))changed=true;}
+      if(!inScope&&(durableCache.sessions.size!==seen.sessions.size||durableCache.accounts.size!==seen.accounts.size))changed=true;
+      if(changed)store.save(new Map([...sessions].map(([sid,s])=>[sid,stripRuntime(s)])),{...store.metadata,accounts:sharedAccounts.serialize()});
+      if(!inScope){durableCache.sessions=seen.sessions;durableCache.accounts=seen.accounts;}
+      else{for(const [k,v] of seen.sessions)durableCache.sessions.set(k,v);for(const [k,v] of seen.accounts)durableCache.accounts.set(k,v);}
+      durableCache.auth=seen.auth;durableCache.ids=seen.ids;
       randomDraws=null;
-    }catch(error){randomReplay.unshift(...randomDraws);randomDraws=null;{sessions.clear();for(const [sid,s] of previous.sessions)sessions.set(sid,s);combatEngine.shared.maps=previous.shared.maps;combatEngine.shared.parameters=previous.shared.parameters;combatEngine.scriptFlags=previous.shared.scriptFlags;combatEngine.scriptIni=previous.shared.scriptIni;combatEngine.outdoorLight=previous.shared.outdoorLight;const guilds=new SharedGuilds({now:combatEngine.now});guilds.deserialize(previous.shared.guilds);combatEngine.shared.guilds=guilds;sharedAccounts.deserialize(previous.shared.accounts);combatEngine.shared.accounts=sharedAccounts;combatEngine.shared.mapTicks=previous.shared.mapTicks;combatEngine.shared.ground.maps=previous.shared.ground.maps;combatEngine.shared.ground.now=previous.shared.ground.now;combatEngine.shared.ground.rng=previous.shared.ground.rng;combatEngine.shared.ground.resetTime=previous.shared.ground.resetTime;combatEngine.shared.doors.maps=previous.shared.doors.maps;combatEngine.shared.doors.now=previous.shared.doors.now;combatEngine.shared.doors.rng=previous.shared.doors.rng;
+    }catch(error){randomReplay.unshift(...randomDraws);randomDraws=null;{if(inScope){for(const sid of inScope)sessions.delete(sid);}else sessions.clear();for(const [sid,s] of previous.sessions)sessions.set(sid,s);combatEngine.shared.maps=previous.shared.maps;combatEngine.shared.parameters=previous.shared.parameters;combatEngine.scriptFlags=previous.shared.scriptFlags;combatEngine.scriptIni=previous.shared.scriptIni;combatEngine.outdoorLight=previous.shared.outdoorLight;const guilds=new SharedGuilds({now:combatEngine.now});guilds.deserialize(previous.shared.guilds);combatEngine.shared.guilds=guilds;if(inScope){for(const [lower,a] of previous.shared.scopedAccounts)sharedAccounts.accounts.set(lower,a);}else sharedAccounts.deserialize(previous.shared.accounts);combatEngine.shared.accounts=sharedAccounts;combatEngine.shared.mapTicks=previous.shared.mapTicks;combatEngine.shared.ground.maps=previous.shared.ground.maps;combatEngine.shared.ground.now=previous.shared.ground.now;combatEngine.shared.ground.rng=previous.shared.ground.rng;combatEngine.shared.ground.resetTime=previous.shared.ground.resetTime;combatEngine.shared.doors.maps=previous.shared.doors.maps;combatEngine.shared.doors.now=previous.shared.doors.now;combatEngine.shared.doors.rng=previous.shared.doors.rng;
       // Re-alias every restored session's combat view onto the restored shared state.
       for(const s of sessions.values())if(s.combat){s.combat.maps=combatEngine.shared.maps;s.combat.parameters=combatEngine.shared.parameters;s.combat.monsters=combatEngine.shared.maps[s.combat.areaId]?.monsters??[];}
       combatEngine.rebind();}throw error;}
@@ -674,12 +702,13 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
           for(const r of results.values())r.monsterAttacks=attacks;
           return results;
         };
+        const online={scope:[...liveRuntime.clients.keys()]};
         if(groups.size)try{commit(null,()=>{
           const all=new Map();for(const ids of groups.values())for(const [id,r] of frameOf(ids))all.set(id,r);
           combatEngine.shared.world.advance(tick);
           return all;
-        });}catch{
-          for(const ids of groups.values())try{commit(null,()=>{const results=frameOf(ids);combatEngine.shared.world.advance(tick);return results;});}catch(error){liveRuntime.fault(error,ids);}
+        },null,online);}catch{
+          for(const ids of groups.values())try{commit(null,()=>{const results=frameOf(ids);combatEngine.shared.world.advance(tick);return results;},null,online);}catch(error){liveRuntime.fault(error,ids);}
         }
       }, world: combatEngine.shared.world });
       combatEngine.shareWorld(liveRuntime);combatEngine.shared.accounts=sharedAccounts;
@@ -687,47 +716,19 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
       if(saveFile){
         worldSaveInterval=setInterval(saveWorldNow,30000);
       }
-      // Subscribe to shared doors events and broadcast to connected clients
-      if(combatEngine.shared?.doors){
-        combatEngine.shared.doors.onEvent((event)=>{
-          if(event.type==='door.open' || event.type==='door.close'){
-            const eventData={type:event.type,kind:event.kind,key:event.key,mapId:event.mapId,until:event.until};
-            // Broadcast to all clients on the affected map
-            for(const [id,client] of liveRuntime.clients){
-              const session=sessions.get(id);
-              if(session && session.state.mapId===event.mapId){
-                for(const stream of client.streams){
-                  liveRuntime.write(stream,event.type=== 'door.open' ? 'door.open' : 'door.close',eventData);
-                }
-              }
-            }
-          }
-        });
-      }
-    // Subscribe to shared world events and broadcast to connected clients
-    if(combatEngine.shared?.world){
-      combatEngine.shared.world.onEvent((event)=>{
-        if(event.type==='map.reset'){
-          const eventData={type:'map.reset',mapId:event.mapId,resetAt:event.resetAt};
-          for(const [id,client] of liveRuntime.clients){
-            const session=sessions.get(id);
-            if(session && session.state.mapId===event.mapId){
-              for(const stream of client.streams){
-                liveRuntime.write(stream,'map.reset',eventData);
-              }
-            }
-          }
-        }
-      });
-    }
+      // Doors and map resets reach players in the stream's own update events
+      // (game/live/events.mjs: door.open/door.close, entities leaving), like every other change.
   }
   const server=http.createServer(async (req,res)=> {
     res.setHeader('X-Content-Type-Options','nosniff');
     res.setHeader('Referrer-Policy','same-origin');
     res.setHeader('Content-Security-Policy',"default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+    // Larger replies (the catalog, map list, inspector data) go out gzipped when the browser
+    // accepts it; small ones aren't worth compressing.
     function json(status,value) {
-      res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});
-      res.end(JSON.stringify(value));
+      const text=JSON.stringify(value),gzip=text.length>=4096&&/\bgzip\b/.test(req.headers['accept-encoding']??'');
+      res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store',...(gzip?{'Content-Encoding':'gzip',Vary:'Accept-Encoding'}:{})});
+      res.end(gzip?gzipSync(text):text);
     }
     try {
       const url=new URL(req.url,'http://localhost');
@@ -740,7 +741,8 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
         const version=url.searchParams.get('version');if(version&&version!==versionOf(id))throw new HttpError(409,'Map version changed. Reconnect.');
         // Compact (12x12 chunks of packed tiles), gzipped and cached per map version.
         const body=mapBody(id),gzip=/\bgzip\b/.test(req.headers['accept-encoding']??'');
-        res.writeHead(200,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store',...(gzip?{'Content-Encoding':'gzip'}:{})});
+        // A request naming the current version can be kept: an edit makes a new version (and URL).
+        res.writeHead(200,{'Content-Type':'application/json; charset=utf-8','Cache-Control':version?'private, max-age=86400, immutable':'no-store',Vary:'Accept-Encoding',...(gzip?{'Content-Encoding':'gzip'}:{})});
         return res.end(gzip?body.gzip:body.text);
       }
       if(req.method==='GET'&&url.pathname==='/api/events'){
@@ -1500,11 +1502,8 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
         // change); browsers keep it and revalidate (304) so a replaced track reaches
         // everyone at once.
         // Opus (.opus: the Ogg container holding Opus), recorded from Windows' own MIDI synth
-        // (tools/record_music_windows.py). A track not yet recorded is sent as its old MP3.
-        if (!file && /^\/music\/mus[0-9]{1,2}\.opus$/.test(url.pathname)) {
-          const opus=path.join(ROOT,`assets${url.pathname}`),mp3=opus.replace(/\.opus$/,'.mp3');
-          return existsSync(opus)||!existsSync(mp3)?sendRange(req,res,opus,'audio/ogg'):sendRange(req,res,mp3,'audio/mpeg');
-        }
+        // (tools/record_music_windows.py).
+        if (!file && /^\/music\/mus[0-9]{1,2}\.opus$/.test(url.pathname))return sendRange(req,res,path.join(ROOT,`assets${url.pathname}`),'audio/ogg');
         if (file) {
           const bytes=publicBundle.get(url.pathname) || await readFile(path.join(ROOT,file[0]));
           res.writeHead(200,{'Content-Type':file[1],'Content-Length':bytes.length,'Cache-Control':file[0].startsWith('assets/')?'public, max-age=3600':'no-cache'});
@@ -1548,7 +1547,7 @@ if (process.argv[1] && path.resolve(process.argv[1])===fileURLToPath(import.meta
     // ODYSSEY_ADMINS="alice:4,bob:2" grants staff access levels (1–4) to those accounts.
     admins:Object.fromEntries((process.env.ODYSSEY_ADMINS??'').split(',').map(e=>e.trim().split(':')).filter(([n,l])=>n&&Number.isInteger(Number(l))).map(([n,l])=>[n.toLowerCase(),Math.max(0,Math.min(4,Number(l)))]))});
   const port=Number(process.env.PORT||8091), host=process.env.HOST||'127.0.0.1';
-  server.listen(port,host,()=>console.log(`Odyssey exploration: http://${host}:${server.address().port} (world maps)`));
+  server.listen(port,host,()=>console.log(`Odyssey Classic: http://${host}:${server.address().port}`));
   // Save the shared world before exiting (restarts, Ctrl+C).
   for(const signal of ['SIGTERM','SIGINT'])process.once(signal,()=>{server.closeAllConnections?.();server.close(()=>process.exit(0));setTimeout(()=>process.exit(0),3000).unref();});
 }

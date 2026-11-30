@@ -130,7 +130,7 @@ Working and verified against the live server (tests and a real browser):
 - **Daily cycle:** "A new day dawns…" and the DAYTIMER script; the MINUTETIMER script every minute (day/night light, jail, event timers).
 - **Lighting and weather:** indoor/always-dark maps, map lights, player lights, the day/night outdoor level, rain and snow.
 - **Staff `/god` commands:** every original subcommand and abbreviation (global, chat, warp, warploc/savewarp, nextmap/prevmap, warpme, warptome, boot, ban, unban, editban (the ban editor), bans, motd, float, floatme, resetmap, disband, setname, setsprite, setstatus, setclass, setguildsprite, setmy*), plus `edit*`, which opens `/inspector`.
-- **Client:** macros (Alt+F1–F10), original sound effects, `/who`, `/ping`, `/motd`, `/ignore`, `/framerate`, and **map music** (`mus<N>.mid` rendered with Windows' `gm.dls` by `tools/render_music.py`).
+- **Client:** macros (Alt+F1–F10), original sound effects, `/who`, `/ping`, `/motd`, `/ignore`, `/framerate`, and **map music** (`mus<N>.mid` recorded from Windows' own MIDI synth to Opus by `tools/record_music_windows.py`).
 
 Staff access comes from the account; grant it with `ODYSSEY_ADMINS="name:4,other:1"`. The
 original `BROADCAST` script disables broadcasts until a staff member runs

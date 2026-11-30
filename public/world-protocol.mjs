@@ -25,7 +25,6 @@ export function reduceWorldEvents(previous,events){
     if(event.type==='monster.attack'){value.monsterAttacks.push(event.event);continue;}
     if(event.type==='actor.attack'){value.actorActions.push(event);if(event.id===value.self)value.actorEvent=event.kind==='skill'?'player-skill':'player-hit-monster';continue;}
     if(event.type==='door.open'||event.type==='door.close'){const key=event.kind==='ordinary'?'ordinaryDoors':'unlockedDoors';value[key]=(value[key]??[]).filter(k=>k!==event.key);if(event.type==='door.open')value[key].push(event.key);continue;}
-    if(event.type==='map.reset'){value.ordinaryDoors=[];value.unlockedDoors=[];value.groundItems=[];value.combat={...value.combat,monsters:[]};value.players=[];value.projectileEffect=null;value.projectiles=[];continue;}
     const split=event.type.lastIndexOf('.'),name=event.type.slice(0,split),action=event.type.slice(split+1);
     if(components[name]){const key=components[name];if(action==='clear')value[key]=null;else if(action==='update'){value[key]=edit(value[key],event);if(['inventory.meta','bank.meta'].includes(name))value[key].items??=[];if(name==='combat.meta')value[key].monsters??=[];}else throw new Error('Invalid component event.');continue;}
     if(lists[name]){

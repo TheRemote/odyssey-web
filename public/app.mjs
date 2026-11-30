@@ -48,7 +48,9 @@ const music=new MapMusic();
 const TITLE_MUSIC=16;
 function updateMusic(){const volume=prefs.musicVolume/100;music.setVolume(volume);const n=volume>0?(current?current.zone?.music??0:$('login-screen').hidden?0:TITLE_MUSIC):0;if(n)music.play(n);else music.stop();}
 let lastZoneKey=null;
-addEventListener('pointerdown',()=>updateMusic(),{passive:true});addEventListener('keydown',()=>updateMusic(),{passive:true});
+// The first key or click also unlocks sound effects (browsers need a gesture first).
+const unlockAudio=()=>{updateMusic();const c=audio();if(c?.state==='suspended')c.resume().catch(()=>{});};
+addEventListener('pointerdown',unlockAudio,{passive:true});addEventListener('keydown',unlockAudio,{passive:true});
 const movement=bindMovementInput(document,window,move);
 
 /* ------------------------------------------------------------------ utils */
@@ -66,10 +68,10 @@ const saveSession=id=>storage(()=>localStorage.setItem(SESSION_KEY,id));
 const readSession=()=>storage(()=>localStorage.getItem(SESSION_KEY));
 const clearSession=()=>storage(()=>localStorage.removeItem(SESSION_KEY));
 
-async function api(path,body){
+async function api(path,body,{cache='no-store'}={}){
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
   try{
-    const response=await fetch(path,{method:body===undefined?'GET':'POST',headers:body===undefined?{Accept:'application/json'}:{Accept:'application/json','Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body),cache:'no-store',signal:controller.signal});
+    const response=await fetch(path,{method:body===undefined?'GET':'POST',headers:body===undefined?{Accept:'application/json'}:{Accept:'application/json','Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body),cache,signal:controller.signal});
     const data=await response.json().catch(()=>null);
     if(!response.ok){const error=new Error(data?.error||data?.message||`Server returned HTTP ${response.status}.`);error.status=response.status;throw error;}
     if(!data||typeof data!=='object')throw new Error('The server returned an invalid response.');
@@ -93,10 +95,31 @@ async function loadArtwork(){
 }
 
 /* ------------------------------------------------------------------ sound (original WAVs) */
-const sounds={};
+// The original WAVs (modSound.bas PlayWav), each fetched and decoded once and then played
+// from memory, so a burst of hits starts at once and makes no new audio element per
+// sound. The audio context can start only after the player's first key or click.
+// Without Web Audio, or if a sound won't decode, an <audio> element plays it instead.
+const sounds={},soundBuffers=new Map();let audioContext=null;
+function audio(){
+  if(audioContext!==null)return audioContext||null;
+  try{const Context=globalThis.AudioContext??globalThis.webkitAudioContext;audioContext=Context?new Context():false;}catch{audioContext=false;}
+  if(audioContext)for(let n=1;n<=9;n++)soundBuffer(n);
+  return audioContext||null;
+}
+function soundBuffer(n){
+  if(!soundBuffers.has(n))soundBuffers.set(n,fetch(`/sounds/sound${n}.wav`).then(r=>{if(!r.ok)throw new Error(r.status);return r.arrayBuffer();}).then(b=>audioContext.decodeAudioData(b)).catch(()=>null));
+  return soundBuffers.get(n);
+}
+function playElement(n,volume){try{const a=(sounds[n]??=new Audio(`/sounds/sound${n}.wav`)).cloneNode();a.volume=volume;a.play().catch(()=>{});}catch{}}
 function playSound(n){
-  const volume=prefs.soundVolume/100;if(!(volume>0))return;
-  try{const a=(sounds[n]??=new Audio(`/sounds/sound${n}.wav`)).cloneNode();a.volume=Math.min(1,volume);a.play().catch(()=>{});}catch{}
+  const volume=Math.min(1,prefs.soundVolume/100);if(!(volume>0))return;
+  const context=audio();if(!context){playElement(n,volume);return;}
+  if(context.state==='suspended')context.resume().catch(()=>{});
+  soundBuffer(n).then(buffer=>{
+    if(!buffer){playElement(n,volume);return;}
+    const source=context.createBufferSource(),gain=context.createGain();
+    source.buffer=buffer;gain.gain.value=volume;source.connect(gain).connect(context.destination);source.start();
+  });
 }
 
 /* ------------------------------------------------------------------ scaling */
@@ -159,7 +182,8 @@ function setConnection(text){
 
 /* ------------------------------------------------------------------ connection */
 function createConnection(){return new WorldConnection({
-  loadMap:ref=>api(`/api/map?id=${ref.id}&version=${encodeURIComponent(ref.version)}`),
+  // Versioned map URLs are kept by the browser: a reload doesn't fetch the map again.
+  loadMap:ref=>api(`/api/map?id=${ref.id}&version=${encodeURIComponent(ref.version)}`,undefined,{cache:'default'}),
   recover:id=>api(`/api/state?sessionId=${encodeURIComponent(id)}`),
   accept:data=>{accept(data);// Command results are announced by run(); only unsolicited server events here.
   if(data.message&&['death','resurrect','damaged','message','levelup'].includes(data.event))announce(data.message,data.event==='death');},

@@ -67,7 +67,7 @@ export class Inventory {
     const object = this.objects.get(item.objectId);
     if(this.affixes && !this.affixes.valid(item,object))return {ok:false,message:'Unsupported or malformed item modifiers.'};
     if (!object || ![1, 2, 3, 4, 8, 10, 11].includes(object.type)) {
-      return {ok: false, message: `${object?.name ?? 'Unknown item'}: item use/equipment is not supported in this exploration slice.`};
+      return {ok: false, message: `${object?.name ?? 'That item'} cannot be equipped.`};
     }
     if (request.action === 'equip' || request.action === 'use') {
       if (item.equipped) return {ok: false, message: `${object.name} is already equipped.`};
