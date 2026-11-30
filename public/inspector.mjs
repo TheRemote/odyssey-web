@@ -103,8 +103,8 @@ function renderList(){
     const edits=new Set(content.edited.scripts??[]);
     list.replaceChildren(...content.scripts.filter(n=>n.toLowerCase().includes(f)).slice(0,800).map(n=>h('li',{'aria-selected':String(selected===n),onclick:()=>openScript(n)},h('span',{class:'name'},n),edits.has(n)?h('span',{class:'edited'},'edited'):null)));return;
   }
-  // Deleted maps stay listed (marked) so they can be restored.
-  const records=tab==='maps'?[...content.maps,...(content.deletedMaps??[]).map(d=>({...d,deleted:true}))].sort((a,b)=>a.id-b.id):content[tab],key=tab==='maps'?'id':kindKey(tab);
+  // Deleted maps are listed (marked, so they can be restored) only with "Show deleted maps".
+  const records=tab==='maps'?[...content.maps,...(showDeleted?content.deletedMaps??[]:[]).map(d=>({...d,deleted:true}))].sort((a,b)=>a.id-b.id):content[tab],key=tab==='maps'?'id':kindKey(tab);
   // Maps also match the original map numbers stitched into them ("#123" matches only those).
   const original=tab==='maps'&&/^#?\d+$/.test(f)?Number(f.replace('#','')):null;
   const rows=records.filter(r=>(original!==null&&r.sources?.includes(original))||(!f.startsWith('#')&&(String(r[key]).includes(f)||String(nameOf(tab,r)??'').toLowerCase().includes(f)))).slice(0,2000);
@@ -119,7 +119,7 @@ function switchTab(next){
   if(tab==='world'&&next!=='world'&&!leaveWorldEditor())return;
   script.dirty=false;tab=next;selected=null;draft=null;filter='';$('search').value='';
   for(const b of document.querySelectorAll('#tabs button'))b.setAttribute('aria-selected',String(b.dataset.tab===tab));
-  $('new-record').hidden=tab==='world';$('search').placeholder=tab==='world'?'Flag number or script name':tab==='maps'?'Name, map or original map number (#123)':'Search by name or number';worldView.dirty=false;
+  $('new-record').hidden=tab==='world';$('show-deleted').hidden=tab!=='maps';$('search').placeholder=tab==='world'?'Flag number or script name':tab==='maps'?'Name, map or original map number (#123)':'Search by name or number';worldView.dirty=false;
   $('editor').replaceChildren(h('p',{class:'muted'},tab==='scripts'?'Select a script to view or edit it, or create a new one.':tab==='world'?'Choose the world options, or a world flag to view or change it.':'Select a record on the left, or create a new one.'));
   clearInterval(flagView.timer);
   if(tab==='world'){selected='options';loadFlags();openWorldOptions();flagView.timer=setInterval(()=>{if(tab==='world')loadFlags();},5000);return;}
@@ -127,6 +127,9 @@ function switchTab(next){
 }
 for(const b of document.querySelectorAll('#tabs button'))b.addEventListener('click',()=>switchTab(b.dataset.tab));
 $('search').addEventListener('input',e=>{filter=e.target.value;renderList();});
+let showDeleted=false;try{showDeleted=localStorage.getItem('odyssey.inspector.showDeleted')==='1';}catch{}
+{const box=$('show-deleted').querySelector('input');box.checked=showDeleted;
+  box.addEventListener('change',()=>{showDeleted=box.checked;try{localStorage.setItem('odyssey.inspector.showDeleted',showDeleted?'1':'0');}catch{}renderList();});}
 $('new-record').addEventListener('click',async()=>{
   if(tab==='world')return;
   if(tab==='scripts')return newScript();

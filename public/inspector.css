@@ -33,6 +33,8 @@ label{color:var(--dim)}
 .sidebar{border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;background:var(--panel)}
 .sidebar-head{display:flex;gap:6px;padding:8px}
 .sidebar-head input{flex:1}
+.sidebar-opt{display:flex;align-items:center;gap:6px;padding:0 8px 8px;font-size:13px;color:var(--dim)}
+.sidebar-opt[hidden]{display:none}
 .list{list-style:none;margin:0;padding:0;overflow:auto;flex:1}
 .list li{display:flex;gap:8px;align-items:center;padding:4px 10px;cursor:pointer;border-bottom:1px solid #1f2433}
 .list li:hover{background:#ffffff0c}
