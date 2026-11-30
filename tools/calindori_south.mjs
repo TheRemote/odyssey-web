@@ -51,7 +51,13 @@ export function buildBlock(cx,{cliff=null,seed}){
 }
 
 export function addCalindoriSouth(map){
-  if(map?.id!==1||map.chunks.some(c=>c.y===18&&(c.x===6||c.x===7)))return 0;
+  if(map?.id!==1)return 0;
+  // Scenery squares (tools/fill_voids.mjs: no source, every tile a wall) give way to the blocks.
+  const isFill=c=>c.source===0&&c.tiles.every(t=>t[6]===1);
+  const spot=c=>c.y===18&&(c.x===6||c.x===7);
+  if(map.chunks.some(c=>spot(c)&&!isFill(c)))return 0;
+  map.chunks=map.chunks.filter(c=>!(spot(c)&&isFill(c)));
+  if(map.zones)map.zones=map.zones.filter(z=>!(z.id>40000&&z.y1===216&&(z.x1===72||z.x1===84)));
   const cliff=map.chunks.find(c=>c.x===7&&c.y===17);if(!cliff)return 0;
   map.chunks.push(buildBlock(6,{seed:6018}),buildBlock(7,{cliff,seed:7018}));
   for(const list of [map.zones,map.spawns])for(const z of list??[])if((z.id===1623||z.id===435)&&z.y2===215)z.y2=227;
