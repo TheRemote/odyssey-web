@@ -50,6 +50,14 @@ test('the route follows walking, map edges and warps, and avoids walls',()=>{
   assert.equal(r.route({mapId:1,x:0,y:0},99),null,'a quest with no Quest tile');
 });
 
+test('a Quest attribute in the second slot (sharing a No monster tile) is a waypoint too',()=>{
+  const tiles=Array.from({length:144},(_,i)=>({x:i%12,y:Math.floor(i/12),att:0,att2:0,attData:[0,0,0,0]}));
+  Object.assign(tiles[3*12+4],{att:10,att2:23,attData:[9,0,0,0]});
+  const r=new QuestRoutes(new Map([[1,{id:1,width:12,height:12,tiles,edges:[]}]]));
+  assert.deepEqual(r.targets.get(9),[{mapId:1,x:4,y:3}]);
+  assert.deepEqual(r.route({mapId:1,x:4,y:5},9).at(-1),[1,4,3]);
+});
+
 test('quests: edited in the inspector, waypoint route, CompleteQuest, saved progress',async t=>{
   const dir=mkdtempSync(path.join(process.env.TMPDIR||os.tmpdir(),'quests-'));t.after(()=>rmSync(dir,{recursive:true,force:true}));
   const saveFile=path.join(dir,'sessions.json');

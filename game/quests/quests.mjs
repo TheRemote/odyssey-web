@@ -1,8 +1,8 @@
 // Quests (a web-port addition; the original had none). A quest is edited in the inspector:
 //   {id, name, description, minLevel, pk}
 // where minLevel is the recommended minimum level and pk says whether the quest area is a
-// player-killing area. Its location is the map tiles with the Quest attribute (23) whose
-// AttData 0-1 hold the quest number: the waypoint the player's GPS leads to. A script marks
+// player-killing area. Its location is the map tiles with the Quest attribute (23, as either
+// attribute) whose AttData 0-1 hold the quest number: the waypoint the player's GPS leads to. A script marks
 // a quest complete for a player with CompleteQuest(Player, Quest).
 //
 // A player's progress, stored on the character: {completed: [ids], waypoint: id | 0}.
@@ -48,7 +48,9 @@ export class QuestRoutes {
   index(mapId){
     for(const [q,list] of this.targets){const kept=list.filter(t=>t.mapId!==mapId);if(kept.length)this.targets.set(q,kept);else this.targets.delete(q);}
     const map=this.maps.stored?.(mapId)===false?null:this.maps.get(mapId);if(!map?.tiles)return;
-    for(const t of map.tiles){if(t?.att!==QUEST_ATT)continue;const q=t.attData[0]+t.attData[1]*256;if(q<1)continue;
+    // The Quest attribute in either slot: as attribute 2 it shares a tile with one that uses
+    // no AttData (No monster before a door, so monsters still keep away).
+    for(const t of map.tiles){if(t?.att!==QUEST_ATT&&t?.att2!==QUEST_ATT)continue;const q=t.attData[0]+t.attData[1]*256;if(q<1)continue;
       const list=this.targets.get(q)??[];list.push({mapId,x:t.x,y:t.y});this.targets.set(q,list);}
   }
   located(questId){return this.targets.has(questId);}
