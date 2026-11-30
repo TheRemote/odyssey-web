@@ -132,6 +132,71 @@ export class QuestRoutes {
   detail(from,questId,options={}){const run=this.plan(from,questId,options);let r=run.next();while(!r.done)r=run.next();return r.value;}
   // The same, giving the event loop back between slices of the search (for the guides).
   async detailAsync(from,questId,options={}){const run=this.plan(from,questId,options);let r=run.next();while(!r.done){await new Promise(f=>setImmediate(f));r=run.next();}return r.value;}
+  // Which maps can be reached from `from` (the centre of Crendale), and every way into each map.
+  // The world is flooded twice with the waypoint's rules: first on foot (warps, edges, script and
+  // click warps without a requirement, monsters whose death warps), then also through key doors,
+  // walls a lever or touch plate opens and script requirements (HasObj, a level). A generator so
+  // the server can give the event loop back between slices.
+  // Gives {level: Map(mapId -> 1 on foot | 2 past something locked), first: Map(mapId -> the way
+  // that first reached it), links: Map(mapId -> ways in, each {kind, from:[m,x,y], to:[m,x,y],
+  // level of the tile it starts from (0: not reachable)})}.
+  *reach(from){
+    const W=1200,P=(m,x,y)=>(m*W+y)*W+x,level=new Map(),first=new Map(),seen=new Map(),landed=new Set();
+    const grid=(m,map)=>{let g=seen.get(m);if(!g){g=new Uint8Array(map.width*map.height);seen.set(m,g);}return g;};
+    let work=0;
+    for(const pass of [1,2]){
+      const locked=pass===2,queue=[];
+      const offer=(m,x,y,via)=>{const map=this.maps.get(m);if(!map?.tiles||!this.info.has(m)||!inBounds(map,x,y))return;const g=grid(m,map),i=y*map.width+x;if(g[i])return;g[i]=pass;
+        if(via&&via.landed)landed.add(P(m,x,y));if(!level.has(m)){level.set(m,pass);if(via)first.set(m,{kind:via.kind,from:via.from,to:[m,x,y]});}queue.push(P(m,x,y));};
+      // The second pass starts again from everything the first reached.
+      if(locked){for(const [m,g] of seen){const map=this.maps.get(m);for(let i=0;i<g.length;i++)if(g[i]===1)queue.push(P(m,i%map.width,Math.floor(i/map.width)));}}
+      else offer(from.mapId,from.x,from.y,null);
+      const ok=req=>locked||!(req?.objects?.length||req?.level);
+      for(let q=0;q<queue.length;q++){
+        if(++work%20000===0)yield;
+        const pk=queue[q],m=Math.floor(pk/(W*W)),y=Math.floor((pk%(W*W))/W),x=pk%W;
+        const map=this.maps.get(m),info=this.info.get(m),here=tileAt(map,x,y);if(!here)continue;
+        const i=y*map.width+x,start=m===from.mapId&&x===from.x&&y===from.y,arrivedHere=start||landed.has(pk);
+        const go=(tm,tx,ty,kind,land=true)=>offer(tm,tx,ty,{kind,from:[m,x,y],landed:land});
+        if(here.att===WARP&&!arrivedHere){const [hi,lo,wx,wy]=here.attData;go(hi*256+lo,wx,wy,'warp');continue;}
+        const step=info?.steps.get(i);
+        if(step&&!arrivedHere){if(ok(step.requires))for(const d of step.to)go(d.mapId,d.x,d.y,'script');if(step.always)continue;}
+        for(const k of info?.kills??[])if(x>=k.x1&&x<=k.x2&&y>=k.y1&&y<=k.y2)for(const d of k.to)go(d.mapId,d.x,d.y,'kill');
+        for(const k of info?.clicks.get(i)??[])if(ok(k.requires))for(const d of k.to)go(d.mapId,d.x,d.y,'click');
+        for(const [dir,dx,dy,enterBit,leaveBit] of DIRS){
+          if(here.att===17&&(here.attData[0]&(1<<leaveBit)))continue;
+          const edge=edgeAt(map,x,y,dir);if(edge?.block)continue;
+          let tm=m,tx=x+dx,ty=y+dy,to;
+          if(edge?.to){tm=edge.to.map;tx=edge.to.x;ty=edge.to.y;const tmap=this.maps.get(tm);to=tmap&&tileAt(tmap,tx,ty);}
+          else{if(!inBounds(map,tx,ty))continue;to=tileAt(map,tx,ty);}
+          if(!to||(to.att===17&&(to.attData[0]&(1<<enterBit))))continue;
+          if(to.att===KEY_DOOR){if(!locked)continue;}
+          else if(!this.passable(to)&&!(locked&&this.openable.has(openerId(tm,tx,ty))&&this.passable({...to,att:0})))continue;
+          offer(tm,tx,ty,{kind:tm!==m?'edge':'walk',from:[m,x,y],landed:false});
+        }
+      }
+    }
+    // Every way into each map, from anywhere, with how far its starting tile can be reached.
+    const links=new Map(),add=(to,link)=>{if(to===link.from[0])return;(links.get(to)??links.set(to,[]).get(to)).push(link);};
+    const at=(m,x,y)=>{const map=this.maps.get(m),g=seen.get(m);return g&&map&&inBounds(map,x,y)?g[y*map.width+x]:0;};
+    for(const [m,map] of this.maps){const info=this.info.get(m);if(!info||!map?.tiles)continue;
+      if(++work%50===0)yield;
+      for(const t of map.tiles){if(!t)continue;
+        if(t.att===WARP){const [hi,lo,wx,wy]=t.attData;add(hi*256+lo,{kind:'warp',from:[m,t.x,t.y],to:[hi*256+lo,wx,wy],level:at(m,t.x,t.y)});}}
+      for(const [i,step] of info.steps)for(const d of step.to)add(d.mapId,{kind:'script',from:[m,i%map.width,Math.floor(i/map.width)],to:[d.mapId,d.x,d.y],level:at(m,i%map.width,Math.floor(i/map.width)),name:step.name,requires:step.requires});
+      const clicked=new Set();
+      for(const [i,list] of info.clicks)for(const k of list){if(clicked.has(k.name))continue;
+        // A click tile works from beside it: its level is the best of the tiles around it.
+        let lv=0;for(const [dx,dy] of [[0,-1],[0,1],[-1,0],[1,0],[0,0]])lv=Math.max(lv,at(m,k.x+dx,k.y+dy));
+        if(lv||i===k.y*map.width+k.x){clicked.add(k.name);for(const d of k.to)add(d.mapId,{kind:'click',from:[m,k.x,k.y],to:[d.mapId,d.x,d.y],level:lv,name:k.name,requires:k.requires});}}
+      for(const k of info.kills){let lv=0;for(let y=k.y1;y<=k.y2&&lv<2;y++)for(let x=k.x1;x<=k.x2;x++)lv=Math.max(lv,at(m,x,y));
+        for(const d of k.to)add(d.mapId,{kind:'kill',from:[m,k.x1,k.y1],to:[d.mapId,d.x,d.y],level:lv,monster:k.monster});}
+      for(const e of map.edges??[]){if(e.block||!e.to)continue;const vertical=e.dir==='left'||e.dir==='right';let lv=0;
+        for(let n=0;n<e.length&&lv<2;n++)lv=Math.max(lv,at(m,e.x+(vertical?0:n),e.y+(vertical?n:0)));
+        add(e.to.map,{kind:'edge',dir:e.dir,length:e.length,from:[m,e.x,e.y],to:[e.to.map,e.to.x,e.to.y],level:lv});}
+    }
+    return {level,first,links};
+  }
   *plan(from,questId,{keys=[],limit=600000,ends,rounds=16,replan=true}={}){
     if(ends)return yield* this.planTo(from,ends,keys,limit,rounds,replan);
     const goals=this.goals.get(questId),entrance=this.targets.get(questId);

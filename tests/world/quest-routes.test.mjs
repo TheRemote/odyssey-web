@@ -112,6 +112,11 @@ test('guides on the site: /quests pages, the public guide API, and the in-game r
   assert.match(guide.steps.at(-1).text,/Step onto the tile at \(5, 5\) to claim the reward and complete the quest\.$/);
   assert.ok(Object.keys(guide.maps).includes('3'),'map versions for the pictures');
   assert.equal((await call('/api/quest-guide?id=999')).status,404);
+  // The inspector's "Reachable from" for Lord Bob's House: on foot from Crendale, by its warps.
+  let reach;do{reach=await call(`/api/inspector/reach?sessionId=${gm}&id=3`);}while(reach.status===202);
+  assert.equal(reach.status,200);assert.equal(reach.data.status,1);assert.equal(reach.data.chain.at(-1).to[0],3);
+  assert.ok(reach.data.ways.some(w=>w.kind==='warp'&&w.map===1&&w.level===1));
+  assert.ok([401,403,404].includes((await call(`/api/inspector/reach?id=3`)).status),'staff only');
   // In the game the waypoint now leads to the quest's end (the reward tile), with its notes.
   const pc=await livePlayer(t,{origin,post:call,internals:server.internals},'Guided');
   server.internals.commit(pc.id,()=>{Object.assign(pc.session.state,{mapId:1,x:110,y:92});return {ok:true};});await settle(100);
@@ -163,4 +168,22 @@ test('guides are kept on disk: a restart with nothing changed uses them; a chang
   assert.equal(server.internals.guidesKept,0);
   const again=(await call(`/api/quest-guide?id=${record.id}`)).data;
   assert.equal(again.quest.description,'Visit Lord Bob soon.');assert.deepEqual(again.steps,first.steps);
+});
+
+test('reach: which maps the main world leads to, on foot or past something locked, and every way into each',()=>{
+  // Map 1: a warp at (3,3) to map 2; a wall down column 6 with a key door at (6,5) and a
+  // warp at (9,9) behind it to map 3. Map 2 walks off its right edge into map 4. Map 5 has a
+  // warp to map 3 but nothing leads to map 5.
+  const a=grid(1,(x,y)=>x===3&&y===3?{att:2,attData:[0,2,1,1]}:x===6?(y===5?{att:3,attData:[50,0,0,0]}:{att:1}):x===9&&y===9?{att:2,attData:[0,3,2,2]}:{});
+  const b=grid(2,()=>({}));b.edges=[{dir:'right',x:11,y:0,length:12,to:{map:4,x:0,y:0}}];
+  const c=grid(3,()=>({})),d=grid(4,()=>({})),e=grid(5,(x,y)=>x===1&&y===1?{att:2,attData:[0,3,5,5]}:{});
+  const r=new QuestRoutes(new Map([[1,a],[2,b],[3,c],[4,d],[5,e]]),lookups);r.setScripts(()=>rows({}));
+  const run=r.reach({mapId:1,x:0,y:0});let s=run.next();while(!s.done)s=run.next();const {level,first,links}=s.value;
+  assert.equal(level.get(2),1);assert.equal(level.get(4),1,'through map 2’s edge');
+  assert.equal(level.get(3),2,'only past the key door');assert.equal(level.get(5),undefined,'nothing leads to map 5');
+  assert.deepEqual(first.get(4),{kind:'edge',from:[2,11,1],to:[4,0,1]});
+  assert.deepEqual(first.get(2).from,[1,3,3]);
+  const into3=links.get(3).map(l=>[l.kind,l.from,l.level]).sort();
+  assert.deepEqual(into3,[['warp',[1,9,9],2],['warp',[5,1,1],0]]);
+  assert.deepEqual(links.get(4).map(l=>[l.kind,l.dir,l.level]),[['edge','right',1]]);
 });

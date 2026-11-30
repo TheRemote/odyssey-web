@@ -378,12 +378,37 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
   let warmTimer=null;const warmSoon=()=>{if(!warmQuestGuides)return;clearTimeout(warmTimer);warmTimer=setTimeout(warmGuides,20000);warmTimer.unref?.();};
   // A map edit redoes the guides whose way uses that map (and any without a way yet); a script
   // or quest edit, all of them (scripts decide where quests end and where tiles lead).
+  let reachRev=0;
   const guideChanged=mapId=>{
+    reachRev++;
     if(mapId===undefined)guideAll++;
     else for(const q of quests){const e=guideCache.get(q.id);if(!e?.ready?.raw||e.maps.has(mapId))guideRev.set(q.id,(guideRev.get(q.id)??0)+1);}
     warmSoon();
   };
   const guidesKept=loadGuides();if(guidesKept)console.log(`Quest guides: ${guidesKept} of ${quests.length} kept from the last run.`);
+  // Which maps can be reached from the centre of Crendale, and the ways into each (the
+  // inspector's "Reachable from"): worked out once and again after an edit, in slices.
+  let reachWork=null;
+  function worldReach(){
+    if(reachWork?.rev===reachRev)return reachWork.work;
+    const rev=reachRev,entry={rev,work:null};
+    entry.work=(async()=>{const run=questRoutes.reach(GUIDE_START);let r=run.next();while(!r.done){await new Promise(f=>setImmediate(f));r=run.next();}return r.value;})();
+    entry.work.catch(()=>{if(reachWork===entry)reachWork=null;});
+    reachWork=entry;return entry.work;
+  }
+  function reachOf(id,{level,first,links}){
+    const name=m=>guideNames.map(m);
+    // The way from Crendale: the first way into each map, back to the start.
+    const chain=[];for(let m=id,seen=new Set();m!==GUIDE_START.mapId&&first.has(m)&&!seen.has(m)&&chain.length<60;){seen.add(m);const f=first.get(m);chain.unshift({kind:f.kind,from:f.from,fromName:name(f.from[0]),to:f.to,toName:name(m)});m=f.from[0];}
+    const groups=new Map();
+    for(const l of links.get(id)??[]){const k=`${l.from[0]}:${l.kind}:${l.level}:${l.dir??''}`;
+      const g=groups.get(k)??groups.set(k,{kind:l.kind,map:l.from[0],mapName:name(l.from[0]),level:l.level,dir:l.dir??null,count:0,at:[],to:[l.to[1],l.to[2]],
+        monster:l.monster?guideNames.monster(l.monster):null,requires:l.requires&&(l.requires.level||l.requires.objects?.length)?{level:l.requires.level,objects:l.requires.objects.map(o=>guideNames.object(o))}:null}).get(k);
+      g.count++;if(g.at.length<8)g.at.push([l.from[1],l.from[2]]);}
+    const rank=v=>v===1?0:v===2?1:2;
+    const ways=[...groups.values()].sort((a,b)=>rank(a.level)-rank(b.level)||a.map-b.map);
+    return {id,name:name(id),start:{mapId:GUIDE_START.mapId,x:GUIDE_START.x,y:GUIDE_START.y,name:name(GUIDE_START.mapId)},status:id===GUIDE_START.mapId?1:level.get(id)??0,totals:{maps:maps.size,onFoot:[...level.values()].filter(v=>v===1).length,locked:[...level.values()].filter(v=>v===2).length},chain,ways:ways.slice(0,300),more:Math.max(0,ways.length-300)};
+  }
   // The player's way: the rest of the quest's way when they stand on it; otherwise a short search
   // to the nearest point of it, then the rest; a full (capped) search only when there is no
   // way worked out yet or it can't be joined.
@@ -1046,6 +1071,13 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
             ?objectUsage(id,{maps,npcs:npcCatalog.npcs,monsters:monsterCatalog.monsters,objects:catalog.objects,rows:scriptRuntime.rows})
             :data.kind==='npcs'?npcUsage(id,{maps}):monsterUsage(id,{maps,rows:scriptRuntime.rows});
           return json(200,{used});
+        }
+        // Whether a map can be reached from the main world, and the ways into it.
+        if(route==='reach'&&!post){
+          const id=Number(data.id);if(!Number.isInteger(id)||!maps.has(id))throw new HttpError(404,'No such map.');
+          const work=worldReach(),done=await Promise.race([work,new Promise(r=>setTimeout(()=>r(null),8000).unref?.())]);
+          if(!done)return json(202,{pending:true});
+          return json(200,reachOf(id,done));
         }
         if(route==='map'&&!post){
           const id=Number(data.id),map=maps.get(id);

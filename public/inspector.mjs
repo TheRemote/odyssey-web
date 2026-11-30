@@ -867,12 +867,43 @@ function openMapEditor(map,{isNew=false,stored=true,free,original=false}={}){
     edited('maps',id)?h('button',{class:'danger',onclick:()=>revertWorldMap(id)},original?'Revert to original':'Delete'):null,
     stored&&original?h('button',{class:'danger',onclick:()=>deleteWorldMap(id,draft.name)},'Delete map'):null,
     edited('maps',id)?h('span',{class:'pill'},'edited'):null,
-    h('button',{onclick:()=>applyUndo(ed.undo,ed.redo)},'Undo'),h('button',{onclick:()=>applyUndo(ed.redo,ed.undo)},'Redo'),h('span',{class:'spacer'}),
+    h('button',{onclick:()=>applyUndo(ed.undo,ed.redo)},'Undo'),h('button',{onclick:()=>applyUndo(ed.redo,ed.undo)},'Redo'),
+    stored&&!isNew?h('button',{title:'Can this map be reached from the main world, and from where?',onclick:()=>toggleReach(id)},'Reachable from…'):null,h('span',{class:'spacer'}),
     h('span',{class:'muted'},`${draft.width}×${draft.height} tiles · applies to the live world when saved`)),
-    h('div',{class:'mapgrid world'},h('div',{class:'wm-main'},h('div',{class:'bar',id:'map-view'}),h('div',{class:'wm-stage'},scroller,canvas),hover),props));
+    h('div',{class:'mapgrid world'},h('div',{class:'wm-main'},h('div',{class:'bar',id:'map-view'}),h('div',{class:'wm-stage'},scroller,canvas),hover),props),
+    h('div',{class:'usage',id:'map-reach',hidden:true}));
   sizeSpace();renderBar();renderSide();
   // Start at the map's first zone (its main original map), like the original editor opening a map.
   requestAnimationFrame(()=>{const z=draft.zones[0];if(z)scrollToTile(Math.floor((z.x1+z.x2)/2),Math.floor((z.y1+z.y2)/2));else draw();});
+}
+// Can this map be reached from the main world (server: QuestRoutes.reach, the waypoint's own
+// rules), the way there, and every way into it with whether its start can be reached.
+const WAY_KIND={warp:'warp tile',edge:'map edge',script:'script tile',click:'click tile',kill:'monster that warps on death',walk:'walk'};
+function toggleReach(id){const box=$('map-reach');if(!box)return;box.hidden=!box.hidden;if(!box.hidden){showReach(box,id);box.scrollIntoView({block:'nearest',behavior:'smooth'});}}
+async function showReach(box,id){
+  box.replaceChildren(h('h3',{},'Reachable from'),h('p',{class:'muted'},'Working it out…'));
+  let r;
+  for(;;){try{r=await api('/api/inspector/reach'+q({id}));}catch(e){box.lastChild.textContent=e.message;return;}
+    if(!r.pending)break;await new Promise(f=>setTimeout(f,2000));if(!box.isConnected||box.hidden)return;}
+  if(!box.isConnected||selected!==id)return;
+  const link=(text,go)=>h('a',{href:'#',class:'link',onclick:e=>{e.preventDefault();go();}},text);
+  const tile=(m,x,y)=>link(`${x},${y}`,()=>goToTile(m,x,y));
+  const here=r.start,from=`${here.name} (${here.x}, ${here.y})`;
+  const status=r.status===1?`Yes: it can be reached on foot from ${from}.`
+    :r.status===2?`Yes, from ${from}, but only past a key door, a wall a lever or touch plate opens, or a script requirement (an item or a level).`
+    :`No: nothing leads here from ${from} by the ways the waypoint knows (walking, map edges, warp tiles, script and click warps, monsters that warp on death).`;
+  const need=w=>w.requires?` — needs ${[w.requires.level?`level ${w.requires.level}`:'',...w.requires.objects].filter(Boolean).join(', ')}`:'';
+  const way=w=>h('li',{},link(`${w.mapName||'Map'} #${w.map}`,()=>goToTile(w.map,...w.at[0])),
+    ` — ${w.kind==='edge'?`${w.dir} edge`:w.kind==='kill'?`${w.monster??'a monster'} (warps on death)`:WAY_KIND[w.kind]??w.kind}${w.count>1?` ×${w.count}`:''}: `,
+    ...w.at.flatMap(([x,y],i)=>[i?', ':'',tile(w.map,x,y)]),w.count>w.at.length?' …':'',' → arrives at ',tile(r.id,...w.to),need(w));
+  const groups=[['From places that can be reached on foot',r.ways.filter(w=>w.level===1)],['From places reached only past something locked',r.ways.filter(w=>w.level===2)],
+    ['From places that can’t be reached themselves',r.ways.filter(w=>!w.level)]].filter(([,l])=>l.length);
+  box.replaceChildren(...[h('h3',{},'Reachable from'),h('p',{},status),
+    r.chain.length?h('h4',{},'The way from the main world'):null,
+    r.chain.length?h('ol',{class:'plain'},r.chain.map(c=>h('li',{},`${c.fromName} `,tile(c.from[0],c.from[1],c.from[2]),` — ${WAY_KIND[c.kind]??c.kind} → ${c.toName} `,tile(c.to[0],c.to[1],c.to[2])))):null,
+    ...(groups.length?groups.flatMap(([title,list])=>[h('h4',{},`${title} (${list.length})`),h('ul',{class:'plain'},list.map(way))]):[h('p',{class:'muted'},'No way into this map from any other map.')]),
+    r.more?h('p',{class:'muted'},`…and ${r.more} more.`):null,
+    h('p',{class:'muted'},`Across the world: ${r.totals.onFoot} of ${r.totals.maps} maps on foot, ${r.totals.locked} more past locked ways. Saved edits count; unsaved ones don’t.`)].filter(Boolean));
 }
 async function saveWorldMap(id){
   const record={id,name:draft.name,width:draft.width,height:draft.height,zones:draft.zones,npcs:draft.npcs,spawns:draft.spawns,edges:draft.edges,
