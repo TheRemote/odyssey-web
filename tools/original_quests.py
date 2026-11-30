@@ -1,11 +1,12 @@
 """Add the original game's dungeon quests to a server's content overlay: quest records, a
 Quest tile (waypoint) just outside each entrance on map 1, CompleteQuest in each reward
 script, and zone-entry scripts for rooms whose reward is objects on the floor.
-Usage: build_quests.py CONTENT_IN.json CONTENT_OUT.json"""
-import json,re,sys
+Usage (server stopped): python3 tools/original_quests.py CONTENT_IN.json CONTENT_OUT.json [scripts.json]
+It refuses to run twice: the quest numbers would already be taken."""
+import json,os,re,sys
 src,out=sys.argv[1],sys.argv[2]
 c=json.load(open(src))
-base={r['name'].upper():r['source'] for r in json.load(open(sys.argv[3] if len(sys.argv)>3 else '/home/james/odyssey-web/data/game/scripts.json'))['rows']}
+base={r['name'].upper():r['source'] for r in json.load(open(sys.argv[3] if len(sys.argv)>3 else os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','data','game','scripts.json')))['rows']}
 def source(name):
     e=c['scripts'].get(name)
     if e and not e.get('deleted'):return e['source']
