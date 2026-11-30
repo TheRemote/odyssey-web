@@ -53,7 +53,7 @@ export function supersede(maps){
   for(const f of FILLERS){
     const from=maps.get(f.copyOf),[a,dir,b]=f.between;if(!from||maps.has(f.id))continue;
     const back=OPPOSITE[dir],tiles=structuredClone(from.tiles).map(t=>KEEP_ATTS.has(t.att)?t:{...t,att:0,attData:[0,0,0,0]});
-    maps.set(f.id,{...structuredClone(from),id:f.id,name:f.name,npc:0,monsterSpawns:[],tiles,
+    maps.set(f.id,{...structuredClone(from),id:f.id,name:f.name,npc:0,monsterSpawns:Array.from({length:10},()=>({monster:0,rate:0})),tiles,
       exits:{up:0,down:0,[back]:a,[dir]:b}});
     maps.get(a).exits[dir]=f.id;maps.get(b).exits[back]=f.id;
   }
