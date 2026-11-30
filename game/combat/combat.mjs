@@ -116,7 +116,8 @@ export class SourceCombat {
       const slot=Object.entries(c.players??{}).find(([,s])=>s.accountUsername===account)?.[0];
       if(slot)(c.messages??=[]).push({player:Number(slot),text:`Your ${name} breaks!`,color:14});
     }
-    for(const m of c.messages??[])(m.player===c.playerId?own:others).push({player:m.player,text:m.text,color:m.color});
+    // A message may be a sound (e.g. the victim's "Player Hit You", modProcess.bas Case 49).
+    for(const m of c.messages??[])(m.player===c.playerId?own:others).push(m.sound?{player:m.player,sound:m.sound}:{player:m.player,text:m.text,color:m.color});
     for(const b of c.broadcasts??[])for(const [slot,s] of Object.entries(c.players??{})){
       const p=Number(slot);if(b.player&&b.player!==p)continue;if(b.map!==null&&s.state?.mapId!==b.map)continue;if(b.except?.includes(p))continue;
       if(b.near&&!(s.state?.mapId===b.near.mapId&&inSight(s.state.x,s.state.y,b.near.x,b.near.y)))continue;
@@ -340,6 +341,8 @@ export class SourceCombat {
     this.invoke(c,'__HOSTPVP',[c.playerId,targetSlot,Math.max(0,Math.min(255,damage))]);
     const hit=(c.playerAttacks??[]).find(a=>a.attacker===c.playerId&&a.target===targetSlot);
     if(!hit)return this.output(c,reject(''));
+    // DirectXClient modProcess.bas Case 49 "Player Hit You": the victim hears the hit (sound 2).
+    (c.messages??=[]).push({player:targetSlot,sound:2});
     return this.output(c,{ok:true,event:'player-hit',actorEvent:'player-hit-monster',message:''});
   }
   // A projectile reaching another player (client pttProject → packet 79 kinds 3/4,
@@ -354,6 +357,7 @@ export class SourceCombat {
     this.invoke(c,magic?'__HOSTMAGICPVP':'__HOSTPVP',[c.playerId,targetSlot,damage]);
     const hit=(c.playerAttacks??[]).find(a=>a.attacker===c.playerId&&a.target===targetSlot);
     if(!hit)return this.output(c,reject());
+    (c.messages??=[]).push({player:targetSlot,sound:2}); // Case 49 "Player Hit You"
     return this.output(c,{ok:true,event:'player-hit',message:''});
   }
   // Players a projectile collides with (client pttProject): living, on the map,
