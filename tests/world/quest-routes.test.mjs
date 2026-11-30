@@ -118,4 +118,13 @@ test('guides on the site: /quests pages, the public guide API, and the in-game r
   assert.equal((await call('/api/quests',{sessionId:pc.id,waypoint:record.id})).status,200);
   const route=(await call(`/api/quests?sessionId=${pc.id}&route=1`)).data.route;
   assert.deepEqual(route.path.at(-1),[3,5,5]);assert.ok(route.notes.some(n=>n.kind==='warp'&&/Lord Bob's House/.test(n.text)));
+  // The live stream tells the client at once when the waypoint or completed quests change
+  // (the Quests panel refreshes from it), not only on the next sign-in.
+  await settle(200);
+  const updates=()=>pc.events.filter(e=>e.type==='questState.update');
+  assert.ok(updates().some(e=>e.set?.some(f=>f.path.at(-1)==='waypoint'&&f.value===record.id)),'waypoint change streamed');
+  server.internals.commit(pc.id,()=>{Object.assign(pc.session.state,{mapId:3,x:5,y:6});return {ok:true};});await settle(100);
+  pc.session.lastMove=0;assert.equal((await call('/api/move',{sessionId:pc.id,direction:'up'})).status,200);await settle(300);
+  assert.deepEqual(pc.session.quests.completed,[record.id],'stepping on the reward tile completes it');
+  assert.ok(updates().some(e=>e.set?.some(f=>f.path.at(-1)==='completed'&&f.value===1)),'completion streamed');
 });
