@@ -99,7 +99,16 @@ async function index(){
     h('ul',{class:'quest-list'},sorted.map(q=>h('li',{},h('a',{href:`/quests/${q.id}`},h('span',{class:'meta'},`Lv ${q.minLevel}+${q.pk?' · PK':''}`),h('div',{class:'name'},q.name),q.description?h('div',{class:'desc'},q.description):null)))));
 }
 async function guide(id){
-  const [g]=await Promise.all([get(`/api/quest-guide?id=${id}`),artwork()]);
+  // A guide still being worked out on the server: say so and ask again.
+  let g;
+  for(;;){
+    const [r]=await Promise.all([fetch(`/api/quest-guide?id=${id}`,{cache:'no-store',headers:{Accept:'application/json'}}),artwork()]);
+    const data=await r.json().catch(()=>null);
+    if(!r.ok)throw new Error(data?.error??`The server returned HTTP ${r.status}.`);
+    if(r.status!==202){g=data;break;}
+    show(h('a',{class:'back',href:'/quests/'},'← All quests'),h('p',{class:'muted'},'Working out the way for this quest… this page will update by itself.'));
+    await new Promise(f=>setTimeout(f,4000));
+  }
   const q=g.quest;document.title=`${q.name} - Quest Guides - Odyssey Classic`;
   const head=[h('a',{class:'back',href:'/quests/'},'← All quests'),h('h1',{},q.name),badges(q),q.description?h('p',{},q.description):null];
   if(!g.found||!g.steps.length){show(...head,h('p',{class:'muted'},'No way to this quest could be found yet.'));return;}

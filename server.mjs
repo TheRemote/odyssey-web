@@ -829,7 +829,12 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
       if (req.method==='GET' && url.pathname==='/api/quest-guides')return json(200,{quests:quests.map(q=>({id:q.id,name:q.name,description:q.description,minLevel:q.minLevel,pk:q.pk,located:questRoutes.located(q.id)}))});
       if (req.method==='GET' && url.pathname==='/api/quest-guide'){
         const id=Number(url.searchParams.get('id'));if(!Number.isInteger(id)||id<1||id>65535)throw new HttpError(400,'Invalid quest.');
-        const guide=await questGuide(id);if(!guide)throw new HttpError(404,'No such quest.');const {raw,...page}=guide;return json(200,page);
+        // A guide still being worked out (after a restart or an edit) answers 202 within a few
+        // seconds rather than holding the request (the page asks again).
+        const work=questGuide(id);if(!quests.some(q=>q.id===id))throw new HttpError(404,'No such quest.');
+        const guide=await Promise.race([work,new Promise(r=>setTimeout(()=>r(null),8000).unref?.())]);
+        if(!guide)return json(202,{pending:true});
+        const {raw,...page}=guide;return json(200,page);
       }
       if (req.method==='GET' && url.pathname==='/api/quests') {
         const session=getSession(url.searchParams.get('sessionId')),progress=session.quests??{completed:[],waypoint:0};
