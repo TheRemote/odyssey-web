@@ -545,10 +545,13 @@ async function fetchRoute(){
   try{const r=await api(`/api/quests?sessionId=${encodeURIComponent(sessionId)}&route=1`);
     const told=questRoute?.quest===r.route?.quest?questRoute.told:new Set();
     questRoute=r.route&&r.route.quest===quests.waypoint?{quest:r.route.quest,path:r.route.path,notes:r.route.notes??[],told,arrived:false}:null;
-    if(r.route&&!r.route.path)announce(`No way to ${questName(r.route.quest)} could be found from here. Its guide (Quests, Guide) shows the way from Crendale.`,true);
+    // No way from here (staff walking through walls, a gate shut for now...): no message, just
+    // ask again every 2 s while the waypoint is set; the line comes back once there is a way.
+    if(r.route&&!r.route.path)retryRoute();
     trimRoute();
-  }catch(error){announce(error.message,true);}
+  }catch{retryRoute();}
 }
+function retryRoute(){clearTimeout(routeTimer);routeTimer=setTimeout(()=>{if(quests.waypoint)fetchRoute();},2000);}
 const questName=id=>quests.list?.find(q=>q.id===id)?.name??`quest ${id}`;
 async function setWaypoint(id,{quiet=false}={}){
   const r=await command('/api/quests',{waypoint:id});if(!r)return;
