@@ -5,6 +5,7 @@
 //   node tools/stitch_world.mjs --check   fail if data/game/ differs from a fresh build
 import {convertShop} from './shop_display_objects.mjs';
 import {clearStrayRocks} from './stray_rocks.mjs';
+import {fillVoids,FILL_ZONES} from './fill_voids.mjs';
 import {readFileSync,writeFileSync,mkdirSync,readdirSync,rmSync,existsSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import path from 'node:path';
@@ -120,6 +121,7 @@ export function matchSeamTrees(chunks){
   }
   return fixed;
 }
+let fillZone=FILL_ZONES; // zone ids for the filled squares, in build order
 function buildMap(area,maps,legacy,target){
   const grid=Array.from({length:area.rows},()=>Array(area.cols).fill(0));
   for(const [m,[cx,cy]] of area.cells)grid[cy][cx]=m;
@@ -157,6 +159,7 @@ function buildMap(area,maps,legacy,target){
   matchSeamTrees(chunks);
   const map={id:area.id,name:first.name??'',version:1,width:area.cols*CHUNK,height:area.rows*CHUNK,grid,chunks,zones,npcs,spawns,edges};
   convertShop(map); // shop stock shown with display objects (tools/shop_display_objects.mjs)
+  fillVoids(map,{zoneId:()=>++fillZone}); // scenery in the black squares next to the blocks (tools/fill_voids.mjs)
   return map;
 }
 
@@ -177,6 +180,7 @@ function migrateData(legacy){
 }
 
 export function build(){
+  fillZone=FILL_ZONES;
   const maps=supersede(loadOriginalMaps());
   const {areas,legacy,target}=layout(maps);
   for(const [old,now] of SUPERSEDED)legacy[old]={...legacy[now]};

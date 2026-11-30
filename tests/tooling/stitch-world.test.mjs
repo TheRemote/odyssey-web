@@ -10,7 +10,10 @@ const {out,legacy}=build();
 // Maps replaced by a finished version of themselves (tools/stitch_world.mjs SUPERSEDED) are
 // not blocks of their own; their numbers point at the replacement's block.
 const maps=supersede(loadOriginalMaps());
-const world=new Map([...out].filter(([f])=>/^maps\/map_\d+\.json$/.test(f)).map(([,t])=>{const m=JSON.parse(t);return [m.id,m];}));
+// Built world maps; `world` holds only the original maps' blocks, `filled` also the scenery
+// squares tools/fill_voids.mjs adds next to them (source 0).
+const filled=new Map([...out].filter(([f])=>/^maps\/map_\d+\.json$/.test(f)).map(([,t])=>{const m=JSON.parse(t);return [m.id,m];}));
+const world=new Map([...filled].map(([id,m])=>[id,{...m,chunks:m.chunks.filter(c=>c.source>0),zones:m.zones.filter(z=>z.id<=40000)}]));
 
 test('data/game is exactly what the stitch tool builds',()=>{
   for(const [file,text] of out)assert.equal(readFileSync(new URL(`data/game/${file}`,ROOT),'utf8'),text,file);
@@ -104,11 +107,39 @@ test('trees across block seams: every trunk on a block\'s top row has its own tr
   const {readFileSync,readdirSync}=await import('node:fs');
   const dir=new URL('../../data/game/maps/',import.meta.url);let checked=0;
   for(const f of readdirSync(dir).filter(n=>/^map_\d+\.json$/.test(n))){
-    const m=JSON.parse(readFileSync(new URL(f,dir),'utf8')),at=new Map(m.chunks.map(c=>[`${c.x},${c.y}`,c]));
-    for(const c of m.chunks){const above=at.get(`${c.x},${c.y-1}`);if(!above)continue;
+    const m=JSON.parse(readFileSync(new URL(f,dir),'utf8')),real=m.chunks.filter(c=>c.source>0),at=new Map(real.map(c=>[`${c.x},${c.y}`,c]));
+    for(const c of real){const above=at.get(`${c.x},${c.y-1}`);if(!above)continue;
       for(let x=0;x<12;x++){const trunk=c.tiles[x][2],top=above.tiles[132+x][4];
         if(!TREE_PAIRS.has(trunk)||!(top===0||[...TREE_PAIRS.values()].includes(top)))continue; // other foreground: as the original had it
         checked++;assert.equal(top,TREE_PAIRS.get(trunk),`${m.id}: trunk at ${c.x*12+x},${c.y*12} has treetop ${top}`);}}
   }
   assert.ok(checked>500,`${checked} seam trees checked`);
+});
+
+test('the black squares next to blocks are filled with walled scenery (tools/fill_voids.mjs)',()=>{
+  let squares=0;
+  for(const [id,m] of filled){
+    const real=new Set(m.chunks.filter(c=>c.source>0).map(c=>`${c.x},${c.y}`)),all=new Set(m.chunks.map(c=>`${c.x},${c.y}`));
+    for(const c of m.chunks.filter(c=>c.source===0)){
+      squares++;
+      assert.ok(c.tiles.every(t=>t[6]===1),`map ${id} fill ${c.x},${c.y} is all wall`);
+      assert.ok(c.tiles.some(t=>t[0]>0),'it has ground');
+      assert.ok([-1,0,1].some(dx=>[-1,0,1].some(dy=>real.has(`${c.x+dx},${c.y+dy}`))),'it touches a block');
+      assert.ok(c.tiles.every(t=>t[6]===1&&!t[11]&&!t[7]&&!t[8]),'no objects, warps or scripts');
+      const z=m.zones.find(z=>z.id>40000&&z.x1===c.x*CHUNK&&z.y1===c.y*CHUNK);
+      assert.ok(z&&z.x2===c.x*CHUNK+11&&z.y2===c.y*CHUNK+11,`map ${id} fill ${c.x},${c.y} has its own zone (lighting like its neighbour)`);
+    }
+    // Every empty square next to a block (where the camera can look) is filled, unless that
+    // block's edge has no ground to carry on.
+    const W=m.width/CHUNK,H=m.height/CHUNK;if(W*H<=1)continue;
+    for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+      if(all.has(`${x},${y}`))continue;
+      const byKey=new Map(m.chunks.map(c=>[`${c.x},${c.y}`,c]));
+      const seamHasGround=([a,b],side)=>{const c=byKey.get(`${a},${b}`);if(!c||!real.has(`${a},${b}`))return false;
+        return Array.from({length:CHUNK},(_,k)=>side==='left'?c.tiles[k*CHUNK+CHUNK-1]:side==='right'?c.tiles[k*CHUNK]:side==='up'?c.tiles[(CHUNK-1)*CHUNK+k]:c.tiles[k]).some(t=>t[0]>0);};
+      const side=[[[x-1,y],'left'],[[x+1,y],'right'],[[x,y-1],'up'],[[x,y+1],'down']].some(([p,s])=>seamHasGround(p,s));
+      assert.ok(!side,`map ${id}: empty square ${x},${y} beside a block with ground at the seam`);
+    }
+  }
+  assert.ok(squares>250,`${squares} squares filled`);
 });
