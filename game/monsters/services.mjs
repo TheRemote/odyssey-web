@@ -175,6 +175,11 @@ export class MonsterServices {
           if(gained!==0)bindings.get('GIVEPLAYEREXP')([p,gained],c,vm);
         }
       }
+      // KILLPLAYER can stop the kill (staff can't die: "God Death"; minigames handle their
+      // own). The original then leaves the victim alive at 0 HP, harmless there because death
+      // is the separate IsDead flag; here 0 HP reads as dead (no moving or regeneration, the
+      // death screen), so the survivor keeps 1 HP.
+      if(victim.state.hp===0&&!victim.death)victim.state.hp=1;
       (c.playerAttacks??=[]).push({attacker:p,target,damage,at:c.now,magic});
       // modCombat.bas: the damage number floats over the victim for the whole map.
       (c.floatTexts??=[]).push({mapId:map.id,x:victim.state.x,y:victim.state.y,color:12,text:String(damage),kind:'number'});

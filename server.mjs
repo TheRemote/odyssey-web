@@ -512,8 +512,12 @@ export async function createServer({saveFile=null,publicRoot=path.join(ROOT,'pub
   const sessions=store.load(validatePlayer);
   // One-time migration: equipped gear leaves the bag (original EquippedObject array).
   for(const s of sessions.values())normalizeEquipment(s.inventory,inventoryEngine.objects);
+  // A player a script spared at 0 HP (KILLPLAYER "God Death", minigames) before that left
+  // them 1 HP was stuck: alive, but 0 HP reads as dead. They get 1 HP back.
+  const spared=s=>{if(s?.state&&s.state.hp<=0&&!s.death)s.state.hp=1;};
+  for(const s of sessions.values())spared(s);
   // World.Flag used to be stored per session by mistake: seed the shared table once from them.
-  if(Object.hasOwn(store.metadata,'accounts')){sharedAccounts.deserialize(store.metadata.accounts);for(const acc of sharedAccounts.accounts.values())if(acc.player)normalizeEquipment(acc.player.inventory,inventoryEngine.objects);for(const [name,acc] of sharedAccounts.accounts)if(acc.player&&(!validatePlayer(acc.player)||acc.player.accountUsername!==name))throw new Error('Invalid saved account player.');}
+  if(Object.hasOwn(store.metadata,'accounts')){sharedAccounts.deserialize(store.metadata.accounts);for(const acc of sharedAccounts.accounts.values())if(acc.player){normalizeEquipment(acc.player.inventory,inventoryEngine.objects);spared(acc.player);}for(const [name,acc] of sharedAccounts.accounts)if(acc.player&&(!validatePlayer(acc.player)||acc.player.accountUsername!==name))throw new Error('Invalid saved account player.');}
   // Every position is now in world coordinates (validatePlayer migrated older saves).
   store.metadata.worldMerge=1;
   combatEngine.scriptFlags=worldData.scriptFlags&&typeof worldData.scriptFlags==='object'?{...worldData.scriptFlags}:{};
