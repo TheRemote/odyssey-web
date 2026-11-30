@@ -88,6 +88,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
     const forwarded=String(req.headers['x-forwarded-for']??'').split(',').map(a=>a.trim()).filter(Boolean).at(-1);
     return forwarded&&/^[0-9a-fA-F.:]{2,45}$/.test(forwarded)?forwarded.replace(/^::ffff:/,''):socket;
   };
+  const streamTickets=new Map();
   let liveRuntime=null,revision=0,commandSerial=0,worldDay=null,lastMinute=Date.now();const worldEpoch=randomUUID();
   let worldSaveInterval=null;
   const randomReplay=[];
@@ -483,6 +484,8 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
   }
   const otherSlots=slot=>Object.keys(liveRuntime.players()).map(Number).filter(n=>n!==slot);
   const loginFailures=new Map(); // throttle key -> {count, first, until}
+  const registrations=new Map(); // address -> times of the accounts it made in the last hour
+  const requestBudget=new Map(); // session -> {tokens, at}: game requests per player
   const createdCharacters=new WeakSet(); // characters created since this server started (original status 2 at creation)
   function enterGame(id){
     const client=liveRuntime?.clients.get(id),s=sessions.get(id);
@@ -798,6 +801,9 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
     }
     try {
       const url=new URL(req.url,'http://localhost');
+      // A GET names its session in the X-Session-Id header, not the address, so session tokens
+      // stay out of proxy access logs (the ?sessionId= form still works for older pages).
+      const sessionParam=()=>typeof req.headers['x-session-id']==='string'&&req.headers['x-session-id']?req.headers['x-session-id']:url.searchParams.get('sessionId');
       if (req.method==='GET' && url.pathname==='/api/catalog') return json(200,catalog);
       if (req.method==='GET' && url.pathname==='/api/maps') return json(200,index);
       if (req.method==='GET' && url.pathname==='/api/guilds') return json(200,{guilds:guildService.list()});
@@ -813,7 +819,12 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
       }
       if(req.method==='GET'&&url.pathname==='/api/events'){
         if(req.headers.origin){let origin;try{origin=new URL(req.headers.origin).host;}catch{throw new HttpError(403,'Invalid origin.');}if(origin!==req.headers.host)throw new HttpError(403,'Cross-origin connections are not permitted.');}
-        const id=url.searchParams.get('sessionId'),session=getSession(id);
+        // The event stream (EventSource can't send headers) is opened with a one-time ticket
+        // from POST /api/stream-ticket instead of the session token.
+        const ticket=url.searchParams.get('ticket');let id;
+        if(ticket!==null){const t=streamTickets.get(ticket);streamTickets.delete(ticket);if(!t||t.expires<Date.now())throw new HttpError(401,'Stream ticket expired. Reconnect.');id=t.id;}
+        else id=sessionParam();
+        const session=getSession(id);
         // Player.IP for GetPlayerIP (staff MULECHECK); runtime only, never saved.
         session.ip=clientIp(req);
         return liveRuntime.open(id,req,res);
@@ -837,7 +848,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
         const {raw,...page}=guide;return json(200,page);
       }
       if (req.method==='GET' && url.pathname==='/api/quests') {
-        const session=getSession(url.searchParams.get('sessionId')),progress=session.quests??{completed:[],waypoint:0};
+        const session=getSession(sessionParam()),progress=session.quests??{completed:[],waypoint:0};
         const list=quests.map(q=>({id:q.id,name:q.name,description:q.description,minLevel:q.minLevel,pk:q.pk,completed:progress.completed.includes(q.id),located:questRoutes.located(q.id)}));
         let route=null;
         if(url.searchParams.get('route')==='1'&&progress.waypoint>0){
@@ -847,12 +858,21 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
         return json(200,{version:questsVersion,quests:list,waypoint:progress.waypoint,route});
       }
       if (req.method==='GET' && ['/api/state','/api/shop','/api/bank'].includes(url.pathname)) {
-        const id=url.searchParams.get('sessionId');
+        const id=sessionParam();
         const session=getSession(id);
         const map=maps.get(session.state.mapId);
         if(url.pathname==='/api/bank')return json(200,{bank:bankEngine.describe(session,map)});
         if(url.pathname==='/api/shop')return json(200,{shop:shops.describe(map)});
         return json(200,snapshot(id,session));
+      }
+      // A one-time ticket (60 s) for opening the event stream without the session in the address.
+      if (req.method==='POST' && url.pathname==='/api/stream-ticket') {
+        const data=await body(req);if(Object.keys(data).some(k=>k!=='sessionId'))throw new HttpError(400,'Invalid ticket request.');
+        getSession(data.sessionId);
+        const now=Date.now();if(streamTickets.size>4096)for(const [k,t] of streamTickets)if(t.expires<now)streamTickets.delete(k);
+        if(streamTickets.size>8192)throw new HttpError(503,'Too many connections are opening. Try again.');
+        const ticket=randomUUID();streamTickets.set(ticket,{id:data.sessionId,expires:now+60000});
+        return json(200,{ticket});
       }
       if (req.method==='POST' && url.pathname==='/api/account') {
         if(req.headers.origin){let host;try{host=new URL(req.headers.origin).host;}catch{throw new HttpError(403,'Invalid origin.');}if(host!==req.headers.host)throw new HttpError(403,'Cross-origin requests are not permitted.');}
@@ -904,10 +924,17 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
         if(!['register','login'].includes(data.action))throw new HttpError(400,'Invalid account action.');
         if(typeof data.username!=='string'||typeof data.password!=='string')throw new HttpError(400,'Username and password required.');
         if(data.action==='register'){
+          // New accounts are limited to 5 an hour per address: there are at most 2048 accounts,
+          // and each costs a password hash, so unlimited sign-ups could fill them or tie up the server.
+          // (Not for the machine itself: a local server and the tests see only loopback.)
+          const ip=clientIp(req),now=Date.now(),made=(registrations.get(ip)??[]).filter(t=>now-t<3600000);
+          if(made.length>=5&&!['127.0.0.1','::1'].includes(ip))throw new HttpError(429,'Too many new accounts from this address. Try again later.');
           const result=commit(null,()=>{
             const created=sharedAccounts.create(data.username,data.password,data.email??'');if(!created.ok)throw new HttpError(400,created.message);
             return {username:created.account.username};
           });
+          made.push(now);registrations.set(ip,made);
+          if(registrations.size>10000)for(const [k,list] of registrations)if(list.every(t=>now-t>=3600000))registrations.delete(k);
           return json(201,{ok:true,...result,message:'Account created. You may now log in.'});
         }
         // Failed sign-ins are limited: 5 a minute per account, 20 a minute per address.
@@ -951,10 +978,18 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
         const post=req.method==='POST';
         if(post&&req.headers.origin){let host;try{host=new URL(req.headers.origin).host;}catch{throw new HttpError(403,'Invalid origin.');}if(host!==req.headers.host)throw new HttpError(403,'Cross-origin requests are not permitted.');}
         // A map save carries the chunks that changed (a large map's edit can be several MB).
-        const data=post?await body(req,url.pathname==='/api/inspector/save'?16*1024*1024:524288):Object.fromEntries(url.searchParams);
+        // A map save can be several MB, but only staff named in the X-Session-Id header (checked
+        // before the body is read) may send that much; anyone else is held to 512 KB.
+        const knownStaff=()=>{const s=sessions.get(req.headers['x-session-id']);return (s?.access??0)>=1;};
+        const data=post?await body(req,url.pathname==='/api/inspector/save'&&knownStaff()?16*1024*1024:524288):{...Object.fromEntries(url.searchParams),sessionId:sessionParam()};
+        if(post&&req.headers['x-session-id']&&data.sessionId!==req.headers['x-session-id'])throw new HttpError(400,'Session mismatch.');
         const staff=getSession(data.sessionId);
         if((staff.access??0)<1)throw new HttpError(403,'The inspector is for staff accounts (access level 1 or higher).');
         const route=url.pathname.slice('/api/inspector/'.length);
+        // Saving, as in the original: maps with access 1 (Upload Map); objects, monsters, NPCs,
+        // guild halls and magic with access 2 (Save Object/Monster, Upload NPC/Hall Data, Save
+        // Magic). Quests (a port addition) also need 2, like scripts. Viewing needs 1.
+        const canEdit=kind=>{const need=kind==='maps'?1:2;if((staff.access??0)<need)throw new HttpError(403,`Saving ${kind} needs access level ${need} or higher.`);};
         if(route==='content'&&!post)return json(200,inspectorContent(staff));
         // The map in its compact stored form (12x12 chunks of packed tiles).
         // Where an object or monster is used (game/editor/usage.mjs), from the live data.
@@ -1057,6 +1092,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
         }
         if(route==='save'&&post){
           if(Object.keys(data).some(k=>!['sessionId','kind','id','record'].includes(k))||!KINDS.includes(data.kind)||!Number.isInteger(data.id)||data.id<1||data.id>65535)throw new HttpError(400,'Invalid save request.');
+          canEdit(data.kind);
           let record;
           try{record=validateRecord(data.kind,data.id,data.record);}catch(error){throw new HttpError(400,error.message);}
           const before=structuredClone(contentEdits[data.kind][data.id]);
@@ -1072,6 +1108,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
         if(route==='delete'&&post){
           const id=data.id;
           if(Object.keys(data).some(k=>!['sessionId','kind','id'].includes(k)))throw new HttpError(400,'Invalid delete request.');
+          canEdit(data.kind);
           if(data.kind!=='maps'||!Number.isInteger(id)||!maps.stored(id))throw new HttpError(400,'Only a saved map can be deleted.');
           if(!originalRecord('maps',id))throw new HttpError(400,'This map was made in the inspector: use Delete (revert) to remove it.');
           const name=maps.get(id).name??'',before=contentEdits.maps[id];
@@ -1083,6 +1120,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
           return json(200,{ok:true,message:`Map ${id} deleted; its number is blank. Revert it to bring the original back.`});
         }
         if(route==='revert'&&post){
+          if(KINDS.includes(data.kind))canEdit(data.kind);
           if(!KINDS.includes(data.kind)||!Number.isInteger(data.id)||!Object.hasOwn(contentEdits[data.kind],String(data.id)))throw new HttpError(400,'That record has no edits to revert.');
           const before=contentEdits[data.kind][data.id];delete contentEdits[data.kind][data.id];
           try{contentStore.save();}catch(error){contentEdits[data.kind][data.id]=before;throw error;}
@@ -1115,6 +1153,14 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
           return json(200,{type:'ack',ok:result?.ok!==false,event:result?.event??'ack',...(result?.npcMenu?{npcMenu:result.npcMenu}:{}),commandId,revision:Math.max(revision,liveRuntime.revision),worldEpoch});
         }
         if(!['/api/character','/api/identity','/api/appearance','/api/jump'].includes(url.pathname)&&!liveRuntime.clients.has(data.sessionId))throw new HttpError(409,'Refresh/reconnect to join the live world before gameplay.');
+        // Requests per player: 40 a second on average with bursts of up to 120 (play stays far
+        // below; staff running through walls moves about 25 times a second). A client sending
+        // more is refused for a moment instead of tying up the server.
+        {const now=Date.now(),b=requestBudget.get(data.sessionId)??{tokens:120,at:now};
+          b.tokens=Math.min(120,b.tokens+(now-b.at)*0.04);b.at=now;
+          if(b.tokens<1)throw new HttpError(429,'Too many requests. Slow down.');
+          b.tokens-=1;requestBudget.set(data.sessionId,b);
+          if(requestBudget.size>4096)for(const [k,v] of requestBudget)if(now-v.at>60000)requestBudget.delete(k);}
         if(url.pathname==='/api/repair') {
           if(Object.keys(data).some(k=>k!=='sessionId'))throw new HttpError(400,'Repair costs and owned items are server-selected.');
           const result=execute(()=>repairs.repairAll(session,placeOf(session)));

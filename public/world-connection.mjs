@@ -2,8 +2,11 @@ import {reduceWorldEvents} from './world-protocol.mjs';
 import {expandMap} from './world-map.mjs';
 // Commands carry intent/commit receipts. Only the stream updates renderer state.
 export class WorldConnection {
-  constructor({loadMap,accept,status=()=>{},open=url=>new EventSource(url),recover=null,ackTimeout=5000}){
-    Object.assign(this,{loadMap,accept,status,open,recover,ackTimeout});
+  // ticket(sessionId): a one-time stream ticket (POST /api/stream-ticket), so the session token
+  // never appears in the stream's address. With it the connection reconnects by itself after
+  // an error, with a fresh ticket each time (the browser's own retry would reuse a spent one).
+  constructor({loadMap,accept,status=()=>{},open=url=>new EventSource(url),recover=null,ackTimeout=5000,ticket=null,later=(f,ms)=>setTimeout(f,ms)}){
+    Object.assign(this,{loadMap,accept,status,open,recover,ackTimeout,ticket,later});this.failures=0;
     this.maps=new Map();this.revision=-1;this.epoch=null;this.wire={};this.queue=Promise.resolve();this.source=null;this.sequence=0;this.generation=0;this.results=new Map();this.waiters=new Map();
   }
   enqueue(work){const task=this.queue.then(work);this.queue=task.catch(()=>{});return task;}
@@ -49,18 +52,28 @@ export class WorldConnection {
     return {...receipt,...result,type:'ack'};
   }
   connect(sessionId){
-    this.source?.close();this.sessionId=sessionId;this.sequence=0;const generation=++this.generation;
+    this.source?.close();this.source=null;this.sessionId=sessionId;this.sequence=0;const generation=++this.generation;
     // The first connection of a page load asks for the greeting (who is online, MOTD):
     // a refresh resumes the session without rejoining the game. Automatic reconnects don't.
-    const greet=!this.greeted;this.greeted=true;
-    const source=this.open(`/api/events?sessionId=${encodeURIComponent(sessionId)}${greet?'&greet=1':''}`);this.source=source;this.status('connecting');
+    const greet=!this.greeted;this.greeted=true;const query=greet?'&greet=1':'';
+    this.status('connecting');
+    if(!this.ticket){this.attach(`/api/events?sessionId=${encodeURIComponent(sessionId)}${query}`,generation);return;}
+    Promise.resolve().then(()=>this.ticket(sessionId)).then(ticket=>{if(generation===this.generation)this.attach(`/api/events?ticket=${encodeURIComponent(ticket)}${query}`,generation);},
+      error=>{if(generation!==this.generation)return;
+        if([401,403,404].includes(error?.status)){this.close();this.status('logged-out',error.message);return;}
+        this.status('reconnecting');this.retry(generation);});
+  }
+  attach(url,generation){
+    const source=this.open(url);this.source=source;
     for(const type of ['snapshot','events'])source.addEventListener(type,event=>{
-      if(this.source!==source)return;
+      if(this.source!==source)return;this.failures=0;
       this.event(JSON.parse(event.data),generation).catch(error=>this.status('error',error.message));
     });
     source.addEventListener('auth-expired',event=>{if(this.source!==source)return;this.close();this.status('logged-out',JSON.parse(event.data).message);});
     source.addEventListener('world-error',event=>{if(this.source===source)this.status('error',JSON.parse(event.data).message);});
-    source.onerror=()=>{if(this.source===source)this.status('reconnecting');};
+    source.onerror=()=>{if(this.source!==source)return;this.status('reconnecting');if(this.ticket){source.close();this.source=null;this.retry(generation);}};
   }
+  // Try again after 1, 2, 4, then 8 s.
+  retry(generation){const delay=1000*2**Math.min(this.failures++,3);this.later(()=>{if(generation===this.generation&&this.sessionId&&!this.source)this.connect(this.sessionId);},delay);}
   close(){this.source?.close();this.source=null;this.generation++;}
 }

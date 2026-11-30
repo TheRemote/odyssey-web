@@ -94,6 +94,10 @@ test('new maps can be created and object edits reach the live engines',async t=>
   const {data:content}=await api.call(`/api/inspector/content?sessionId=${gm}`);
   const dagger=structuredClone(content.objects.find(o=>o.id===1));dagger.name='Trusty Dagger';dagger.sellPrice=25;
   const extra={...dagger,surprise:1};
+  // As in the original, access 1 saves maps but objects need access 2 (Save Object).
+  assert.equal((await api.call('/api/inspector/save',{sessionId:gm,kind:'objects',id:1,record:dagger})).status,403,'access 1 cannot save objects');
+  assert.equal((await api.call('/api/inspector/revert',{sessionId:gm,kind:'objects',id:1})).status,403);
+  api.internals.sessions.get(gm).access=2;
   assert.equal((await api.call('/api/inspector/save',{sessionId:gm,kind:'objects',id:1,record:extra})).status,400,'records keep their original shape');
   assert.equal((await api.call('/api/inspector/save',{sessionId:gm,kind:'objects',id:1,record:dagger})).status,200);
   assert.equal(api.internals.catalog.objects.find(o=>o.id===1).name,'Trusty Dagger');

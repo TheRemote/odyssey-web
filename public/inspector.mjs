@@ -18,12 +18,13 @@ function h(tag,props={},...children){
   return el;
 }
 async function api(path,body){
-  const r=await fetch(path,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify({sessionId,...body}):undefined,cache:'no-store'});
+  // GETs name the session in a header (kept out of addresses and so out of server logs).
+  const r=await fetch(path,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json','X-Session-Id':sessionId??''}:{'X-Session-Id':sessionId??''},body:body?JSON.stringify({sessionId,...body}):undefined,cache:'no-store'});
   const data=await r.json().catch(()=>({}));
   if(!r.ok){const e=new Error(data.error||`HTTP ${r.status}`);e.status=r.status;e.data=data;throw e;}
   return data;
 }
-const q=params=>'?'+new URLSearchParams({sessionId,...params});
+const q=params=>'?'+new URLSearchParams(params);
 let toastTimer;
 function toast(text,error=false){const t=$('toast');t.textContent=text;t.classList.toggle('error',error);t.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.hidden=true,error?7000:3500);}
 

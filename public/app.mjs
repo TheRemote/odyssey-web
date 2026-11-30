@@ -71,7 +71,9 @@ const clearSession=()=>storage(()=>localStorage.removeItem(SESSION_KEY));
 async function api(path,body,{cache='no-store'}={}){
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
   try{
-    const response=await fetch(path,{method:body===undefined?'GET':'POST',headers:body===undefined?{Accept:'application/json'}:{Accept:'application/json','Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body),cache,signal:controller.signal});
+    // GETs name the session in a header (kept out of addresses and so out of server logs).
+    const session=body===undefined&&sessionId?{'X-Session-Id':sessionId}:{};
+    const response=await fetch(path,{method:body===undefined?'GET':'POST',headers:body===undefined?{Accept:'application/json',...session}:{Accept:'application/json','Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body),cache,signal:controller.signal});
     const data=await response.json().catch(()=>null);
     if(!response.ok){const error=new Error(data?.error||data?.message||`Server returned HTTP ${response.status}.`);error.status=response.status;throw error;}
     if(!data||typeof data!=='object')throw new Error('The server returned an invalid response.');
@@ -184,7 +186,8 @@ function setConnection(text){
 function createConnection(){return new WorldConnection({
   // Versioned map URLs are kept by the browser: a reload doesn't fetch the map again.
   loadMap:ref=>api(`/api/map?id=${ref.id}&version=${encodeURIComponent(ref.version)}`,undefined,{cache:'default'}),
-  recover:id=>api(`/api/state?sessionId=${encodeURIComponent(id)}`),
+  recover:()=>api('/api/state'),
+  ticket:id=>api('/api/stream-ticket',{sessionId:id}).then(r=>r.ticket),
   accept:data=>{accept(data);// Command results are announced by run(); only unsolicited server events here.
   if(data.message&&['death','resurrect','damaged','message','levelup'].includes(data.event))announce(data.message,data.event==='death');},
   status:(state,message)=>{
@@ -534,7 +537,7 @@ function renderLights(){
 let quests={list:null,waypoint:0,version:null,loading:false},questRoute=null,routeAsked=0,routeTimer=null;
 async function loadQuests(){
   if(!sessionId||quests.loading)return;quests.loading=true;
-  try{const r=await api(`/api/quests?sessionId=${encodeURIComponent(sessionId)}`);quests={...quests,list:r.quests,waypoint:r.waypoint,version:r.version};}
+  try{const r=await api('/api/quests');quests={...quests,list:r.quests,waypoint:r.waypoint,version:r.version};}
   catch(error){announce(error.message,true);}
   finally{quests.loading=false;}
   if(sidePanel==='quests')renderSpells();
@@ -542,7 +545,7 @@ async function loadQuests(){
 async function fetchRoute(){
   routeAsked=performance.now();
   if(!sessionId||!quests.waypoint){questRoute=null;return;}
-  try{const r=await api(`/api/quests?sessionId=${encodeURIComponent(sessionId)}&route=1`);
+  try{const r=await api('/api/quests?route=1');
     const told=questRoute?.quest===r.route?.quest?questRoute.told:new Set();
     questRoute=r.route&&r.route.quest===quests.waypoint?{quest:r.route.quest,path:r.route.path,notes:r.route.notes??[],told,arrived:false}:null;
     // No way from here (staff walking through walls, a gate shut for now...): no message, just
@@ -1133,7 +1136,7 @@ async function start(){
     sessionId=sessionId||readSession();
     if(!sessionId){showLogin();return;}
     let snapshot;
-    try{snapshot=await api(`/api/state?sessionId=${encodeURIComponent(sessionId)}`);}
+    try{snapshot=await api('/api/state');}
     catch(error){if([400,401,404,410].includes(error.status)){sessionId=null;clearSession();showLogin(error.status===404?'':error.message);return;}throw error;}
     connection?.close();connection=createConnection();
     $('login-screen').hidden=true;$('game-screen').hidden=false;
