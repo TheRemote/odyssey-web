@@ -10,7 +10,7 @@
 //
 // tools/stitch_world.mjs applies it when it builds data/game; for a server's inspector map
 // edits (which replace whole maps), with the server stopped:
-//   node tools/fill_voids.mjs SAVE-content.json
+//   node tools/fill_voids.mjs SAVE-content.json [--refill]   (--refill redoes earlier fills)
 import {readFileSync,writeFileSync} from 'node:fs';
 
 const C=12,WALL=1;
@@ -67,13 +67,19 @@ export function fillVoids(map,{zoneId=null}={}){
     // Trees: the neighbour's own (a trunk with the Tree attribute and its top drawn on the tile
     // above), planted at the same density on the filled terrain, away from the seam row.
     const [,near]=sides[0]??[null,corners[0]?.[2]];
-    const kinds=[];let trunks=0;
+    // Trees grow only on the ground most of the neighbour's trees stand on (and its variants
+    // within 12 tile numbers that carry at least a quarter of them): never on water or rock,
+    // even where an odd tree stands at the water's edge.
+    const kinds=[],soilCount=new Map();let trunks=0;
     if(near)for(let y=1;y<C;y++)for(let x=0;x<C;x++){const t=near.tiles[y*C+x],top=near.tiles[(y-1)*C+x];
-      if(t[6]===16&&top[4]){trunks++;kinds.push([t[1],t[2],t[3],top[4]]);}}
+      if(t[6]===16&&top[4]){trunks++;kinds.push([t[1],t[2],t[3],top[4]]);soilCount.set(t[0],(soilCount.get(t[0])??0)+1);}}
+    const [mainSoil,mainCount]=[...soilCount].sort((a,b)=>b[1]-a[1])[0]??[0,0];
+    const soil=new Set([...soilCount].filter(([g,k])=>g===mainSoil||(Math.abs(g-mainSoil)<=12&&k*4>=mainCount)).map(([g])=>g));
+    const fertile=g=>[...soil].some(s=>Math.abs(s-g)<=12);
     const density=trunks/(C*C);
     if(kinds.length&&density>0.03)for(let y=2;y<C;y++)for(let x=0;x<C;x++){
       const t=tiles[y*C+x],above=tiles[(y-1)*C+x];
-      if(hash(x,y,7)%1000>=density*1000||!t[0]||t[1]||t[2]||above[4])continue;
+      if(hash(x,y,7)%1000>=density*1000||!t[0]||t[1]||t[2]||above[4]||!fertile(t[0])||!fertile(above[0]))continue;
       if([[0,1],[0,-1],[1,0],[-1,0]].some(([dx,dy])=>{const n=tiles[(y+dy)*C+x+dx];return n&&n[2]&&x+dx>=0&&x+dx<C;}))continue; // not touching another trunk
       const [g2,b1,b2,top]=kinds[hash(x,y,8)%kinds.length];t[1]=g2;t[2]=b1;t[3]=b2;above[4]=top;
     }
@@ -94,13 +100,20 @@ export function fillVoids(map,{zoneId=null}={}){
 
 if(import.meta.url===`file://${process.argv[1]}`){
   const file=process.argv[2];
-  if(!file){console.error('usage: node tools/fill_voids.mjs SAVE-content.json');process.exit(2);}
+  if(!file){console.error('usage: node tools/fill_voids.mjs SAVE-content.json [--refill]');process.exit(2);}
   const data=JSON.parse(readFileSync(file,'utf8'));let total=0;
   for(const record of Object.values(data.maps??{})){
     if(!Array.isArray(record?.chunks))continue;
     // Reuse the built map's fill zone ids for the same squares (they can't collide).
     let built=null;try{built=JSON.parse(readFileSync(new URL(`../data/game/maps/map_${String(record.id).padStart(4,'0')}.json`,import.meta.url),'utf8'));}catch{}
     const ids=new Map((built?.zones??[]).filter(z=>z.id>FILL_ZONES).map(z=>[`${z.x1/C},${z.y1/C}`,z.id]));
+    // --refill: replace earlier scenery squares (no source, every tile a wall) and their zones.
+    if(process.argv.includes('--refill')){
+      const before=record.chunks.length;
+      record.chunks=record.chunks.filter(c=>!(c.source===0&&c.tiles.every(t=>t[6]===1)));
+      if(record.zones)record.zones=record.zones.filter(z=>z.id<=FILL_ZONES);
+      if(before!==record.chunks.length)console.log(`map ${record.id}: ${before-record.chunks.length} earlier square(s) removed`);
+    }
     const n=fillVoids(record,{zoneId:(x,y)=>ids.get(`${x},${y}`)});
     if(n)console.log(`map ${record.id} ${record.name}: ${n} square(s) filled`);total+=n;
   }
