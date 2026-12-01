@@ -492,7 +492,9 @@ function render(){
   // NPCs have no sprite (player sprites, and so their names, sit 16 px above the tile).
   // An NPC's name sits at the top of its figure: over a display sprite drawn 16 px up, at the
   // sprite's top, as a player's name; otherwise at the top of its tile.
-  if(prefs.names)for(const n of current.npcs??[]){const d=displayOf(tileAt(map,n.x,n.y));label(n.name,n.x*32+16,n.y*32+2-(d?.kind==='sprite'?d.lift:0),'#ffff80');}
+  // An NPC's name sits over its figure (a Display sprite tile); one with no figure (a voice, or
+  // a boss whose body is a live monster) has no name floating over empty floor.
+  if(prefs.names)for(const n of current.npcs??[]){const d=displayOf(tileAt(map,n.x,n.y));if(d?.kind==='sprite')label(n.name,n.x*32+16,n.y*32+2-d.lift,'#ffff80');}
   if(prefs.names)for(const [n,b,c] of names)label(n,b.x+16,b.y+2,c);
   if(DEV&&$('overlay').checked)for(let ty=Math.floor(cam.y/32);ty<=Math.floor((cam.y+383)/32);ty++)for(let tx=Math.floor(cam.x/32);tx<=Math.floor((cam.x+383)/32);tx++){const t=tileAt(map,tx,ty);if(!t)continue;if(!t.att&&!t.att2)continue;ctx.fillStyle='rgba(224,140,89,.3)';ctx.fillRect(t.x*32,t.y*32,32,32);ctx.fillStyle='#fff';ctx.font='9px monospace';ctx.textAlign='left';ctx.textBaseline='top';ctx.fillText(`${t.att}/${t.att2}`,t.x*32+2,t.y*32+2);}
   floatTexts.draw(ctx,now,{numbers:prefs.damageNumbers});
