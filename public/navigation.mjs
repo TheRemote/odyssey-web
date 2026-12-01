@@ -5,17 +5,19 @@
 /* ------------------------------------------------------------------ tile colours */
 // The average colour of a tile picture: ground tiles are opaque; overlay tiles (black is see-
 // through) give their colour and how much of the tile they cover.
+// Tile pictures shrunk to 8×8 pixels (RGBA; black is see-through on the overlay layers), for
+// the minimap and map pictures.
+const BLOCK_PX=8;
 export class TileColors {
   constructor(tiles,overlays){this.tiles=tiles;this.overlays=overlays;this.cache=new Map();
-    this.canvas=document.createElement('canvas');this.canvas.width=this.canvas.height=4;this.ctx=this.canvas.getContext('2d',{willReadFrequently:true});}
-  // A tile picture shrunk to 4×4 pixels (RGBA; black is see-through on the overlay layers).
+    this.canvas=document.createElement('canvas');this.canvas.width=this.canvas.height=BLOCK_PX;this.ctx=this.canvas.getContext('2d',{willReadFrequently:true});}
   block(sheet,v,overlay){
     const key=`${overlay?'o':'g'}${v}`;if(this.cache.has(key))return this.cache.get(key);
     let out=null;
     try{
-      const x=this.ctx;x.clearRect(0,0,4,4);x.imageSmoothingEnabled=true;x.imageSmoothingQuality='high';
-      x.drawImage(sheet,((v-1)%7)*32,Math.floor((v-1)/7)*32,32,32,0,0,4,4);
-      out=x.getImageData(0,0,4,4).data.slice();
+      const x=this.ctx;x.clearRect(0,0,BLOCK_PX,BLOCK_PX);x.imageSmoothingEnabled=true;x.imageSmoothingQuality='high';
+      x.drawImage(sheet,((v-1)%7)*32,Math.floor((v-1)/7)*32,32,32,0,0,BLOCK_PX,BLOCK_PX);
+      out=x.getImageData(0,0,BLOCK_PX,BLOCK_PX).data.slice();
     }catch{out=null;}
     this.cache.set(key,out);return out;
   }
@@ -23,17 +25,18 @@ export class TileColors {
   overlay(v){return v>0?this.block(this.overlays,v,true):null;}
 }
 
-// The map in small: each tile is its art shrunk to ppt×ppt pixels (4, or 2 for very large
-// maps), the layers over the ground mixed in by how much they cover. canvas.ppt says the size.
+// The map in small: each tile is its art shrunk to ppt×ppt pixels (8; 4 or 2 for larger maps,
+// to keep the picture's memory reasonable), the layers over the ground mixed in by how much
+// they cover. canvas.ppt says the size.
 export function buildOverview(map,colors){
-  const ppt=map.width*map.height>200000?2:4,W=map.width*ppt,H=map.height*ppt;
+  const n=map.width*map.height,ppt=n>200000?2:n>90000?4:8,W=map.width*ppt,H=map.height*ppt;
   const c=document.createElement('canvas');c.width=W;c.height=H;c.ppt=ppt;
-  const x=c.getContext('2d'),img=x.createImageData(W,H),d=img.data,step=4/ppt;
+  const x=c.getContext('2d'),img=x.createImageData(W,H),d=img.data,step=BLOCK_PX/ppt;
   for(const t of map.tiles){
     if(!t)continue;
     const g=colors.ground(t.ground),layers=[t.ground2,t.bg1,t.bg2,t.fg1,t.fg2].map(v=>colors.overlay(v)).filter(Boolean);
     for(let py=0;py<ppt;py++)for(let px=0;px<ppt;px++){
-      const si=((py*step)*4+px*step)*4;let r=g?.[si]??0,gr=g?.[si+1]??0,b=g?.[si+2]??0;
+      const si=((py*step)*BLOCK_PX+px*step)*4;let r=g?.[si]??0,gr=g?.[si+1]??0,b=g?.[si+2]??0;
       for(const o of layers){const a=o[si+3]/255;if(!a)continue;r+=(o[si]-r)*a;gr+=(o[si+1]-gr)*a;b+=(o[si+2]-b)*a;}
       const i=((t.y*ppt+py)*W+t.x*ppt+px)*4;d[i]=r;d[i+1]=gr;d[i+2]=b;d[i+3]=255;
     }
@@ -105,7 +108,8 @@ export function drawMinimap(x,overview,{map,state,centre,players,monsters,npcs,r
   x.beginPath();x.rect(at.x,at.y,size,size);x.clip();
   // From the whole tile before the view's edge, offset by the fraction: smooth, never blurred.
   const k=overview.ppt??1,tx0=Math.floor(sx),ty0=Math.floor(sy),w=Math.min(tiles+2,map.width-tx0),hgt=Math.min(tiles+2,map.height-ty0);
-  x.imageSmoothingEnabled=false;x.drawImage(overview,tx0*k,ty0*k,w*k,hgt*k,at.x+(tx0-sx)*scale,at.y+(ty0-sy)*scale,w*scale,hgt*scale);
+  // Shrunk: smoothed (no shimmer); enlarged: crisp pixels.
+  x.imageSmoothingEnabled=scale<k;x.imageSmoothingQuality='high';x.drawImage(overview,tx0*k,ty0*k,w*k,hgt*k,at.x+(tx0-sx)*scale,at.y+(ty0-sy)*scale,w*scale,hgt*scale);
   drawFog(x,map,explored,Math.floor(sx/12),Math.floor(sy/12),Math.floor((sx+tiles)/12),Math.floor((sy+tiles)/12),(bx,by)=>[at.x+(bx*12-sx)*scale,at.y+(by*12-sy)*scale,12*scale,12*scale]);
   for(const [m,tx,ty] of route??[])if(m===map.id){x.fillStyle=MARK.route;x.fillRect(px(tx)-0.5,py(ty)-0.5,1.5,1.5);}
   for(const n of npcs??[])dot(x,px(n.x),py(n.y),1.5,MARK.npc);
@@ -131,7 +135,7 @@ export function drawWorldMap(canvas,overview,{map,state,players,monsters,npcs,ro
   // Centred on the view's tile, kept so the map does not slide away from the frame.
   const place=(len,size,c)=>len*scale<=size?(size-len*scale)/2:Math.max(size-len*scale,Math.min(0,size/2-c*scale));
   const ox=place(map.width,W,view?.cx??map.width/2),oy=place(map.height,H,view?.cy??map.height/2);
-  x.imageSmoothingEnabled=scale<(overview.ppt??1);x.drawImage(overview,0,0,overview.width,overview.height,ox,oy,map.width*scale,map.height*scale);
+  x.imageSmoothingEnabled=scale<(overview.ppt??1);x.imageSmoothingQuality='high';x.drawImage(overview,0,0,overview.width,overview.height,ox,oy,map.width*scale,map.height*scale);
   const px=tx=>ox+(tx+0.5)*scale,py=ty=>oy+(ty+0.5)*scale,r=Math.max(1.5,scale*0.6);
   drawFog(x,map,explored,0,0,Math.ceil(map.width/12),Math.ceil(map.height/12),(bx,by)=>[ox+bx*12*scale,oy+by*12*scale,12*scale,12*scale]);
   if(on('route')){x.fillStyle=MARK.route;for(const [m,tx,ty] of route??[])if(m===map.id)x.fillRect(px(tx)-r/2,py(ty)-r/2,r,r);}
