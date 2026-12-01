@@ -69,7 +69,8 @@
 
       <!-- Minimap panel -->
       <section class="panel minimap-panel" aria-label="Minimap">
-        <canvas id="minimap" class="minimap" width="240" height="240" aria-label="Minimap. Click for the world map."></canvas>
+        <div class="minimap-wrap"><canvas id="minimap" class="minimap" width="240" height="240" aria-label="Minimap. Click for the world map; the mouse wheel zooms."></canvas>
+          <div class="minimap-zoom"><button type="button" id="minimap-out" title="Zoom the minimap out (wider)" aria-label="Zoom minimap out">−</button><button type="button" id="minimap-in" title="Zoom the minimap in (closer)" aria-label="Zoom minimap in">+</button></div></div>
         <p id="minimap-caption" class="minimap-caption"></p>
       </section>
 
@@ -176,10 +177,10 @@
         <div class="window-body" id="inspect-body"><div id="inspection-result" class="inspection" role="status"></div></div>
       </section>
 
-      <section class="window worldmap" id="window-worldmap" data-window="worldmap" hidden aria-labelledby="worldmap-title">
+      <section class="window worldmap large" id="window-worldmap" data-window="worldmap" hidden aria-labelledby="worldmap-title">
         <header class="window-title"><h2 id="worldmap-title">Map</h2><button class="window-close" aria-label="Close">×</button></header>
         <div class="window-body">
-          <canvas id="worldmap-canvas" class="worldmap-canvas" width="496" height="440" aria-label="Map of the area. Click a place to walk there."></canvas>
+          <canvas id="worldmap-canvas" class="worldmap-canvas" width="830" height="580" aria-label="Map of the area. Click a place to walk there."></canvas>
           <p class="legend fine"><span class="key self"></span>You <span class="key player"></span>Players <span class="key party"></span>Party <span class="key npc"></span>NPCs <span class="key monster"></span>Monsters <span class="key route"></span>Waypoint <b class="glyph shop">$</b>Shop <b class="glyph bank">B</b>Bank <b class="glyph repair">R</b>Repair <b class="glyph quest">!</b>Quest · click to walk there · M to close</p>
         </div>
       </section>
@@ -190,7 +191,7 @@
         <div class="window-body"><p class="fine">Press Talk to hear what they have to say; each press says the next thing.</p></div>
       </section>
 
-      <section class="window" id="window-options" data-window="options" hidden aria-labelledby="options-title">
+      <section class="window options large" id="window-options" data-window="options" hidden aria-labelledby="options-title">
         <header class="window-title"><h2 id="options-title">Options</h2><button class="window-close" aria-label="Close">×</button></header>
         <div class="window-body">
           <p id="options-account" class="fine"></p>
@@ -204,9 +205,10 @@
             <label class="check"><input type="checkbox" id="opt-damage-numbers" checked> Damage and experience numbers</label>
           </fieldset>
           <fieldset>
-            <legend>Getting around</legend>
-            <label class="check"><input type="checkbox" id="opt-minimap" checked> Minimap (click it for the world map)</label>
+            <legend>Chat</legend>
             <label class="check"><input type="checkbox" id="opt-chat-times"> Show the time on chat lines</label>
+            <label class="check"><input type="checkbox" id="opt-chat-24h"> 24-hour time</label>
+            <label class="check"><input type="checkbox" id="opt-chat-seconds"> Show seconds</label>
           </fieldset>
           <fieldset>
             <legend>Keys</legend>
@@ -223,16 +225,6 @@
               <label for="password-confirm">Confirm new password</label><input id="password-confirm" type="password" maxlength="15" autocomplete="new-password" required>
               <span id="password-feedback" class="fine" role="status" aria-live="polite"></span>
               <div class="button-row"><button id="password-submit" type="submit">Change password</button></div>
-            </form>
-          </fieldset>
-          <fieldset>
-            <legend>Delete account</legend>
-            <form id="account-delete-form" class="stack">
-              <input class="account-username" type="text" name="username" autocomplete="username" hidden readonly tabindex="-1" aria-hidden="true">
-              <p class="fine">This permanently erases your character and account.</p>
-              <label for="delete-password">Password</label><input id="delete-password" type="password" maxlength="15" autocomplete="current-password" required>
-              <span id="delete-feedback" class="fine" role="status" aria-live="polite"></span>
-              <div class="button-row"><button id="delete-submit" type="submit" class="danger">Delete account</button></div>
             </form>
           </fieldset>
           <fieldset id="dev-tools" hidden>

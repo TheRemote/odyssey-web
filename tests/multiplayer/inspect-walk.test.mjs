@@ -21,8 +21,8 @@ test('looking at a player gives what they wear, and nothing in chat',async t=>{
 test('click to walk: a way inside Crendale; none that needs keys, a guild hall or a guild fort',async t=>{
   const api=await start(t);const pc=await player(t,api,'Walker');
   api.internals.commit(pc.id,()=>{Object.assign(pc.session.state,{mapId:1,x:125,y:89});return {ok:true};});
-  const near=await fetch(`${api.origin}/api/walk-route?x=118&y=95`,{headers:{'X-Session-Id':pc.id}}).then(r=>r.json());
-  assert.ok(Array.isArray(near.path)&&near.path.length>0);assert.deepEqual(near.path.at(-1),[1,118,95]);
+  const near=await fetch(`${api.origin}/api/walk-route?x=125&y=93`,{headers:{'X-Session-Id':pc.id}}).then(r=>r.json());
+  assert.ok(Array.isArray(near.path)&&near.path.length>0);assert.deepEqual(near.path.at(-1),[1,125,93]);
   // The Draconis Wastes: every way from Crendale crosses a guild hall, the Darkcone guild fort's
   // gates or key doors whose keys are bought on the way, so it is not walked, with the reason.
   const far=await fetch(`${api.origin}/api/walk-route?x=66&y=54`,{headers:{'X-Session-Id':pc.id}}).then(r=>r.json());

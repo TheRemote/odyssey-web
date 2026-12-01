@@ -1126,25 +1126,8 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
           for(const id of changed.revoked)liveRuntime.evict(id);
           return json(200,{ok:true,message:'Password changed. Log in again with the new password.'});
         }
-        // frmCharacter "Delete Account" (opcode 4 → modServer.bas DeleteAccount):
-        // DeleteCharacter leaves the guild (CheckGuild disbands it under three
-        // members), then the account is erased. The web asks for the password too.
-        if(data.action==='delete'){
-          const s=getSession(data.sessionId),account=sharedAccounts.accounts.get(s.accountUsername);
-          if(typeof data.password!=='string'||sharedAccounts.validatePassword(data.password))throw new HttpError(400,'Enter your password to delete the account.');
-          if(!account||!sharedAccounts.verifyPassword(data.password,account.passwordHash))throw new HttpError(401,'Password is incorrect.');
-          leaveGame(data.sessionId);
-          const removed=commit(null,()=>{
-            if(s.guild>0)guildService.leave(s,Object.values(liveRuntime.players()),{script:false}); // out of the game already
-            const slot=liveRuntime.clients.get(data.sessionId)?.slot;if(slot)combatEngine.disconnect(s,slot);
-            const revoked=[...(account.activeSessions??[])];
-            for(const id of revoked){sharedAccounts.logout(id);sessions.delete(id);}
-            sharedAccounts.accounts.delete(s.accountUsername);
-            return {revoked};
-          });
-          for(const id of removed.revoked)liveRuntime.evict(id);
-          return json(200,{ok:true,message:'Your character and account have been deleted.'});
-        }
+        // Deleting an account was removed from the web port (accounts are kept).
+        if(data.action==='delete')throw new HttpError(400,'Accounts cannot be deleted.');
         if(data.action==='logout'){
           const s=getSession(data.sessionId);
           leaveGame(data.sessionId);

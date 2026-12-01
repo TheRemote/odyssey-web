@@ -226,7 +226,7 @@ legend{color:var(--accent);padding:0 4px}
 
 /* World map window and the waypoint line in the Quests panel. */
 .window.worldmap .window-body{display:flex;flex-direction:column;align-items:center;gap:4px}
-.worldmap-canvas{width:496px;height:440px;background:#05060a;border:1px solid #4a5170;cursor:crosshair;image-rendering:pixelated}
+.worldmap-canvas{width:830px;height:580px;background:#05060a;border:1px solid #4a5170;cursor:crosshair;image-rendering:pixelated}
 .legend .key{display:inline-block;width:8px;height:8px;margin:0 3px 0 8px;border:1px solid #000;vertical-align:middle}
 .legend .key.self{background:#fff}.legend .key.player{background:#5fd3ff}.legend .key.party{background:#7dff6a}.legend .key.npc{background:#ffe066}.legend .key.monster{background:#ff5a4f}.legend .key.route{background:#ffd64d}
 .quest-distance{margin:2px 4px;font-size:11px;color:var(--gold)}
@@ -364,3 +364,14 @@ legend{color:var(--accent);padding:0 4px}
 /* The details box scrolls as a whole (reward pictures and text together). */
 .item-box{overflow-y:auto;align-content:start}
 .item-box .object-info{overflow:visible}
+
+/* Large windows (the map, options): over the game view and the middle column. */
+.window.large{left:8px;top:44px;width:860px;max-height:670px;height:670px}
+.window.options .window-body{display:block;column-count:2;column-gap:14px}
+.window.options fieldset{margin:0 0 10px;break-inside:avoid}
+.window.options .window-body>p{column-span:all;margin:0 0 6px}
+/* Minimap zoom buttons. */
+.minimap-wrap{position:relative}
+.minimap-zoom{position:absolute;right:4px;bottom:4px;display:flex;gap:2px}
+.minimap-zoom button{width:22px;height:22px;padding:0;font-size:14px;line-height:1;background:#1a1e2ccc;border:1px solid #4a5170;color:#fff;cursor:pointer}
+.minimap-zoom button:disabled{opacity:.35;cursor:default}

@@ -88,11 +88,11 @@ test('guild founders reset the guild kill and death totals',async t=>{
   assert.equal(guilds.guilds.get(7).sprite,0);
 });
 
-test('deleting an account erases the character and the account, after the password',async t=>{
-  const api=await start(t);const a=await player(t,api,'Short Lived'),watcher=await player(t,api,'Witness');
-  assert.equal((await api.post('/api/account',{action:'delete',sessionId:a.id,password:'wrong'})).status,401);
-  assert.ok(api.internals.sharedAccounts.accounts.has(a.username));
+test('accounts cannot be deleted from the game',async t=>{
+  const api=await start(t);const a=await player(t,api,'Long Lived');
   const r=await api.post('/api/account',{action:'delete',sessionId:a.id,password:'pw'});
+  assert.equal(r.status,400);assert.ok(api.internals.sharedAccounts.accounts.has(a.username));assert.ok(api.internals.sessions.has(a.id));
+});
   assert.equal(r.status,200);await settle();
   assert.equal(api.internals.sharedAccounts.accounts.has(a.username),false);assert.equal(api.internals.sessions.has(a.id),false);
   assert.equal((await api.post('/api/account',{action:'login',username:a.username,password:'pw'})).status,401);

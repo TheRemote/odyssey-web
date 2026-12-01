@@ -44,7 +44,7 @@ const tells=new TellHistory(),publicChat=new MapChatHistory();
 const SLOTS=Array.from({length:10},(_,i)=>i+1);
 const KEY_DEFAULTS=Object.freeze({up:'w',down:'s',left:'a',right:'d',pickup:'g',reply:'r',tell:"'",broadcast:';',map:'m',minimap:'n',
   ...Object.fromEntries(SLOTS.map(n=>[`slot${n}`,String(n%10)]))});
-const KEY_LABELS={up:'Move up',down:'Move down',left:'Move left',right:'Move right',pickup:'Pick up',reply:'Reply to last tell',tell:'Tell',broadcast:'Broadcast',map:'World map',minimap:'Minimap',
+const KEY_LABELS={up:'Move up',down:'Move down',left:'Move left',right:'Move right',pickup:'Pick up',reply:'Reply to last tell',tell:'Tell',broadcast:'Broadcast',map:'World map',minimap:'Minimap zoom',
   ...Object.fromEntries(SLOTS.map(n=>[`slot${n}`,`Hotbar ${n}`]))};
 const prefs=loadPrefs();
 const lighting=new Lighting(),weather=new Weather();
@@ -64,7 +64,7 @@ const movement=bindMovementInput(document,window,(direction,options)=>{walk=null
 function storage(fn,fallback=null){try{return fn();}catch{return fallback;}}
 function loadPrefs(){
   const saved=storage(()=>JSON.parse(localStorage.getItem(PREFS_KEY)||'{}'),{})??{};
-  const p={broadcasts:true,names:true,lighting:true,damageNumbers:true,minimap:true,zoom:0,hotkeys:{},...saved};delete p.macros; // macros were removed
+  const p={broadcasts:true,names:true,lighting:true,damageNumbers:true,chatTimes:true,chat24h:false,chatSeconds:false,minimapZoom:1,zoom:0,hotkeys:{},...saved};delete p.macros; // macros were removed
   // Hotbar bindings were F1-F10 before; they are slots 1-10 now.
   p.hotkeys=Object.fromEntries(Object.entries(p.hotkeys??{}).map(([k,v])=>[/^F(\d+)$/.exec(k)?.[1]??k,v]).filter(([k])=>/^([1-9]|10)$/.test(k)));
   p.keys={...KEY_DEFAULTS,...Object.fromEntries(Object.entries(saved.keys??{}).filter(([a,k])=>Object.hasOwn(KEY_DEFAULTS,a)&&typeof k==='string'&&k.length>=1&&k.length<=12))};
@@ -168,15 +168,18 @@ const MAX_LINES=300;
 // A chat line. kind: public (say, yell, emote, broadcast), guild, party, tell or system (the
 // tabs filter by it); name: the player who spoke (click to send them a tell, right-click to
 // inspect them if they are near). Party lines come as notices ("Name -> Party: text").
+// A chat line's time, as the options say: 12- or 24-hour, with or without seconds.
+function chatTime(ms){return new Date(ms).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',...(prefs.chatSeconds?{second:'2-digit'}:{}),hour12:!prefs.chat24h});}
+function retimeChat(){for(const t of document.querySelectorAll('#chat-log .chat-time'))t.textContent=chatTime(Number(t.dataset.t));}
 function chat(text,color=14,{kind='system',name=null}={}){
   const log=$('chat-log'),atBottom=log.scrollHeight-log.scrollTop-log.clientHeight<30;
   const party=kind==='system'&&/^(.+?) -> Party: /.exec(text);if(party){kind='party';name=party[1];}
-  const time=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+  const time=Date.now();
   let parts=[text];const at=name?text.indexOf(name):-1;
   if(at>=0)parts=[text.slice(0,at),h('span',{class:'chat-name',title:`Click: send ${name} a tell · right-click: inspect`,
     onclick:()=>{const i=$('chat-input');i.value=`/t ${name} `;i.focus();},
     oncontextmenu:e=>{e.preventDefault();const p=current?.players?.find(p=>p.name?.toUpperCase()===name.toUpperCase());if(p)inspectPlayer(p.id);else announce(`${name} is not nearby.`);}},name),text.slice(at+name.length)];
-  log.append(h('li',{class:`c${color}`,dataset:{kind}},h('time',{class:'chat-time'},time),...parts));
+  log.append(h('li',{class:`c${color}`,dataset:{kind}},h('time',{class:'chat-time',dataset:{t:String(time)}},chatTime(time)),...parts));
   while(log.children.length>MAX_LINES)log.firstChild.remove();
   if(atBottom)log.scrollTop=log.scrollHeight;
 }
@@ -547,9 +550,9 @@ let overview={map:null,canvas:null,building:false},tileColors=null,worldMapDrawn
 const minimapCtx=$('minimap').getContext('2d');
 function drawSideMinimap(map,centre){
   prepare(minimapCtx,240,240);minimapCtx.fillStyle='#05060a';minimapCtx.fillRect(0,0,240,240);
-  const image=prefs.minimap?overviewFor(map):null;
-  if(image)minimapView=drawMinimap(minimapCtx,image,{map,state:current.state,centre,players:current.players,party:partyIds(),landmarks:landmarksFor(map),explored:exploredFor(map),monsters:current.combat?.monsters,npcs:current.npcs,route:questRoute?.path,at:{x:0,y:0},size:240,tiles:36});
-  else{minimapCtx.fillStyle='#4d546b';minimapCtx.font='11px Verdana, sans-serif';minimapCtx.textAlign='center';minimapCtx.fillText(prefs.minimap?'Drawing the map…':'Minimap off (Options)',120,120);}
+  const image=overviewFor(map);
+  if(image)minimapView=drawMinimap(minimapCtx,image,{map,state:current.state,centre,players:current.players,party:partyIds(),landmarks:landmarksFor(map),explored:exploredFor(map),monsters:current.combat?.monsters,npcs:current.npcs,route:questRoute?.path,at:{x:0,y:0},size:240,tiles:MINIMAP_TILES[prefs.minimapZoom]??36});
+  else{minimapCtx.fillStyle='#4d546b';minimapCtx.font='11px Verdana, sans-serif';minimapCtx.textAlign='center';minimapCtx.fillText('Drawing the map…',120,120);}
   const s=current.state,zone=current.zone?.name;
   // With a waypoint: the quest's next step (its guide's note ahead on the way) instead.
   const next=nextStep(),cap=$('minimap-caption'),text=next?`Next: ${next}`:`${zone&&zone!==map.name?`${zone} · `:''}(${s.x}, ${s.y})`;
@@ -582,6 +585,14 @@ function exploreTick(){
 // Clicking the minimap opens the full map (click a place there to walk to it).
 let minimapView=null;
 $('minimap').addEventListener('click',()=>toggleWorldMap());
+// Minimap zoom: tiles across (the − and + buttons, the mouse wheel over it, or its key).
+const MINIMAP_TILES=[24,36,52,72];
+function setMinimapZoom(z){prefs.minimapZoom=Math.max(0,Math.min(MINIMAP_TILES.length-1,z));savePrefs();
+  $('minimap-in').disabled=prefs.minimapZoom===0;$('minimap-out').disabled=prefs.minimapZoom===MINIMAP_TILES.length-1;}
+$('minimap-in').addEventListener('click',()=>{setMinimapZoom(prefs.minimapZoom-1);canvas.focus();});
+$('minimap-out').addEventListener('click',()=>{setMinimapZoom(prefs.minimapZoom+1);canvas.focus();});
+$('minimap').addEventListener('wheel',e=>{e.preventDefault();setMinimapZoom(prefs.minimapZoom+(e.deltaY>0?1:-1));},{passive:false});
+setMinimapZoom(prefs.minimapZoom??1);
 $('open-map').addEventListener('click',()=>{toggleWorldMap();canvas.focus();});
 function overviewFor(map){
   if(overview.map===map)return overview.canvas;
@@ -993,7 +1004,7 @@ function renderOptions(){
   $('opt-broadcasts').checked=prefs.broadcasts;$('opt-names').checked=prefs.names;
   for(const [id,key] of [['opt-sound-volume','soundVolume'],['opt-music-volume','musicVolume']]){$(id).value=String(prefs[key]);$(`${id}-value`).textContent=`${prefs[key]}%`;}
   $('dev-tools').hidden=!DEV;$('opt-lighting').checked=prefs.lighting;
-  $('opt-damage-numbers').checked=prefs.damageNumbers;$('opt-minimap').checked=prefs.minimap;$('opt-chat-times').checked=!!prefs.chatTimes;
+  $('opt-damage-numbers').checked=prefs.damageNumbers;$('opt-chat-times').checked=!!prefs.chatTimes;$('opt-chat-24h').checked=!!prefs.chat24h;$('opt-chat-seconds').checked=!!prefs.chatSeconds;
   renderKeys();
 }
 // Key rebinding: click an action's key, then press the new one. A key already bound to
@@ -1021,8 +1032,9 @@ for(const b of document.querySelectorAll('[data-chat-tab]'))b.addEventListener('
   for(const o of document.querySelectorAll('[data-chat-tab]'))o.classList.toggle('active',o===b);
   const log=$('chat-log');log.dataset.tab=b.dataset.chatTab;log.scrollTop=log.scrollHeight;canvas.focus();});
 $('opt-chat-times').addEventListener('change',e=>{prefs.chatTimes=e.target.checked;savePrefs();$('chat-log').classList.toggle('times',prefs.chatTimes);});
+for(const [id,key] of [['opt-chat-24h','chat24h'],['opt-chat-seconds','chatSeconds']])$(id).addEventListener('change',e=>{prefs[key]=e.target.checked;savePrefs();retimeChat();});
 $('chat-log').classList.toggle('times',!!prefs.chatTimes);
-for(const [id,key] of [['opt-damage-numbers','damageNumbers'],['opt-minimap','minimap']])
+for(const [id,key] of [['opt-damage-numbers','damageNumbers']])
   $(id).addEventListener('change',e=>{prefs[key]=e.target.checked;savePrefs();});
 // The login screen's welcome: players online, the message of the day, what's new.
 async function loadWelcome(){
@@ -1462,7 +1474,7 @@ document.addEventListener('keydown',e=>{
   if(action==='reply'){const who=lastTeller();if(!who){e.preventDefault();announce('Nobody has sent you a tell yet.');return;}return typeInto('/r ');}
   if(action==='pickup'){e.preventDefault();pickup();return;}
   if(action==='map'){e.preventDefault();toggleWorldMap();return;}
-  if(action==='minimap'){e.preventDefault();prefs.minimap=!prefs.minimap;savePrefs();renderOptions?.();return;}
+  if(action==='minimap'){e.preventDefault();setMinimapZoom((prefs.minimapZoom+1)%MINIMAP_TILES.length);return;}
   // Hotbar slots: with a spell or skill selected in its panel, the slot's key puts it there;
   // otherwise the key uses what the slot holds.
   if(['+','=','-','_'].includes(e.key)&&!e.ctrlKey&&!e.metaKey){e.preventDefault();setZoom(['+','='].includes(e.key)?1:-1);return;}
@@ -1615,16 +1627,6 @@ $('password-change-form').addEventListener('submit',async e=>{
     fb.textContent='';for(const id of ['password-current','password-new','password-confirm'])$(id).value='';
     endSession('Password changed. Please log in with your new password.');
   }catch(error){fb.textContent=error.message;}
-});
-// frmCharacter "Delete Account": two confirmations, as in the original.
-$('account-delete-form').addEventListener('submit',async e=>{
-  e.preventDefault();const fb=$('delete-feedback'),button=$('delete-submit'),step=Number(button.dataset.step??0);
-  if(step===0){button.dataset.step='1';button.textContent='Are you *sure*? Click again';fb.textContent='This will permanently erase your character and account.';return;}
-  if(step===1){button.dataset.step='2';button.textContent='Last chance: delete it';fb.textContent='Last chance to back out.';return;}
-  try{
-    await api('/api/account',{action:'delete',sessionId,password:$('delete-password').value});
-    endSession('Your character and account have been deleted.');
-  }catch(error){fb.textContent=error.message;button.dataset.step='0';button.textContent='Delete account';}
 });
 $('jump').addEventListener('click',()=>{const id=Number($('map-jump').value);if(mapIndex.some(m=>m.id===id))command('/api/jump',{mapId:id});else announce('No such map.',true);});
 $('overlay').addEventListener('change',render);
