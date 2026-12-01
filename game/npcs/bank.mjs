@@ -53,6 +53,15 @@ export class Bank {
       return i.quantity===1&&([1,2,3,4,8].includes(object.type)?i.durability===i.value:i.durability===null&&!i.equipped);
     });
   }
+  // Rearranging the vault: swap two slots (1-30), or move into an empty one. At a bank only.
+  move(session,map,from,to){
+    const npc=this.npcs.get(map?.npc),state=session?.state;
+    if(!state||state.mapId!==map?.id||!(state.hp>0)||!npc||!(npc.flags&1))return {ok:false,message:'You must be alive on a bank NPC’s map.'};
+    const bank=session.bank;if(!bank||!this.validate(bank))return {ok:false,message:'Nothing is stored here.'};
+    const a=bank.items.find(i=>i.slot===from),b=bank.items.find(i=>i.slot===to);
+    if(!a)return {ok:false,message:''};
+    a.slot=to;if(b)b.slot=from;return {ok:true,event:'bank',message:''};
+  }
   action(session,map,request){
     const fail=message=>({ok:false,message});
     const state=session?.state;

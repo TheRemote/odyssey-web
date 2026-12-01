@@ -1,9 +1,11 @@
 // CheckKeys polls held direction flags (modOdyssey.bas:1258-1359).
 // DOM events maintain flags; OS key-repeat timing never schedules steps.
-const keys={arrowup:'up',w:'up',arrowdown:'down',s:'down',arrowleft:'left',a:'left',arrowright:'right',d:'right'};
+// The arrows always move; bindings() adds the player's own keys (W, A, S, D unless changed).
+const ARROWS={arrowup:'up',arrowdown:'down',arrowleft:'left',arrowright:'right'};
+const DEFAULT_KEYS={...ARROWS,w:'up',s:'down',a:'left',d:'right'};
 const priority=['up','down','left','right'];
 const control=target=>!!target?.closest?.('input, select, textarea, button, [contenteditable]');
-export function bindMovementInput(doc,win,move){
+export function bindMovementInput(doc,win,move,bindings=()=>DEFAULT_KEYS){
   const held=new Map();
   let shift=false;
   const clear=()=>{held.clear();shift=false;};
@@ -20,7 +22,7 @@ export function bindMovementInput(doc,win,move){
     if(e.ctrlKey&&!e.key?.startsWith('Arrow'))return;
     if(control(e.target)||control(doc.activeElement)||doc.hidden)return;
     shift=!!e.shiftKey||e.key==='Shift';
-    const direction=keys[e.key?.toLowerCase()];
+    const direction={...bindings(),...ARROWS}[e.key?.toLowerCase()];
     if(!direction)return;
     e.preventDefault();
     if(e.repeat)return;

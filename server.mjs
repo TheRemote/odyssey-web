@@ -45,6 +45,7 @@ const PUBLIC = new Map([
   ['/lighting.mjs',['public/lighting.mjs','text/javascript; charset=utf-8']],
   ['/windows.mjs',['public/windows.mjs','text/javascript; charset=utf-8']],
   ['/world-map.mjs',['public/world-map.mjs','text/javascript; charset=utf-8']],
+  ['/navigation.mjs',['public/navigation.mjs','text/javascript; charset=utf-8']],
   ['/viewport.mjs',['public/viewport.mjs','text/javascript; charset=utf-8']],
   ['/character.mjs',['public/character.mjs','text/javascript; charset=utf-8']],
   ['/app.mjs',['public/app.mjs','text/javascript; charset=utf-8']],
@@ -814,7 +815,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
     const open=combatEngine.shared.doors.listOpen(session.state.mapId);
     const ordinaryDoors=open.filter(d=>d.type==='ordinary').map(d=>d.key),unlockedDoors=open.filter(d=>d.type==='key').map(d=>d.key);
     const worldState=combatEngine.shared.world.getState(session.state.mapId);
-    return {identity:{...identity.describe(session),status:session.status??0},...({account:session.accountUsername?{username:sharedAccounts.getByUsername(session.accountUsername)?.username}:null,ok:true,event:'state',inspection:null,tells:[],mapChat:[],floatTexts:[],visualEffects:[],monsterAttacks:[],actorEvent:null,moveStep:null}),sessionId,...({revision:Math.max(revision,liveRuntime?.revision??0),worldEpoch,self:liveRuntime?.slot(session),players:liveRuntime?.peers(session)??[],projectiles:liveRuntime?.effects(session,projectiles)??[],mapRef:{id:map.id,version:versionOf(map.id)},worldState,guild:guildService.describe(session),outdoorLight:combatEngine.outdoorLight??0,spriteOverride:session.spriteOverride||0}),state:session.state,ordinaryDoors,projectileEffect:projectiles.describe(session),repair:repairs.describe(session,place),unlockedDoors,spells:spells.describe(session),skills:skillsEngine.describe(session),access:session.access??0,death:session.death??null,inventory,groundItems:ground,shop:shops.describe(place),bank:bankEngine.describe(session,place),
+    return {identity:{...identity.describe(session),status:session.status??0},...({account:session.accountUsername?{username:sharedAccounts.getByUsername(session.accountUsername)?.username}:null,ok:true,event:'state',inspection:null,tells:[],mapChat:[],floatTexts:[],visualEffects:[],monsterAttacks:[],actorEvent:null,moveStep:null}),sessionId,...({revision:Math.max(revision,liveRuntime?.revision??0),worldEpoch,self:liveRuntime?.slot(session),players:liveRuntime?.peers(session)??[],projectiles:liveRuntime?.effects(session,projectiles)??[],mapRef:{id:map.id,version:versionOf(map.id)},worldState,guild:guildService.describe(session),outdoorLight:combatEngine.outdoorLight??0,spriteOverride:session.spriteOverride||0}),state:session.state,ordinaryDoors,projectileEffect:projectiles.describe(session),repair:repairs.describe(session,place),unlockedDoors,spells:spells.describe(session),skills:skillsEngine.describe(session),access:session.access??0,death:session.death?{...session.death,seconds:Math.max(0,Math.ceil((session.death.respawnAt-Date.now())/1000))}:null,inventory,groundItems:ground,shop:shops.describe(place),bank:bankEngine.describe(session,place),
       zone:{name:zone.name,music:zone.music,flags:zone.flags,flags2:zone.flags2},questState:{version:questsVersion,completed:session.quests?.completed.length??0,waypoint:session.quests?.waypoint??0},npcs:(map.npcs??[]).filter(n=>inSight(x,y,n.x,n.y)).map(n=>({id:n.id,npc:n.npc,name:npcName(n.npc),x:n.x,y:n.y,radius:n.radius})),character:charactersEngine.describe(session),appearance:appearance.describe(session),combat,persistence:saveFile?'local':'memory',message:'',...extra};
   }
   function advanceSession(session,tick=Date.now(),frameCombat=null){
@@ -1338,6 +1339,11 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
           return reply({ok:allowed,event:allowed?'openBank':'blocked',message:allowed?'Bank vault opened.':'This is not a bank!'});
         }
         if (url.pathname==='/api/bank') {
+          // Rearranging the vault (a web-port convenience): swap two slots, or move into an empty one.
+          if(data.action==='moveItem'){
+            if(![data.slot,data.to].every(n=>Number.isInteger(n)&&n>=1&&n<=30)||data.slot===data.to)throw new HttpError(400,'Invalid bank item slot.');
+            return reply(execute(()=>bankEngine.move(session,placeOf(session),data.slot,data.to)));
+          }
           if(!['depositMoney','withdrawMoney','depositItem','withdrawItem'].includes(data.action)) throw new HttpError(400,'Invalid bank action.');
           const item=data.action.endsWith('Item');
           if(item && (!Number.isInteger(data.slot) || data.slot<1 || data.slot>(data.action==='depositItem'?20:30))) throw new HttpError(400,'Invalid bank item slot.');
@@ -1508,6 +1514,15 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
         }
         if (url.pathname==='/api/inventory') {
           if(session.state.hp<=0)throw new HttpError(400,'Await resurrection before using equipment or items.');
+          // Rearranging the bag (a web-port convenience): swap two bag slots, or move into an empty one.
+          if(data.action==='move'){
+            if(![data.slot,data.to].every(n=>Number.isInteger(n)&&n>=1&&n<=20)||data.slot===data.to)throw new HttpError(400,'Invalid inventory slots.');
+            return reply(execute(()=>{
+              const items=session.inventory.items,a=items.find(i=>i.slot===data.slot),b=items.find(i=>i.slot===data.to);
+              if(!a)return {ok:false,event:'blocked',message:''};
+              a.slot=data.to;if(b)b.slot=data.slot;return {ok:true,event:'inventory',message:''};
+            }));
+          }
           if (!['equip','unequip','use','drop',...(testGrants?['give']:[])].includes(data.action) || !Number.isInteger(data.slot) || data.slot<1 || data.slot>(data.action==='unequip'?25:20)) throw new HttpError(400,'Invalid inventory action or slot.');
           if(data.action==='drop' && Object.keys(data).some(k=>!['sessionId','action','slot','amount'].includes(k)))throw new HttpError(400,'Unexpected drop authority.');
           if(data.action==='give' && (!Number.isInteger(data.objectId) || data.objectId<1 || data.objectId>1000 || !Number.isInteger(data.quantity) || data.quantity<1 || data.quantity>255))throw new HttpError(400,'Invalid give parameters.');

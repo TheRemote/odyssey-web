@@ -15,12 +15,13 @@ export class FloatTexts {
       this.items.push({...e,at:now});
     }
   }
-  sample(now) {
-    return this.items.filter(e=>now>=e.at&&now-e.at<38*26).map(e=>({text:e.text,color:colors[e.color],x:e.x*32+16,y:e.y*32-32-Math.floor((now-e.at)/26)}));
+  sample(now,{numbers=true}={}) {
+    return this.items.filter(e=>now>=e.at&&now-e.at<38*26&&(numbers||e.kind!=='number')).map(e=>({text:e.text,color:colors[e.color],x:e.x*32+16,y:e.y*32-32-Math.floor((now-e.at)/26)}));
   }
-  draw(ctx,now) {
+  // numbers: false hides damage and experience numbers (Options), keeping script texts and "Miss!".
+  draw(ctx,now,{numbers=true}={}) {
     ctx.save();ctx.font='bold 12px sans-serif';ctx.textAlign='center';ctx.textBaseline='top';
-    for(const e of this.sample(now)) {
+    for(const e of this.sample(now,{numbers})) {
       ctx.fillStyle='#000000';ctx.fillText(e.text,e.x+1,e.y+1,96);
       ctx.fillStyle=e.color;ctx.fillText(e.text,e.x,e.y,96);
     }

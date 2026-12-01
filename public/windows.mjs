@@ -48,7 +48,7 @@ export function renderTrade(root,{current,catalog,objects,act,busy}){
   const offers=shop.offers.map(offer=>{
     const give=catalog.get(offer.giveObjectId),required=give?.levelRequired??0;
     const reason=offer.unsupportedReason||(required>level?`Requires level ${required}.`:'');
-    return h('li',{class:'offer'},
+    return h('li',{class:'offer',title:describeItem({objectId:offer.giveObjectId,value:give?.type===6||give?.type===11?offer.giveQuantity:(give?.data?.[0]??0)*10,durability:null},give)},
       icon(objects,give?.sprite),
       h('div',{class:'grow'},h('div',{},`${offer.giveQuantity>1?offer.giveQuantity+' × ':''}${offer.giveName}`),h('div',{class:'price'},`for ${offer.takeQuantity>1?offer.takeQuantity+' × ':''}${offer.takeName}`)),
       h('button',{type:'button',disabled:busy||!offer.supported||required>level,onclick:()=>act('/api/trade',{offerIndex:offer.index}),dataset:{tradeOffer:offer.index}},'Buy'),
@@ -91,18 +91,29 @@ export function renderBank(root,{current,catalog,objects,act,busy}){
   if(!bank){root.replaceChildren(empty('This is not a bank!'));return;}
   const amount=h('input',{type:'number',min:1,step:1,value:root.querySelector('input')?.value||'100','aria-label':'Gold amount'});
   const gold=action=>{const n=Number(amount.value);if(Number.isInteger(n)&&n>0)act('/api/bank',{action,amount:n});};
-  const stored=(bank.items??[]).map(item=>{
+  // Drag a stored item onto another to swap their places (the vault keeps its order).
+  const stored=[...(bank.items??[])].sort((a,b)=>a.slot-b.slot).map(item=>{
     const object=catalog.get(item.objectId),stack=[6,11].includes(object?.type);
-    return h('li',{},icon(objects,object?.sprite),h('span',{class:'grow'},`${object?.name??'Object'}${stack?` × ${item.quantity}`:''}`),
+    const row=h('li',{draggable:'true',title:describeItem(item,object),dataset:{bankSlot:item.slot}},icon(objects,object?.sprite),h('span',{class:'grow'},`${object?.name??'Object'}${stack?` × ${item.quantity}`:''}`),
       h('button',{type:'button',disabled:busy,onclick:()=>act('/api/bank',{action:'withdrawItem',slot:item.slot,...(stack?{amount:item.quantity}:{})})},'Withdraw'));
+    row.addEventListener('dragstart',e=>{e.dataTransfer.setData('text/x-bank-slot',String(item.slot));e.dataTransfer.effectAllowed='move';});
+    row.addEventListener('dragover',e=>{if([...e.dataTransfer.types].includes('text/x-bank-slot')){e.preventDefault();row.classList.add('drop-target');}});
+    row.addEventListener('dragleave',()=>row.classList.remove('drop-target'));
+    row.addEventListener('drop',e=>{e.preventDefault();row.classList.remove('drop-target');const from=Number(e.dataTransfer.getData('text/x-bank-slot'));if(from&&from!==item.slot&&!busy)act('/api/bank',{action:'moveItem',slot:from,to:item.slot});});
+    return row;
   });
+  // "All" buttons: every coin you carry, or the whole balance.
+  const carried=(current.inventory?.items??[]).find(i=>!i.equipped&&catalog.get(i.objectId)?.type===6)?.value??0;
   root.replaceChildren(
     h('h3',{},bank.npc?.name??'Bank'),
     h('p',{},'Gold in the bank: ',h('span',{class:'gold'},bank.balance.toLocaleString())),
     h('div',{class:'button-row'},amount,h('button',{type:'button',disabled:busy,onclick:()=>gold('depositMoney')},'Deposit'),h('button',{type:'button',disabled:busy,onclick:()=>gold('withdrawMoney')},'Withdraw')),
+    h('div',{class:'button-row'},
+      h('button',{type:'button',id:'bank-deposit-all',disabled:busy||!(carried>0),onclick:()=>act('/api/bank',{action:'depositMoney',amount:carried})},carried>0?`Deposit all (${carried.toLocaleString()})`:'Deposit all'),
+      h('button',{type:'button',id:'bank-withdraw-all',disabled:busy||!(bank.balance>0),onclick:()=>act('/api/bank',{action:'withdrawMoney',amount:bank.balance})},'Withdraw all')),
     h('h3',{},'Stored items'),
     stored.length?h('ul',{class:'list'},stored):empty('Nothing stored.'),
-    h('p',{class:'fine'},'Double-click an item in your inventory to deposit it.'));
+    h('p',{class:'fine'},'Double-click an item in your inventory to deposit it. Drag stored items to rearrange them.'));
 }
 
 export function renderRepair(root,{current,catalog,objects,act,busy}){
