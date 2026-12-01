@@ -81,7 +81,7 @@ export class QuestRoutes {
   // (Re)index one map: its Quest tiles, quest ends, key doors and the script/monster/NPC ways.
   // A key door opens only to an object of type Key used on it (modProcess.bas: the Key case
   // of using an object); one keyed to anything else (a weapon) never opens that way.
-  isKey(id){return this.lookup.objects?.(id)?.type===7;}
+  isKey(id){const o=this.lookup.objects?.(id);return !o||o.type==null||o.type===7;}
   // A tile a guild-only script turns people back from (see index).
   shutAt(mapId,x,y){const info=this.info.get(mapId),map=this.maps.get(mapId);return !!(info&&map&&info.shut.has(y*map.width+x));}
   index(mapId){
