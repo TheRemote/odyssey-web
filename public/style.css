@@ -387,3 +387,9 @@ legend{color:var(--accent);padding:0 4px}
 .worldmap-zoom{right:8px;bottom:8px}
 .worldmap-zoom button{width:28px;height:28px;font-size:18px}
 .worldmap-canvas{cursor:grab}
+/* The controls, shown in the item box when nothing is selected. */
+.help-panel{display:grid;gap:2px;font-size:11px;white-space:normal}
+.help-panel>b{color:var(--gold);font-size:11px;margin-top:2px}
+.help-panel dl{display:grid;grid-template-columns:auto 1fr;gap:2px 8px;margin:0;align-items:center}
+.help-panel dt{white-space:nowrap}.help-panel dd{margin:0;color:var(--ink)}
+.help-panel kbd{display:inline-block;min-width:14px;padding:0 4px;font:bold 10px var(--font);color:#e8ebf5;background:#2a2f45;border:1px solid #4a5170;border-bottom-width:2px;border-radius:3px;text-align:center}

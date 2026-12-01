@@ -76,7 +76,10 @@ function glyph(x,cx,cy,text,color,size=10){
 // layers: which kinds to show (the map window's toggles); an NPC shows its first shown service.
 function drawLandmarks(x,landmarks,px,py,size,layers=null){
   const on=k=>!layers||layers[k]!==false;
-  for(const n of landmarks?.npcs??[]){const k=(n.services??[]).map(v=>v==='sell'?'shop':v).find(on),s=k&&SERVICE[k];if(s)glyph(x,px(n.x),py(n.y),s[0],s[1],size);}
+  // (A mark for what lies behind a warp, n.via, is a little smaller.)
+  // The rarer service is shown first (bank, repair, shop, trade); hover tells them all.
+  const ORDER=['bank','repair','shop','trade'];
+  for(const n of landmarks?.npcs??[]){const have=new Set((n.services??[]).map(v=>v==='sell'?'shop':v)),k=ORDER.find(v=>have.has(v)&&on(v)),s=k&&SERVICE[k];if(s)glyph(x,px(n.x),py(n.y),s[0],s[1],n.via?size*0.85:size);}
   if(on('quest'))for(const q of landmarks?.quests??[])glyph(x,px(q.x),py(q.y),'!','#ff9a3c',size);
 }
 // Unexplored 12×12 blocks (explored: a Set of "bx,by") are greyed out: drawn as one small image

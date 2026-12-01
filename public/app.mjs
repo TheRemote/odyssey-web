@@ -598,7 +598,7 @@ function markAt(t,r){
   if(target&&questRoute)add(target.x,target.y,`Waypoint: ${questName(questRoute.quest)}${q?` (level ${q.minLevel}${q.pk?', PK':''})`:''}${target&&questRoute.path.at(-1)?.[0]!==map.id?' — the way leaves this map here':''}`,0);
   add(current.state.x,current.state.y,'You',1);
   const lm=landmarks.mapId===map.id?landmarks.data:null;
-  for(const n of lm?.npcs??[])add(n.x,n.y,`${n.name}${n.services?.length?` — ${n.services.map(s=>SERVICE_NAMES[s]).join(', ')}`:''}`,2);
+  for(const n of lm?.npcs??[])add(n.x,n.y,`${n.name}${n.services?.length?` — ${n.services.map(s=>SERVICE_NAMES[s]).join(', ')}`:''}${n.via?` (inside ${n.via})`:''}`,2);
   for(const x of lm?.quests??[])add(x.x,x.y,`Quest: ${x.name} (level ${x.minLevel})`,2);
   for(const p of current.players??[])if(p.name&&!p.dead)add(p.x,p.y,`${p.name}${partyIds().has(p.id)?' (party)':''}`,3);
   for(const n of current.npcs??[])add(n.x,n.y,n.name,4);
@@ -736,7 +736,10 @@ function renderDetails(){
   const box=document.querySelector('.item-box');box.classList.toggle('bare',!object);box.classList.toggle('titled',!!title);
   if($('cur-object-name').textContent!==title)$('cur-object-name').textContent=title;
   $('cur-object-name').style.color=item?RARITY[rarity(item,object)]:'';
-  if($('object-info').textContent!==body)$('object-info').textContent=body;
+  // Nothing selected: the controls (built once; rebuilt when the keys change).
+  const info=$('object-info'),helpKey=!title&&!body?JSON.stringify(prefs.keys):null;
+  if(helpKey){if(info.dataset.help!==helpKey){info.dataset.help=helpKey;info.replaceChildren(helpPanel());}}
+  else if(info.dataset.help||info.textContent!==body){delete info.dataset.help;info.textContent=body;}
   // A quest's reward objects, with their pictures.
   const icons=sidePanel!=='inventory'&&panelDetail?.icons?.length?panelDetail.icons:[],strip=$('detail-icons'),key=icons.map(o=>o.id).join();
   if(strip.dataset.key!==key){strip.dataset.key=key;strip.replaceChildren(...icons.map(o=>{const def=catalog.get(o.id),c=h('canvas',{width:32,height:32,class:'detail-icon'});
@@ -749,8 +752,18 @@ function renderDetails(){
 }
 // The original's item box is empty with nothing selected; a short key reminder is shown
 // instead (chat has its own prompt under the chat box).
-function helpText(){
-  return 'Arrows/WASD move · Shift runs · Ctrl attacks · G picks up · M map\nClick the minimap for the map, then a place to walk there · click a player to inspect them · hover items for details, drag to rearrange, double-click to use, right-click to drop';
+function helpText(){return '';}
+// The box's help with nothing selected: the controls, as two short tables (keys as bound).
+function helpPanel(){
+  const k=a=>keyName(prefs.keys[a]),row=(keys,what)=>[h('dt',{},...keys.map((x,i)=>[i?' ':null,h('kbd',{},x)]).flat().filter(Boolean)),h('dd',{},what)];
+  return h('div',{class:'help-panel'},
+    h('b',{},'Keys'),h('dl',{},
+      ...row([`${k('up')}${k('left')}${k('down')}${k('right')}`,'Arrows'],'Move (Shift runs)'),
+      ...row(['Ctrl'],'Attack what you face'),...row([k('pickup')],'Pick up'),
+      ...row(['1–0'],'Use a hotbar slot'),...row([k('map')],'Map'),...row(['Enter'],'Talk')),
+    h('b',{},'Mouse'),h('dl',{},
+      ...row(['Map'],'Click a place to walk there'),...row(['Player'],'Click to inspect'),
+      ...row(['Item'],'Double-click to use, drag to move, right-click to drop')));
 }
 function setLight(name,state){const el=document.querySelector(`[data-light="${name}"]`);if(el)el.dataset.state=state;}
 // The character card: name, class and level, carried gold, position and guild.

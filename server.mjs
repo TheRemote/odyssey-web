@@ -1060,11 +1060,20 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
       // The map's landmarks for the minimap and map: NPCs and what they offer, quest entrances.
       if (req.method==='GET' && url.pathname==='/api/landmarks') {
         const session=getSession(sessionParam()),map=maps.get(session.state.mapId);
-        const npcs=(map?.npcs??[]).map(n=>{const d=npcCatalog.npcs.find(x=>x.id===n.npc);if(!d)return null;
+        const servicesOf=n=>{const d=npcCatalog.npcs.find(x=>x.id===n.npc);if(!d)return null;
           // shop: sells (or buys) for gold; trade: only swaps one item for another (quest trades).
           const offers=(d.offers??[]).filter(o=>o.giveObjectId>0),gold=o=>inventoryEngine.objects.get(o.takeObjectId)?.type===6||inventoryEngine.objects.get(o.giveObjectId)?.type===6;
           const services=[offers.some(gold)&&'shop',offers.length&&!offers.some(gold)&&'trade',d.flags&4&&'sell',d.flags&1&&'bank',d.flags&2&&'repair'].filter(Boolean);
-          return {x:n.x,y:n.y,name:d.name,services};}).filter(Boolean);
+          return {x:n.x,y:n.y,name:d.name,services};};
+        const npcs=(map?.npcs??[]).map(servicesOf).filter(Boolean);
+        // One warp away: what the NPCs behind each warp tile offer (a bank inside a building),
+        // marked at the warp (one mark per map it leads to, at its first warp tile).
+        const behind=new Map();
+        for(const t of map?.tiles??[]){if(!t||t.att!==2)continue;const to=t.attData[0]*256+t.attData[1];if(to===map.id||behind.has(to))continue;
+          const inside=maps.get(to);if(!inside)continue;
+          const offers=(inside.npcs??[]).map(servicesOf).filter(n=>n?.services.length);
+          if(offers.length)behind.set(to,{x:t.x,y:t.y,via:inside.name,name:offers.map(n=>n.name).join(', '),services:[...new Set(offers.flatMap(n=>n.services))]});}
+        npcs.push(...behind.values());
         const questStarts=[];
         // One mark per quest not yet completed: its first Quest tile on this map.
         const done=new Set(session.quests?.completed??[]);
