@@ -10,6 +10,7 @@ import {validateScriptFlags} from './game/scripting/flags.mjs';
 import {objectUsage,monsterUsage,npcUsage} from './game/editor/usage.mjs';
 import {QuestRoutes,validateQuest,validProgress,blankQuest,progressOf} from './game/quests/quests.mjs';
 import {buildGuide,noteText,needs as guideNeeds} from './game/quests/guide.mjs';
+import {questRewards} from './game/quests/rewards.mjs';
 import {Appearance} from './game/players/appearance.mjs';
 import {CharacterIdentity} from './game/players/identity.mjs';
 import {PrivateTells} from './game/chat/tells.mjs';
@@ -17,6 +18,8 @@ import {MapChat} from './game/chat/public.mjs';
 import {ChatSystem} from './game/chat/public.mjs';
 import {GuildChatSystem} from './game/chat/public.mjs';
 import {GuildService} from './game/guilds/guilds.mjs';
+import {Parties} from './game/parties/parties.mjs';
+import {MonsterSimulation} from './game/monsters/simulation.mjs';
 import {normalizeEquipment} from './game/items/inventory.mjs';
 import {ContentStore,KINDS,overlay,sameShape,validateWorldMap,blankWorldMap,blankLike} from './game/editor/content.mjs';
 import {MapTable} from './game/world/map-table.mjs';
@@ -201,6 +204,10 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
   // Quests (game/quests/quests.mjs): data/game/quests.json with the inspector's edits.
   const quests=overlay(JSON.parse(await readFile(path.join(ROOT,'data/game/quests.json'),'utf8')),contentEdits.quests);
   const questRoutes=new QuestRoutes(maps,{monsters:id=>monsterCatalog.monsters.find(m=>m.id===id),npcs:()=>npcCatalog.npcs,objects:id=>inventoryEngine.objects.get(id)});
+  // Guild halls are no way through for routes (guides, click to walk) but for their own guild.
+  // (Known by name: "… Guild Hall", "Guild Room [", "Guild House"; a hall's start point can be
+  // on a public map, and the Guild Rooms for Rent lobby is open to all.)
+  questRoutes.closed=new Set(index.filter(m=>/guild\s*(hall|house)|guild room\s*\[/i.test(m.name??'')).map(m=>m.id));
   combatEngine.quests=quests;
   let questsVersion=1;
   const guildService=new GuildService(combatEngine.shared.guilds,{npcNames:npcCatalog.npcs.map(n=>n.name),halls,maps});
@@ -427,6 +434,24 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
     }
     return questRoutes.detail(from,questId,{keys,limit:150000,rounds:4,replan:false});
   }
+  // Quest rewards (game/quests/rewards.mjs), worked out again after a script or object edit.
+  let rewardCache=null;
+  function rewardsFor(){
+    const key=`${scriptRuntime.rows.size}:${questsVersion}`;
+    if(rewardCache?.key!==key){
+      const value=questRewards([...scriptRuntime.rows].map(([n,r])=>[n,r.source]),id=>inventoryEngine.objects.get(id));
+      // A quest finished by reaching its treasure room (a JOINZONE script) gives what lies there:
+      // the Object tiles (attribute 7) in its goal zone.
+      for(const q of quests){
+        if(value.get(q.id)?.text?.length)continue;const found=new Map();
+        for(const g of questRoutes.goals.get(q.id)??[]){if(g.kind!=='zone')continue;const t=tileAt(maps.get(g.mapId),g.x,g.y);
+          if(t?.att===7){const id=t.attData[0]+t.attData[1]*256,o=inventoryEngine.objects.get(id);if(o&&![...found.values()].includes(o.name))found.set(id,o.name);}}
+        if(found.size)value.set(q.id,{objects:[...found].map(([id,name])=>({id,name})),text:[`In the treasure room: ${[...found.values()].join(', ')}`]});
+      }
+      rewardCache={key,value};
+    }
+    return rewardCache.value;
+  }
   function scriptSource(name){return scriptRuntime.rows.get(name.toUpperCase())?.source??null;}
   function inspectorContent(staff){
     return {access:staff.access,objects:catalog.objects,monsters:monsterCatalog.monsters,npcs:npcCatalog.npcs,magic:extendedCatalog.tables.Magic,
@@ -480,6 +505,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
   // Validate, store and apply one content record (the inspector's Save; maintenance tools reach
   // it through internals.saveContent). A record that fails validation throws with .invalid set.
   function saveContent(kind,id,data){
+    rewardCache=null; // scripts or objects may change what quests give
     let record;
     try{record=validateRecord(kind,id,data);}catch(error){error.invalid=true;throw error;}
     const before=structuredClone(contentEdits[kind][id]);
@@ -570,6 +596,18 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
   const registrations=new Map(); // address -> times of the accounts it made in the last hour
   const requestBudget=new Map(); // session -> {tokens, at}: game requests per player
   const createdCharacters=new WeakSet(); // characters created since this server started (original status 2 at creation)
+  // Parties (game/parties/parties.mjs): who is grouped with whom lives only while they play.
+  const parties=new Parties({players:()=>liveRuntime?.players()??{},slot:s=>liveRuntime?.slot(s)??null,mapName:id=>maps.get(id)?.name??''});
+  // Shared kill experience: granted at the kill, the "+N party experience" lines a moment later.
+  let partyLines=new Map();
+  MonsterSimulation.onKill=(killer,def)=>{
+    for(const {session,amount} of parties.shareKill(killer,def,{maxLevel:characterConfig.world.MaxLevel,levelUp:s=>charactersEngine.apply(s)})){
+      const sid=[...sessions].find(([,v])=>v===session)?.[0];if(!sid)continue;
+      if(!partyLines.size)setImmediate(()=>{const lines=partyLines;partyLines=new Map();
+        commit(null,()=>new Map([...lines].filter(([sid])=>sessions.has(sid)).map(([sid,notices])=>[sid,{ok:true,event:'party',notices}])));});
+      (partyLines.get(sid)??partyLines.set(sid,[]).get(sid)).push({text:`+${amount} party experience (${killer.name})`,color:13});
+    }
+  };
   function enterGame(id){
     const client=liveRuntime?.clients.get(id),s=sessions.get(id);
     if(!client||client.joined||!s?.character||!s.name)return;
@@ -577,7 +615,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
     commit(id,()=>{
       const text=fresh?`All hail ${s.name}, a new adventurer in this land!`:`${s.name} has joined the game!`;
       const result={ok:true,event:'join',deliveries:s.status===25?[]:otherSlots(client.slot).map(player=>({player,text,color:3}))};
-      if(fresh)s.status=2;
+      if(fresh)s.status=2;parties.join(s);
       return joinGame?withHook(result,runLiveHook(s,'JOINGAME',[])):result;
     });
   }
@@ -614,6 +652,8 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
       let result={ok:true,event:'leave'};
       const timers=s.combat?.runtimeTimers;
       if(joinGame&&Array.isArray(timers))for(let slot=0;slot<timers.length;slot++){const t=timers[slot];if(!t)continue;timers[slot]=null;result=withHook(result,runLiveHook(s,String(t.name),[]));}
+      // Leaving the game leaves the party (the original's PARTGAME did it on flags).
+      const partyLeft=parties.remove(s);if(partyLeft.length)result.deliveries=[...(result.deliveries??[]),...partyLeft.filter(l=>l.player!==client.slot)];
       if(joinGame)result=withHook(result,runLiveHook(s,'PARTGAME',[]));
       if(s.status===2)s.status=0;
       if(s.status!==25)result.deliveries=[...(result.deliveries??[]),...otherSlots(client.slot).map(player=>({player,text:`${s.name} has left the game!`,color:3}))];
@@ -836,7 +876,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
     const ordinaryDoors=open.filter(d=>d.type==='ordinary').map(d=>d.key),unlockedDoors=open.filter(d=>d.type==='key').map(d=>d.key);
     const worldState=combatEngine.shared.world.getState(session.state.mapId);
     return {identity:{...identity.describe(session),status:session.status??0},...({account:session.accountUsername?{username:sharedAccounts.getByUsername(session.accountUsername)?.username}:null,ok:true,event:'state',inspection:null,tells:[],mapChat:[],floatTexts:[],visualEffects:[],monsterAttacks:[],actorEvent:null,moveStep:null}),sessionId,...({revision:Math.max(revision,liveRuntime?.revision??0),worldEpoch,self:liveRuntime?.slot(session),players:liveRuntime?.peers(session)??[],projectiles:liveRuntime?.effects(session,projectiles)??[],mapRef:{id:map.id,version:versionOf(map.id)},worldState,guild:guildService.describe(session),outdoorLight:combatEngine.outdoorLight??0,spriteOverride:session.spriteOverride||0}),state:session.state,ordinaryDoors,projectileEffect:projectiles.describe(session),repair:repairs.describe(session,place),unlockedDoors,spells:spells.describe(session),skills:skillsEngine.describe(session),access:session.access??0,death:session.death?{...session.death,seconds:Math.max(0,Math.ceil((session.death.respawnAt-Date.now())/1000))}:null,inventory,groundItems:ground,shop:shops.describe(place),bank:bankEngine.describe(session,place),
-      zone:{name:zone.name,music:zone.music,flags:zone.flags,flags2:zone.flags2},questState:{version:questsVersion,completed:session.quests?.completed.length??0,waypoint:session.quests?.waypoint??0},npcs:(map.npcs??[]).filter(n=>inSight(x,y,n.x,n.y)).map(n=>{const def=npcCatalog.npcs.find(d=>d.id===n.npc);return {id:n.id,npc:n.npc,name:npcName(n.npc),x:n.x,y:n.y,radius:n.radius,greeting:def?.greeting??'',talk:(def?.sayings??[]).filter(t=>typeof t==='string'&&t.trim()).length};}),character:charactersEngine.describe(session),appearance:appearance.describe(session),combat,persistence:saveFile?'local':'memory',message:'',...extra};
+      zone:{name:zone.name,music:zone.music,flags:zone.flags,flags2:zone.flags2},party:parties.describe(session),questState:{version:questsVersion,completed:session.quests?.completed.length??0,waypoint:session.quests?.waypoint??0},npcs:(map.npcs??[]).filter(n=>inSight(x,y,n.x,n.y)).map(n=>{const def=npcCatalog.npcs.find(d=>d.id===n.npc);return {id:n.id,npc:n.npc,name:npcName(n.npc),x:n.x,y:n.y,radius:n.radius,greeting:def?.greeting??'',talk:(def?.sayings??[]).filter(t=>typeof t==='string'&&t.trim()).length};}),character:charactersEngine.describe(session),appearance:appearance.describe(session),combat,persistence:saveFile?'local':'memory',message:'',...extra};
   }
   function advanceSession(session,tick=Date.now(),frameCombat=null){
     const shot=projectiles.advance(session,maps.get(session.state.mapId));
@@ -959,7 +999,10 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
       }
       if (req.method==='GET' && url.pathname==='/api/quests') {
         const session=getSession(sessionParam()),progress=session.quests??{completed:[],waypoint:0};
-        const list=quests.map(q=>({id:q.id,name:q.name,description:q.description,minLevel:q.minLevel,pk:q.pk,completed:progress.completed.includes(q.id),located:questRoutes.located(q.id)}));
+        // Sorted from the lowest recommended level up; each with what it gives.
+        const rewards=rewardsFor();
+        const list=quests.map(q=>({id:q.id,name:q.name,description:q.description,minLevel:q.minLevel,pk:q.pk,completed:progress.completed.includes(q.id),located:questRoutes.located(q.id),rewards:rewards.get(q.id)?.text??[]}))
+          .sort((a,b)=>a.minLevel-b.minLevel||a.name.localeCompare(b.name));
         let route=null;
         if(url.searchParams.get('route')==='1'&&progress.waypoint>0){
           const s=session.state,found=playerRoute(session,progress.waypoint);
@@ -974,7 +1017,10 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
         const x=Number(url.searchParams.get('x')),y=Number(url.searchParams.get('y'));
         if(!map||!Number.isInteger(x)||!Number.isInteger(y)||x<0||y<0||x>=map.width||y>=map.height)throw new HttpError(400,'Invalid place.');
         const keys=[...new Set((session.inventory?.items??[]).map(i=>i.objectId))];
-        const found=questRoutes.detail({mapId:s.mapId,x:s.x,y:s.y},0,{keys,ends:[{mapId:s.mapId,x,y}],limit:150000,rounds:2,replan:false});
+        const hall=halls.find(h=>h.id===guildService.lookup(session)?.guild?.hall)?.start?.map;
+        const found=questRoutes.detail({mapId:s.mapId,x:s.x,y:s.y},0,{keys,ends:[{mapId:s.mapId,x,y}],limit:600000,rounds:4,replan:false,allowMaps:hall?new Set([hall]):null});
+        // A way that needs a gate opened first (a lever, a script) may stop there; the walker
+        // gives up after asking twice.
         return json(200,{path:found?.end?found.path:null});
       }
       if (req.method==='GET' && ['/api/state','/api/shop','/api/bank'].includes(url.pathname)) {
@@ -1261,7 +1307,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
         }
         throw new HttpError(404,'Unknown inspector request.');
       }
-      if (req.method==='POST' && ['/api/quests','/api/move','/api/jump','/api/inventory','/api/pickup','/api/trade','/api/bank','/api/character','/api/identity','/api/description','/api/look','/api/tell','/api/chat','/api/appearance','/api/combat','/api/command','/api/cast','/api/skill','/api/click','/api/repair','/api/sell','/api/guild','/api/god','/api/info','/api/npc'].includes(url.pathname)) {
+      if (req.method==='POST' && ['/api/quests','/api/move','/api/jump','/api/inventory','/api/pickup','/api/trade','/api/bank','/api/character','/api/identity','/api/description','/api/look','/api/tell','/api/chat','/api/appearance','/api/combat','/api/command','/api/cast','/api/skill','/api/click','/api/repair','/api/sell','/api/guild','/api/god','/api/info','/api/npc','/api/party'].includes(url.pathname)) {
         if (req.headers.origin) {
           let host;
           try { host=new URL(req.headers.origin).host; } catch { throw new HttpError(403,'Invalid origin.'); }
@@ -1356,6 +1402,11 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
           if(typeof data.command!=='string'||data.command.length>255||/[^\x20-\x7e]/.test(data.command))throw new HttpError(400,'Commands are 1–255 printable ASCII characters.');
           if(data.command.trim().toLowerCase()!=='/bank'){
             // Client sends unknown /commands as opcode 62; the COMMAND script decides (modProcess.bas Case 62).
+            // /party is the party system's (it was the COMMAND script's, on player flags).
+            const typed=data.command.trim().replace(/^\//,'').split(/\s+/);
+            if(typed[0].toLowerCase()==='party')return reply(execute(()=>parties.command(session,typed.slice(1),rng)));
+            // /quests: the Quests panel (the browser opens it) replaced the QuestLog script's list.
+            if(typed[0].toLowerCase()==='quests')return reply({ok:true,event:'quests'});
             const words=KEYWORDS(data.command.trim().replace(/^\//,'')).slice(0,4);while(words.length<4)words.push('');
             return reply(execute(()=>{
               const r=runLiveHook(session,'COMMAND',words);
@@ -1477,6 +1528,16 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
               default:return {ok:false,event:'blocked',message:'Staff commands: global, chat, warp, warpme, warptome, boot, ban, unban, editban, bans, motd, setname, setsprite, setstatus, setclass.'};
             }
           }));
+        }
+        // The party panel's buttons (the same as /party <word>).
+        if(url.pathname==='/api/party'){
+          const actions=['invite','join','decline','leave','leader','boot','roll','chat','who','list'];
+          if(!actions.includes(data.action)||Object.keys(data).some(k=>!['sessionId','action','playerId','text'].includes(k))||(data.playerId!==undefined&&(!Number.isInteger(data.playerId)||data.playerId<1||data.playerId>80))||(data.text!==undefined&&(typeof data.text!=='string'||data.text.length>255)))throw new HttpError(400,'Invalid party request.');
+          const target=data.playerId?liveRuntime.players()[data.playerId]??null:null;
+          return reply(execute(()=>{switch(data.action){
+            case 'invite':return parties.invite(session,target);case 'join':return parties.accept(session);case 'decline':return parties.decline(session);
+            case 'leave':return parties.leave(session);case 'leader':return parties.lead(session,target);case 'boot':return parties.boot(session,target);
+            case 'roll':return parties.roll(session,rng);case 'chat':return parties.chat(session,data.text);case 'who':return parties.who(session);default:return parties.list(session);}}));
         }
         if(url.pathname==='/api/npc'){
           if(data.action!=='talk'||Object.keys(data).some(k=>!['sessionId','action'].includes(k)))throw new HttpError(400,'Invalid NPC request.');
@@ -1799,7 +1860,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
   });
   {const close=server.close.bind(server);server.close=(...args)=>{liveRuntime.stop();return close(...args);};server.on('listening',()=>{liveRuntime.start();if(warmQuestGuides)setTimeout(warmGuides,3000).unref?.();});server.on('close',()=>{liveRuntime.stop();if(guideSaveTimer){clearTimeout(guideSaveTimer);saveGuides();}});if(worldSaveInterval){server.on('close',()=>{if(worldSaveInterval){clearInterval(worldSaveInterval);worldSaveInterval=null;saveWorldNow();}});}}
   // Test/tooling only: never enabled by the production entry point.
-  if(exposeInternals)server.internals={combatEngine,sessions,skills:skillsEngine,bank:bankEngine,guildService:guildService,get liveRuntime(){return liveRuntime;},maps,catalog,commit,guildService,sharedAccounts,runMinuteTimer,saveWorldNow,guidesKept,saveGuides,saveContent,packMap:id=>packMap(maps.get(id))};
+  if(exposeInternals)server.internals={scriptRows:()=>scriptRuntime.rows,combatEngine,sessions,skills:skillsEngine,bank:bankEngine,guildService:guildService,get liveRuntime(){return liveRuntime;},maps,catalog,commit,guildService,sharedAccounts,runMinuteTimer,saveWorldNow,guidesKept,saveGuides,saveContent,packMap:id=>packMap(maps.get(id))};
   return server;
 }
 

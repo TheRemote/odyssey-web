@@ -63,12 +63,12 @@ export function findPath(map,from,to,canStep,limit=40000){
 }
 
 /* ------------------------------------------------------------------ markers */
-export const MARK={self:'#ffffff',player:'#5fd3ff',monster:'#ff5a4f',npc:'#ffe066',route:'#ffd64d'};
+export const MARK={self:'#ffffff',party:'#7dff6a',player:'#5fd3ff',monster:'#ff5a4f',npc:'#ffe066',route:'#ffd64d'};
 function dot(x,cx,cy,r,color){x.fillStyle='#000';x.fillRect(cx-r-1,cy-r-1,r*2+2,r*2+2);x.fillStyle=color;x.fillRect(cx-r,cy-r,r*2,r*2);}
 
 // The minimap: 48×48 tiles around the player, 2 px each, in a corner of the game view.
 // centre: the player's drawn position in tiles (fractional while walking), so the minimap glides.
-export function drawMinimap(x,overview,{map,state,centre,players,monsters,npcs,route,at={x:384-100,y:4},size=96,tiles=48}){
+export function drawMinimap(x,overview,{map,state,centre,players,monsters,npcs,route,party=new Set(),at={x:384-100,y:4},size=96,tiles=48}){
   if(!overview)return;
   const c=centre??state,half=tiles/2;
   const sx=Math.max(0,Math.min(map.width-tiles,c.x+0.5-half)),sy=Math.max(0,Math.min(map.height-tiles,c.y+0.5-half));
@@ -81,7 +81,7 @@ export function drawMinimap(x,overview,{map,state,centre,players,monsters,npcs,r
   for(const [m,tx,ty] of route??[])if(m===map.id){x.fillStyle=MARK.route;x.fillRect(px(tx)-0.5,py(ty)-0.5,1.5,1.5);}
   for(const n of npcs??[])dot(x,px(n.x),py(n.y),1.5,MARK.npc);
   for(const m of monsters??[])dot(x,px(m.x),py(m.y),1,MARK.monster);
-  for(const p of players??[])if(!p.dead)dot(x,px(p.x),py(p.y),1.5,MARK.player);
+  for(const p of players??[])if(!p.dead)dot(x,px(p.x),py(p.y),1.5,party.has(p.id)?MARK.party:MARK.player);
   dot(x,px(c.x),py(c.y),2,MARK.self);
   x.restore();
   // Turns a point on the minimap back into a tile (click to walk).
@@ -90,7 +90,7 @@ export function drawMinimap(x,overview,{map,state,centre,players,monsters,npcs,r
 
 // The whole current map scaled into a canvas, with the same markers and the waypoint route.
 // Returns the transform so a click can be turned back into a tile.
-export function drawWorldMap(canvas,overview,{map,state,players,monsters,npcs,route,target}){
+export function drawWorldMap(canvas,overview,{map,state,players,monsters,npcs,route,target,party=new Set()}){
   const x=canvas.getContext('2d'),W=canvas.width,H=canvas.height;
   x.fillStyle='#05060a';x.fillRect(0,0,W,H);
   if(!overview)return null;
@@ -100,7 +100,7 @@ export function drawWorldMap(canvas,overview,{map,state,players,monsters,npcs,ro
   x.fillStyle=MARK.route;for(const [m,tx,ty] of route??[])if(m===map.id)x.fillRect(px(tx)-r/2,py(ty)-r/2,r,r);
   for(const n of npcs??[])dot(x,px(n.x),py(n.y),r,MARK.npc);
   for(const m of monsters??[])dot(x,px(m.x),py(m.y),r*0.8,MARK.monster);
-  for(const p of players??[])if(!p.dead)dot(x,px(p.x),py(p.y),r,MARK.player);
+  for(const p of players??[])if(!p.dead)dot(x,px(p.x),py(p.y),r,party.has(p.id)?MARK.party:MARK.player);
   if(target){x.strokeStyle='#000';x.lineWidth=4;x.beginPath();x.arc(px(target.x),py(target.y),r*3,0,Math.PI*2);x.stroke();x.strokeStyle=MARK.route;x.lineWidth=2;x.stroke();}
   dot(x,px(state.x),py(state.y),r*1.3,MARK.self);
   return {scale,ox,oy,tile:(cx,cy)=>({x:Math.floor((cx-ox)/scale),y:Math.floor((cy-oy)/scale)})};

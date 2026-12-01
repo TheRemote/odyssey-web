@@ -23,5 +23,6 @@ test('the walk route from Crendale reaches the Draconis Wastes',async t=>{
   api.internals.commit(pc.id,()=>{Object.assign(pc.session.state,{mapId:1,x:125,y:89});return {ok:true};});
   const r=await fetch(`${api.origin}/api/walk-route?x=66&y=54`,{headers:{'X-Session-Id':pc.id}}).then(r=>r.json());
   assert.ok(Array.isArray(r.path)&&r.path.length>50,`path ${JSON.stringify(r).slice(0,200)}`);assert.deepEqual(r.path.at(-1),[1,66,54]);
+  assert.ok(!r.path.some(([m])=>[186,187,645,1400].includes(m)),'no way through a guild hall');
   const bad=await fetch(`${api.origin}/api/walk-route?x=-1&y=5`,{headers:{'X-Session-Id':pc.id}});assert.equal(bad.status,400);
 });

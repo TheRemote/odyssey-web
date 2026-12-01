@@ -539,19 +539,14 @@ const minimapCtx=$('minimap').getContext('2d');
 function drawSideMinimap(map,centre){
   prepare(minimapCtx,240,240);minimapCtx.fillStyle='#05060a';minimapCtx.fillRect(0,0,240,240);
   const image=prefs.minimap?overviewFor(map):null;
-  if(image)minimapView=drawMinimap(minimapCtx,image,{map,state:current.state,centre,players:current.players,monsters:current.combat?.monsters,npcs:current.npcs,route:questRoute?.path,at:{x:0,y:0},size:240,tiles:36});
+  if(image)minimapView=drawMinimap(minimapCtx,image,{map,state:current.state,centre,players:current.players,party:partyIds(),monsters:current.combat?.monsters,npcs:current.npcs,route:questRoute?.path,at:{x:0,y:0},size:240,tiles:36});
   else{minimapCtx.fillStyle='#4d546b';minimapCtx.font='11px Verdana, sans-serif';minimapCtx.textAlign='center';minimapCtx.fillText(prefs.minimap?'Drawing the map…':'Minimap off (Options)',120,120);}
   const s=current.state,zone=current.zone?.name;
   $('minimap-caption').textContent=`${zone&&zone!==map.name?`${zone} · `:''}(${s.x}, ${s.y})`;
 }
-// Click the minimap to walk there (the Map button / M opens the full map).
+// Clicking the minimap opens the full map (click a place there to walk to it).
 let minimapView=null;
-$('minimap').addEventListener('click',e=>{
-  if(!minimapView||!current?.map)return;const c=$('minimap'),r=c.getBoundingClientRect();
-  const t=minimapView.tile((e.clientX-r.left)/r.width*240,(e.clientY-r.top)/r.height*240);
-  if(t.x<0||t.y<0||t.x>=current.map.width||t.y>=current.map.height)return;
-  walkTo(t);canvas.focus();
-});
+$('minimap').addEventListener('click',()=>toggleWorldMap());
 $('open-map').addEventListener('click',()=>{toggleWorldMap();canvas.focus();});
 function overviewFor(map){
   if(overview.map===map)return overview.canvas;
@@ -578,20 +573,20 @@ function questDistance(){
 function toggleWorldMap(){if(openWindow==='worldmap')closeWindow();else showWindow('worldmap');}
 function drawWorld(){
   if(!current?.map)return;const map=current.map;
-  worldMapView=drawWorldMap($('worldmap-canvas'),overviewFor(map),{map,state:current.state,players:current.players,monsters:current.combat?.monsters,npcs:current.npcs,route:questRoute?.path,target:routeTarget(questRoute?.path,map.id)});
+  worldMapView=drawWorldMap($('worldmap-canvas'),overviewFor(map),{map,state:current.state,players:current.players,party:partyIds(),monsters:current.combat?.monsters,npcs:current.npcs,route:questRoute?.path,target:routeTarget(questRoute?.path,map.id)});
   const zone=current.zone?.name||map.name||'';$('worldmap-title').textContent=zone&&zone!==map.name?`${map.name} — ${zone}`:map.name||'Map';
 }
-// Click to walk (minimap, map window): the server finds the way with the quest guides' router
+// Click to walk (the map window): the server finds the way with the quest guides' router
 // (doors, warps, map edges), and it is taken one step at a time through move(), so the pace and
 // the server's checks are the usual ones. A movement key, death, or falling off the way stops it.
 let walk=null,walkAsk=0;
-async function walkTo(target){
+async function walkTo(target,tries=0){
   if(!current?.map)return;const s=current.state,ask=++walkAsk;walk=null;
   if(s.x===target.x&&s.y===target.y)return;
   let r=null;try{r=await api(`/api/walk-route?x=${target.x}&y=${target.y}`);}catch{}
   if(ask!==walkAsk)return; // clicked again meanwhile
   if(!r?.path){announce('There is no way to walk there from here.');return;}
-  walk={path:r.path,target,mapId:current.state.mapId,wait:0};
+  walk={path:r.path,target,mapId:current.state.mapId,wait:0,tries};
 }
 function stepWalk(){
   if(!walk||!current)return;const s=current.state;
@@ -603,7 +598,7 @@ function stepWalk(){
   const [m,x,y]=walk.path[0],dx=x-s.x,dy=y-s.y;
   if(m===s.mapId&&Math.abs(dx)+Math.abs(dy)===1){move(dx>0?'right':dx<0?'left':dy>0?'down':'up');return;}
   // Not next to the way (a warp still landing, or pushed off): wait a moment, then ask again.
-  if(++walk.wait>90){const t=walk.target;walk=null;walkTo(t);}
+  if(++walk.wait>90){const {target,tries}=walk;walk=null;if(tries<2)walkTo(target,tries+1);else announce('The way is blocked here; walk on yourself.');}
 }
 let frames=0,frameRate=0,frameWindow=0;
 function animate(now){
@@ -624,17 +619,28 @@ function renderHud(){
   if(!current||!sheets)return;
   prepare(statsCtx,150,45);drawStats(statsCtx,sheets.stats,current.state,current.character,current.inventory?.level);
   prepare(invCtx,181,181);drawInventory(invCtx,{background:sheets.inventory,objects:sheets.objects},current.inventory,catalog,selectedSlot||null);
-  const item=selectedItem(),object=item&&catalog.get(item.objectId);
+  renderDetails();
+}
+// The box under the side panel: the details of what is selected in the open tab (an item with
+// its picture, a spell, skill or quest), or a reminder of what the tab does. Nothing from
+// another tab, and the name only once.
+let panelDetail=null;
+function renderDetails(){
+  const item=sidePanel==='inventory'?selectedItem():null,object=item&&catalog.get(item.objectId);
   prepare(curCtx,32,32);if(object)drawObject(curCtx,sheets.objects,object.sprite,0,0);
-  $('cur-object-name').textContent=item?(item.displayName||object?.name||''):'';
-  const ground=current.groundItems?.find(i=>i.x===current.state.x&&i.y===current.state.y);
-  const info=item?describeItem(item,object,characterConfig?.classes):ground?`On the ground: ${catalog.get(ground.objectId)?.name??'an object'}${ground.quantity>1?` × ${ground.quantity}`:''}\nPress G to pick it up.`:helpText();
-  if($('object-info').textContent!==info)$('object-info').textContent=info;
+  let title='',body='';
+  if(item){title=item.displayName||object?.name||'';body=describeItem(item,object,characterConfig?.classes).split('\n').slice(1).join('\n');}
+  else if(sidePanel!=='inventory'&&panelDetail){({title,body}=panelDetail);}
+  else{const ground=sidePanel==='inventory'&&current.groundItems?.find(i=>i.x===current.state.x&&i.y===current.state.y);
+    body=ground?`On the ground: ${catalog.get(ground.objectId)?.name??'an object'}${ground.quantity>1?` × ${ground.quantity}`:''}\nPress G to pick it up.`:helpText();}
+  const box=document.querySelector('.item-box');box.classList.toggle('bare',!object);box.classList.toggle('titled',!!title);
+  if($('cur-object-name').textContent!==title)$('cur-object-name').textContent=title;
+  if($('object-info').textContent!==body)$('object-info').textContent=body;
 }
 // The original's item box is empty with nothing selected; a short key reminder is shown
 // instead (chat has its own prompt under the chat box).
 function helpText(){
-  return 'Arrows/WASD move · Shift runs · Ctrl attacks · G picks up · M map\nClick the minimap to walk there · click a player to inspect them · hover items for details, drag to rearrange, double-click to use, right-click to drop';
+  return 'Arrows/WASD move · Shift runs · Ctrl attacks · G picks up · M map\nClick the minimap for the map, then a place to walk there · click a player to inspect them · hover items for details, drag to rearrange, double-click to use, right-click to drop';
 }
 function setLight(name,state){const el=document.querySelector(`[data-light="${name}"]`);if(el)el.dataset.state=state;}
 // The character card: name, class and level, carried gold, position and guild.
@@ -666,6 +672,7 @@ function renderLights(){
   setLight('sell',flags&4?'on':'off');
   setLight('bank',current?.bank?'on':'off');
   setLight('repair',current?.repair?'on':'off');
+  setLight('party',current?.party?.invite?'on':current?.party?.members?.length?'on':'off');
   setLight('guilds',current?.guild?.invite?'on':'off');
   setLight('options',openWindow==='options'?'active':'dim');
   setLight('inventory',sidePanel==='inventory'?'active':'dim');
@@ -748,11 +755,14 @@ function renderQuests(){
   const level=current?.character?.level??current?.inventory?.level??1;
   list.replaceChildren(...(quests.list.length?quests.list.map(q=>h('li',{class:`quest${q.completed?' done':''}${quests.waypoint===q.id?' waypoint':''}`,'aria-selected':String(selectedSpell===`quest:${q.id}`),
       title:q.description,
-      onclick:()=>{selectedSpell=`quest:${q.id}`;renderSpells();
-        $('object-info').textContent=[q.name,q.description,`Recommended level: ${q.minLevel}${level<q.minLevel?' (above yours)':''}`,q.pk?'PK area: other players can attack you there.':'Not a PK area.',
-          q.completed?'Completed.':q.located?'Double-click or use Set waypoint to be guided through it. Guide opens its step-by-step guide.':'This quest has no location yet.'].filter(Boolean).join('\n');},
+      onclick:()=>{selectedSpell=`quest:${q.id}`;
+        panelDetail={title:q.name,body:[q.description,`Recommended level: ${q.minLevel}${level<q.minLevel?' (above yours)':''}${q.pk?' · PK area: other players can attack you there':''}`,
+          `Reward: ${q.rewards?.length?q.rewards.join(', '):'none listed'}`,
+          q.completed?'Completed.':q.located?'Double-click or Set waypoint to be guided; Guide opens the step-by-step guide.':'This quest has no location yet.'].filter(Boolean).join('\n')};
+        renderSpells();renderDetails();},
       ondblclick:()=>{if(q.located)setWaypoint(q.id);}},
-      h('span',{},q.name),h('span',{class:'quest-meta'},`${q.completed?'✓ ':''}Lv ${q.minLevel}${q.pk?' PK':''}`)))
+      h('span',{class:'quest-name'},q.name),h('span',{class:'quest-meta'},`${q.completed?'✓ ':''}Lv ${q.minLevel}${q.pk?' PK':''}`),
+      h('span',{class:'quest-reward'},q.rewards?.length?q.rewards.join(' · '):'No listed reward')))
     :[h('li',{class:'unsupported'},'No quests yet.')]));
   const id=Number(String(selectedSpell??'').replace('quest:',''))||0,q=quests.list.find(x=>x.id===id);
   const clearing=q&&quests.waypoint===q.id;
@@ -762,28 +772,51 @@ function renderQuests(){
   // The step-by-step guide for the selected quest (the site's /quests pages), in a new tab.
   const guide=$('quest-guide');guide.hidden=!q;if(q)guide.href=`/quests/${q.id}`;
 }
+// The Party tab: your party's members (health, mana, where they are), with the leader's
+// buttons; an invitation to answer; or how to start one.
+const partyIds=()=>new Set((current?.party?.members??[]).map(m=>m.id).filter(id=>id!==current?.self));
+const party=(action,more={})=>command('/api/party',{action,...more});
+function renderParty(){
+  const p=current?.party,list=$('spell-items'),actions=$('party-actions');
+  $('spell-list-title').textContent=p?.members?.length?`Party (${p.members.length}/10)`:'Party';
+  if(!p?.members?.length){
+    list.replaceChildren(h('li',{class:'party-empty'},p?.invite?`${p.invite.from} has invited you to their party.`:'You are not in a party.\nClick a player and choose Invite to party, or type /party invite name.\nMembers share experience from monsters killed on the same map and have their own chat (/p).'));
+    actions.replaceChildren(...(p?.invite?[h('button',{type:'button',disabled:busy,onclick:()=>party('join')},'Join'),h('button',{type:'button',disabled:busy,onclick:()=>party('decline')},'Decline')]:[]));
+    return;
+  }
+  const lead=p.leader===current.self,bar=(cls,v,max)=>h('div',{class:`party-bar ${cls}`},h('i',{style:`width:${max>0?Math.round(100*Math.max(0,Math.min(1,v/max))):0}%`}));
+  list.replaceChildren(...p.members.map(m=>h('li',{class:`party-row${m.dead?' dead':''}`,title:`${m.name}: ${m.hp}/${m.maxHp} HP, ${m.mana}/${m.maxMana} mana`},
+    h('div',{class:'who'},h('b',{},`${m.id===p.leader?'★ ':''}${m.name}${m.id===current.self?' (you)':''}`),h('span',{},`Lv ${m.level}`)),
+    bar('hp',m.hp,m.maxHp),bar('mp',m.mana,m.maxMana),
+    h('div',{class:'where'},m.dead?'Dead':m.mapId===current.state.mapId?`Here · ${m.x}, ${m.y}`:m.map||`Map ${m.mapId}`),
+    lead&&m.id!==current.self?h('div',{class:'row-buttons'},h('button',{type:'button',disabled:busy,onclick:()=>party('leader',{playerId:m.id})},'Make leader'),h('button',{type:'button',disabled:busy,onclick:()=>party('boot',{playerId:m.id})},'Remove')):null)));
+  actions.replaceChildren(...[lead?h('button',{type:'button',disabled:busy,onclick:()=>party('roll')},'Roll dice'):null,
+    h('button',{type:'button',disabled:busy,onclick:()=>{const i=$('chat-input');i.value='/p ';i.focus();}},'Party chat'),
+    h('button',{type:'button',disabled:busy,onclick:()=>party('leave')},'Leave')].filter(Boolean));
+}
 function renderSpells(){
   const view=current?.spells,list=$('spell-items');
-  $('spell-hint').hidden=sidePanel==='quests';$('quest-actions').hidden=sidePanel!=='quests';
+  $('spell-hint').hidden=['quests','party'].includes(sidePanel);$('quest-actions').hidden=sidePanel!=='quests';$('party-actions').hidden=sidePanel!=='party';
   if(sidePanel==='quests')return renderQuests();
+  if(sidePanel==='party')return renderParty();
   $('spell-list-title').textContent=sidePanel==='skills'?'Skills':'Magic';
   const spells=view?.spells??[];
   const key=Object.fromEntries(Object.entries(prefs.hotkeys).map(([k,v])=>[v,slotKey(k)]));
-  if(sidePanel==='skills'){list.replaceChildren(...(current?.skills??[]).map(s=>levelRow({id:`skill:${s.id}`,label:`${s.name} - Level ${s.level}`,level:s.level,experience:s.experience,next:s.next,title:s.description,
+  if(sidePanel==='skills'){list.replaceChildren(...(current?.skills??[]).map(s=>levelRow({id:`skill:${s.id}`,name:s.name,label:`${s.name} - Level ${s.level}`,level:s.level,experience:s.experience,next:s.next,title:s.description,
     info:`Level ${s.level}\n${s.description}\nSelect it, then press a hotbar key to put this skill on the hotbar.`,use:()=>useSkill(s.id)},key)));return;}
   // DrawMagicList: "Name - Level: <magic level>"; the info line shows the required level.
-  list.replaceChildren(...(spells.length?spells.map(s=>levelRow({id:s.id,label:`${s.name} - Level: ${s.magicLevel??0}`,level:s.magicLevel??0,experience:s.experience??0,next:s.next??0,
+  list.replaceChildren(...(spells.length?spells.map(s=>levelRow({id:s.id,name:s.name,label:`${s.name} - Level: ${s.magicLevel??0}`,level:s.magicLevel??0,experience:s.experience??0,next:s.next??0,
     unsupported:!s.supported,title:`${s.description}${s.supported?'':' (this spell has no effect, as in the original)'}`,
     info:`Level ${s.level}\n${s.description}${s.supported?'':'\nThis spell has no effect (it had no script in the original either).'}\nSelect it, then press a hotbar key to put this spell on the hotbar.`,use:()=>cast(s.id)},key))
     :[h('li',{class:'unsupported'},current?.character?'No abilities yet.':'Choose a class first.')]));
 }
 // DrawSkillsList / DrawMagicList row: the label over the experience bar (stats
 // art, 150x12) with "percent% experience/next" on it. Skill hotkeys are "skill:<n>".
-function levelRow({id,label,level,experience,next,title,info,use,unsupported=false},key){
+function levelRow({id,label,name,level,experience,next,title,info,use,unsupported=false},key){
   const percent=level>0&&next>0?Math.min(1,experience/next):0;
   const rest=h('span',{class:'skill-rest'});rest.style.width=`${(1-percent)*100}%`;
   return h('li',{class:unsupported?'skill unsupported':'skill','aria-selected':String(selectedSpell===id),title,
-    onclick:()=>{selectedSpell=id;renderSpells();$('object-info').textContent=info;},ondblclick:use},
+    onclick:()=>{selectedSpell=id;panelDetail={title:name??label,body:info};renderSpells();renderDetails();},ondblclick:use},
     h('span',{},label),key[id]?h('kbd',{},key[id]):null,
     h('span',{class:'skill-bar'},rest,h('span',{class:'skill-text'},`${Math.floor(percent*100)}% ${experience}/${next}`)));
 }
@@ -894,13 +927,14 @@ function volatileFree(){const {map,combat,players,floatTexts,visualEffects,monst
 function refresh(){
   if(!current)return;
   const s=current.state;
-  if(changed('hud',[s.hp,s.maxHp,s.mana,s.maxMana,s.energy,s.maxEnergy,current.character,current.inventory,selectedSlot,current.groundItems?.filter(i=>i.x===s.x&&i.y===s.y)]))renderHud();
+  if(changed('hud',[s.hp,s.maxHp,s.mana,s.maxMana,s.energy,s.maxEnergy,current.character,current.inventory,selectedSlot,sidePanel,panelDetail,current.groundItems?.filter(i=>i.x===s.x&&i.y===s.y)]))renderHud();
   renderLights();renderCreator();questsTick();
   if(changed('card',[current.identity?.name,current.character,current.inventory,current.state.x,current.state.y,current.guild?.guild?.name]))renderCard();
   if(changed('hotbar',[prefs.hotkeys,current.spells,current.skills]))renderHotbar();
   $('spell-list').hidden=sidePanel==='inventory';$('inventory').hidden=sidePanel!=='inventory';
   document.querySelector('.side-panel').classList.toggle('lists',sidePanel!=='inventory');
-  if(sidePanel!=='inventory'&&changed('spells',[sidePanel,current.spells,current.skills,selectedSpell,prefs.hotkeys]))renderSpells();
+  document.querySelector('.side-panel').classList.toggle('quests',sidePanel==='quests');
+  if(sidePanel!=='inventory'&&changed('spells',[sidePanel,current.spells,current.skills,selectedSpell,prefs.hotkeys,sidePanel==='party'?[current.party,current.self,busy]:null]))renderSpells();
   if(openWindow&&changed('window',[openWindow,busy,selectedSlot,guildList,prefs,nearNpc()?.id,npcChat,inspected,volatileFree()]))renderWindow();
   $('death-banner').hidden=!(current.state.hp<=0||current.death);
   deathCountdown();
@@ -928,7 +962,7 @@ for(const b of document.querySelectorAll('.menu-button'))b.addEventListener('cli
   const m=b.dataset.menu;
   // Side panels: focus goes back to the game so the arrow keys keep moving the player
   // (movement ignores keys while a button has focus).
-  if(['inventory','magic','skills','quests'].includes(m)){if(sidePanel!==m)selectedSpell=null;sidePanel=m;if(m==='quests')loadQuests();refresh();canvas.focus();return;}
+  if(['inventory','magic','skills','quests','party'].includes(m)){if(sidePanel!==m){selectedSpell=null;panelDetail=null;}sidePanel=m;if(m==='quests')loadQuests();refresh();canvas.focus();return;}
   if(openWindow===m)closeWindow();else showWindow(m);
 });
 for(const b of document.querySelectorAll('.window-close'))b.addEventListener('click',()=>closeWindow());
@@ -1103,11 +1137,28 @@ $('amount-form').addEventListener('submit',e=>{e.preventDefault();const n=Number
 $('amount-cancel').addEventListener('click',()=>{$('amount-prompt').hidden=true;amountCallback=null;canvas.focus();});
 
 /* ------------------------------------------------------------------ chat commands (frmMain Form_KeyPress) */
+// /help: every command, by group (/help <group> for one). Script commands (the World group)
+// are the server's own features; they run its COMMAND script.
 const HELP=[
-  'Talk: just type and press Enter (say).  /e emote · /y yell · /b or ; broadcast · /t name msg or \' tell',
-  '/guild chat msg · invite name · join · leave · pay amount · balance · motd [text] · who · hallinfo · buy · sprite · help',
-  '/trade /sell /bank /repair /stats /options · /desc text · /who · /where · /motd · /ping · /ignore [name] · /framerate · /help',
+  ['Talk',[['just type','say it to the map'],['/e text','emote'],['/y text','yell (this map and the maps around)'],['/b text  or  ; text','broadcast to everyone'],
+    ['/t name text  or  \' name text','tell (a private message)'],['/r text','reply to the last tell'],['/p text','party chat'],['/guild chat text','guild chat'],['/ignore [name]','ignore a player (again to stop); alone, list them']]],
+  ['Party',[['/party invite name','invite (starts a party if you have none)'],['/party join  ·  /party decline','answer an invitation'],['/party leave','leave your party'],
+    ['/party leader name  ·  /party boot name','pass the lead, remove a member (leader)'],['/party roll','roll 1-100 for everyone (leader)'],['/party who  ·  /party list','your party; every party'],
+    ['Party tab','the same with buttons; click a player and choose Invite to party']]],
+  ['Guild',[['/guild invite name · join · leave','membership'],['/guild pay amount · balance','the guild bank'],['/guild motd [text] · who · hallinfo · buy · sprite','more; /guild help'],['/guilds','the guild list']]],
+  ['Windows',[['/trade  /sell  /bank  /repair','an NPC\'s windows (near the NPC)'],['/stats','train your statistics'],['/options','settings, keys and password'],['/quests','the quest list and waypoint'],['/map  (M)','the map of this area']]],
+  ['Info',[['/who','who is online'],['/where','where you are'],['/desc text','your description (others see it when they click you)'],['/motd','the message of the day'],['/ping  ·  /framerate','connection and drawing speed'],['/rules','the rules of the game']]],
+  ['World',[['/carn','warp to Carnage (when it is on)'],['/tof','join the ToF run'],['/champ','Solo the Champ'],['/tourny','the Tournament Arena'],['/lottery','enter the lottery'],
+    ['/artifacts','who holds the Babylon Torch and the Dragonia Candle'],['/push  ·  /incognito  ·  /pkremove','store abilities (once bought)'],['/sprite n  ·  /status n','your sprite, your name colour (store abilities)']]],
+  ['Staff',[['/god …','staff commands (/god help)'],['/god edit…','the inspector'],['/boot name reason  ·  /ban name reason','remove a player'],['/jail name minutes  ·  /squelch name minutes','jail, mute']],true],
 ];
+function showHelp(topic){
+  const staff=(current?.access??0)>0,groups=HELP.filter(([,,s])=>!s||staff),want=topic.trim().toLowerCase();
+  const shown=want?groups.filter(([g])=>g.toLowerCase().startsWith(want)):groups;
+  if(!shown.length)return chat(`No help for "${topic}". Groups: ${groups.map(([g])=>g).join(', ')}.`,14);
+  for(const [group,lines] of shown){chat(`== ${group} ==`,14);for(const [c,t] of lines)chat(`${c} — ${t}`,15);}
+  if(!want)chat(`/help <group> shows one group: ${groups.map(([g])=>g.toLowerCase()).join(', ')}.`,7);
+}
 // The death screen counts down to resurrection: the server sends the whole seconds left; the
 // browser counts on from there.
 let deathDeadline=null,deathKey=null,deathTimer=null;
@@ -1160,7 +1211,11 @@ async function submitChat(raw){
     ignored.push(p.name);savePrefs();return chat(`You are now ignoring ${p.name}.`,14);
   }
   if(startsWith(cmd,'WHERE',3))return chat(`You are at ${current.zone?.name||current.map.name} (map ${current.state.mapId}: ${current.state.x}, ${current.state.y}).`,15);
-  if(cmd==='HELP'){for(const l of HELP)chat(l,15);return;}
+  if(cmd==='HELP')return showHelp(suffix);
+  // /p message: party chat; /party …: the party system (on the server).
+  if(cmd==='P')return suffix?command('/api/party',{action:'chat',text:suffix}):announce('Usage: /p message');
+  if(['QUESTS','QUEST','Q'].includes(cmd)){document.querySelector('[data-menu="quests"]').click();return;}
+  if(cmd==='MAP'){toggleWorldMap();return;}
   if(cmd==='GUILD'){
     const [sub='',...args]=rest,arg=args.join(' ');
     switch(sub.toUpperCase()){
@@ -1255,7 +1310,8 @@ let invDrag=null;
 const invTip=document.createElement('div');invTip.className='item-tooltip';invTip.hidden=true;document.body.append(invTip);
 function showInvTip(e){
   if(!current||invDrag?.moved){invTip.hidden=true;return;}
-  const item=itemAtSlot(invSlot(e),current.inventory,catalog);
+  // The selected item's details are already in the box below: no tooltip repeating them.
+  const slot=invSlot(e),item=slot!==selectedSlot?itemAtSlot(slot,current.inventory,catalog):null;
   if(!item){invTip.hidden=true;return;}
   invTip.textContent=describeItem(item,catalog.get(item.objectId),characterConfig?.classes);invTip.hidden=false;
   const r=invTip.getBoundingClientRect(),x=Math.min(e.clientX+16,innerWidth-r.width-8),y=Math.min(e.clientY+16,innerHeight-r.height-8);

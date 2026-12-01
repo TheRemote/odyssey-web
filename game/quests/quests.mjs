@@ -92,7 +92,9 @@ export class QuestRoutes {
       if(t.att===KEY_DOOR)add(this.doorKeys,t.attData[0]+t.attData[1]*256,{mapId,x:t.x,y:t.y});
       if(t.att===OBJECT)add(info.keys,idx(t.x,t.y),{key:t.attData[0]+t.attData[1]*256,kind:'object'});
       const opens=(at,target,kind,click=null)=>{const id=openerId(target.mapId,target.x,target.y);this.openable.set(id,{...target,by:mapId});add(info.keys,at,{key:id,kind,target:[target.mapId,target.x,target.y],click});};
-      if(t.att===TOUCH_PLATE&&inBounds(map,t.attData[0],t.attData[1]))opens(idx(t.x,t.y),{mapId,x:t.attData[0],y:t.attData[1]},'plate');
+      // A guild hall's plate (AttData(2): the hall) opens only for that guild's members
+      // (movement, server.mjs): it is no way through for anyone else, so routes don't use it.
+      if(t.att===TOUCH_PLATE&&!(t.attData[2]>0)&&inBounds(map,t.attData[0],t.attData[1]))opens(idx(t.x,t.y),{mapId,x:t.attData[0],y:t.attData[1]},'plate');
       if(!this.scripts)continue;
       if(t.att===SCRIPT||t.att2===SCRIPT){
         const name=`MAP${mapId}_${t.x}_${t.y}`,src=this.source(name);if(src===null)continue;
@@ -129,7 +131,9 @@ export class QuestRoutes {
   // then, for the doors that way passes, the way that fetches their keys first (again if that
   // way meets other doors), so only keys that matter are looked for. A door whose key can't be
   // found on the way is passed anyway, with a note that the key is needed.
-  detail(from,questId,options={}){const run=this.plan(from,questId,options);let r=run.next();while(!r.done)r=run.next();return r.value;}
+  // options.allowMaps: closed maps (guild halls) this walker may cross (their guild's hall).
+  detail(from,questId,options={}){const was=this.allow;this.allow=options.allowMaps??null;
+    try{const run=this.plan(from,questId,options);let r=run.next();while(!r.done)r=run.next();return r.value;}finally{this.allow=was;}}
   // The same, giving the event loop back between slices of the search (for the guides).
   async detailAsync(from,questId,options={}){const run=this.plan(from,questId,options);let r=run.next();while(!r.done){await new Promise(f=>setImmediate(f));r=run.next();}return r.value;}
   // Which maps can be reached from `from` (the centre of Crendale), and every way into each map.
@@ -309,7 +313,9 @@ export class QuestRoutes {
     if(goal.has(P(from.mapId,from.x,from.y)))return {path:[],notes:[],end:goal.get(P(from.mapId,from.x,from.y))};
     const cost=new Map([[start,0]]),prev=new Map(),notes=new Map(),done=new Set(),buckets=[[start]];
     let found=null,popped=0;
-    const offer=(m,x,y,si,parent,c,note)=>{const sk=P(m,x,y)*1024+si,old=cost.get(sk);if(old!==undefined&&old<=c)return;
+    // Guild hall maps (closed) are no way through, except the walker's own hall (allow).
+    const shut=m=>this.closed?.has(m)&&!this.allow?.has(m)&&m!==from.mapId;
+    const offer=(m,x,y,si,parent,c,note)=>{if(shut(m))return;const sk=P(m,x,y)*1024+si,old=cost.get(sk);if(old!==undefined&&old<=c)return;
       cost.set(sk,c);prev.set(sk,parent);const list=[note].flat().filter(Boolean);if(list.length)notes.set(sk,list);else notes.delete(sk);(buckets[c]??=[]).push(sk);};
     for(let c=0;c<buckets.length&&found===null;c++){
       const bucket=buckets[c];if(!bucket)continue;

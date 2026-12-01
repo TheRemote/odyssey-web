@@ -91,6 +91,7 @@
           <button class="menu-button tab" data-menu="magic"><span class="light" data-light="magic"></span>Magic</button>
           <button class="menu-button tab" data-menu="skills"><span class="light" data-light="skills"></span>Skills</button>
           <button class="menu-button tab" data-menu="quests"><span class="light" data-light="quests"></span>Quests</button>
+          <button class="menu-button tab" data-menu="party"><span class="light" data-light="party"></span>Party</button>
         </div>
         <div class="side-body">
           <canvas id="inventory" class="inventory" width="181" height="181" tabindex="0" aria-label="Inventory. Click to select, double-click to use or equip, right-click to drop."></canvas>
@@ -98,7 +99,7 @@
             <div class="spell-list-title" id="spell-list-title">Magic</div>
             <ol id="spell-items" tabindex="0" aria-label="Spells and skills. Double-click to cast; select one and press a hotbar key to bind it."></ol>
             <p class="spell-hint" id="spell-hint">Double-click to use · select, then press a hotbar key (1–0) to bind</p>
-            <p class="quest-distance" id="quest-distance" hidden></p><div class="quest-actions" id="quest-actions" hidden><button id="quest-waypoint" type="button" disabled>Set waypoint</button><a id="quest-guide" class="quest-guide" href="/quests/" target="_blank" rel="noopener" hidden>Guide</a></div>
+            <p class="quest-distance" id="quest-distance" hidden></p><div class="party-actions" id="party-actions" hidden></div><div class="quest-actions" id="quest-actions" hidden><button id="quest-waypoint" type="button" disabled>Set waypoint</button><a id="quest-guide" class="quest-guide" href="/quests/" target="_blank" rel="noopener" hidden>Guide</a></div>
           </div>
         </div>
         <div class="item-box">
@@ -169,7 +170,7 @@
         <header class="window-title"><h2 id="worldmap-title">Map</h2><button class="window-close" aria-label="Close">×</button></header>
         <div class="window-body">
           <canvas id="worldmap-canvas" class="worldmap-canvas" width="496" height="440" aria-label="Map of the area. Click a place to walk there."></canvas>
-          <p class="legend fine"><span class="key self"></span>You <span class="key player"></span>Players <span class="key npc"></span>NPCs <span class="key monster"></span>Monsters <span class="key route"></span>Waypoint · click to walk there · M to close</p>
+          <p class="legend fine"><span class="key self"></span>You <span class="key player"></span>Players <span class="key party"></span>Party <span class="key npc"></span>NPCs <span class="key monster"></span>Monsters <span class="key route"></span>Waypoint · click to walk there · M to close</p>
         </div>
       </section>
 

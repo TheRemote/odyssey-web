@@ -135,7 +135,7 @@ export function renderRepair(root,{current,catalog,objects,act,busy}){
 // The inspect window (clicking a player): who they are, what they wear, their description and
 // anything the CLICKPLAYER script said.
 const EQUIP_TYPES={1:'Weapon',2:'Shield',3:'Armor',4:'Helmet',8:'Ring',10:'Ranged weapon'};
-export function renderInspect(root,i,{catalog,objects}){
+export function renderInspect(root,i,{catalog,objects,act,busy,current}){
   if(!i){root.replaceChildren(h('p',{class:'fine'},'Click a player to inspect them.'));return;}
   document.getElementById('inspect-title').textContent=i.name;
   const facts=[i.className&&i.level?`Level ${i.level} ${i.className}`:i.className,i.guild?`Guild: ${i.guild}`:null].filter(Boolean);
@@ -148,7 +148,10 @@ export function renderInspect(root,i,{catalog,objects}){
     facts.length?h('p',{class:'inspect-facts'},facts.join(' · ')):null,
     h('h3',{},'Equipped'),gear.length?h('ul',{class:'inspect-gear'},...gear):h('p',{class:'fine'},'Nothing equipped.'),
     h('h3',{},'Description'),h('p',{class:'inspect-text'},i.description||'(none)'),
-    ...(i.notices?.length?[h('h3',{},'Notes'),...i.notices.map(n=>h('p',{class:'inspect-text'},n.text))]:[]));
+    ...(i.notices?.length?[h('h3',{},'Notes'),...i.notices.map(n=>h('p',{class:'inspect-text'},n.text))]:[]),
+    h('div',{class:'inspect-actions'},
+      current?.party?.members?.some(m=>m.id===i.id)?h('span',{class:'fine'},'In your party.'):h('button',{type:'button',disabled:busy,onclick:()=>act('/api/party',{action:'invite',playerId:i.id})},'Invite to party'),
+      h('button',{type:'button',onclick:()=>{const c=document.getElementById('chat-input');c.value=`/t ${i.name} `;c.focus();}},'Send a tell')));
 }
 
 export function renderGuilds(root,{current,guildList,act,busy,refreshList}){

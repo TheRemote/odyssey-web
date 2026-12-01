@@ -114,6 +114,8 @@ export class MonsterSimulation {
       if(!this.sharedGround)throw new Error('Monster ground-object context unavailable');
       this.sharedGround.drop(map,{...loot,x:m.x,y:m.y});
     }
+    // Parties share the kill's experience (game/parties/parties.mjs; set by the server).
+    MonsterSimulation.onKill?.(session,def);
     this.hook(`MONSTERDIE${m.monsterId}`,[player.index],{map,state:s});
     this.remove(map,s,m.index);
     return {ok:true,event:'kill',damage,experience:def.experience,...(gained>0?{gained,at:{x:session.state.x,y:session.state.y}}:{})};
