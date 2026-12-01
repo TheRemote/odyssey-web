@@ -457,14 +457,17 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
       //    rest of a small end map, and objects other script tiles on the end maps hand out.
       const objectAt=t=>t&&(t.att===7||t.att2===7)?inventoryEngine.objects.get(t.attData[0]+t.attData[1]*256):null;
       const found=[];
+      // Hub maps (on three or more quests' ways: the towns, the Armory): what lies there is no
+      // one quest's.
+      const hubs=new Map();for(const q of quests)for(const m of new Set((guideRaw(q.id)?.path??[]).map(p=>p[0])))hubs.set(m,(hubs.get(m)??0)+1);
       for(const q of quests){
         const goals=questRoutes.goals.get(q.id)??[];if(!goals.length)continue;
-        const treasure=new Map(),along=new Map(),seen=new Set(),add=(into,o,key)=>{if(!o||seen.has(key))return;seen.add(key);if(![...into.values()].includes(o.name))into.set(o.id,o.name);};
+        const treasure=new Map(),along=new Map(),seen=new Set(),spots=new Map(),add=(into,o,key)=>{if(!o||seen.has(key))return;seen.add(key);if(into===along)(spots.get(o.id)??spots.set(o.id,new Set()).get(o.id)).add(key);if(![...into.values()].includes(o.name))into.set(o.id,o.name);};
         for(const g of goals){const map=maps.get(g.mapId);if(!map)continue;
           if(g.kind==='zone'){add(treasure,objectAt(tileAt(map,g.x,g.y)),`${g.mapId}:${g.x}:${g.y}`);continue;}
           for(let y=g.y-4;y<=g.y+4;y++)for(let x=g.x-4;x<=g.x+4;x++)if(inBounds(map,x,y))add(treasure,objectAt(tileAt(map,x,y)),`${g.mapId}:${x}:${y}`);}
         const path=guideRaw(q.id)?.path??[];
-        for(const [m,px,py] of path){const map=maps.get(m);if(!map)continue;
+        for(const [m,px,py] of path){const map=maps.get(m);if(!map||(hubs.get(m)??0)>=3)continue;
           for(let y=py-3;y<=py+3;y++)for(let x=px-3;x<=px+3;x++)if(inBounds(map,x,y))add(along,objectAt(tileAt(map,x,y)),`${m}:${x}:${y}`);}
         // (On the quest's own end map: its own, whatever other ways pass.)
         const own=new Set();
@@ -474,15 +477,14 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
         for(const [name,row] of scriptRuntime.rows){const m=/^MAP(\d+)_\d+_\d+$/i.exec(name);const src=row.source??'';
           if(!m||!ends.has(Number(m[1]))||/CompleteQuest/i.test(src))continue;
           for(const [id] of objectsIn(src)){const o=inventoryEngine.objects.get(id);if(o&&o.type!==6&&![...along.values()].includes(o.name))along.set(id,o.name);}}
-        found.push([q,treasure,along,own]);
+        found.push([q,treasure,along,own,spots]);
       }
       // Objects along many quests' ways are the towns' and starting areas' (flowers, the
       // starting kit), not this quest's: left out when on four or more ways.
-      const common=new Map();for(const [,,along] of found)for(const n of new Set(along.values()))common.set(n,(common.get(n)??0)+1);
-      for(const [q,treasure,along,own] of found){
+      for(const [q,treasure,along,own,spots] of found){
         const r=value.get(q.id)??{objects:[],text:[]},given=new Set(r.objects.map(o=>o.name));
         for(const [id,n] of treasure)if(given.has(n))treasure.delete(id);
-        for(const [id,n] of along)if(given.has(n)||(!own.has(n)&&(common.get(n)??0)>=4)||[...treasure.values()].includes(n))along.delete(id);
+        for(const [id,n] of along)if(given.has(n)||[...treasure.values()].includes(n))along.delete(id);
         if(!treasure.size&&!along.size)continue;
         const objects=[...r.objects];
         for(const [id,name] of [...treasure,...along])if(!objects.some(o=>o.id===id))objects.push({id,name,min:1,max:1});
@@ -1077,8 +1079,12 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
         const keys=[...new Set((session.inventory?.items??[]).map(i=>i.objectId))];
         const hall=halls.find(h=>h.id===guildService.lookup(session)?.guild?.hall)?.start?.map;
         const found=questRoutes.detail({mapId:s.mapId,x:s.x,y:s.y},0,{keys,ends:[{mapId:s.mapId,x,y}],limit:600000,rounds:4,replan:false,allowMaps:hall?new Set([hall]):null});
-        // A way that needs a gate opened first (a lever, a script) may stop there; the walker
-        // gives up after asking twice.
+        // Walking does what stepping does: plates and lever tiles on the way open their gates
+        // as the walker crosses them. A way that needs more (picking up a key, clicking
+        // something, a key door without its key) is not walked: the reply says why.
+        const walkable=n=>['edge','warp','script','door'].includes(n.kind)||(n.kind==='key'&&['plate','lever','script'].includes(n.from))||(n.kind==='locked'&&n.opens);
+        const needsHands=n=>!walkable(n)||(n.kind==='door'&&!keys.includes(n.key));
+        if(found?.end&&found.notes.some(needsHands))return json(200,{path:null,reason:'The way there needs keys found or doors opened on the way: follow a quest guide, or walk on yourself.'});
         return json(200,{path:found?.end?found.path:null});
       }
       if (req.method==='GET' && ['/api/state','/api/shop','/api/bank'].includes(url.pathname)) {

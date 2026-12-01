@@ -47,6 +47,8 @@ const KEY_DOOR=3,WARP=2,OBJECT=7,SCRIPT=11,CLICK=12;
 const literals=(source,re)=>[...String(source??'').matchAll(re)];
 export const scriptWarps=source=>literals(source,/PlayerWarp\s*\(\s*\w+\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)/gi).map(m=>({mapId:+m[1],x:+m[2],y:+m[3]}));
 export const scriptCompletes=source=>literals(source,/CompleteQuest\s*\(\s*\w+\s*,\s*(\d+)\s*\)/gi).map(m=>+m[1]);
+// A script that checks the player's guild (only for guild members, or one guild).
+const guildOnly=source=>/GetPlayerGuild\s*\(/i.test(String(source??''));
 const scriptOpens=source=>literals(source,/OpenDoor\s*\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)/gi).map(m=>({mapId:+m[1],x:+m[2],y:+m[3]}));
 // A wall that a trigger opens (a script's OpenDoor, a touch plate) is handled like a key door:
 // the "key" is having passed the trigger.
@@ -77,13 +79,15 @@ export class QuestRoutes {
   reindex(){for(const [id] of this.maps)this.index(id);}
   source(name){const row=this.scripts?.()?.get(name);return row?.source??null;}
   // (Re)index one map: its Quest tiles, quest ends, key doors and the script/monster/NPC ways.
+  // A tile a guild-only script turns people back from (see index).
+  shutAt(mapId,x,y){const info=this.info.get(mapId),map=this.maps.get(mapId);return !!(info&&map&&info.shut.has(y*map.width+x));}
   index(mapId){
     for(const store of [this.targets,this.goals])for(const [q,list] of store){const kept=list.filter(t=>t.mapId!==mapId);if(kept.length)store.set(q,kept);else store.delete(q);}
     for(const [k,list] of this.doorKeys){const kept=list.filter(t=>t.mapId!==mapId);if(kept.length)this.doorKeys.set(k,kept);else this.doorKeys.delete(k);}
     for(const [k,t] of this.openable)if(t.by===mapId)this.openable.delete(k);
     this.info.delete(mapId);
     const map=this.maps.stored?.(mapId)===false?null:this.maps.get(mapId);if(!map?.tiles)return;
-    const info={steps:new Map(),clicks:new Map(),keys:new Map(),kills:[],loot:[]};this.info.set(mapId,info);
+    const info={steps:new Map(),clicks:new Map(),keys:new Map(),kills:[],loot:[],shut:new Set()};this.info.set(mapId,info);
     const idx=(x,y)=>y*map.width+x,add=(m,k,v)=>{if(!m.has(k))m.set(k,[]);m.get(k).push(v);};
     for(const t of map.tiles){if(!t)continue;
       // The Quest attribute in either slot: as attribute 2 it shares a tile with one that uses
@@ -99,13 +103,17 @@ export class QuestRoutes {
       if(t.att===SCRIPT||t.att2===SCRIPT){
         const name=`MAP${mapId}_${t.x}_${t.y}`,src=this.source(name);if(src===null)continue;
         for(const q of scriptCompletes(src))add(this.goals,q,{mapId,x:t.x,y:t.y,kind:'tile'});
+        // A script that asks for the player's guild (a guild fort's gates and levers, a guild
+        // room) lets guild members by and turns everyone else back: no way through.
+        if(guildOnly(src)){info.shut.add(idx(t.x,t.y));continue;}
         const to=scriptWarps(src).filter(d=>d.mapId!==mapId||d.x!==t.x||d.y!==t.y);
         if(to.length)info.steps.set(idx(t.x,t.y),{to,always:always(src),requires:scriptRequires(src),name});
         for(const key of scriptGives(src))add(info.keys,idx(t.x,t.y),{key,kind:'script'});
         for(const target of scriptOpens(src))opens(idx(t.x,t.y),target,'lever');
       }
       if(t.att===CLICK||t.att2===CLICK){
-        const name=`MAPCLICK${mapId}_${t.x}_${t.y}`,src=this.source(name),to=src===null?[]:scriptWarps(src);
+        const name=`MAPCLICK${mapId}_${t.x}_${t.y}`,src=this.source(name),to=src===null||guildOnly(src)?[]:scriptWarps(src);
+        if(src!==null&&guildOnly(src))continue;
         for(const target of src===null?[]:scriptOpens(src))for(const [dx,dy] of [[0,-1],[0,1],[-1,0],[1,0]])if(inBounds(map,t.x+dx,t.y+dy))opens(idx(t.x+dx,t.y+dy),target,'click',[t.x,t.y]);
         if(to.length)for(const [dx,dy] of [[0,-1],[0,1],[-1,0],[1,0],[0,0]])if(inBounds(map,t.x+dx,t.y+dy))add(info.clicks,idx(t.x+dx,t.y+dy),{x:t.x,y:t.y,to,requires:scriptRequires(src),name});
       }
@@ -175,7 +183,7 @@ export class QuestRoutes {
           let tm=m,tx=x+dx,ty=y+dy,to;
           if(edge?.to){tm=edge.to.map;tx=edge.to.x;ty=edge.to.y;const tmap=this.maps.get(tm);to=tmap&&tileAt(tmap,tx,ty);}
           else{if(!inBounds(map,tx,ty))continue;to=tileAt(map,tx,ty);}
-          if(!to||(to.att===17&&(to.attData[0]&(1<<enterBit))))continue;
+          if(!to||(to.att===17&&(to.attData[0]&(1<<enterBit)))||this.shutAt(tm,tx,ty))continue;
           if(to.att===KEY_DOOR){if(!locked)continue;}
           else if(!this.passable(to)&&!(locked&&this.openable.has(openerId(tm,tx,ty))&&this.passable({...to,att:0})))continue;
           offer(tm,tx,ty,{kind:tm!==m?'edge':'walk',from:[m,x,y],landed:false});
@@ -358,7 +366,7 @@ export class QuestRoutes {
           if(edge?.block)continue;
           if(edge?.to){tm=edge.to.map;tx=edge.to.x;ty=edge.to.y;const tmap=this.maps.get(tm);to=tmap&&tileAt(tmap,tx,ty);}
           else{if(!inBounds(map,tx,ty))continue;to=tileAt(map,tx,ty);}
-          if(!to||(to.att===17&&(to.attData[0]&(1<<enterBit))))continue;
+          if(!to||(to.att===17&&(to.attData[0]&(1<<enterBit)))||this.shutAt(tm,tx,ty))continue;
           const edgeNote=edge?.to?{kind:'edge',dir,at:[m,x,y],to:[tm,tx,ty]}:null;let note=null,extra=0;
           if(to.att===KEY_DOOR){const k=to.attData[0]+to.attData[1]*256;if(wanted.has(k)&&!has(si,k))continue;note={kind:has(si,k)?'door':'locked',key:k,at:[tm,tx,ty]};if(!has(si,k))extra=DOOR;}
           else if(to.att===WARP&&this.openable.has(openerId(tm,tx,ty))){

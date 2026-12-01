@@ -347,15 +347,20 @@ legend{color:var(--accent);padding:0 4px}
 @media (max-height:500px){.touch-pad{grid-template-columns:repeat(3,52px);grid-template-rows:repeat(3,52px);gap:4px}.touch-actions{grid-template-columns:repeat(2,52px);grid-template-rows:repeat(2,52px);gap:6px}.touch-pad button,.touch-actions button{font-size:20px}}
 
 /* Equipped items in the character card, with their wear. */
-.card-row{display:flex;gap:10px;align-items:center}
-.equip-strip{display:flex;gap:3px;flex:none}
-.equip-slot{width:36px;height:42px;box-sizing:border-box;background:#11131c;border:1px solid #2a2f45;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:1px 0 2px;cursor:pointer}
+.card-row{display:flex;gap:8px;align-items:center}
+.equip-strip{display:flex;gap:2px;flex:none}
+.equip-slot{width:33px;height:42px;box-sizing:border-box;background:#11131c;border:1px solid #2a2f45;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:1px 0 2px;cursor:pointer}
 .equip-slot:hover{border-color:#5a6384}.equip-slot.selected{border-color:var(--gold)}
 .equip-slot.empty{cursor:default;opacity:.55}
 .equip-label{font-size:8px;color:var(--ink-dim);margin-top:13px}
 .equip-icon{width:32px;height:32px;image-rendering:pixelated}
 .equip-bar{width:30px;height:3px;background:#000}.equip-bar>i{display:block;height:100%}
-.card-facts{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:1px 8px}
+.card-facts{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.facts-line{display:flex;gap:8px;white-space:nowrap}.facts-line span{white-space:nowrap}.facts-guild{overflow:hidden;text-overflow:ellipsis;min-width:0}
 /* Items tab: the item box takes the room below the bag. */
 .side-panel:not(.lists) .item-box{flex:1;height:auto;min-height:110px}
 .side-panel:not(.lists) .side-body{flex:none;height:194px}
+
+/* The details box scrolls as a whole (reward pictures and text together). */
+.item-box{overflow-y:auto;align-content:start}
+.item-box .object-info{overflow:visible}

@@ -620,7 +620,7 @@ async function walkTo(target,tries=0){
   if(s.x===target.x&&s.y===target.y)return;
   let r=null;try{r=await api(`/api/walk-route?x=${target.x}&y=${target.y}`);}catch{}
   if(ask!==walkAsk)return; // clicked again meanwhile
-  if(!r?.path){announce('There is no way to walk there from here.');return;}
+  if(!r?.path){announce(r?.reason??'There is no way to walk there from here.');return;}
   walk={path:r.path,target,mapId:current.state.mapId,wait:0,tries};
 }
 function stepWalk(){
@@ -677,7 +677,10 @@ function renderDetails(){
   const icons=sidePanel!=='inventory'&&panelDetail?.icons?.length?panelDetail.icons:[],strip=$('detail-icons'),key=icons.map(o=>o.id).join();
   if(strip.dataset.key!==key){strip.dataset.key=key;strip.replaceChildren(...icons.map(o=>{const def=catalog.get(o.id),c=h('canvas',{width:32,height:32,class:'detail-icon'});
     if(def&&sheets){const x=c.getContext('2d');x.imageSmoothingEnabled=false;drawObject(x,sheets.objects,def.sprite,0,0);}
-    return h('span',{class:'detail-item',title:o.max>1?`${o.min===o.max?o.min:`${o.min}–${o.max}`} ${o.name}`:o.name},c,o.max>1?h('small',{},o.min===o.max?String(o.min):`${o.min}+`):null);}));}
+    // Hover: the inventory's item tooltip, for the reward as found (new, at full wear).
+    const d=def?.data??[],full=[1,2,3,4].includes(def?.type)?(d[0]??0)*10:def?.type===8?(d[1]??0)*10:null;
+    const sample={objectId:o.id,value:[6,11].includes(def?.type)?o.max:full??0,durability:full,equipped:false};
+    return h('span',{class:'detail-item',onmousemove:e=>{if(def)showItemTip(sample,e);},onmouseleave:()=>{invTip.hidden=true;}},c,o.max>1?h('small',{},o.min===o.max?String(o.min):`${o.min}+`):null);}));}
   strip.hidden=!icons.length;
 }
 // The original's item box is empty with nothing selected; a short key reminder is shown
@@ -694,9 +697,10 @@ function renderCard(){
   const gold=(current.inventory?.items??[]).filter(i=>!i.equipped&&catalog.get(i.objectId)?.type===6).reduce((n,i)=>n+(i.value??0),0);
   const guild=current.guild?.guild?.name;
   const st=c?.stats;
-  $('hud-facts').replaceChildren(...[h('span',{},'Gold ',h('b',{},gold.toLocaleString())),h('span',{},'Position ',h('b',{},`${current.state.x}, ${current.state.y}`)),
-    ...(st?[h('span',{},'Damage ',h('b',{},String(st.physicalAttack??0))),h('span',{},'Defense ',h('b',{},String(st.totalDefense??0))),h('span',{},'Magic def. ',h('b',{},String(st.magicDefense??0)))]:[]),
-    guild?h('span',{},'Guild ',h('b',{},guild)):null].filter(Boolean));
+  // Two lines: gold and where you are; damage, defense and magic defense.
+  $('hud-facts').replaceChildren(
+    h('div',{class:'facts-line'},h('span',{},'Gold ',h('b',{},gold.toLocaleString())),h('span',{},'Position ',h('b',{},`${current.state.x}, ${current.state.y}`)),guild?h('span',{class:'facts-guild'},'Guild ',h('b',{},guild)):null),
+    st?h('div',{class:'facts-line'},h('span',{},'Damage ',h('b',{},String(st.physicalAttack??0))),h('span',{},'Defense ',h('b',{},String(st.totalDefense??0))),h('span',{},'Magic def. ',h('b',{},String(st.magicDefense??0)))):null);
   renderEquipment();
 }
 // The hotbar: ten slots (keys 1-0 unless changed) and what each is bound to (select a spell or
