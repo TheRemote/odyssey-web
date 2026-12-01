@@ -116,7 +116,7 @@ test('SetItemPrefix mutates actual bag modifiers, preserves stats and rolls back
  const f=fixture(),item=gear(f,1,2,false),stats=structuredClone(f.c.session.stats);
  run('SetItemPrefix(p,2,111)',f);assert.equal(item.prefix,111);assert.deepEqual(f.c.session.stats,stats);
  run('SetItemPrefix(p,2,0)',f);assert.equal(item.prefix,0);
- fails('SetItemPrefix(p,2,256)',f,/prefix.*overflow/i);fails('SetItemPrefix(p,2,255)',f,/modifier.*context/i);
+ fails('SetItemPrefix(p,2,256)',f,/prefix.*overflow/i);run('SetItemPrefix(p,2,255)',f);assert.equal(item.prefix,255,'any Byte: no row, no effect');assert.deepEqual(f.c.session.stats,stats);run('SetItemPrefix(p,2,0)',f);
  fails('SetItemPrefix(2,2,111)',f,/authority/);
  fails('SetItemPrefix(p,2,111)\nMain = ReadIniInt("blocked-test.ini","test","value",0)',f,/Unsupported native ReadIniInt/);
  const empty=fixture(),before=structuredClone(empty.c);run('SetItemPrefix(p,20,111)',empty);assert.deepEqual(empty.c,before);
@@ -124,7 +124,7 @@ test('SetItemPrefix mutates actual bag modifiers, preserves stats and rolls back
 test('SetEquippedItemPrefix changes real equipment and recalculates actual stats atomically',()=>{
  const f=fixture(),item=gear(f),beforeAttack=f.c.session.stats.physicalAttack;
  run('SetEquippedItemPrefix(p,1,111)',f);assert.equal(item.prefix,111);assert.equal(f.c.session.stats.physicalAttack,beforeAttack+1);
- fails('SetEquippedItemPrefix(p,1,255)',f,/modifier.*context/i);
+ {const attack=f.c.session.stats.physicalAttack;run('SetEquippedItemPrefix(p,1,255)',f);assert.equal(item.prefix,255);assert.equal(f.c.session.stats.physicalAttack,attack-1,'no row: the old prefix bonus goes, none comes');run('SetEquippedItemPrefix(p,1,111)',f);}
  fails('SetEquippedItemPrefix(p,1,256)',f,/prefix.*overflow/i);
  fails('SetEquippedItemPrefix(2,1,111)',f,/authority/);
  fails('SetEquippedItemPrefix(p,1,112)\nMain = ReadIniInt("blocked-test.ini","test","value",0)',f,/Unsupported native ReadIniInt/);
@@ -134,7 +134,7 @@ test('SetEquippedItemSuffix changes maxima and clamps vitals through real recalc
  const f=fixture(),item=gear(f),max=f.c.session.state.maxHp;
  run('SetEquippedItemSuffix(p,1,2)',f);assert.equal(item.suffix,2);assert.equal(f.c.session.state.maxHp,max+10);
  f.c.session.state.hp=max+10;run('SetEquippedItemSuffix(p,1,0)',f);assert.equal(item.suffix,0);assert.equal(f.c.session.state.maxHp,max);assert.equal(f.c.session.state.hp,max);
- fails('SetEquippedItemSuffix(p,1,255)',f,/modifier.*context/i);
+ {const max=f.c.session.state.maxHp;run('SetEquippedItemSuffix(p,1,255)',f);assert.equal(item.suffix,255);assert.equal(f.c.session.state.maxHp,max,'no row: no bonus');run('SetEquippedItemSuffix(p,1,0)',f);}
  fails('SetEquippedItemSuffix(p,1,256)',f,/suffix.*overflow/i);
  fails('SetEquippedItemSuffix(p,1,2)\nMain = ReadIniInt("blocked-test.ini","test","value",0)',f,/Unsupported native ReadIniInt/);
 });
@@ -169,7 +169,8 @@ test('unchanged useobj608 applies real prefix100 to bag armour only and nested e
  const driver={name:'test-only-prefix-driver',source:'Function Main(p As Long) As Long\nMain = RunScript1("useobj608",p)\nMain = ReadIniInt("blocked-test.ini","test","value",0)\nEnd Function'};
  assert.throws(()=>new ScriptRuntime({...corpus,rows:[...corpus.rows,driver]},scriptRuntime.registry).execute(driver.name,rollback.c),/Unsupported native ReadIniInt/);
  assert.deepEqual(rollback.c,before);assert.deepEqual(alias,before.session.inventory.items);
- const unsupported=fixture();gear(unsupported,608,2,true);const original=structuredClone(unsupported.c);
- assert.throws(()=>scriptRuntime.execute('testbuff',unsupported.c),/modifier.*context/i);assert.deepEqual(unsupported.c,original);
+ // testbuff sets suffix 251 on the worn armour: any Byte is stored, as in the original.
+ const buffed=fixture(),armour=gear(buffed,608,2,true);
+ assert.equal(scriptRuntime.execute('testbuff',buffed.c).value,0);assert.equal(armour.suffix,251);
 });
 // NEXT_NATIVE_TEST

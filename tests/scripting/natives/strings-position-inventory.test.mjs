@@ -42,7 +42,9 @@ test('SetItemSuffix mutates real supported bag item, preserves equipment, and de
  const c=ctx();run('SetItemSuffix(p, 1, 0)',c);assert.equal(c.session.inventory.items[0].suffix,0);assert.equal(c.session.inventory.items[1].suffix,9);
  run('SetItemSuffix(p, 1, 9)',c);assert.equal(c.session.inventory.items[0].suffix,9);
  for(const slot of [0,2,20,21]){const before=structuredClone(c);run(`SetItemSuffix(p, ${slot}, 0)`,c);assert.deepEqual(c,before);}
- for(const suffix of [-1,256,1]){const before=structuredClone(c);assert.throws(()=>run(`SetItemSuffix(p, 1, ${suffix})`,c),/suffix|modifier/i);assert.deepEqual(c,before);}
+ // Outside a Byte is VB overflow (an error); any Byte is stored (no row: no effect).
+ for(const suffix of [-1,256]){const before=structuredClone(c);assert.throws(()=>run(`SetItemSuffix(p, 1, ${suffix})`,c),/suffix|modifier|overflow/i);assert.deepEqual(c,before);}
+ run('SetItemSuffix(p, 1, 1)',c);assert.equal(c.session.inventory.items[0].suffix,1);run('SetItemSuffix(p, 1, 9)',c);
  const item=c.session.inventory.items[0],before=structuredClone(c);
  assert.throws(()=>run('SetItemSuffix(p, 1, 0)\nMain = ReadIniInt("blocked-test.ini","test","value",0)',c),/Unsupported native/);assert.deepEqual(c,before);assert.equal(item.suffix,9);
  c.session.inventory.items[0]={slot:1,objectId:6,quantity:3,value:3,equipped:false};const cash=structuredClone(c);run('SetItemSuffix(p, 1, 9)',c);assert.deepEqual(c,cash);

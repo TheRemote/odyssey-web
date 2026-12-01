@@ -123,7 +123,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
     name=String(name).toUpperCase();
     if(!presentHooks.has(name)||!context.session)return {ok:true,message:''};
     const r=runLiveHook(context.session,name,context.params??(name.startsWith('GETOBJ')?[context.value??0]:[]));
-    if(r.error)return {ok:false,message:'That object’s original script needs a feature that is not ported yet.'};
+    if(r.error)return {ok:false,message:'That object’s script stopped with an error; staff can see it in the server log.'};
     return {ok:r.value===0,message:r.notices.map(n=>n.text).join('\n'),notices:r.notices};
   }};
   const {Affixes}=await import('./game/items/affixes.mjs');
@@ -515,7 +515,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
   function runLiveHook(session,name,params=[]){
     if(!presentHooks.has(String(name).toUpperCase()))return NO_HOOK;
     const r=combatEngine.runHook(session,name,params);
-    if(r.error)console.error(`Script ${name} needs an unported feature: ${r.error}`);
+    if(r.error)console.error(`Script ${name} stopped with an error: ${r.error}`);
     for(const request of r.projectiles??[]){
       const caster=liveRuntime.players()[request.player];if(!caster)continue;
       projectiles.launch(caster,maps.get(caster.state.mapId),{type:request.type,damage:request.damage,direction:request.direction,magic:request.magic});
@@ -596,7 +596,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
     let item=session.inventory.items.find(i=>i.slot===slot);if(!item)return no('No such object.');
     const objectId=item.objectId,object=catalog.objects.find(o=>o.id===objectId);if(!object)return no('No such object.');
     const r=runLiveHook(session,`USEOBJ${objectId}`,[]);
-    if(r.error)return withHook(no('That object’s original script needs a feature that is not ported yet.'),r);
+    if(r.error)return withHook(no('That object’s script stopped with an error; staff can see it in the server log.'),r);
     if(r.present&&r.value!==0){if(session.character)charactersEngine.apply(session);return withHook({ok:true,event:'use'},r);}
     item=session.inventory.items.find(i=>i.slot===slot&&i.objectId===objectId);
     if(!item)return withHook({ok:true,event:'use'},r);
@@ -1255,7 +1255,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
             if(now<=(session.spellState?.readyAt??0))return {ok:false,event:'cooldown',message:''};
             session.spellState={readyAt:now+450};
             const r=runLiveHook(session,`SPELL${data.spellId}`,[]);
-            if(r.error)return withHook({ok:false,event:'blocked',message:`${d.Name} needs a feature that is not ported yet.`},r);
+            if(r.error)return withHook({ok:false,event:'blocked',message:`${d.Name} stopped with a script error; staff can see it in the server log.`},r);
             if(session.character)charactersEngine.apply(session);
             return withHook({ok:true,event:'cast',spellId:data.spellId},r);
           }));
@@ -1314,7 +1314,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
             const words=KEYWORDS(data.command.trim().replace(/^\//,'')).slice(0,4);while(words.length<4)words.push('');
             return reply(execute(()=>{
               const r=runLiveHook(session,'COMMAND',words);
-              if(r.error)return withHook({ok:false,event:'blocked',message:'That command needs a feature that is not ported yet.'},r);
+              if(r.error)return withHook({ok:false,event:'blocked',message:'That command’s script stopped with an error; staff can see it in the server log.'},r);
               return withHook(r.value===0?{ok:false,event:'blocked',message:'Invalid command.'}:{ok:true,event:'command'},r);
             }));
           }

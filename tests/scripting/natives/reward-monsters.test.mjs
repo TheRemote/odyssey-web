@@ -54,7 +54,7 @@ test('SetMonsterHP mutates real HP, clamps to definition and preserves native in
 test('GivePlayerExp mutates XP, levels at most once with discarded carry and emits original floating amount',()=>{
  const f=fixture(),hp=f.c.session.state.hp;const r=run('GivePlayerExp(p,999)',f);assert.equal(f.c.session.character.experience,999);assert.equal(f.c.session.inventory.level,1);assert.deepEqual(r.floatTexts,[{mapId:119,x:5,y:5,text:'999',color:13}]);
  run('GivePlayerExp(p,50000)',f);assert.equal(f.c.session.inventory.level,2);assert.equal(f.c.session.character.experience,0);assert.equal(f.c.session.state.hp,hp);
- const before=structuredClone(f.c);assert.deepEqual(run('GivePlayerExp(p,50001)',f).floatTexts,[]);assert.deepEqual(f.c,before);fails('GivePlayerExp(p,-1)',f,/experience.*context/i);
+ const before=structuredClone(f.c);assert.deepEqual(run('GivePlayerExp(p,50001)',f).floatTexts,[]);assert.deepEqual(f.c,before);{const xp=f.c.session.character.experience;run('GivePlayerExp(p,-1)',f);assert.equal(f.c.session.character.experience,Math.max(0,xp-1),'a negative amount takes experience away, down to 0');}
  fails('GivePlayerExp(p,9)\nMain = ReadIniInt("blocked-test.ini","test","value",0)',f,/Unsupported native ReadIniInt/);fails('GivePlayerExp(2,9)',f,/authority/);
  const cap=fixture();cap.c.session.inventory.level=80;characters.apply(cap.c.session);const old=structuredClone(cap.c);assert.deepEqual(run('GivePlayerExp(p,9)',cap).floatTexts,[]);assert.deepEqual(cap.c,old);
  const high=fixture();high.c.session.inventory.level=79;characters.apply(high.c.session);high.c.session.character.experience=Math.floor(1000*79**1.3)-1;run('GivePlayerExp(p,2)',high);assert.equal(high.c.session.inventory.level,80);assert.equal(high.c.session.character.experience,0);

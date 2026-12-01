@@ -49,8 +49,10 @@ export function registerExpansion(bindings,{maps=null,objects,affixes=null,chara
   if(slot<1||slot>5)return undefined;
   const equipment=new Map();
   for(const item of bag(c).filter(i=>i.equipped)){
-   const type=objects.get(item.objectId).type,index=type===8?5:type;
-   if(![1,2,3,4,8].includes(type)||equipment.has(index))throw new Error('Unsupported/ambiguous equipment context');equipment.set(index,item);
+   // modProcess.bas 1370-1379: a projectile weapon (10) is worn in the weapon slot (1) and its
+   // ammunition (11) in slot 6, which the script natives (slots 1-5) never read.
+   const type=objects.get(item.objectId).type,index=type===8?5:type===10?1:type===11?6:type;
+   if(![1,2,3,4,8,10,11].includes(type)||equipment.has(index))throw new Error('Unsupported/ambiguous equipment context');equipment.set(index,item);
   }
   return equipment.get(slot);
  };
@@ -301,13 +303,15 @@ export function registerExpansion(bindings,{maps=null,objects,affixes=null,chara
  });
  // modScript.bas:1020-1025 / slot100 -> modServer.bas:239-262 GainExp.
  add('GivePlayerExp',([p,amount],c,vm)=>{
-  authority(c,p);if(amount>50000)return 0;if(amount<0)throw new Error('Negative experience grant context unsupported');
+  authority(c,p);if(amount>50000)return 0;
   const engine=characterEngine(c),s=c.session,level=s.inventory?.level,maxLevel=engine.config.world.MaxLevel;
   if(!Number.isInteger(level)||level<1||level>80||!Number.isInteger(maxLevel)||maxLevel<1||maxLevel>80)throw new Error('Invalid experience level context');
   if(level>=80)return 0;messageRecipient(c);
   // Experience is always granted; past 20 floating numbers in one script (/level gives
   // dozens) the rest just aren't shown.
-  s.character.experience=Math.min(2147483647,s.character.experience+amount);
+  // A negative amount takes experience away (GainExp adds it as given); the original's Long could
+  // go below zero, a saved character's experience can't, so it stops at 0. Never levels down.
+  s.character.experience=Math.max(0,Math.min(2147483647,s.character.experience+amount));
   if(vm.floatTexts.length<20)vm.floatTexts.push({mapId:c.mapId,x:s.state.x,y:s.state.y,text:String(amount),color:13});
   if(s.character.experience>=Math.floor(1000*level**1.3)&&level<maxLevel){s.inventory.level++;s.character.experience=0;engine.apply(s);}
   return 0;
