@@ -587,6 +587,36 @@ function exploreTick(){
   if(e.dirty&&performance.now()-e.savedAt>5000){e.dirty=false;e.savedAt=performance.now();
     storage(()=>localStorage.setItem(e.key,JSON.stringify(Object.fromEntries([...e.maps].map(([m,v])=>[m,[...v].join(';')])))));}
 }
+// Hovering a mark on the minimap or the map: what it is (the waypoint, a quest, an NPC and
+// what it offers, a player, a monster).
+const mapTip=document.createElement('div');mapTip.className='item-tooltip map-tooltip';mapTip.hidden=true;document.body.append(mapTip);
+const SERVICE_NAMES={shop:'Shop',trade:'Trade',sell:'Buys items',bank:'Bank',repair:'Repair'};
+function markAt(t,r){
+  if(!current?.map||!t)return null;const map=current.map,d=(x,y)=>Math.max(Math.abs(x-t.x),Math.abs(y-t.y)),best=[];
+  const add=(x,y,text,rank)=>{const dist=d(x,y);if(dist<=r)best.push({dist,rank,text});};
+  const target=routeTarget(questRoute?.path,map.id),q=questRoute&&quests.list?.find(q=>q.id===questRoute.quest);
+  if(target&&questRoute)add(target.x,target.y,`Waypoint: ${questName(questRoute.quest)}${q?` (level ${q.minLevel}${q.pk?', PK':''})`:''}${target&&questRoute.path.at(-1)?.[0]!==map.id?' — the way leaves this map here':''}`,0);
+  add(current.state.x,current.state.y,'You',1);
+  const lm=landmarks.mapId===map.id?landmarks.data:null;
+  for(const n of lm?.npcs??[])add(n.x,n.y,`${n.name}${n.services?.length?` — ${n.services.map(s=>SERVICE_NAMES[s]).join(', ')}`:''}`,2);
+  for(const x of lm?.quests??[])add(x.x,x.y,`Quest: ${x.name} (level ${x.minLevel})`,2);
+  for(const p of current.players??[])if(p.name&&!p.dead)add(p.x,p.y,`${p.name}${partyIds().has(p.id)?' (party)':''}`,3);
+  for(const n of current.npcs??[])add(n.x,n.y,n.name,4);
+  for(const m of current.combat?.monsters??[])add(m.x,m.y,m.name,4);
+  if(!best.length&&questRoute?.path?.some(([m,x,y])=>m===map.id&&d(x,y)<=r))return `The way to ${questName(questRoute.quest)}`;
+  best.sort((a,b)=>a.dist-b.dist||a.rank-b.rank);return best[0]?.text??null;
+}
+function showMapTip(e,text){
+  if(!text){mapTip.hidden=true;return;}
+  if(mapTip.textContent!==text)mapTip.textContent=text;mapTip.hidden=false;
+  const r=mapTip.getBoundingClientRect();mapTip.style.left=`${Math.min(e.clientX+14,innerWidth-r.width-8)}px`;mapTip.style.top=`${Math.min(e.clientY+14,innerHeight-r.height-8)}px`;
+}
+$('minimap').addEventListener('mousemove',e=>{if(!minimapView)return;const c=$('minimap'),r=c.getBoundingClientRect();
+  showMapTip(e,markAt(minimapView.tile((e.clientX-r.left)/r.width*240,(e.clientY-r.top)/r.height*240),1));});
+$('minimap').addEventListener('mouseleave',()=>{mapTip.hidden=true;});
+$('worldmap-canvas').addEventListener('mousemove',e=>{if(!worldMapView)return;const c=$('worldmap-canvas'),r=c.getBoundingClientRect();
+  showMapTip(e,markAt(worldMapView.tile((e.clientX-r.left)/r.width*830,(e.clientY-r.top)/r.height*556),Math.max(1,Math.round(7/worldMapView.scale))));});
+$('worldmap-canvas').addEventListener('mouseleave',()=>{mapTip.hidden=true;});
 // Clicking the minimap opens the full map (click a place there to walk to it).
 let minimapView=null;
 $('minimap').addEventListener('click',()=>toggleWorldMap());
@@ -606,7 +636,25 @@ function overviewFor(map){
       const canvas=buildOverview(map,tileColors);overview={map,canvas,building:false};});}
   return overview.map&&overview.map.id===map.id?overview.canvas:null;
 }
+// The map window's zoom (1 = the whole map) and centre; the wheel zooms about the pointer,
+// − and + about the centre, dragging moves it. Opening the map shows it whole, centred on you.
+const worldZoom={zoom:1,cx:null,cy:null,drag:null,dragged:false};
+const WORLD_ZOOM_MAX=8;
+function zoomWorld(factor,at=null){
+  if(!worldMapView)return;const v=worldMapView,z=Math.max(1,Math.min(WORLD_ZOOM_MAX,worldZoom.zoom*factor));if(z===worldZoom.zoom)return;
+  const c=at?v.point(at.x,at.y):{x:(v.W/2-v.ox)/v.scale,y:(v.H/2-v.oy)/v.scale},ns=v.scale/worldZoom.zoom*z;
+  const sx=at?at.x:v.W/2,sy=at?at.y:v.H/2;worldZoom.zoom=z;worldZoom.cx=c.x+(v.W/2-sx)/ns;worldZoom.cy=c.y+(v.H/2-sy)/ns;renderWindow();
+}
+const worldPoint=e=>{const r=$('worldmap-canvas').getBoundingClientRect();return {x:(e.clientX-r.left)/r.width*830,y:(e.clientY-r.top)/r.height*556};};
+$('worldmap-canvas').addEventListener('wheel',e=>{e.preventDefault();zoomWorld(e.deltaY<0?1.5:1/1.5,worldPoint(e));},{passive:false});
+$('worldmap-in').addEventListener('click',()=>zoomWorld(1.5));$('worldmap-out').addEventListener('click',()=>zoomWorld(1/1.5));
+$('worldmap-canvas').addEventListener('pointerdown',e=>{if(!worldMapView)return;const v=worldMapView;worldZoom.drag={x:e.clientX,y:e.clientY,cx:(v.W/2-v.ox)/v.scale,cy:(v.H/2-v.oy)/v.scale};worldZoom.dragged=false;});
+addEventListener('pointermove',e=>{const d=worldZoom.drag;if(!d||!worldMapView)return;const r=$('worldmap-canvas').getBoundingClientRect(),k=830/r.width/worldMapView.scale;
+  if(Math.hypot(e.clientX-d.x,e.clientY-d.y)>4)worldZoom.dragged=true;if(!worldZoom.dragged)return;
+  worldZoom.cx=d.cx-(e.clientX-d.x)*k;worldZoom.cy=d.cy-(e.clientY-d.y)*k;renderWindow();});
+addEventListener('pointerup',()=>{worldZoom.drag=null;});
 $('worldmap-canvas').addEventListener('click',e=>{
+  if(worldZoom.dragged){worldZoom.dragged=false;return;} // a drag moved the map; not a walk
   if(!worldMapView||!current)return;const c=$('worldmap-canvas'),r=c.getBoundingClientRect();
   const t=worldMapView.tile((e.clientX-r.left)/r.width*830,(e.clientY-r.top)/r.height*556);
   if(t.x<0||t.y<0||t.x>=current.map.width||t.y>=current.map.height)return;
@@ -621,10 +669,10 @@ function questDistance(){
   el.textContent=`${questName(quests.waypoint)}: ${steps} step${steps===1?'':'s'} away${way&&way!=='here'?`, ${way}`:''}`;
   $('topbar-waypoint').textContent=`◆ ${el.textContent}`;
 }
-function toggleWorldMap(){if(openWindow==='worldmap')closeWindow();else showWindow('worldmap');}
+function toggleWorldMap(){if(openWindow==='worldmap')closeWindow();else{worldZoom.zoom=1;worldZoom.cx=null;worldZoom.cy=null;showWindow('worldmap');}}
 function drawWorld(){
   if(!current?.map)return;const map=current.map;
-  prepare($('worldmap-canvas').getContext('2d'),830,556);worldMapView=drawWorldMap($('worldmap-canvas'),overviewFor(map),{size:{w:830,h:556},layers:prefs.mapLayers,map,state:current.state,players:current.players,party:partyIds(),landmarks:landmarksFor(map),explored:exploredFor(map),monsters:current.combat?.monsters,npcs:current.npcs,route:questRoute?.path,target:routeTarget(questRoute?.path,map.id)});
+  prepare($('worldmap-canvas').getContext('2d'),830,556);if(worldZoom.cx===null){worldZoom.cx=current.state.x+0.5;worldZoom.cy=current.state.y+0.5;}worldMapView=drawWorldMap($('worldmap-canvas'),overviewFor(map),{size:{w:830,h:556},view:worldZoom,layers:prefs.mapLayers,map,state:current.state,players:current.players,party:partyIds(),landmarks:landmarksFor(map),explored:exploredFor(map),monsters:current.combat?.monsters,npcs:current.npcs,route:questRoute?.path,target:routeTarget(questRoute?.path,map.id)});
   const zone=current.zone?.name||map.name||'';$('worldmap-title').textContent=zone&&zone!==map.name?`${map.name} — ${zone}`:map.name||'Map';
 }
 // Click to walk (the map window): the server finds the way with the quest guides' router

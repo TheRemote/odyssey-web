@@ -381,3 +381,9 @@ legend{color:var(--accent);padding:0 4px}
 #map-legend button:hover{border-color:#4a5170}
 #map-legend button[aria-pressed="false"]{opacity:.38;text-decoration:line-through}
 #map-legend .legend-hint{display:block;margin-top:3px;color:var(--ink-dim)}
+.map-tooltip{white-space:nowrap;font-size:11px}
+
+.worldmap-wrap{position:relative;align-self:center}
+.worldmap-zoom{right:8px;bottom:8px}
+.worldmap-zoom button{width:28px;height:28px;font-size:18px}
+.worldmap-canvas{cursor:grab}

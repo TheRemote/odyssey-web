@@ -122,11 +122,15 @@ export function drawMinimap(x,overview,{map,state,centre,players,monsters,npcs,r
 // Returns the transform so a click can be turned back into a tile.
 // size: the canvas's size in CSS pixels (its context already scaled to them); layers: which
 // kinds of marks to show.
-export function drawWorldMap(canvas,overview,{map,state,players,monsters,npcs,route,target,party=new Set(),landmarks=null,explored=null,layers=null,size=null}){
+// view: {zoom, cx, cy}: times closer than the whole map, centred on tile (cx, cy).
+export function drawWorldMap(canvas,overview,{map,state,players,monsters,npcs,route,target,party=new Set(),landmarks=null,explored=null,layers=null,size=null,view=null}){
   const x=canvas.getContext('2d'),W=size?.w??canvas.width,H=size?.h??canvas.height,on=k=>!layers||layers[k]!==false;
   x.fillStyle='#05060a';x.fillRect(0,0,W,H);
   if(!overview)return null;
-  const scale=Math.min(W/map.width,H/map.height),ox=(W-map.width*scale)/2,oy=(H-map.height*scale)/2;
+  const fit=Math.min(W/map.width,H/map.height),scale=fit*(view?.zoom??1);
+  // Centred on the view's tile, kept so the map does not slide away from the frame.
+  const place=(len,size,c)=>len*scale<=size?(size-len*scale)/2:Math.max(size-len*scale,Math.min(0,size/2-c*scale));
+  const ox=place(map.width,W,view?.cx??map.width/2),oy=place(map.height,H,view?.cy??map.height/2);
   x.imageSmoothingEnabled=scale<(overview.ppt??1);x.drawImage(overview,0,0,overview.width,overview.height,ox,oy,map.width*scale,map.height*scale);
   const px=tx=>ox+(tx+0.5)*scale,py=ty=>oy+(ty+0.5)*scale,r=Math.max(1.5,scale*0.6);
   drawFog(x,map,explored,0,0,Math.ceil(map.width/12),Math.ceil(map.height/12),(bx,by)=>[ox+bx*12*scale,oy+by*12*scale,12*scale,12*scale]);
@@ -137,7 +141,7 @@ export function drawWorldMap(canvas,overview,{map,state,players,monsters,npcs,ro
   if(target&&on('route')){x.strokeStyle='#000';x.lineWidth=4;x.beginPath();x.arc(px(target.x),py(target.y),r*3,0,Math.PI*2);x.stroke();x.strokeStyle=MARK.route;x.lineWidth=2;x.stroke();}
   drawLandmarks(x,landmarks,px,py,10,layers);
   dot(x,px(state.x),py(state.y),r*1.3,MARK.self);
-  return {scale,ox,oy,tile:(cx,cy)=>({x:Math.floor((cx-ox)/scale),y:Math.floor((cy-oy)/scale)})};
+  return {scale,ox,oy,W,H,tile:(cx,cy)=>({x:Math.floor((cx-ox)/scale),y:Math.floor((cy-oy)/scale)}),point:(cx,cy)=>({x:(cx-ox)/scale,y:(cy-oy)/scale})};
 }
 
 /* ------------------------------------------------------------------ compass */
