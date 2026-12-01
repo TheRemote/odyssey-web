@@ -494,7 +494,10 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
         if(!treasure.size&&!along.size)continue;
         const objects=[...r.objects];
         for(const [id,name] of [...treasure,...along])if(!objects.some(o=>o.id===id))objects.push({id,name,min:1,max:1});
-        value.set(q.id,{...r,objects,text:[...(r.text??[]),...(treasure.size?[`In the treasure room: ${[...treasure.values()].join(', ')}`]:[]),...(along.size?[`Along the way: ${[...along.values()].join(', ')}`]:[])]});
+        // All of them are the quest's rewards, one list: what the scripts give, then what lies in
+        // the treasure room and along the way (names not repeated).
+        const named=new Set((r.text??[]));
+        value.set(q.id,{...r,objects,text:[...(r.text??[]),...[...treasure.values(),...along.values()].filter(n=>!named.has(n)&&named.add(n))]});
       }
       rewardCache={key,value};
     }
