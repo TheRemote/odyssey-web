@@ -140,7 +140,7 @@ function playSound(n){
 let pixelScale=1;
 // [canvas, drawing width, drawing height, width on screen (CSS px)]: each canvas's backing
 // store matches its on-screen size, and prepare() scales its drawing to fill it.
-const SHARP=[['world',384,384,600],['stats',150,45,342],['inventory',181,145,246],['cur-object',32,32,32],['minimap',240,240,240],['worldmap-canvas',830,556,830]];
+const SHARP=[['world',384,384,600],['stats',150,45,300],['inventory',181,145,246],['cur-object',32,32,32],['minimap',240,240,240],['worldmap-canvas',830,556,830]];
 function sharpen(scale){
   const k=Math.max(1,Math.min(6,scale*(devicePixelRatio||1)));
   if(Math.abs(k-pixelScale)<0.01&&$('world').width===Math.round(600*k))return;
@@ -761,10 +761,12 @@ function renderCard(){
   const gold=(current.inventory?.items??[]).filter(i=>!i.equipped&&catalog.get(i.objectId)?.type===6).reduce((n,i)=>n+(i.value??0),0);
   const guild=current.guild?.guild?.name;
   const st=c?.stats;
-  // Two lines: gold and where you are; damage, defense and magic defense.
+  // Three lines beside the equipment: where you are; gold and damage; defense and magic defense.
+  const fact=(label,value)=>h('span',{},`${label} `,h('b',{},String(value)));
   $('hud-facts').replaceChildren(
-    h('div',{class:'facts-line'},h('span',{},'Gold ',h('b',{},gold.toLocaleString())),h('span',{title:`Map ${current.state.mapId}, x ${current.state.x}, y ${current.state.y}`},'Position ',h('b',{},`${current.state.mapId} · ${current.state.x}, ${current.state.y}`)),guild?h('span',{class:'facts-guild'},'Guild ',h('b',{},guild)):null),
-    st?h('div',{class:'facts-line'},h('span',{},'Damage ',h('b',{},String(st.physicalAttack??0))),h('span',{},'Defense ',h('b',{},String(st.totalDefense??0))),h('span',{},'Magic def. ',h('b',{},String(st.magicDefense??0)))):null);
+    h('div',{class:'facts-line'},h('span',{title:`Map ${current.state.mapId}, x ${current.state.x}, y ${current.state.y}`},'Position ',h('b',{},`${current.state.mapId} · ${current.state.x}, ${current.state.y}`))),
+    h('div',{class:'facts-line'},fact('Gold',gold.toLocaleString()),st?fact('Damage',st.physicalAttack??0):null,guild?h('span',{class:'facts-guild'},'Guild ',h('b',{},guild)):null),
+    st?h('div',{class:'facts-line'},fact('Defense',st.totalDefense??0),fact('Magic def.',st.magicDefense??0)):null);
   renderEquipment();
 }
 // The hotbar: ten slots (keys 1-0 unless changed) and what each is bound to (select a spell or
