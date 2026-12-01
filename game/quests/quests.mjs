@@ -79,6 +79,9 @@ export class QuestRoutes {
   reindex(){for(const [id] of this.maps)this.index(id);}
   source(name){const row=this.scripts?.()?.get(name);return row?.source??null;}
   // (Re)index one map: its Quest tiles, quest ends, key doors and the script/monster/NPC ways.
+  // A key door opens only to an object of type Key used on it (modProcess.bas: the Key case
+  // of using an object); one keyed to anything else (a weapon) never opens that way.
+  isKey(id){return this.lookup.objects?.(id)?.type===7;}
   // A tile a guild-only script turns people back from (see index).
   shutAt(mapId,x,y){const info=this.info.get(mapId),map=this.maps.get(mapId);return !!(info&&map&&info.shut.has(y*map.width+x));}
   index(mapId){
@@ -93,7 +96,7 @@ export class QuestRoutes {
       // The Quest attribute in either slot: as attribute 2 it shares a tile with one that uses
       // no AttData (No monster before a door, so monsters still keep away).
       if(t.att===QUEST_ATT||t.att2===QUEST_ATT){const q=t.attData[0]+t.attData[1]*256;if(q>=1)add(this.targets,q,{mapId,x:t.x,y:t.y});}
-      if(t.att===KEY_DOOR)add(this.doorKeys,t.attData[0]+t.attData[1]*256,{mapId,x:t.x,y:t.y});
+      if(t.att===KEY_DOOR&&this.isKey(t.attData[0]+t.attData[1]*256))add(this.doorKeys,t.attData[0]+t.attData[1]*256,{mapId,x:t.x,y:t.y});
       if(t.att===OBJECT)add(info.keys,idx(t.x,t.y),{key:t.attData[0]+t.attData[1]*256,kind:'object'});
       const opens=(at,target,kind,click=null)=>{const id=openerId(target.mapId,target.x,target.y);this.openable.set(id,{...target,by:mapId});add(info.keys,at,{key:id,kind,target:[target.mapId,target.x,target.y],click});};
       // A guild hall's plate (AttData(2): the hall) opens only for that guild's members
@@ -184,7 +187,7 @@ export class QuestRoutes {
           if(edge?.to){tm=edge.to.map;tx=edge.to.x;ty=edge.to.y;const tmap=this.maps.get(tm);to=tmap&&tileAt(tmap,tx,ty);}
           else{if(!inBounds(map,tx,ty))continue;to=tileAt(map,tx,ty);}
           if(!to||(to.att===17&&(to.attData[0]&(1<<enterBit)))||this.shutAt(tm,tx,ty))continue;
-          if(to.att===KEY_DOOR){if(!locked)continue;}
+          if(to.att===KEY_DOOR){if(!locked||!this.isKey(to.attData[0]+to.attData[1]*256))continue;}
           else if(!this.passable(to)&&!(locked&&this.openable.has(openerId(tm,tx,ty))&&this.passable({...to,att:0})))continue;
           offer(tm,tx,ty,{kind:tm!==m?'edge':'walk',from:[m,x,y],landed:false});
         }
@@ -368,7 +371,7 @@ export class QuestRoutes {
           else{if(!inBounds(map,tx,ty))continue;to=tileAt(map,tx,ty);}
           if(!to||(to.att===17&&(to.attData[0]&(1<<enterBit)))||this.shutAt(tm,tx,ty))continue;
           const edgeNote=edge?.to?{kind:'edge',dir,at:[m,x,y],to:[tm,tx,ty]}:null;let note=null,extra=0;
-          if(to.att===KEY_DOOR){const k=to.attData[0]+to.attData[1]*256;if(wanted.has(k)&&!has(si,k))continue;note={kind:has(si,k)?'door':'locked',key:k,at:[tm,tx,ty]};if(!has(si,k))extra=DOOR;}
+          if(to.att===KEY_DOOR){const k=to.attData[0]+to.attData[1]*256;if(!this.isKey(k)||(wanted.has(k)&&!has(si,k)))continue;note={kind:has(si,k)?'door':'locked',key:k,at:[tm,tx,ty]};if(!has(si,k))extra=DOOR;}
           else if(to.att===WARP&&this.openable.has(openerId(tm,tx,ty))){
             // Closed, it warps at once; opened (after its plate or lever), it is plain floor.
             const k=openerId(tm,tx,ty),[hi,lo,wx,wy]=to.attData,wm=hi*256+lo;

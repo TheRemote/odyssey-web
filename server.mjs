@@ -204,10 +204,6 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
   // Quests (game/quests/quests.mjs): data/game/quests.json with the inspector's edits.
   const quests=overlay(JSON.parse(await readFile(path.join(ROOT,'data/game/quests.json'),'utf8')),contentEdits.quests);
   const questRoutes=new QuestRoutes(maps,{monsters:id=>monsterCatalog.monsters.find(m=>m.id===id),npcs:()=>npcCatalog.npcs,objects:id=>inventoryEngine.objects.get(id)});
-  // Guild halls are no way through for routes (guides, click to walk) but for their own guild.
-  // (Known by name: "… Guild Hall", "Guild Room [", "Guild House"; a hall's start point can be
-  // on a public map, and the Guild Rooms for Rent lobby is open to all.)
-  questRoutes.closed=new Set(index.filter(m=>/guild\s*(hall|house)|guild room\s*\[/i.test(m.name??'')).map(m=>m.id));
   combatEngine.quests=quests;
   let questsVersion=1;
   const guildService=new GuildService(combatEngine.shared.guilds,{npcNames:npcCatalog.npcs.map(n=>n.name),halls,maps});
@@ -362,13 +358,16 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
     guideSaveTimer=null;if(!guideFile)return;
     const out=[];for(const q of quests){const e=guideCache.get(q.id);if(e?.ready&&e.saved)out.push(e.saved);}
     const dir=path.dirname(guideFile),tmp=path.join(dir,`.guides-${randomUUID()}.tmp`);let fd;
-    try{mkdirSync(dir,{recursive:true,mode:0o700});fd=openSync(tmp,'wx',0o600);writeFileSync(fd,JSON.stringify({version:1,guides:out}));fsyncSync(fd);closeSync(fd);fd=undefined;renameSync(tmp,guideFile);}
+    try{mkdirSync(dir,{recursive:true,mode:0o700});fd=openSync(tmp,'wx',0o600);writeFileSync(fd,JSON.stringify({version:GUIDE_RULES,guides:out}));fsyncSync(fd);closeSync(fd);fd=undefined;renameSync(tmp,guideFile);}
     catch(error){if(fd!==undefined)closeSync(fd);try{unlinkSync(tmp);}catch{}console.error('Could not save the quest guides:',error.message);}
   }
+  // The guides' routing rules: saved guides made under other rules are worked out again.
+  // (2: key doors need an object of type Key; guild-only script tiles are no way through.)
+  const GUIDE_RULES=2;
   function loadGuides(){
     if(!guideFile)return 0;
     let data;try{data=JSON.parse(readFileSync(guideFile,'utf8'));}catch(error){if(error.code!=='ENOENT')console.error('Quest guides on disk not used:',error.message);return 0;}
-    if(data?.version!==1||!Array.isArray(data.guides))return 0;
+    if(data?.version!==GUIDE_RULES||!Array.isArray(data.guides))return 0;
     const base=guideBase();let everyMap=null,kept=0;
     for(const saved of data.guides){
       if(!quests.some(q=>q.id===saved?.id)||saved.base!==base||!saved.guide)continue;
@@ -1084,8 +1083,9 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
         // Walking does what stepping does: plates and lever tiles on the way open their gates
         // as the walker crosses them. A way that needs more (picking up a key, clicking
         // something, a key door without its key) is not walked: the reply says why.
-        const walkable=n=>['edge','warp','script','door'].includes(n.kind)||(n.kind==='key'&&['plate','lever','script'].includes(n.from))||(n.kind==='locked'&&n.opens);
-        const needsHands=n=>!walkable(n)||(n.kind==='door'&&!keys.includes(n.key));
+        // (A key door needs its key used on it, so it isn't walked through either.)
+        const walkable=n=>['edge','warp','script'].includes(n.kind)||(n.kind==='key'&&['plate','lever','script'].includes(n.from))||(n.kind==='locked'&&n.opens);
+        const needsHands=n=>!walkable(n);
         if(found?.end&&found.notes.some(needsHands))return json(200,{path:null,reason:'The way there needs keys found or doors opened on the way: follow a quest guide, or walk on yourself.'});
         return json(200,{path:found?.end?found.path:null});
       }
