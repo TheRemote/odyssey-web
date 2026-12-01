@@ -42,6 +42,7 @@
         <div id="location" class="location" title="Current map">[—]</div>
         <div class="topbar-right">
           <div id="topbar-waypoint" class="topbar-waypoint" hidden></div>
+          <div id="clock" class="clock" title="Time of day (it follows the daylight)"></div>
           <div class="topbar-buttons">
             <button id="open-map" type="button" class="topbar-button" title="World map (M)">Map</button>
             <button id="fullscreen" type="button" class="topbar-button" title="Toggle full screen" aria-label="Toggle full screen">⛶</button>
@@ -73,12 +74,14 @@
         <canvas id="stats" class="stats" width="150" height="45" aria-label="Health, energy, mana and experience"></canvas></div>
         <div id="hud-facts" class="hud-facts"></div>
         <div id="hud-combat" class="hud-facts"></div>
+        <div id="hud-services" class="hud-services" aria-live="polite"></div>
         <nav class="menu" aria-label="Game menu">
+          <button class="menu-button" data-menu="inventory"><span class="light" data-light="inventory"></span>Items</button>
+          <button class="menu-button" data-menu="magic"><span class="light" data-light="magic"></span>Magic</button>
+          <button class="menu-button" data-menu="skills"><span class="light" data-light="skills"></span>Skills</button>
+          <button class="menu-button" data-menu="quests"><span class="light" data-light="quests"></span>Quests</button>
+          <button class="menu-button" data-menu="party"><span class="light" data-light="party"></span>Party</button>
           <button class="menu-button" data-menu="stats"><span class="light" data-light="stats"></span>Stats</button>
-          <button class="menu-button" data-menu="trade"><span class="light" data-light="trade"></span>Trade</button>
-          <button class="menu-button" data-menu="sell"><span class="light" data-light="sell"></span>Sell</button>
-          <button class="menu-button" data-menu="bank"><span class="light" data-light="bank"></span>Bank</button>
-          <button class="menu-button" data-menu="repair"><span class="light" data-light="repair"></span>Repair</button>
           <button class="menu-button" data-menu="guilds"><span class="light" data-light="guilds"></span>Guilds</button>
           <button class="menu-button" data-menu="options"><span class="light" data-light="options"></span>Options</button>
         </nav>
@@ -86,15 +89,17 @@
 
       <!-- Side panel: inventory, magic, skills, quests; the selected item below. -->
       <section class="panel side-panel" aria-label="Inventory and abilities">
-        <div class="tabs" role="tablist">
-          <button class="menu-button tab" data-menu="inventory"><span class="light" data-light="inventory"></span>Items</button>
-          <button class="menu-button tab" data-menu="magic"><span class="light" data-light="magic"></span>Magic</button>
-          <button class="menu-button tab" data-menu="skills"><span class="light" data-light="skills"></span>Skills</button>
-          <button class="menu-button tab" data-menu="quests"><span class="light" data-light="quests"></span>Quests</button>
-          <button class="menu-button tab" data-menu="party"><span class="light" data-light="party"></span>Party</button>
-        </div>
         <div class="side-body">
           <canvas id="inventory" class="inventory" width="181" height="181" tabindex="0" aria-label="Inventory. Click to select, double-click to use or equip, right-click to drop."></canvas>
+          <div id="stats-panel" class="stats-panel" hidden>
+          <p class="char-name" id="traveler-name">—</p>
+          <dl class="stat-grid" id="stat-grid"></dl>
+          <form id="description-form" class="stack">
+            <label for="description-text">Description <span class="fine">(shown when others look at you)</span></label>
+            <textarea id="description-text" maxlength="255" rows="3" required></textarea>
+            <div class="button-row"><button id="description-submit" type="submit">Save description</button></div>
+          </form>
+        </div>
           <div id="spell-list" class="spell-list" hidden>
             <div class="spell-list-title" id="spell-list-title">Magic</div>
             <ol id="spell-items" tabindex="0" aria-label="Spells and skills. Double-click to cast; select one and press a hotbar key to bind it."></ol>
@@ -105,6 +110,7 @@
         <div class="item-box">
           <canvas id="cur-object" class="cur-object" width="32" height="32" aria-hidden="true"></canvas>
           <div id="cur-object-name" class="cur-object-name"></div>
+          <div id="detail-icons" class="detail-icons" hidden></div>
           <div id="object-info" class="object-info" aria-live="polite"></div>
         </div>
       </section>
@@ -119,18 +125,6 @@
       </section>
 
       <!-- ============ Windows (picBuy / picBank / picRepair / … overlay the viewport) ============ -->
-      <section class="window" id="window-stats" data-window="stats" hidden aria-labelledby="stats-title">
-        <header class="window-title"><h2 id="stats-title">Character</h2><button class="window-close" aria-label="Close">×</button></header>
-        <div class="window-body">
-          <p class="char-name" id="traveler-name">—</p>
-          <dl class="stat-grid" id="stat-grid"></dl>
-          <form id="description-form" class="stack">
-            <label for="description-text">Description <span class="fine">(shown when others look at you)</span></label>
-            <textarea id="description-text" maxlength="255" rows="3" required></textarea>
-            <div class="button-row"><button id="description-submit" type="submit">Save description</button></div>
-          </form>
-        </div>
-      </section>
 
       <section class="window" id="window-trade" data-window="trade" hidden aria-labelledby="trade-title">
         <header class="window-title"><h2 id="trade-title">Trade</h2><button class="window-close" aria-label="Close">×</button></header>

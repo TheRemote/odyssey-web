@@ -434,6 +434,14 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
     }
     return questRoutes.detail(from,questId,{keys,limit:150000,rounds:4,replan:false});
   }
+  // The time of day from the LIGHTTIMER script's light cycle: flag 71 is the light (20 darkest
+  // to 140 brightest, 5 a minute), flag 70 is 0 while it brightens and 1 while it dims.
+  // Darkest is midnight and brightest noon, so the hour is approximate (half-hour steps).
+  function worldClock(){
+    const f=combatEngine.scriptFlags??{},light=Math.max(20,Math.min(140,f[71]??20)),dimming=(f[70]??0)===1;
+    const hour=dimming?12+12*(140-light)/120:12*(light-20)/120;
+    return {hour:Math.round(hour*2)/2%24,day:hour>=6&&hour<18};
+  }
   // Quest rewards (game/quests/rewards.mjs), worked out again after a script or object edit.
   let rewardCache=null;
   function rewardsFor(){
@@ -875,7 +883,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
     const open=combatEngine.shared.doors.listOpen(session.state.mapId);
     const ordinaryDoors=open.filter(d=>d.type==='ordinary').map(d=>d.key),unlockedDoors=open.filter(d=>d.type==='key').map(d=>d.key);
     const worldState=combatEngine.shared.world.getState(session.state.mapId);
-    return {identity:{...identity.describe(session),status:session.status??0},...({account:session.accountUsername?{username:sharedAccounts.getByUsername(session.accountUsername)?.username}:null,ok:true,event:'state',inspection:null,tells:[],mapChat:[],floatTexts:[],visualEffects:[],monsterAttacks:[],actorEvent:null,moveStep:null}),sessionId,...({revision:Math.max(revision,liveRuntime?.revision??0),worldEpoch,self:liveRuntime?.slot(session),players:liveRuntime?.peers(session)??[],projectiles:liveRuntime?.effects(session,projectiles)??[],mapRef:{id:map.id,version:versionOf(map.id)},worldState,guild:guildService.describe(session),outdoorLight:combatEngine.outdoorLight??0,spriteOverride:session.spriteOverride||0}),state:session.state,ordinaryDoors,projectileEffect:projectiles.describe(session),repair:repairs.describe(session,place),unlockedDoors,spells:spells.describe(session),skills:skillsEngine.describe(session),access:session.access??0,death:session.death?{...session.death,seconds:Math.max(0,Math.ceil((session.death.respawnAt-Date.now())/1000))}:null,inventory,groundItems:ground,shop:shops.describe(place),bank:bankEngine.describe(session,place),
+    return {identity:{...identity.describe(session),status:session.status??0},...({account:session.accountUsername?{username:sharedAccounts.getByUsername(session.accountUsername)?.username}:null,ok:true,event:'state',inspection:null,tells:[],mapChat:[],floatTexts:[],visualEffects:[],monsterAttacks:[],actorEvent:null,moveStep:null}),sessionId,...({revision:Math.max(revision,liveRuntime?.revision??0),worldEpoch,self:liveRuntime?.slot(session),players:liveRuntime?.peers(session)??[],projectiles:liveRuntime?.effects(session,projectiles)??[],mapRef:{id:map.id,version:versionOf(map.id)},worldState,guild:guildService.describe(session),outdoorLight:combatEngine.outdoorLight??0,clock:worldClock(),spriteOverride:session.spriteOverride||0}),state:session.state,ordinaryDoors,projectileEffect:projectiles.describe(session),repair:repairs.describe(session,place),unlockedDoors,spells:spells.describe(session),skills:skillsEngine.describe(session),access:session.access??0,death:session.death?{...session.death,seconds:Math.max(0,Math.ceil((session.death.respawnAt-Date.now())/1000))}:null,inventory,groundItems:ground,shop:shops.describe(place),bank:bankEngine.describe(session,place),
       zone:{name:zone.name,music:zone.music,flags:zone.flags,flags2:zone.flags2},party:parties.describe(session),questState:{version:questsVersion,completed:session.quests?.completed.length??0,waypoint:session.quests?.waypoint??0},npcs:(map.npcs??[]).filter(n=>inSight(x,y,n.x,n.y)).map(n=>{const def=npcCatalog.npcs.find(d=>d.id===n.npc);return {id:n.id,npc:n.npc,name:npcName(n.npc),x:n.x,y:n.y,radius:n.radius,greeting:def?.greeting??'',talk:(def?.sayings??[]).filter(t=>typeof t==='string'&&t.trim()).length};}),character:charactersEngine.describe(session),appearance:appearance.describe(session),combat,persistence:saveFile?'local':'memory',message:'',...extra};
   }
   function advanceSession(session,tick=Date.now(),frameCombat=null){
@@ -1001,7 +1009,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
         const session=getSession(sessionParam()),progress=session.quests??{completed:[],waypoint:0};
         // Sorted from the lowest recommended level up; each with what it gives.
         const rewards=rewardsFor();
-        const list=quests.map(q=>({id:q.id,name:q.name,description:q.description,minLevel:q.minLevel,pk:q.pk,completed:progress.completed.includes(q.id),located:questRoutes.located(q.id),rewards:rewards.get(q.id)?.text??[]}))
+        const list=quests.map(q=>({id:q.id,name:q.name,description:q.description,minLevel:q.minLevel,pk:q.pk,completed:progress.completed.includes(q.id),located:questRoutes.located(q.id),rewards:rewards.get(q.id)?.text??[],rewardObjects:(rewards.get(q.id)?.objects??[]).map(o=>({id:o.id,name:o.name,min:o.min??1,max:o.max??1}))}))
           .sort((a,b)=>a.minLevel-b.minLevel||a.name.localeCompare(b.name));
         let route=null;
         if(url.searchParams.get('route')==='1'&&progress.waypoint>0){

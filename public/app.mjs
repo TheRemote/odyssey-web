@@ -636,6 +636,12 @@ function renderDetails(){
   const box=document.querySelector('.item-box');box.classList.toggle('bare',!object);box.classList.toggle('titled',!!title);
   if($('cur-object-name').textContent!==title)$('cur-object-name').textContent=title;
   if($('object-info').textContent!==body)$('object-info').textContent=body;
+  // A quest's reward objects, with their pictures.
+  const icons=sidePanel!=='inventory'&&panelDetail?.icons?.length?panelDetail.icons:[],strip=$('detail-icons'),key=icons.map(o=>o.id).join();
+  if(strip.dataset.key!==key){strip.dataset.key=key;strip.replaceChildren(...icons.map(o=>{const def=catalog.get(o.id),c=h('canvas',{width:32,height:32,class:'detail-icon'});
+    if(def&&sheets){const x=c.getContext('2d');x.imageSmoothingEnabled=false;drawObject(x,sheets.objects,def.sprite,0,0);}
+    return h('span',{class:'detail-item',title:o.max>1?`${o.min===o.max?o.min:`${o.min}–${o.max}`} ${o.name}`:o.name},c,o.max>1?h('small',{},o.min===o.max?String(o.min):`${o.min}+`):null);}));}
+  strip.hidden=!icons.length;
 }
 // The original's item box is empty with nothing selected; a short key reminder is shown
 // instead (chat has its own prompt under the chat box).
@@ -665,14 +671,27 @@ function renderHotbar(){
       onclick:()=>{canvas.focus();if(bound)cast(id);}},h('kbd',{},key),h('span',{class:'name'},bound?nameOf(id):'—'));
   }));
 }
+// What the NPC here offers (the old Trade/Sell/Bank/Repair buttons): a row in the character
+// card with the NPC's name and a button for each service; clicking the NPC opens it too.
+function renderServices(){
+  const shop=current?.shop,npc=shop?.npc,flags=npc?.flags??0,services=[
+    ['trade','Shop',!!shop?.offers?.length],['sell','Sell',!!(flags&4)],['bank','Bank',!!current?.bank],['repair','Repair',!!current?.repair]].filter(([,,on])=>on);
+  const who=npc?.name??nearNpc()?.name??'',row=$('hud-services');
+  row.classList.toggle('none',!services.length);
+  row.replaceChildren(...(services.length?[h('span',{class:'services-who'},who||'Here'),...services.map(([w,label])=>h('button',{type:'button',class:'service',onclick:()=>openWindow===w?closeWindow():showWindow(w)},label))]
+    :[h('span',{class:'services-who'},'No merchant nearby')]));
+}
+// The time of day (worldClock on the server: the daylight cycle).
+function renderClock(){
+  const c=current?.clock,el=$('clock');if(!c){el.textContent='';return;}
+  const h24=Math.floor(c.hour),m=c.hour%1?'30':'00',h12=(h24%12)||12;
+  el.textContent=`${c.day?'☀':'☾'} ${h12}:${m} ${h24<12?'AM':'PM'}`;el.classList.toggle('night',!c.day);el.title=`${c.day?'Day':'Night'}: about ${h12}:${m} ${h24<12?'AM':'PM'} (the time follows the daylight)`;
+}
 function renderLights(){
   const npc=current?.shop?.npc,flags=npc?.flags??0;
-  setLight('stats',current&&!current.character?'on':'off');
-  setLight('trade',current?.shop?.offers?.length?'on':'off');
-  setLight('sell',flags&4?'on':'off');
-  setLight('bank',current?.bank?'on':'off');
-  setLight('repair',current?.repair?'on':'off');
-  setLight('party',current?.party?.invite?'on':current?.party?.members?.length?'on':'off');
+  void flags;
+  setLight('stats',sidePanel==='stats'?'active':current&&!current.character?'on':'dim');
+  setLight('party',sidePanel==='party'?'active':current?.party?.invite?'on':'dim');
   setLight('guilds',current?.guild?.invite?'on':'off');
   setLight('options',openWindow==='options'?'active':'dim');
   setLight('inventory',sidePanel==='inventory'?'active':'dim');
@@ -758,7 +777,7 @@ function renderQuests(){
       onclick:()=>{selectedSpell=`quest:${q.id}`;
         panelDetail={title:q.name,body:[q.description,`Recommended level: ${q.minLevel}${level<q.minLevel?' (above yours)':''}${q.pk?' · PK area: other players can attack you there':''}`,
           `Reward: ${q.rewards?.length?q.rewards.join(', '):'none listed'}`,
-          q.completed?'Completed.':q.located?'Double-click or Set waypoint to be guided; Guide opens the step-by-step guide.':'This quest has no location yet.'].filter(Boolean).join('\n')};
+          q.completed?'Completed.':q.located?'Double-click or Set waypoint to be guided; Guide opens the step-by-step guide.':'This quest has no location yet.'].filter(Boolean).join('\n'),icons:q.rewardObjects??[]};
         renderSpells();renderDetails();},
       ondblclick:()=>{if(q.located)setWaypoint(q.id);}},
       h('span',{class:'quest-name'},q.name),h('span',{class:'quest-meta'},`${q.completed?'✓ ':''}Lv ${q.minLevel}${q.pk?' PK':''}`),
@@ -853,7 +872,7 @@ function renderWindow(){
   if(!openWindow||!current)return;
   renderNpcBar();
   const c=context();
-  ({stats:()=>renderStats($('window-stats'),{current,config:characterConfig}),
+  ({
     trade:()=>renderTrade($('trade-body'),c),sell:()=>renderSell($('sell-body'),c),bank:()=>renderBank($('bank-body'),c),
     repair:()=>renderRepair($('repair-body'),c),guilds:()=>renderGuilds($('guilds-body'),c),
     inspect:()=>renderInspect($('inspect-body'),inspected,c),options:renderOptions,worldmap:drawWorld})[openWindow]?.();
@@ -931,10 +950,14 @@ function refresh(){
   renderLights();renderCreator();questsTick();
   if(changed('card',[current.identity?.name,current.character,current.inventory,current.state.x,current.state.y,current.guild?.guild?.name]))renderCard();
   if(changed('hotbar',[prefs.hotkeys,current.spells,current.skills]))renderHotbar();
-  $('spell-list').hidden=sidePanel==='inventory';$('inventory').hidden=sidePanel!=='inventory';
+  $('spell-list').hidden=['inventory','stats'].includes(sidePanel);$('inventory').hidden=sidePanel!=='inventory';$('stats-panel').hidden=sidePanel!=='stats';
+  document.querySelector('.side-panel').classList.toggle('stats',sidePanel==='stats');
+  if(sidePanel==='stats'&&changed('statsPanel',[current.character,current.state,current.identity?.name,current.guild,current.zone]))renderStats($('stats-panel'),{current,config:characterConfig});
+  if(changed('services',[current.shop,current.bank,current.repair,current.npcs,current.state.x,current.state.y]))renderServices();
+  if(changed('clock',[current.clock]))renderClock();
   document.querySelector('.side-panel').classList.toggle('lists',sidePanel!=='inventory');
   document.querySelector('.side-panel').classList.toggle('quests',sidePanel==='quests');
-  if(sidePanel!=='inventory'&&changed('spells',[sidePanel,current.spells,current.skills,selectedSpell,prefs.hotkeys,sidePanel==='party'?[current.party,current.self,busy]:null]))renderSpells();
+  if(!['inventory','stats'].includes(sidePanel)&&changed('spells',[sidePanel,current.spells,current.skills,selectedSpell,prefs.hotkeys,sidePanel==='party'?[current.party,current.self,busy]:null]))renderSpells();
   if(openWindow&&changed('window',[openWindow,busy,selectedSlot,guildList,prefs,nearNpc()?.id,npcChat,inspected,volatileFree()]))renderWindow();
   $('death-banner').hidden=!(current.state.hp<=0||current.death);
   deathCountdown();
@@ -950,7 +973,6 @@ function showWindow(name){
   closeWindow(false);
   openWindow=name;$(`window-${name}`).hidden=false;
   if(name==='guilds')refreshGuilds();
-  if(name==='stats'&&document.activeElement!==$('description-text'))$('description-text').value=current.identity?.description??'';
   refresh();
 }
 function closeWindow(redraw=true){
@@ -962,7 +984,8 @@ for(const b of document.querySelectorAll('.menu-button'))b.addEventListener('cli
   const m=b.dataset.menu;
   // Side panels: focus goes back to the game so the arrow keys keep moving the player
   // (movement ignores keys while a button has focus).
-  if(['inventory','magic','skills','quests','party'].includes(m)){if(sidePanel!==m){selectedSpell=null;panelDetail=null;}sidePanel=m;if(m==='quests')loadQuests();refresh();canvas.focus();return;}
+  if(['inventory','magic','skills','quests','party','stats'].includes(m)){if(sidePanel!==m){selectedSpell=null;panelDetail=null;}sidePanel=m;if(m==='quests')loadQuests();
+    if(m==='stats')$('description-text').value=current?.identity?.description??'';refresh();if(m!=='stats')canvas.focus();return;}
   if(openWindow===m)closeWindow();else showWindow(m);
 });
 for(const b of document.querySelectorAll('.window-close'))b.addEventListener('click',()=>closeWindow());
@@ -1190,7 +1213,7 @@ async function submitChat(raw){
   if(cmd==='SELL')return showWindow('sell');
   if(cmd==='BANK')return showWindow('bank');
   if(['REPAIR','REP','REPAIROBJECT'].includes(cmd))return showWindow('repair');
-  if(['STATS','TRAIN'].includes(cmd))return showWindow('stats');
+  if(['STATS','TRAIN'].includes(cmd)){document.querySelector('[data-menu="stats"]').click();return;}
   if(['OPTIONS','CHANGEPASSWORD'].includes(cmd))return showWindow('options');
   if(cmd==='GUILDS')return showWindow('guilds');
   // /god EDITMAP, EDITOBJECT, EDITNPC… opened the original's editors; here they live at /inspector.
