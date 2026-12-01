@@ -67,21 +67,25 @@ export const MARK={self:'#ffffff',player:'#5fd3ff',monster:'#ff5a4f',npc:'#ffe06
 function dot(x,cx,cy,r,color){x.fillStyle='#000';x.fillRect(cx-r-1,cy-r-1,r*2+2,r*2+2);x.fillStyle=color;x.fillRect(cx-r,cy-r,r*2,r*2);}
 
 // The minimap: 48×48 tiles around the player, 2 px each, in a corner of the game view.
-export function drawMinimap(x,overview,{map,state,players,monsters,npcs,route,at={x:384-100,y:4},size=96,tiles=48}){
+// centre: the player's drawn position in tiles (fractional while walking), so the minimap glides.
+export function drawMinimap(x,overview,{map,state,centre,players,monsters,npcs,route,at={x:384-100,y:4},size=96,tiles=48}){
   if(!overview)return;
-  const half=tiles/2,sx=Math.max(0,Math.min(map.width-tiles,state.x-half)),sy=Math.max(0,Math.min(map.height-tiles,state.y-half));
+  const c=centre??state,half=tiles/2;
+  const sx=Math.max(0,Math.min(map.width-tiles,c.x+0.5-half)),sy=Math.max(0,Math.min(map.height-tiles,c.y+0.5-half));
   const scale=size/tiles,px=(tx)=>at.x+(tx-sx)*scale+scale/2,py=(ty)=>at.y+(ty-sy)*scale+scale/2;
-  x.save();x.globalAlpha=0.85;x.fillStyle='#000';x.fillRect(at.x-2,at.y-2,size+4,size+4);x.globalAlpha=0.9;
-  const k=overview.ppt??1;
-  x.imageSmoothingEnabled=false;x.drawImage(overview,sx*k,sy*k,Math.min(tiles,map.width)*k,Math.min(tiles,map.height)*k,at.x,at.y,Math.min(tiles,map.width)*scale,Math.min(tiles,map.height)*scale);
-  x.globalAlpha=1;x.beginPath();x.rect(at.x,at.y,size,size);x.clip();
+  x.save();x.fillStyle='#000';x.fillRect(at.x,at.y,size,size);
+  x.beginPath();x.rect(at.x,at.y,size,size);x.clip();
+  // From the whole tile before the view's edge, offset by the fraction: smooth, never blurred.
+  const k=overview.ppt??1,tx0=Math.floor(sx),ty0=Math.floor(sy),w=Math.min(tiles+2,map.width-tx0),hgt=Math.min(tiles+2,map.height-ty0);
+  x.imageSmoothingEnabled=false;x.drawImage(overview,tx0*k,ty0*k,w*k,hgt*k,at.x+(tx0-sx)*scale,at.y+(ty0-sy)*scale,w*scale,hgt*scale);
   for(const [m,tx,ty] of route??[])if(m===map.id){x.fillStyle=MARK.route;x.fillRect(px(tx)-0.5,py(ty)-0.5,1.5,1.5);}
   for(const n of npcs??[])dot(x,px(n.x),py(n.y),1.5,MARK.npc);
   for(const m of monsters??[])dot(x,px(m.x),py(m.y),1,MARK.monster);
   for(const p of players??[])if(!p.dead)dot(x,px(p.x),py(p.y),1.5,MARK.player);
-  dot(x,px(state.x),py(state.y),2,MARK.self);
+  dot(x,px(c.x),py(c.y),2,MARK.self);
   x.restore();
-  x.strokeStyle='#8a92b4';x.lineWidth=1;x.strokeRect(at.x-1.5,at.y-1.5,size+3,size+3);
+  // Turns a point on the minimap back into a tile (click to walk).
+  return {tile:(cx,cy)=>({x:Math.floor(sx+(cx-at.x)/scale),y:Math.floor(sy+(cy-at.y)/scale)})};
 }
 
 // The whole current map scaled into a canvas, with the same markers and the waypoint route.

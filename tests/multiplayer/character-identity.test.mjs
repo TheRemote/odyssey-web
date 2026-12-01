@@ -96,7 +96,7 @@ test('name selection rejects malformed/foreign requests and server recovers from
 
 test('served character controls include name selection and a public nearby-player roster',async t=>{
   const api=await start(t),html=await(await fetch(api.origin+'/')).text();
-  for(const id of ['identity-form','identity-name','identity-submit','traveler-name','nearby-players'])assert.ok(html.includes(`id="${id}"`),id);
+  for(const id of ['identity-form','identity-name','identity-submit','traveler-name','inspect-body'])assert.ok(html.includes(`id="${id}"`),id);
 });
 
 test('one-time character naming is separate from login identity and preserves the entire traveler',async t=>{

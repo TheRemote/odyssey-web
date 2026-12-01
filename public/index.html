@@ -80,7 +80,6 @@
           <button class="menu-button" data-menu="bank"><span class="light" data-light="bank"></span>Bank</button>
           <button class="menu-button" data-menu="repair"><span class="light" data-light="repair"></span>Repair</button>
           <button class="menu-button" data-menu="guilds"><span class="light" data-light="guilds"></span>Guilds</button>
-          <button class="menu-button" data-menu="players"><span class="light" data-light="players"></span>Players</button>
           <button class="menu-button" data-menu="options"><span class="light" data-light="options"></span>Options</button>
         </nav>
       </section>
@@ -134,21 +133,25 @@
 
       <section class="window" id="window-trade" data-window="trade" hidden aria-labelledby="trade-title">
         <header class="window-title"><h2 id="trade-title">Trade</h2><button class="window-close" aria-label="Close">×</button></header>
+        <div class="npc-bar" hidden></div>
         <div class="window-body" id="trade-body"></div>
       </section>
 
       <section class="window" id="window-sell" data-window="sell" hidden aria-labelledby="sell-title">
         <header class="window-title"><h2 id="sell-title">Sell</h2><button class="window-close" aria-label="Close">×</button></header>
+        <div class="npc-bar" hidden></div>
         <div class="window-body" id="sell-body"></div>
       </section>
 
       <section class="window" id="window-bank" data-window="bank" hidden aria-labelledby="bank-title">
         <header class="window-title"><h2 id="bank-title">Bank</h2><button class="window-close" aria-label="Close">×</button></header>
+        <div class="npc-bar" hidden></div>
         <div class="window-body" id="bank-body"></div>
       </section>
 
       <section class="window" id="window-repair" data-window="repair" hidden aria-labelledby="repair-title">
         <header class="window-title"><h2 id="repair-title">Repair</h2><button class="window-close" aria-label="Close">×</button></header>
+        <div class="npc-bar" hidden></div>
         <div class="window-body" id="repair-body"></div>
       </section>
 
@@ -157,12 +160,9 @@
         <div class="window-body" id="guilds-body"></div>
       </section>
 
-      <section class="window" id="window-players" data-window="players" hidden aria-labelledby="players-title">
-        <header class="window-title"><h2 id="players-title">Players</h2><button class="window-close" aria-label="Close">×</button></header>
-        <div class="window-body">
-          <ul id="nearby-players" class="list"></ul>
-          <p id="inspection-result" class="inspection" role="status"></p>
-        </div>
+      <section class="window" id="window-inspect" data-window="inspect" hidden aria-labelledby="inspect-title">
+        <header class="window-title"><h2 id="inspect-title">Inspect</h2><button class="window-close" aria-label="Close">×</button></header>
+        <div class="window-body" id="inspect-body"><div id="inspection-result" class="inspection" role="status"></div></div>
       </section>
 
       <section class="window worldmap" id="window-worldmap" data-window="worldmap" hidden aria-labelledby="worldmap-title">
@@ -171,6 +171,12 @@
           <canvas id="worldmap-canvas" class="worldmap-canvas" width="496" height="440" aria-label="Map of the area. Click a place to walk there."></canvas>
           <p class="legend fine"><span class="key self"></span>You <span class="key player"></span>Players <span class="key npc"></span>NPCs <span class="key monster"></span>Monsters <span class="key route"></span>Waypoint · click to walk there · M to close</p>
         </div>
+      </section>
+
+      <section class="window npc-window" id="window-npc" data-window="npc" hidden aria-labelledby="npc-title">
+        <header class="window-title"><h2 id="npc-title">Talk</h2><button class="window-close" aria-label="Close">×</button></header>
+        <div class="npc-bar" hidden></div>
+        <div class="window-body"><p class="fine">Press Talk to hear what they have to say; each press says the next thing.</p></div>
       </section>
 
       <section class="window" id="window-options" data-window="options" hidden aria-labelledby="options-title">
@@ -189,17 +195,12 @@
           <fieldset>
             <legend>Getting around</legend>
             <label class="check"><input type="checkbox" id="opt-minimap" checked> Minimap (click it for the world map)</label>
-            <label class="check"><input type="checkbox" id="opt-click-walk" checked> Click the ground to walk there</label>
           </fieldset>
           <fieldset>
             <legend>Keys</legend>
             <div id="key-list" class="key-list"></div>
             <p class="fine">Click a key, then press the new one (Esc cancels). The arrow keys always move; Shift runs, Ctrl attacks, Enter talks.</p>
             <div class="button-row"><button id="keys-reset" type="button">Reset keys</button></div>
-          </fieldset>
-          <fieldset>
-            <legend>Macros (Alt+F1–F10)</legend>
-            <div id="macro-list" class="macro-list"></div>
           </fieldset>
           <fieldset>
             <legend>Change password</legend>

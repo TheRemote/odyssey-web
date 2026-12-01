@@ -12,10 +12,10 @@ import {validatePasswordChange} from './password-change.mjs';
 import {drawStats,drawInventory,slotAt,itemAtSlot,describeItem,drawObject} from './hud.mjs';
 import {VisualEffects} from './visual-effects.mjs';
 import {Lighting,Weather} from './lighting.mjs';
-import {tileAt,edgeAt} from './world-map.mjs';
-import {TileColors,buildOverview,findPath,drawMinimap,drawWorldMap,drawCompass,routeTarget,heading} from './navigation.mjs';
+import {tileAt,edgeAt,npcNear} from './world-map.mjs';
+import {TileColors,buildOverview,drawMinimap,drawWorldMap,drawCompass,routeTarget,heading} from './navigation.mjs';
 import {MapMusic} from './music.mjs';
-import {h,renderStats,renderTrade,renderSell,renderBank,renderRepair,renderPlayers,renderGuilds} from './windows.mjs';
+import {h,renderStats,renderTrade,renderSell,renderBank,renderRepair,renderInspect,renderGuilds} from './windows.mjs';
 
 const $=id=>document.getElementById(id);
 const DIRS=['up','down','left','right'];
@@ -64,7 +64,7 @@ const movement=bindMovementInput(document,window,(direction,options)=>{walk=null
 function storage(fn,fallback=null){try{return fn();}catch{return fallback;}}
 function loadPrefs(){
   const saved=storage(()=>JSON.parse(localStorage.getItem(PREFS_KEY)||'{}'),{})??{};
-  const p={broadcasts:true,names:true,lighting:true,damageNumbers:true,minimap:true,clickToWalk:true,zoom:0,hotkeys:{},macros:Array.from({length:10},()=>({text:'',send:false})),...saved};
+  const p={broadcasts:true,names:true,lighting:true,damageNumbers:true,minimap:true,zoom:0,hotkeys:{},...saved};delete p.macros; // macros were removed
   // Hotbar bindings were F1-F10 before; they are slots 1-10 now.
   p.hotkeys=Object.fromEntries(Object.entries(p.hotkeys??{}).map(([k,v])=>[/^F(\d+)$/.exec(k)?.[1]??k,v]).filter(([k])=>/^([1-9]|10)$/.test(k)));
   p.keys={...KEY_DEFAULTS,...Object.fromEntries(Object.entries(saved.keys??{}).filter(([a,k])=>Object.hasOwn(KEY_DEFAULTS,a)&&typeof k==='string'&&k.length>=1&&k.length<=12))};
@@ -329,9 +329,16 @@ function drawBlocks(map,cam,kind,frame,opened){
     let image=blockImage(map,bx,by,kind,frame,opened,false);
     if(image===undefined&&buildsLeft>0){buildsLeft--;image=blockImage(map,bx,by,kind,frame,opened);}
     if(image===undefined){drawBlockTiles(map,bx,by,kind,frame,opened);continue;}
-    if(image)ctx.drawImage(image,bx*BLOCK,by*BLOCK);
+    if(image)drawSnapped(image,bx*BLOCK,by*BLOCK,BLOCK,BLOCK);
   }
   if(kind==='above'&&!idleQueued){idleQueued=true;(globalThis.requestIdleCallback??(f=>setTimeout(()=>f({timeRemaining:()=>8}),50)))(deadline=>{idleQueued=false;prebuild(map,cam,frame,opened,deadline);});}
+}
+// A block's picture with its edges on whole screen pixels: the view's scale (1.5625, zoom,
+// the display's pixel ratio) is rarely a whole number, and blocks drawn at fractional edges
+// leave hairline seams where they meet. Snapped, neighbours share their edge exactly.
+function drawSnapped(image,x,y,w,h){
+  const t=ctx.getTransform(),x0=Math.round(t.a*x+t.e),y0=Math.round(t.d*y+t.f),x1=Math.round(t.a*(x+w)+t.e),y1=Math.round(t.d*(y+h)+t.f);
+  ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.imageSmoothingEnabled=false;ctx.drawImage(image,x0,y0,x1-x0,y1-y0);ctx.restore();
 }
 function drawBlockTiles(map,bx,by,kind,frame,opened){
   for(let i=0;i<144;i++){const t=tileAt(map,bx*12+i%12,by*12+Math.floor(i/12));if(!t)continue;const layers=tileAnimationLayers(t,frame);
@@ -506,7 +513,7 @@ function render(){
   // Getting around: the waypoint compass, the corner minimap, and the world map window when open.
   const target=routeTarget(questRoute?.path,map.id);
   if(target)drawCompass(ctx,{cam,state:current.state,target,steps:questRoute.path.length,zoom});
-  if(now-minimapDrawn>100){minimapDrawn=now;drawSideMinimap(map);}
+  drawSideMinimap(map,pose?{x:pose.x/32,y:pose.y/32}:null);
   if(openWindow==='worldmap'&&now-worldMapDrawn>200){worldMapDrawn=now;drawWorld();}
 }
 /* ------------------------------------------------------------------ getting around */
@@ -524,18 +531,25 @@ function setZoom(step){
   clearTimeout(zoomBadgeTimer);zoomBadgeTimer=setTimeout(()=>{b.hidden=true;},1200);
 }
 canvas.addEventListener('wheel',e=>{e.preventDefault();setZoom(e.deltaY<0?1:-1);},{passive:false});
-let overview={map:null,canvas:null,building:false},tileColors=null,worldMapDrawn=0,worldMapView=null,minimapDrawn=0;
+let overview={map:null,canvas:null,building:false},tileColors=null,worldMapDrawn=0,worldMapView=null;
 // The minimap panel (its own canvas beside the view): 52×52 tiles around you.
 const minimapCtx=$('minimap').getContext('2d');
-function drawSideMinimap(map){
+function drawSideMinimap(map,centre){
   prepare(minimapCtx,240,240);minimapCtx.fillStyle='#05060a';minimapCtx.fillRect(0,0,240,240);
   const image=prefs.minimap?overviewFor(map):null;
-  if(image)drawMinimap(minimapCtx,image,{map,state:current.state,players:current.players,monsters:current.combat?.monsters,npcs:current.npcs,route:questRoute?.path,at:{x:0,y:0},size:240,tiles:36});
+  if(image)minimapView=drawMinimap(minimapCtx,image,{map,state:current.state,centre,players:current.players,monsters:current.combat?.monsters,npcs:current.npcs,route:questRoute?.path,at:{x:0,y:0},size:240,tiles:36});
   else{minimapCtx.fillStyle='#4d546b';minimapCtx.font='11px Verdana, sans-serif';minimapCtx.textAlign='center';minimapCtx.fillText(prefs.minimap?'Drawing the map…':'Minimap off (Options)',120,120);}
   const s=current.state,zone=current.zone?.name;
   $('minimap-caption').textContent=`${zone&&zone!==map.name?`${zone} · `:''}(${s.x}, ${s.y})`;
 }
-$('minimap').addEventListener('click',()=>toggleWorldMap());
+// Click the minimap to walk there (the Map button / M opens the full map).
+let minimapView=null;
+$('minimap').addEventListener('click',e=>{
+  if(!minimapView||!current?.map)return;const c=$('minimap'),r=c.getBoundingClientRect();
+  const t=minimapView.tile((e.clientX-r.left)/r.width*240,(e.clientY-r.top)/r.height*240);
+  if(t.x<0||t.y<0||t.x>=current.map.width||t.y>=current.map.height)return;
+  walkTo(t);canvas.focus();
+});
 $('open-map').addEventListener('click',()=>{toggleWorldMap();canvas.focus();});
 function overviewFor(map){
   if(overview.map===map)return overview.canvas;
@@ -548,7 +562,7 @@ $('worldmap-canvas').addEventListener('click',e=>{
   if(!worldMapView||!current)return;const c=$('worldmap-canvas'),r=c.getBoundingClientRect();
   const t=worldMapView.tile((e.clientX-r.left)/r.width*c.width,(e.clientY-r.top)/r.height*c.height);
   if(t.x<0||t.y<0||t.x>=current.map.width||t.y>=current.map.height)return;
-  if(walkTo(t)){closeWindow();canvas.focus();}
+  walkTo(t);closeWindow();canvas.focus();
 });
 // The waypoint line in the Quests panel: steps left and which way the route heads on this map.
 function questDistance(){
@@ -565,32 +579,29 @@ function drawWorld(){
   worldMapView=drawWorldMap($('worldmap-canvas'),overviewFor(map),{map,state:current.state,players:current.players,monsters:current.combat?.monsters,npcs:current.npcs,route:questRoute?.path,target:routeTarget(questRoute?.path,map.id)});
   const zone=current.zone?.name||map.name||'';$('worldmap-title').textContent=zone&&zone!==map.name?`${map.name} — ${zone}`:map.name||'Map';
 }
-// Click to walk: a path over this map (walls, directional walls; warps, doors and script
-// tiles are left to you), taken one step at a time through move(), so the pace and the
-// server's checks are the usual ones. A movement key, death or leaving the map stops it.
-let walk=null;
-const BITS={up:[3,1],down:[0,2],left:[6,4],right:[5,7]};
-function canStep(x,y,dir){
-  const map=current.map;if(edgeAt(map,x,y,dir))return false;
-  const [dx,dy]=DELTA[dir],from=tileAt(map,x,y),to=tileAt(map,x+dx,y+dy);if(!from||!to)return false;
-  const [enter,leave]=BITS[dir];
-  if(from.att===17&&(from.attData[0]&(1<<leave)))return false;
-  if(to.att===17&&(to.attData[0]&(1<<enter)))return false;
-  const ok=v=>WALKABLE.has(v)||v===17;return ok(to.att)&&ok(to.att2);
-}
-function walkTo(target,{quiet=false}={}){
-  if(!current?.map)return false;const s=current.state;
-  const steps=findPath(current.map,{x:s.x,y:s.y},target,canStep);
-  if(!steps){if(!quiet)announce('There is no way to walk there from here.');walk=null;return false;}
-  walk=steps.length?{target,steps,mapId:s.mapId,at:{x:s.x,y:s.y},tries:0}:null;return true;
+// Click to walk (minimap, map window): the server finds the way with the quest guides' router
+// (doors, warps, map edges), and it is taken one step at a time through move(), so the pace and
+// the server's checks are the usual ones. A movement key, death, or falling off the way stops it.
+let walk=null,walkAsk=0;
+async function walkTo(target){
+  if(!current?.map)return;const s=current.state,ask=++walkAsk;walk=null;
+  if(s.x===target.x&&s.y===target.y)return;
+  let r=null;try{r=await api(`/api/walk-route?x=${target.x}&y=${target.y}`);}catch{}
+  if(ask!==walkAsk)return; // clicked again meanwhile
+  if(!r?.path){announce('There is no way to walk there from here.');return;}
+  walk={path:r.path,target,mapId:current.state.mapId,wait:0};
 }
 function stepWalk(){
   if(!walk||!current)return;const s=current.state;
-  if(s.hp<=0||current.death||s.mapId!==walk.mapId){walk=null;return;}
-  const dir=walk.steps[0],[dx,dy]=DELTA[dir];
-  if(s.x===walk.at.x+dx&&s.y===walk.at.y+dy){walk.steps.shift();walk.at={x:s.x,y:s.y};walk.tries=0;if(!walk.steps.length){walk=null;return;}}
-  else if(s.x!==walk.at.x||s.y!==walk.at.y){if(++walk.tries>3||!walkTo(walk.target,{quiet:true}))walk=null;return;} // pushed off the path: find it again
-  move(walk.steps[0]);
+  if(s.hp<=0||current.death){walk=null;return;}
+  // Where on the way the player is now (the latest point matching), then the next point.
+  let i=-1;for(let k=walk.path.length-1;k>=0;k--){const [m,x,y]=walk.path[k];if(m===s.mapId&&x===s.x&&y===s.y){i=k;break;}}
+  if(i>=0){walk.path=walk.path.slice(i+1);walk.wait=0;}
+  if(!walk.path.length){walk=null;return;}
+  const [m,x,y]=walk.path[0],dx=x-s.x,dy=y-s.y;
+  if(m===s.mapId&&Math.abs(dx)+Math.abs(dy)===1){move(dx>0?'right':dx<0?'left':dy>0?'down':'up');return;}
+  // Not next to the way (a warp still landing, or pushed off): wait a moment, then ask again.
+  if(++walk.wait>90){const t=walk.target;walk=null;walkTo(t);}
 }
 let frames=0,frameRate=0,frameWindow=0;
 function animate(now){
@@ -621,7 +632,7 @@ function renderHud(){
 // The original's item box is empty with nothing selected; a short key reminder is shown
 // instead (chat has its own prompt under the chat box).
 function helpText(){
-  return 'Arrows/WASD move · Shift runs · Ctrl attacks · G picks up · M map\nClick the ground to walk there · hover items for details, drag to rearrange, double-click to use, right-click to drop';
+  return 'Arrows/WASD move · Shift runs · Ctrl attacks · G picks up · M map\nClick the minimap to walk there · click a player to inspect them · hover items for details, drag to rearrange, double-click to use, right-click to drop';
 }
 function setLight(name,state){const el=document.querySelector(`[data-light="${name}"]`);if(el)el.dataset.state=state;}
 // The character card: name, class and level, carried gold, position and guild.
@@ -776,13 +787,41 @@ function levelRow({id,label,level,experience,next,title,info,use,unsupported=fal
 }
 function useSkill(n){if(current)command('/api/skill',{skillId:n});}
 function context(){return {current,catalog,objects:sheets?.objects,selected:selectedSlot,busy:!ready||busy,act:command,guildList,refreshList:refreshGuilds};}
+// Clicking a player: the inspect window (their class, level, guild, what they wear, their
+// description and what CLICKPLAYER said).
+let inspected=null;
+async function inspectPlayer(id){
+  const r=await command('/api/look',{playerId:id});
+  if(r?.inspection){inspected=r.inspection;if(openWindow==='inspect')renderWindow();else showWindow('inspect');}
+}
+// The NPC bar at the top of an NPC's windows: the NPC in range, what they last said (their
+// greeting until you talk), and Talk, which has them say their lines one after another.
+let npcChat={npc:null,text:''};
+function nearNpc(){
+  if(!current?.map)return null;const n=npcNear(current.map,current.state.x,current.state.y);
+  return n?current.npcs?.find(c=>c.id===n.id)??null:null;
+}
+function renderNpcBar(){
+  for(const bar of document.querySelectorAll('.window:not([hidden]) .npc-bar')){
+    const n=nearNpc();bar.hidden=!n;if(!n){bar.replaceChildren();continue;}
+    const text=npcChat.npc===n.id?npcChat.text:n.greeting;
+    bar.replaceChildren(h('div',{class:'npc-said'},h('b',{},n.name),text?h('span',{},` “${text}”`):null),
+      n.talk>0?h('button',{type:'button',class:'npc-talk-button',disabled:busy,onclick:talkToNpc},'Talk'):null);
+  }
+  if(openWindow==='npc'){const n=nearNpc();$('npc-title').textContent=n?.name??'Talk';if(!n)closeWindow();}
+}
+async function talkToNpc(){
+  const r=await command('/api/npc',{action:'talk'});
+  if(r?.npcLine){npcChat={npc:r.npcLine.npc,text:r.npcLine.text};renderNpcBar();}
+}
 function renderWindow(){
   if(!openWindow||!current)return;
+  renderNpcBar();
   const c=context();
   ({stats:()=>renderStats($('window-stats'),{current,config:characterConfig}),
     trade:()=>renderTrade($('trade-body'),c),sell:()=>renderSell($('sell-body'),c),bank:()=>renderBank($('bank-body'),c),
     repair:()=>renderRepair($('repair-body'),c),guilds:()=>renderGuilds($('guilds-body'),c),
-    players:()=>renderPlayers($('nearby-players'),$('inspection-result'),c),options:renderOptions,worldmap:drawWorld})[openWindow]?.();
+    inspect:()=>renderInspect($('inspect-body'),inspected,c),options:renderOptions,worldmap:drawWorld})[openWindow]?.();
 }
 function renderOptions(){
   $('options-account').textContent=current?.account?`Logged in as ${current.account.username}.`:'';
@@ -791,14 +830,8 @@ function renderOptions(){
   $('opt-broadcasts').checked=prefs.broadcasts;$('opt-names').checked=prefs.names;
   for(const [id,key] of [['opt-sound-volume','soundVolume'],['opt-music-volume','musicVolume']]){$(id).value=String(prefs[key]);$(`${id}-value`).textContent=`${prefs[key]}%`;}
   $('dev-tools').hidden=!DEV;$('opt-lighting').checked=prefs.lighting;
-  $('opt-damage-numbers').checked=prefs.damageNumbers;$('opt-minimap').checked=prefs.minimap;$('opt-click-walk').checked=prefs.clickToWalk;
+  $('opt-damage-numbers').checked=prefs.damageNumbers;$('opt-minimap').checked=prefs.minimap;
   renderKeys();
-  const list=$('macro-list');
-  if(!list.children.length)list.replaceChildren(...prefs.macros.flatMap((m,i)=>{
-    const text=h('input',{maxlength:255,value:m.text,'aria-label':`Macro F${i+1}`,oninput:e=>{prefs.macros[i].text=e.target.value;savePrefs();}});
-    const send=h('input',{type:'checkbox',checked:m.send,'aria-label':`Send macro F${i+1} immediately`,onchange:e=>{prefs.macros[i].send=e.target.checked;savePrefs();}});
-    return [h('span',{},`F${i+1}`),text,h('label',{},send,'send')];
-  }));
 }
 // Key rebinding: click an action's key, then press the new one. A key already bound to
 // another action moves here (that action takes this one's old key).
@@ -820,8 +853,8 @@ addEventListener('keydown',e=>{
   renderKeys();
 },true);
 $('keys-reset').addEventListener('click',()=>{prefs.keys={...KEY_DEFAULTS};savePrefs();renderKeys();});
-for(const [id,key] of [['opt-damage-numbers','damageNumbers'],['opt-minimap','minimap'],['opt-click-walk','clickToWalk']])
-  $(id).addEventListener('change',e=>{prefs[key]=e.target.checked;savePrefs();if(key==='clickToWalk'&&!e.target.checked)walk=null;});
+for(const [id,key] of [['opt-damage-numbers','damageNumbers'],['opt-minimap','minimap']])
+  $(id).addEventListener('change',e=>{prefs[key]=e.target.checked;savePrefs();});
 function renderCreator(){
   const need=current&&(!current.character||!current.appearance||!current.identity?.name);
   $('creator').hidden=!need;if(!need)return;
@@ -866,7 +899,7 @@ function refresh(){
   $('spell-list').hidden=sidePanel==='inventory';$('inventory').hidden=sidePanel!=='inventory';
   document.querySelector('.side-panel').classList.toggle('lists',sidePanel!=='inventory');
   if(sidePanel!=='inventory'&&changed('spells',[sidePanel,current.spells,current.skills,selectedSpell,prefs.hotkeys]))renderSpells();
-  if(openWindow&&changed('window',[openWindow,busy,selectedSlot,guildList,prefs,openWindow==='players'?[current.players,current.inspection]:null,volatileFree()]))renderWindow();
+  if(openWindow&&changed('window',[openWindow,busy,selectedSlot,guildList,prefs,nearNpc()?.id,npcChat,inspected,volatileFree()]))renderWindow();
   $('death-banner').hidden=!(current.state.hp<=0||current.death);
   deathCountdown();
   $('touch-pad').hidden=!coarse||$('game-screen').hidden;
@@ -1110,7 +1143,6 @@ async function submitChat(raw){
   // /god EDITMAP, EDITOBJECT, EDITNPC… opened the original's editors; here they live at /inspector.
   if(cmd==='GOD'&&/^EDIT[A-Z]*$/i.test(suffix.split(/\s+/)[0]??'')){window.open('/inspector','odyssey-inspector');return;} // the inspector checks staff access itself
   if(cmd==='GOD')return suffix?command('/api/god',{text:suffix}):announce('Usage: /god <command> … (staff only)');
-  if(cmd==='MACROS')return showWindow('options');
   if(['WHO','WH','W'].includes(cmd)){const r=await api('/api/info',{sessionId,topic:'who'}).catch(()=>null);if(!r)return;
     return chat(r.names.length?`There are ${r.names.length} other players online: ${r.names.join(', ')}`:'There are no other players online.',14);}
   if(cmd==='PING'){const t=performance.now();if(await api('/api/info',{sessionId,topic:'ping'}).catch(()=>null))chat(`Ping: ${Math.round(performance.now()-t)} ms (milliseconds)`,14);return;}
@@ -1194,13 +1226,6 @@ document.addEventListener('keydown',e=>{
   if(action==='pickup'){e.preventDefault();pickup();return;}
   if(action==='map'){e.preventDefault();toggleWorldMap();return;}
   if(action==='minimap'){e.preventDefault();prefs.minimap=!prefs.minimap;savePrefs();renderOptions?.();return;}
-  const fkey=/^F([1-9]|10)$/.exec(e.key);
-  // frmMain Form_KeyDown: Alt+F1–F10 types a macro, optionally pressing Enter.
-  if(fkey&&e.altKey){
-    e.preventDefault();const m=prefs.macros?.[Number(fkey[1])-1];
-    if(m?.text){if(m.send)submitChat(m.text);else{$('chat-input').value=m.text;$('chat-input').focus();}}
-    return;
-  }
   // Hotbar slots: with a spell or skill selected in its panel, the slot's key puts it there;
   // otherwise the key uses what the slot holds.
   if(['+','=','-','_'].includes(e.key)&&!e.ctrlKey&&!e.metaKey){e.preventDefault();setZoom(['+','='].includes(e.key)?1:-1);return;}
@@ -1258,14 +1283,8 @@ canvas.addEventListener('click',e=>{
   // The original's left click: "You see …" for the tile (and MAPCLICK scripts),
   // then a player's description (CLICKPLAYER).
   const p=current.players?.find(p=>p.x===x&&p.y===y&&p.name&&p.status!==25);
-  // Plain ground with nothing on it or to look at: walk there instead of looking ("You see
-  // nothing special."). Map objects, display objects and sprites, and click tiles still look.
-  const t=tileAt(current.map,x,y),plain=v=>[0,5,6,10,22,23].includes(v);
-  if(prefs.clickToWalk&&!p&&t&&plain(t.att)&&plain(t.att2)&&!(x===current.state.x&&y===current.state.y)
-    &&!current.npcs?.some(n=>n.x===x&&n.y===y)&&!current.combat?.monsters?.some(m=>m.x===x&&m.y===y)&&!current.groundItems?.some(i=>i.x===x&&i.y===y)
-    &&walkTo({x,y},{quiet:true}))return;
   // Clicking an NPC within reach opens its menu (world merge: NPCs stand on a tile).
-  command('/api/click',{x,y}).then(r=>{if(p)command('/api/look',{playerId:p.id});const n=r?.npcMenu;if(n)showWindow(n.shop?'trade':n.bank?'bank':n.repair?'repair':n.sell?'sell':'trade');});
+  command('/api/click',{x,y}).then(r=>{if(p)inspectPlayer(p.id);const n=r?.npcMenu;if(n)showWindow(n.shop?'trade':n.bank?'bank':n.repair?'repair':n.sell?'sell':n.talk?'npc':'trade');});
 });
 for(const b of document.querySelectorAll('#touch-pad [data-direction]'))b.addEventListener('click',e=>move(b.dataset.direction,{running:e.shiftKey}));
 document.querySelector('#touch-pad [data-touch="attack"]').addEventListener('click',attackFacing);

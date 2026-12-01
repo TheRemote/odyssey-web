@@ -51,7 +51,7 @@ export class SourceLife {
     join(p);
     if(session.death)session.death.sourceHp=session.state.maxHp;else session.state.hp=session.state.maxHp;
     session.state.mana=session.state.maxMana;session.state.energy=session.state.maxEnergy;
-    invoke('PLAYERRESURRECT',[p]);return {ok:true,event:'resurrect',message:'Resurrected.'};
+    invoke('PLAYERRESURRECT',[p]);return {ok:true,event:'resurrect',message:''}; // the original said nothing
   }
   kill(c,p,killer,{playerAt,invoke,draw}) {
     const session=playerAt(c,p);if(!session)return false;

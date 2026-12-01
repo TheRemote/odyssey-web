@@ -209,9 +209,6 @@ legend{color:var(--accent);padding:0 4px}
 .touch-pad [data-direction="down"]{grid-area:3/2}
 .touch-pad [data-touch="attack"]{grid-area:1/3}
 .touch-pad [data-touch="pickup"]{grid-area:3/3}
-.macro-list{display:grid;grid-template-columns:auto 1fr auto;gap:3px 6px;align-items:center}
-.macro-list span{color:var(--ink-dim);font-size:11px}
-.macro-list label{font-size:10px;display:flex;gap:3px;align-items:center}
 
 /* Item tooltip (hovering the inventory) and dragging items between slots. */
 .item-tooltip{position:fixed;z-index:50;max-width:260px;padding:5px 7px;background:#0b0d16ee;border:1px solid #4a5170;color:var(--ink);font:12px/1.35 var(--font);white-space:pre-wrap;pointer-events:none;box-shadow:0 2px 8px #000a}
@@ -239,3 +236,21 @@ legend{color:var(--accent);padding:0 4px}
 .spell-list li.skill{padding-bottom:4px}
 /* Zoom indicator over the game view's corner, shown briefly when the zoom changes. */
 .zoom-badge{position:absolute;right:8px;bottom:8px;padding:1px 6px;background:#000a;color:var(--gold);font-size:11px;border-radius:2px;pointer-events:none}
+
+/* NPC bar: who you are talking to, what they last said, and Talk. */
+.npc-bar{display:flex;align-items:center;gap:8px;padding:6px 8px;background:#1d2130;border-bottom:1px solid var(--edge-lo)}
+.npc-said{flex:1;min-width:0;font-style:italic;color:var(--ink)}
+.npc-said b{font-style:normal;color:var(--gold)}
+.npc-talk-button{flex:none}
+.npc-window .window-body{padding:6px 8px}
+
+/* Inspect window (click a player). */
+.inspect-facts{margin:0 0 6px;color:var(--gold)}
+.inspect-gear{list-style:none;margin:0 0 6px;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.inspect-gear li{display:flex;gap:6px;align-items:center;background:#161a26;padding:3px;border:1px solid var(--edge-lo)}
+.inspect-gear span{display:flex;flex-direction:column;min-width:0}
+.inspect-gear small{color:var(--ink-dim);font-size:10px}
+.inspect-icon{width:32px;height:32px;image-rendering:pixelated;flex:none}
+.inspect-text{margin:0 0 4px;white-space:pre-wrap}
+#minimap{cursor:crosshair}
+.menu .menu-button:last-child:nth-child(7){grid-column:span 2}

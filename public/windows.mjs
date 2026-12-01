@@ -54,7 +54,8 @@ export function renderTrade(root,{current,catalog,objects,act,busy}){
       h('button',{type:'button',disabled:busy||!offer.supported||required>level,onclick:()=>act('/api/trade',{offerIndex:offer.index}),dataset:{tradeOffer:offer.index}},'Buy'),
       reason?h('div',{class:'why'},reason):null);
   });
-  root.replaceChildren(h('h3',{},shop.npc.name),npcTalk(shop.npc.greeting||`Welcome!`),
+  // The NPC's name, greeting and Talk button are in the window's NPC bar (app.mjs renderNpcBar).
+  root.replaceChildren(
     offers.length?h('ul',{class:'list'},offers):empty(`${shop.npc.name} has nothing for sale.`));
 }
 
@@ -131,12 +132,23 @@ export function renderRepair(root,{current,catalog,objects,act,busy}){
     h('div',{class:'button-row'},h('button',{type:'button',id:'repair-all',class:'primary',disabled:busy||!rows.length,onclick:()=>act('/api/repair',{})},rows.length?`Repair all (${total} gold)`:'Repair all')));
 }
 
-export function renderPlayers(list,inspection,{current,act,busy}){
-  const peers=current?.players??[];
-  list.replaceChildren(...(peers.length?peers.map(p=>h('li',{},h('span',{class:'grow'},p.name||`Traveler #${p.id}`,p.dead?' (dead)':''),
-    p.name?h('button',{type:'button',class:'look-player',disabled:busy,dataset:{playerId:p.id},onclick:()=>act('/api/look',{playerId:p.id})},'Look'):null)):[h('li',{class:'empty'},'No other players on this map.')]));
-  const i=current?.inspection;
-  inspection.textContent=i?[...(i.notices??[]).map(m=>m.text),`${i.name}'s Description:  ${i.description||'(none)'}`].join('\n'):'';
+// The inspect window (clicking a player): who they are, what they wear, their description and
+// anything the CLICKPLAYER script said.
+const EQUIP_TYPES={1:'Weapon',2:'Shield',3:'Armor',4:'Helmet',8:'Ring',10:'Ranged weapon'};
+export function renderInspect(root,i,{catalog,objects}){
+  if(!i){root.replaceChildren(h('p',{class:'fine'},'Click a player to inspect them.'));return;}
+  document.getElementById('inspect-title').textContent=i.name;
+  const facts=[i.className&&i.level?`Level ${i.level} ${i.className}`:i.className,i.guild?`Guild: ${i.guild}`:null].filter(Boolean);
+  const gear=(i.equipment??[]).map(e=>{
+    const o=catalog?.get(e.objectId),icon=h('canvas',{width:32,height:32,class:'inspect-icon'});
+    if(o&&objects){const x=icon.getContext('2d');x.imageSmoothingEnabled=false;x.drawImage(objects,0,(o.sprite-1)*32,32,32,0,0,32,32);}
+    return h('li',{},icon,h('span',{},h('b',{},e.name||o?.name||'Unknown item'),h('small',{},EQUIP_TYPES[o?.type]??'')));
+  });
+  root.replaceChildren(
+    facts.length?h('p',{class:'inspect-facts'},facts.join(' · ')):null,
+    h('h3',{},'Equipped'),gear.length?h('ul',{class:'inspect-gear'},...gear):h('p',{class:'fine'},'Nothing equipped.'),
+    h('h3',{},'Description'),h('p',{class:'inspect-text'},i.description||'(none)'),
+    ...(i.notices?.length?[h('h3',{},'Notes'),...i.notices.map(n=>h('p',{class:'inspect-text'},n.text))]:[]));
 }
 
 export function renderGuilds(root,{current,guildList,act,busy,refreshList}){

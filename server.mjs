@@ -582,6 +582,26 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
     });
   }
   // CloseSocket: PARTGAME, status 2 ends, everyone else sees "<name> has left the game!".
+  // NPCs greet a player who comes within their range (the NPC's radius): once, then not again
+  // for that player until NPC_GREET_COOLDOWN has passed, however often they step in and out.
+  const NPC_GREET_COOLDOWN=5*60*1000;
+  function npcGreeting(session){
+    const map=maps.get(session.state.mapId),near=map?npcNear(map,session.state.x,session.state.y):null,key=near?`${map.id}:${near.id}`:null;
+    if(key===session.nearNpc)return null;session.nearNpc=key;if(!key)return null;
+    const def=npcCatalog.npcs.find(n=>n.id===near.npc),now=Date.now(),seen=(session.npcGreeted??={});
+    for(const [k,at] of Object.entries(seen))if(now-at>=NPC_GREET_COOLDOWN)delete seen[k];
+    if(!def?.greeting||seen[key])return null;
+    seen[key]=now;return {text:`${def.name} says, "${def.greeting}"`,color:15};
+  }
+  // Talk: the NPC in range says its say lines (SayText 1-5) one after another, to this player.
+  function npcTalk(session){
+    const map=maps.get(session.state.mapId),near=map?npcNear(map,session.state.x,session.state.y):null;
+    const def=near&&npcCatalog.npcs.find(n=>n.id===near.npc),lines=(def?.sayings??[]).filter(t=>typeof t==='string'&&t.trim());
+    if(!def)return {ok:false,event:'blocked',message:'There is nobody here to talk to.'};
+    if(!lines.length)return {ok:false,event:'blocked',message:`${def.name} has nothing more to say.`};
+    const key=`${map.id}:${near.id}`,said=(session.npcTalked??={}),i=((said[key]??-1)+1)%lines.length;said[key]=i;
+    return {ok:true,event:'npc',notices:[{text:`${def.name} says, "${lines[i]}"`,color:15}],npcLine:{npc:near.id,text:lines[i],index:i,count:lines.length}};
+  }
   // GUILDJOIN / GUILDLEAVE / GUILDINVITE run as the acting player (game/guilds/guilds.mjs script()).
   guildService.runHook=(s,name)=>runLiveHook(s,name,[]);
   function leaveGame(id){
@@ -693,7 +713,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
   }
   // Derived stats are recomputed on load, never trusted from disk.
   for(const s of sessions.values()) if(s.character!==undefined) charactersEngine.apply(s);
-  function stripRuntime(s){const{stats,combat,regenAt,projectile,effect,tellFloodAt,ip,moveClock,...rest}=s;return rest;}
+  function stripRuntime(s){const{stats,combat,regenAt,projectile,effect,tellFloodAt,ip,moveClock,nearNpc,npcGreeted,npcTalked,...rest}=s;return rest;}
   // A session's combat.maps/parameters/monsters alias the shared monster state, which is
   // snapshotted once below; copying them with every session cost a copy of all hosted
   // areas per player per commit (the world maps host many more areas at once).
@@ -816,7 +836,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
     const ordinaryDoors=open.filter(d=>d.type==='ordinary').map(d=>d.key),unlockedDoors=open.filter(d=>d.type==='key').map(d=>d.key);
     const worldState=combatEngine.shared.world.getState(session.state.mapId);
     return {identity:{...identity.describe(session),status:session.status??0},...({account:session.accountUsername?{username:sharedAccounts.getByUsername(session.accountUsername)?.username}:null,ok:true,event:'state',inspection:null,tells:[],mapChat:[],floatTexts:[],visualEffects:[],monsterAttacks:[],actorEvent:null,moveStep:null}),sessionId,...({revision:Math.max(revision,liveRuntime?.revision??0),worldEpoch,self:liveRuntime?.slot(session),players:liveRuntime?.peers(session)??[],projectiles:liveRuntime?.effects(session,projectiles)??[],mapRef:{id:map.id,version:versionOf(map.id)},worldState,guild:guildService.describe(session),outdoorLight:combatEngine.outdoorLight??0,spriteOverride:session.spriteOverride||0}),state:session.state,ordinaryDoors,projectileEffect:projectiles.describe(session),repair:repairs.describe(session,place),unlockedDoors,spells:spells.describe(session),skills:skillsEngine.describe(session),access:session.access??0,death:session.death?{...session.death,seconds:Math.max(0,Math.ceil((session.death.respawnAt-Date.now())/1000))}:null,inventory,groundItems:ground,shop:shops.describe(place),bank:bankEngine.describe(session,place),
-      zone:{name:zone.name,music:zone.music,flags:zone.flags,flags2:zone.flags2},questState:{version:questsVersion,completed:session.quests?.completed.length??0,waypoint:session.quests?.waypoint??0},npcs:(map.npcs??[]).filter(n=>inSight(x,y,n.x,n.y)).map(n=>({id:n.id,npc:n.npc,name:npcName(n.npc),x:n.x,y:n.y,radius:n.radius})),character:charactersEngine.describe(session),appearance:appearance.describe(session),combat,persistence:saveFile?'local':'memory',message:'',...extra};
+      zone:{name:zone.name,music:zone.music,flags:zone.flags,flags2:zone.flags2},questState:{version:questsVersion,completed:session.quests?.completed.length??0,waypoint:session.quests?.waypoint??0},npcs:(map.npcs??[]).filter(n=>inSight(x,y,n.x,n.y)).map(n=>{const def=npcCatalog.npcs.find(d=>d.id===n.npc);return {id:n.id,npc:n.npc,name:npcName(n.npc),x:n.x,y:n.y,radius:n.radius,greeting:def?.greeting??'',talk:(def?.sayings??[]).filter(t=>typeof t==='string'&&t.trim()).length};}),character:charactersEngine.describe(session),appearance:appearance.describe(session),combat,persistence:saveFile?'local':'memory',message:'',...extra};
   }
   function advanceSession(session,tick=Date.now(),frameCombat=null){
     const shot=projectiles.advance(session,maps.get(session.state.mapId));
@@ -946,6 +966,16 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
           route={quest:progress.waypoint,from:[s.mapId,s.x,s.y],path:found?.path??null,notes:found?describeNotes(found):[]};
         }
         return json(200,{version:questsVersion,quests:list,waypoint:progress.waypoint,route});
+      }
+      // Click to walk (minimap and map window): the way to a tile with the quest guides' router
+      // (doors, warps, map edges), [[map, x, y], ...] with the next step first; null: no way.
+      if (req.method==='GET' && url.pathname==='/api/walk-route') {
+        const session=getSession(sessionParam()),s=session.state,map=maps.get(s.mapId);
+        const x=Number(url.searchParams.get('x')),y=Number(url.searchParams.get('y'));
+        if(!map||!Number.isInteger(x)||!Number.isInteger(y)||x<0||y<0||x>=map.width||y>=map.height)throw new HttpError(400,'Invalid place.');
+        const keys=[...new Set((session.inventory?.items??[]).map(i=>i.objectId))];
+        const found=questRoutes.detail({mapId:s.mapId,x:s.x,y:s.y},0,{keys,ends:[{mapId:s.mapId,x,y}],limit:150000,rounds:2,replan:false});
+        return json(200,{path:found?.end?found.path:null});
       }
       if (req.method==='GET' && ['/api/state','/api/shop','/api/bank'].includes(url.pathname)) {
         const id=sessionParam();
@@ -1231,7 +1261,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
         }
         throw new HttpError(404,'Unknown inspector request.');
       }
-      if (req.method==='POST' && ['/api/quests','/api/move','/api/jump','/api/inventory','/api/pickup','/api/trade','/api/bank','/api/character','/api/identity','/api/description','/api/look','/api/tell','/api/chat','/api/appearance','/api/combat','/api/command','/api/cast','/api/skill','/api/click','/api/repair','/api/sell','/api/guild','/api/god','/api/info'].includes(url.pathname)) {
+      if (req.method==='POST' && ['/api/quests','/api/move','/api/jump','/api/inventory','/api/pickup','/api/trade','/api/bank','/api/character','/api/identity','/api/description','/api/look','/api/tell','/api/chat','/api/appearance','/api/combat','/api/command','/api/cast','/api/skill','/api/click','/api/repair','/api/sell','/api/guild','/api/god','/api/info','/api/npc'].includes(url.pathname)) {
         if (req.headers.origin) {
           let host;
           try { host=new URL(req.headers.origin).host; } catch { throw new HttpError(403,'Invalid origin.'); }
@@ -1244,7 +1274,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
         function reply(result={}){
           if(!executed)execute(()=>result);
           // An NPC click's menu (world merge) rides on the ack: it is for the clicking player only.
-          return json(200,{type:'ack',ok:result?.ok!==false,event:result?.event??'ack',...(result?.npcMenu?{npcMenu:result.npcMenu}:{}),commandId,revision:Math.max(revision,liveRuntime.revision),worldEpoch});
+          return json(200,{type:'ack',ok:result?.ok!==false,event:result?.event??'ack',...(result?.npcMenu?{npcMenu:result.npcMenu}:{}),...(result?.npcLine?{npcLine:result.npcLine}:{}),...(result?.inspection?{inspection:result.inspection}:{}),commandId,revision:Math.max(revision,liveRuntime.revision),worldEpoch});
         }
         if(!['/api/character','/api/identity','/api/appearance','/api/jump'].includes(url.pathname)&&!liveRuntime.clients.has(data.sessionId))throw new HttpError(409,'Refresh/reconnect to join the live world before gameplay.');
         // Requests per player: 40 a second on average with bursts of up to 120 (play stays far
@@ -1291,7 +1321,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
             const npc=(map.npcs??[]).find(n=>n.x===x&&n.y===y);
             if(npc){
               const def=npcCatalog.npcs.find(n=>n.id===npc.npc),near=npcNear(map,session.state.x,session.state.y);
-              if(def&&near?.id===npc.id)return {ok:true,event:'npc',notices:[{text:`${def.name} says, "${def.greeting??''}"`,color:15}],npcMenu:{id:npc.id,name:def.name,shop:(def.offers??[]).some(o=>o.giveObjectId>0),bank:!!(def.flags&1),repair:!!(def.flags&2),sell:!!(def.flags&4)}};
+              if(def&&near?.id===npc.id)return {ok:true,event:'npc',notices:[{text:`${def.name} says, "${def.greeting??''}"`,color:15}],npcMenu:{id:npc.id,name:def.name,greeting:def.greeting??'',talk:(def.sayings??[]).filter(t=>typeof t==='string'&&t.trim()).length,shop:(def.offers??[]).some(o=>o.giveObjectId>0),bank:!!(def.flags&1),repair:!!(def.flags&2),sell:!!(def.flags&4)}};
               if(def)return {ok:true,event:'look',notices:[{text:`${def.name} is too far away.`,color:7}]};
             }
             const monster=combatEngine.monsterOn(session,x,y);if(monster?.monsterId>0)lines.push(`You see a ${combatEngine.monsters.get(monster.monsterId)?.name??''}!`);
@@ -1448,6 +1478,11 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
             }
           }));
         }
+        if(url.pathname==='/api/npc'){
+          if(data.action!=='talk'||Object.keys(data).some(k=>!['sessionId','action'].includes(k)))throw new HttpError(400,'Invalid NPC request.');
+          if(session.state.hp<=0||session.death)return reply({ok:false,event:'blocked',message:'You are dead!'});
+          return reply(execute(()=>npcTalk(session)));
+        }
         if(url.pathname==='/api/guild'){
           const fields={create:['name'],invite:['target'],join:[],decline:[],leave:[],kick:['slot'],rank:['slot','rank'],pay:['amount'],declare:['targetGuildId','type'],undeclare:['targetGuildId'],buyHall:[],leaveHall:[],disband:[],motd:['text'],balance:[],hallInfo:[],viewMotd:[],restoreSprite:[],sprite:['sprite'],resetStats:[],clearSprite:[]}[data.action];
           if(!fields)throw new HttpError(400,'Invalid guild action.');
@@ -1588,16 +1623,9 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
             }
             if(channel==='say'){
               return reply(execute(()=>{
-                const said=chatSystem.say(session,{text},liveRuntime.players(),map);
-                // modProcess.bas Case 6: after an unhandled say, Int(Rnd*100)<=8 lets the
-                // map's NPC speak one of its five SayText lines to the map.
-                if(said.chat&&map.npc){
-                  const npc=npcCatalog.npcs.find(n=>n.id===map.npc),line=npc&&Math.floor(rng()*100)<=8?npc.sayings?.[Math.floor(rng()*5)]:'';
-                  if(line){const note={text:`${npc.name} says, "${line}"`,color:7},slot=liveRuntime.slot(session);
-                    said.notices=[...(said.notices??[]),note];
-                    said.deliveries=Object.entries(liveRuntime.players()).filter(([p,s])=>Number(p)!==slot&&s.state.mapId===map.id).map(([p])=>({player:Number(p),...note}));}
-                }
-                return said;
+                // The NPC's say lines (modProcess.bas Case 6 spoke one at random after a say) are
+                // now the Talk button's (npcTalk), in order.
+                return chatSystem.say(session,{text},liveRuntime.players(),map);
               }));
             }
             if(channel==='broadcast'){
@@ -1612,7 +1640,16 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
         }
         if(url.pathname==='/api/look'){
           if(Object.keys(data).some(k=>!['sessionId','playerId'].includes(k))||!Number.isInteger(data.playerId)||data.playerId<1||data.playerId>80)throw new HttpError(400,'Select a connected public player slot (1–80).');
-          return reply(execute(()=>combatEngine.inspectPlayer(session,data.playerId)));
+          // The inspect window: the CLICKPLAYER lines and description (still said in chat), and
+          // what the player looks like up close: class, level, guild and what they wear.
+          return reply(execute(()=>{
+            const r=combatEngine.inspectPlayer(session,data.playerId),t=liveRuntime.players()[data.playerId];
+            if(!r?.inspection||!t)return r;
+            const guild=guildService.lookup(t)?.guild,cls=t.character?charactersEngine.classes.get(t.character.classId):null;
+            const equipment=(t.inventory?.items??[]).filter(i=>i.equipped).map(i=>({objectId:i.objectId,name:i.displayName??null,value:i.value??0}));
+            // Shown in the window instead of chat (sounds still play).
+            return {...r,notices:(r.notices??[]).filter(n=>n.sound),inspection:{...r.inspection,level:t.inventory?.level??0,className:cls?.name??'',guild:guild?.name??'',equipment}};
+          }));
         }
         if(url.pathname==='/api/description'){
           if(Object.keys(data).some(k=>!['sessionId','description'].includes(k))||!identity.validDescription(data.description))throw new HttpError(400,'Use 1–255 printable ASCII characters.');
@@ -1722,6 +1759,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
             if(combatEngine.shared?.world)combatEngine.shared.world.leave(session,oldMapId);
             if(combatEngine.shared?.world)combatEngine.shared.world.enter(session,session.state.mapId);
           }
+          if(moved.ok){const greeting=npcGreeting(session);if(greeting)stepped={...stepped,notices:[...(stepped.notices??[]),greeting]};}
           return {...stepped,moveStep};
         });
         return reply(result);
