@@ -6,7 +6,8 @@
 // moves the NPC (and its sprite) to the nearest plain floor tile.
 //
 //   node tools/npc_bodies.mjs --save <sessions.json> [--apply]
-// Without --apply it only prints the plan. Run it with the game server stopped: a running
+// Without --apply it only prints the plan. Running it again changes nothing (an NPC already on
+// its sprite tile is left alone). Run it with the game server stopped: a running
 // server keeps its own copy of the content edits and would write over these.
 import {createServer} from '../server.mjs';
 import {readFileSync} from 'node:fs';
@@ -43,6 +44,8 @@ for(const [mapId,npcIds] of byMap){
   for(const npcId of npcIds){
     const npc=npcs.get(npcId),placement=record.npcs.find(n=>n.npc===npcId);
     if(!npc||!placement){console.log(`map ${mapId}: NPC ${npcId} not placed here, skipped`);failures++;continue;}
+    // Already done (a run before this one): the NPC stands on its sprite tile.
+    if(tileAt(map,placement.x,placement.y)?.att===18){console.log(`map ${mapId}: ${npc.name} already has its sprite at (${placement.x}, ${placement.y})`);continue;}
     const names=BODY_NAMES[npcId]??[norm(npc.name)];
     // The body: spawn slots within 3 tiles of the NPC holding a monster of that name.
     const slots=[];
