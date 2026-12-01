@@ -7,6 +7,8 @@ Two kinds:
             --fix makes them pure black (transparent).
   holes   - for the attribute icons: pure-black pixels enclosed by the icon's drawing (letter
             outlines) are see-through. --fix makes them RGB 10,10,10 (looks black, draws solid).
+  floating- (--floating) a single dark pixel alone in its 5x5 neighbourhood: --fix makes it
+            transparent, except in sprites that scatter specks on purpose (FLOATING_KEEP).
   pinholes- (--pinholes) a lone black pixel or pair inside a drawing, every pixel around it
             coloured and no other black within 2 px. Filled in sprites and objects (a speck of
             ground showing through a robe or a blade); left in tiles (gaps in foliage and flower
@@ -125,6 +127,29 @@ def lone_holes(A):
     return out
 
 
+# Sprites whose art scatters dark pixels on purpose (reviewed by eye): the ragged Shadow Viexese,
+# the scarecrow's straw, the crumbling stone figure and the dotted outline sprite.
+FLOATING_KEEP = {'sprites': {129, 150, 277, 278}}
+
+
+def floating_dark(A, name):
+    """--floating: a single dark pixel (brightest channel <= 80) with nothing else within 2 px in
+    its cell: a speck past a lizard's tail, under a character's feet, or a pixel cut off from
+    the next frame at the cell's edge. It shows as a black dot that moves with the sprite."""
+    H, W, _ = A.shape
+    nonblack = A.sum(axis=2) > 0
+    keep = FLOATING_KEEP.get(name, set())
+    out = []
+    for y, x in zip(*np.nonzero(nonblack)):
+        if (y // CELL * (W // CELL) + x // CELL + 1 if name != 'sprites' else y // CELL + 1) in keep:
+            continue
+        cy, cx = y // CELL * CELL, x // CELL * CELL
+        window = nonblack[max(cy, y - 2):min(cy + CELL, y + 3), max(cx, x - 2):min(cx + CELL, x + 3)]
+        if window.sum() == 1 and A[y, x].max() <= 80:
+            out.append((y, x))
+    return out
+
+
 def main():
     fix = '--fix' in sys.argv
     sheets = sys.argv[sys.argv.index('--sheets') + 1].split(',') if '--sheets' in sys.argv else (['atts', 'objects'] if fix else SHEETS)
@@ -133,7 +158,7 @@ def main():
         path = f'assets/{name}_rsc.png'
         im = Image.open(path)
         A = np.array(im.convert('RGB'))
-        found = specks(A)
+        found = floating_dark(A, name) if '--floating' in sys.argv else specks(A)
         holes = enclosed_black(A) if name == 'atts' else (lone_holes(A) if '--pinholes' in sys.argv else [])
         cells = {(y // CELL, x // CELL) for y, x in found + holes}
         print(f'{name}: {len(found)} speck pixels, {len(holes)} hole pixels, in {len(cells)} cells')
