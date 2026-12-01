@@ -23,7 +23,7 @@ export class SharedGroundItems {
     const keep=new Set(map.tiles.filter(t=>t.att===5||t.att2===5).map(t=>`${t.x}:${t.y}`));
     const items=state.items.filter(i=>keep.has(`${i.x}:${i.y}`)||i.expiresAt===Number.MAX_SAFE_INTEGER);
     state.remnants??={};for(const i of state.items)if(!items.includes(i))state.remnants[i.slot]={x:i.x,y:i.y};
-    state.items=items;state.removed=[];delete state.staticSlots;state.version=(state.version??0)+1;
+    state.items=items;state.removed=[];delete state.staticSlots;delete state.values;state.version=(state.version??0)+1;
   }
   _getMap(mapId){
     let map=this.maps.get(mapId);
@@ -139,7 +139,8 @@ export class SharedGroundItems {
       if(!object)continue;
       const key=`${map.id}:${tile.x}:${tile.y}`;
       let value=0;
-      if([1,2,3,4].includes(object.type))value=object.data[0]*10;
+      if(Number.isSafeInteger(mapState.values?.[key]))value=mapState.values[key]; // SetMapObjVal
+      else if([1,2,3,4].includes(object.type))value=object.data[0]*10;
       else if(object.type===8)value=object.data[1]*10;
       else if([6,11].includes(object.type))value=Math.max(1,a*256+b);
       if(!Object.hasOwn(mapState.staticSlots,key)||mapState.removed.includes(key))continue;
@@ -157,6 +158,21 @@ export class SharedGroundItems {
     if(item)return item;
     const empty=this.maps.get(map.id).remnants[index]??{x:0,y:0};
     return {...empty,objectId:0,value:0,prefix:0,suffix:0};
+  }
+  // modScript.bas SetMapObjVal: set the Value of the object lying in that slot (nothing when the
+  // slot is empty). Kept inside what a ground item can hold: a stack's amount (1+), equipment's
+  // durability (1-2550); other objects carry no value, so only 0 fits. Returns whether it changed.
+  setValue(map,index,value){
+    const item=this.list(map).find(i=>i.slot===index);if(!item||!Number.isSafeInteger(value))return false;
+    const o=this.ground.objects.get(item.objectId);if(!o)return false;
+    const stack=[6,11].includes(o.type),gear=[1,2,3,4,8].includes(o.type);
+    if(stack?value<1||value>2147483647:gear?value<1||value>2550:value!==0)return false;
+    // list() gives copies: a map's own object keeps its new value as an override (cleared when
+    // the map resets); a dropped one is changed where it is kept.
+    const state=this._prepare(map);
+    if(item.mapGround)(state.values??={})[item.key]=value;
+    else{const kept=state.items.find(i=>i.slot===item.slot);if(!kept)return false;kept.value=value;if(Object.hasOwn(kept,'quantity'))kept.quantity=stack?value:1;}
+    this._emitVersion(map.id);return true;
   }
   destroy(map,index){
     const item=this.list(map).find(i=>i.slot===index);
@@ -198,13 +214,13 @@ export class SharedGroundItems {
     const map=this.maps.get(mapId);
     if(!map)return null;
     return {nextId:map.nextId,items:map.items.map(i=>({...i})),version:map.version,
-      ...Object.fromEntries(['staticSlots','removed','remnants'].filter(key=>Object.hasOwn(map,key)).map(key=>[key,structuredClone(map[key])]))};
+      ...Object.fromEntries(['staticSlots','removed','remnants','values'].filter(key=>Object.hasOwn(map,key)).map(key=>[key,structuredClone(map[key])]))};
   }
   deserialize(mapId,data){
     if(!data)return;
     const map=this._getMap(mapId);
     map.nextId=data.nextId;map.items=data.items??[];map.version=data.version??0;
-    for(const key of ['staticSlots','removed','remnants']){if(Object.hasOwn(data,key))map[key]=structuredClone(data[key]);else delete map[key];}
+    for(const key of ['staticSlots','removed','remnants','values']){if(Object.hasOwn(data,key))map[key]=structuredClone(data[key]);else delete map[key];}
   }
   serializeAll(){
     const out={};

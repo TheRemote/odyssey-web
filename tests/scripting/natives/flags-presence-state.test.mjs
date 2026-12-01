@@ -62,20 +62,26 @@ test('SetInvObjectVal mutates genuine raw bag value and synchronizes quantity or
 test('SetPlayerBank updates real balance and preserves bank items, validates old-save initialization and rollback',()=>{
  const f=fixture();run('SetPlayerBank(p,500)',f);assert.deepEqual(f.c.session.bank,{balance:500,items:[],capacity:30});
  f.c.session.bank.items=[{slot:1,objectId:48,value:0,quantity:1,durability:null,equipped:false}];run('SetPlayerBank(p,2147483647)',f);assert.equal(f.c.session.bank.balance,2147483647);assert.equal(f.c.session.bank.items.length,1);
- fails('SetPlayerBank(p,-1)',f,/bank.*context/i);fails('SetPlayerBank(2,1)',f,/authority/);
+ run('SetPlayerBank(p,-1)',f);assert.equal(f.c.session.bank.balance,0,'a saved balance cannot go below 0');fails('SetPlayerBank(2,1)',f,/authority/);
  fails('SetPlayerBank(p,9)\nMain = ReadIniInt("blocked-test.ini","test","value",0)',f,/Unsupported native ReadIniInt/);
  f.c.session.bank=null;fails('SetPlayerBank(p,9)',f,/bank.*context/i);
 });
-test('SetPlayerMaxHP preserves source Byte clamp without silently changing current vitals',()=>{
-  const f=fixture();for(const [value,want] of [[-1,1],[999,255],[42,42]]){const before=structuredClone(f.c.session.state);run(`SetPlayerMaxHP(p,${value})`,f);assert.equal(f.c.session.state.maxHp,want);delete before.maxHp;const after=structuredClone(f.c.session.state);delete after.maxHp;assert.deepEqual(after,before);}
+// The Byte clamp of the original; the current value is brought down only when it would be above
+// the new maximum (a save can't hold more than the maximum), and is otherwise untouched.
+test('SetPlayerMaxHP keeps the source Byte clamp and brings the current value down to it',()=>{
+  const f=fixture();for(const [value,want] of [[-1,1],[999,255],[42,42]]){const before=structuredClone(f.c.session.state);run(`SetPlayerMaxHP(p,${value})`,f);assert.equal(f.c.session.state.maxHp,want);before.hp=Math.min(before.hp,want);delete before.maxHp;const after=structuredClone(f.c.session.state);delete after.maxHp;assert.deepEqual(after,before);}
   fails('SetPlayerMaxHP(p,9)\nMain = ReadIniInt("blocked-test.ini","test","value",0)',f,/Unsupported native ReadIniInt/);fails('SetPlayerMaxHP(2,9)',f,/authority/);
  });
-test('SetPlayerMaxEnergy preserves source Byte clamp without silently changing current vitals',()=>{
-  const f=fixture();for(const [value,want] of [[-1,1],[999,255],[42,42]]){const before=structuredClone(f.c.session.state);run(`SetPlayerMaxEnergy(p,${value})`,f);assert.equal(f.c.session.state.maxEnergy,want);delete before.maxEnergy;const after=structuredClone(f.c.session.state);delete after.maxEnergy;assert.deepEqual(after,before);}
+// The Byte clamp of the original; the current value is brought down only when it would be above
+// the new maximum (a save can't hold more than the maximum), and is otherwise untouched.
+test('SetPlayerMaxEnergy keeps the source Byte clamp and brings the current value down to it',()=>{
+  const f=fixture();for(const [value,want] of [[-1,1],[999,255],[42,42]]){const before=structuredClone(f.c.session.state);run(`SetPlayerMaxEnergy(p,${value})`,f);assert.equal(f.c.session.state.maxEnergy,want);before.energy=Math.min(before.energy,want);delete before.maxEnergy;const after=structuredClone(f.c.session.state);delete after.maxEnergy;assert.deepEqual(after,before);}
   fails('SetPlayerMaxEnergy(p,9)\nMain = ReadIniInt("blocked-test.ini","test","value",0)',f,/Unsupported native ReadIniInt/);fails('SetPlayerMaxEnergy(2,9)',f,/authority/);
  });
-test('SetPlayerMaxMana preserves source Byte clamp without silently changing current vitals',()=>{
-  const f=fixture();for(const [value,want] of [[-1,1],[999,255],[42,42]]){const before=structuredClone(f.c.session.state);run(`SetPlayerMaxMana(p,${value})`,f);assert.equal(f.c.session.state.maxMana,want);delete before.maxMana;const after=structuredClone(f.c.session.state);delete after.maxMana;assert.deepEqual(after,before);}
+// The Byte clamp of the original; the current value is brought down only when it would be above
+// the new maximum (a save can't hold more than the maximum), and is otherwise untouched.
+test('SetPlayerMaxMana keeps the source Byte clamp and brings the current value down to it',()=>{
+  const f=fixture();for(const [value,want] of [[-1,1],[999,255],[42,42]]){const before=structuredClone(f.c.session.state);run(`SetPlayerMaxMana(p,${value})`,f);assert.equal(f.c.session.state.maxMana,want);before.mana=Math.min(before.mana,want);delete before.maxMana;const after=structuredClone(f.c.session.state);delete after.maxMana;assert.deepEqual(after,before);}
   fails('SetPlayerMaxMana(p,9)\nMain = ReadIniInt("blocked-test.ini","test","value",0)',f,/Unsupported native ReadIniInt/);fails('SetPlayerMaxMana(2,9)',f,/authority/);
  });
 test('GetPlayerStamina reads the live world Byte, including zero, not player stats',()=>{

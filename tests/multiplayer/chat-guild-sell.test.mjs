@@ -84,7 +84,7 @@ test('live fan-out: broadcast reaches every map, guild chat reaches members only
 
 test('guild rules follow the original server: levels, prices, invites, ranks and CheckGuild disband',()=>{
   const store=new SharedGuilds(),guilds=new GuildService(store,{npcNames:['Garad']});
-  const make=(id,name,level,gold)=>({id,name,character:{level},inventory:{items:gold?[{slot:1,objectId:6,value:gold,quantity:gold,equipped:false}]:[]},state:{hp:1}});
+  const make=(id,name,level,gold)=>({id,name,character:{},inventory:{level,items:gold?[{slot:1,objectId:6,value:gold,quantity:gold,equipped:false}]:[]},state:{hp:1}});
   const founder=make('f','Founder',50,999999),low=make('l','Lowbie',10,5000),m1=make('m1','Member One',30,1000),m2=make('m2','Member Two',30,2000);
   assert.match(guilds.create(make('x','Poor',50,10),'Rich Club',{}).message,/999999 gold/);
   assert.match(guilds.create(low,'Club',{}).message,/Level 50/);
@@ -127,7 +127,7 @@ test('guild halls, MOTD and the daily upkeep follow the original server',()=>{
   const store=new SharedGuilds();
   const hallMap={id:251,tiles:[{x:3,y:3,att:8,attData:[4,4,1,0],att2:0}]};
   const guilds=new GuildService(store,{halls:[{id:1,name:'Darkcone',price:280000,upkeep:20000}],maps:new Map([[251,hallMap]])});
-  const make=(id,name)=>({id,name,character:{level:60},inventory:{items:[{slot:1,objectId:6,value:2000000,quantity:2000000,equipped:false}]},state:{hp:1,mapId:251}});
+  const make=(id,name)=>({id,name,character:{},inventory:{level:60,items:[{slot:1,objectId:6,value:2000000,quantity:2000000,equipped:false}]},state:{hp:1,mapId:251}});
   const founder=make('f','Founder');guilds.create(founder,'Builders',{});
   const members=['A','B','C','D'].map((n,i)=>make(`m${i}`,`Member ${n}`));
   for(const m of members){guilds.invite(founder,m);guilds.join(m);}

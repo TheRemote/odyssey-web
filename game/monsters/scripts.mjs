@@ -11,9 +11,9 @@ const STRING_RESULT=new Set(corpus.natives.filter(n=>n.result==='STRING').map(n=
 export class MonsterScripts {
   constructor(registry,{rng=Math.random,simulation=null,maps=null,services=null}={}) {
     const bindings=new Map(registry);
-    // Temporary development quarantine, NOT implemented support. These old
-    // bodies lack source combat/death/world or presentation closure. Never
-    // let a copied registration become an apparently successful hook effect.
+    // These need the live world (combat, deaths, warps, effects, guild banks): the live services
+    // (game/monsters/services.mjs install) replace every one of them. Without that world (unit
+    // tests of the bare runtime) they fail loudly rather than pretend to work.
     for(const name of ['GETGUILDBANK','SETGUILDBANK','ATTACKMONSTER','MAGICATTACKMONSTER','ATTACKPLAYER','MONSTERATTACKPLAYER','MONSTERMAGICATTACKPLAYER','RESETMAP','PLAYERWARP','SETPLAYERHP','CREATECHARACTEREFFECT','CREATETILEEFFECT','CREATEMONSTEREFFECT'])
       bindings.set(name,()=>{throw new Error(`Monster native context unavailable: ${name}`);});
     // Draw lazily in source call order, never pre-fill a guessed random tape.
@@ -94,11 +94,13 @@ export class MonsterScripts {
       }
       return 0;
     });
-    const giveExp=bindings.get('GIVEPLAYEREXP');
-    bindings.set('GIVEPLAYEREXP',([p,amount],c,vm)=>{
-      const session=validPlayer(p)?playerAt(c,p):undefined;if(!session)return 0;
-      return giveExp([1,amount],{...c,playerId:1,mapId:session.state.mapId,session},vm);
-    });
+    for(const name of ['GIVEPLAYEREXP','GIVEPLAYERELITEEXP']){
+      const giveExp=bindings.get(name);
+      bindings.set(name,([p,amount],c,vm)=>{
+        const session=validPlayer(p)?playerAt(c,p):undefined;if(!session)return 0;
+        return giveExp([1,amount],{...c,playerId:1,mapId:session.state.mapId,session},vm);
+      });
+    }
     // These capabilities address actual source map runtimes, not array
     // positions or a fabricated current-map-only actor list.
     // Monster state is per area (docs/world-merge.md); ids here are area ids.

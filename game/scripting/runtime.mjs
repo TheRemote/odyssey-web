@@ -138,6 +138,10 @@ export function createGameRegistry(catalog,{affixes=null,world=null,maps=null,ch
   addWorldStat('GetPlayerConstitution','StatConstitution');
   // modScript.bas:1502-1506 / include142.
   addWorldStat('GetPlayerStamina','StatStamina');
+  // modScript.bas GetPlayerBase<Stat>: the same world settings as GetPlayer<Stat> (agility is
+  // the constant statPlayerAgility, 30); the original keeps no per-player base stats.
+  for(const stat of ['Strength','Endurance','Intelligence','Concentration','Wisdom','Constitution','Stamina'])addWorldStat(`GetPlayerBase${stat}`,`Stat${stat}`);
+  add('GetPlayerBaseAgility',([p],c)=>{authority(c,p);return 30;});
   // mbsc.inc:24 / FunctionTable22 -> modScript.bas:686-690.
   add('GetPlayerBank',([p],c)=>{
     authority(c,p);if(!c.session||typeof c.session!=='object'||Array.isArray(c.session))throw new Error('Missing bank context');
@@ -293,8 +297,8 @@ export function createGameRegistry(catalog,{affixes=null,world=null,maps=null,ch
     if(!Number.isFinite(value)||value<0||value>=1)throw new Error('Deterministic RNG exhausted/invalid');
     c.randomIndex=index+1;return Math.floor(value*max);
   });
-  // Scheduling capability is runtime-only and deliberately not wired to server
-  // timers until lifecycle/death/reset/persistence contexts are migrated.
+  // The bare runtime's Timer; the live game uses game/monsters/scripts.mjs TIMER, whose
+  // timers run when due (runDueTimers) and at logout (server.mjs leaveGame).
   add('Timer',([p,seconds,name],c)=>{
     authority(c,p);if(!Number.isSafeInteger(c.now)||c.now<1||!Array.isArray(c.runtimeTimers)||c.runtimeTimers.length!==20)throw new Error('Timer lifecycle context unavailable');
     const slot=c.runtimeTimers.findIndex(t=>t===null);if(slot<0)throw new Error('Timer slots exhausted; original silent loss not accepted');

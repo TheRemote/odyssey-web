@@ -27,7 +27,7 @@ export class MonsterServices {
     if(!Object.hasOwn(c,'sharedGroundMaps')||!this.sharedGround)throw new Error('Shared script ground context unavailable');
     // Data only enters the VM. Methods/providers stay outside structuredClone.
     const ground=Object.assign(Object.create(this.sharedGround),{maps:new Map(Object.entries(c.sharedGroundMaps).map(([id,state])=>[Number(id),state])),rng:draw,now:()=>c.now});
-    for(const method of ['drop','slot','destroy','place'])ground[method]=(...args)=>{const result=this.sharedGround[method].apply(ground,args);c.sharedGroundMaps=Object.fromEntries(ground.maps);return result;};
+    for(const method of ['drop','slot','destroy','place','setValue'])ground[method]=(...args)=>{const result=this.sharedGround[method].apply(ground,args);c.sharedGroundMaps=Object.fromEntries(ground.maps);return result;};
     return ground;
   }
   call(vm,c,name,parameters) {
@@ -80,6 +80,23 @@ export class MonsterServices {
         const {map}=stateAt(c,at.area.id);return ground.slot(map,at.slot)[field];
       });
     }
+    // GetPlayerArmor / GetPlayerMagicArmor (modScript.bas): the damage left after the player's
+    // armour, through the same PlayerArmor / MagicArmor rolls combat uses; 0 outside 1-255.
+    for(const [name,magic] of [['GETPLAYERARMOR',false],['GETPLAYERMAGICARMOR',true]])
+      bindings.set(name,([p,damage],c)=>{
+        if(!Number.isInteger(damage)||damage<1||damage>255)return 0;const session=playerAt(c,p);if(!session)return 0;
+        return magic?this.characters.magicArmor(session,damage,draw):this.characters.playerArmor(session,damage,draw);
+      });
+    // GetMapObjVal / SetMapObjVal (modScript.bas 1791-1814): the Value of the object in a map's
+    // object slot, read or set only when an object lies there.
+    bindings.set('GETMAPOBJVAL',([id,index],c)=>{
+      const at=this.mapSlots.object(id,index);if(!at)return 0;
+      const ground=this.groundFor(c,draw),{map}=stateAt(c,at.area.id),item=ground.slot(map,at.slot);return item.objectId>0?item.value:0;
+    });
+    bindings.set('SETMAPOBJVAL',([id,index,value],c)=>{
+      const at=this.mapSlots.object(id,index);if(!at)return 0;
+      const ground=this.groundFor(c,draw),{map}=stateAt(c,at.area.id);ground.setValue(map,at.slot,value);return 0;
+    });
     bindings.set('DESTROYOBJECT',([id,index],c)=>{
       const at=this.mapSlots.object(id,index);if(!at)return 0;
       const ground=this.groundFor(c,draw);

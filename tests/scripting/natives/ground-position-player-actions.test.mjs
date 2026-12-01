@@ -23,9 +23,10 @@ test('AttackMonster runs ATTACKMONSTER hook, applies armor reduction and emits h
  const r2=run('Main = AttackMonster(p,0,20)',f);assert.equal(r2.value,0);assert.ok(r2.trace.some(t=>t.name==='AttackMonster'));
  for(const args of ['0,0,10','81,0,10','1,1,10'])assert.equal(run(`Main = AttackMonster(${args})`,f).value,0);
 });
-test('BootPlayer uses the source signature and fails closed without disconnect lifecycle',()=>{
+// BootPlayer disconnects a player: only the live world can (game/combat/combat.mjs BOOTPLAYER;
+// tests/scripting/every-native.test.mjs runs it there). The bare runtime has no such function.
+test('BootPlayer belongs to the live world: the bare runtime reports it as unavailable and changes nothing',()=>{
  const f=fixture();rollback('BootPlayer(p,"test")',f,/Unsupported native BootPlayer/);
- rollback('BootPlayer(81,"test")',f,/authority/);
 });
 test('SetPlayerName stores name on owner and returns zero; fails on missing context',()=>{
  const f=fixture();const before=structuredClone(f.c);assert.equal(run('SetPlayerName(p,"TestName")',f).value,0);assert.equal(f.c.session.name,"TestName");

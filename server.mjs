@@ -571,12 +571,19 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
     });
   }
   // CloseSocket: PARTGAME, status 2 ends, everyone else sees "<name> has left the game!".
+  // GUILDJOIN / GUILDLEAVE / GUILDINVITE run as the acting player (game/guilds/guilds.mjs script()).
+  guildService.runHook=(s,name)=>runLiveHook(s,name,[]);
   function leaveGame(id){
     const client=liveRuntime?.clients.get(id),s=sessions.get(id);
     if(!client?.joined||client.left||!s)return;
     client.left=true;
     commit(id,()=>{
-      const result=joinGame?withHook({ok:true,event:'leave'},runLiveHook(s,'PARTGAME',[])):{ok:true,event:'leave'};
+      // modServer.bas CloseSocket 1708-1714: every timer the player still has pending runs now,
+      // in slot order (each cleared first), then PARTGAME.
+      let result={ok:true,event:'leave'};
+      const timers=s.combat?.runtimeTimers;
+      if(joinGame&&Array.isArray(timers))for(let slot=0;slot<timers.length;slot++){const t=timers[slot];if(!t)continue;timers[slot]=null;result=withHook(result,runLiveHook(s,String(t.name),[]));}
+      if(joinGame)result=withHook(result,runLiveHook(s,'PARTGAME',[]));
       if(s.status===2)s.status=0;
       if(s.status!==25)result.deliveries=[...(result.deliveries??[]),...otherSlots(client.slot).map(player=>({player,text:`${s.name} has left the game!`,color:3}))];
       return result;
@@ -977,7 +984,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
           if(!account||!sharedAccounts.verifyPassword(data.password,account.passwordHash))throw new HttpError(401,'Password is incorrect.');
           leaveGame(data.sessionId);
           const removed=commit(null,()=>{
-            if(s.guild>0)guildService.leave(s,Object.values(liveRuntime.players()));
+            if(s.guild>0)guildService.leave(s,Object.values(liveRuntime.players()),{script:false}); // out of the game already
             const slot=liveRuntime.clients.get(data.sessionId)?.slot;if(slot)combatEngine.disconnect(s,slot);
             const revoked=[...(account.activeSessions??[])];
             for(const id of revoked){sharedAccounts.logout(id);sessions.delete(id);}
@@ -1434,17 +1441,19 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
           if(Object.keys(data).some(k=>!['sessionId','action',...fields].includes(k)))throw new HttpError(400,'Unsupported guild fields.');
           if(session.state.hp<=0||session.death)return reply({ok:false,event:'blocked',message:'You are dead!'});
           const online=Object.values(liveRuntime.players());
+          // A guild hook's output (messages, effects) joins the action's reply.
+          const hooked=r=>{if(!r?.hook)return r;const {hook,...rest}=r;return withHook(rest,hook);};
           return reply(execute(()=>{
             switch(data.action){
               case 'create':return guildService.create(session,data.name,{players:[...sessions.values()],accounts:[...sharedAccounts.accounts.values()]});
               case 'invite':{
                 if(typeof data.target!=='string'||data.target.length>15)return {ok:false,event:'blocked',message:'Enter a character name.'};
                 const target=online.find(s=>s.name&&s.name.toUpperCase()===data.target.trim().toUpperCase());
-                const r=guildService.invite(session,target);delete r.notify;return r;
+                const r=guildService.invite(session,target);delete r.notify;return hooked(r);
               }
-              case 'join':return guildService.join(session);
+              case 'join':return hooked(guildService.join(session));
               case 'decline':return guildService.decline(session);
-              case 'leave':return guildService.leave(session,online);
+              case 'leave':return hooked(guildService.leave(session,online));
               case 'kick':return guildService.kick(session,data.slot,online);
               case 'rank':return guildService.setRank(session,data.slot,data.rank,online);
               case 'pay':return guildService.payBank(session,data.amount);

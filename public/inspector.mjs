@@ -453,11 +453,34 @@ function afterScriptChange(r){
   if(r.exists)renderScript({name:r.name,source:r.source,edited:r.edited,original:r.original});
   else $('editor').replaceChildren(h('p',{class:'muted'},`${r.name} no longer exists.`),r.edited?h('div',{class:'bar'},h('button',{onclick:()=>{script.name=r.name;revertScript();}},'Undo delete (revert)')):null);
 }
+// Every hook the server runs (Server/*.bas RunScript, frmMain timers, and the zone hooks of the
+// world merge). "Stop" (Main = Stop, 1) cancels what the game would do next; "Continue" (0) or no
+// script lets it happen.
+const HOOKS={
+  USEOBJ:['Runs when a player uses object #','Stop: the object is not used.'],GETOBJ:['Runs when a player picks up (or is given in a trade) object #','Stop: it is not picked up.'],
+  DROPOBJ:['Runs when a player drops (or trades away) object #','Stop: it is not dropped.'],SPELL:['Runs when a player casts spell #',''],
+  JOINMAP:['Runs when a player enters map #',''],PARTMAP:['Runs when a player leaves map #',''],MAPSAY:['Runs when a player speaks on map #','Stop: the line is not said aloud.'],
+  JOINZONE:['Runs when a player enters zone #',''],PARTZONE:['Runs when a player leaves zone #',''],ZONESAY:['Runs when a player speaks in zone #','Stop: the line is not said aloud.'],
+  MONSTERDIE:['Runs when monster # dies',''],MONSTERSEE:['Runs when monster # notices a player','Stop: it does not go after them.'],
+  ATTACKMONSTER:['Runs when a player attacks monster #','Stop: the attack is cancelled.'],MONSTERKILL:['Runs when monster # kills a player','Stop: the player is spared.'],
+  MVMATTACK:['Runs when another monster attacks monster #','Stop: the attack is cancelled.'],MVMDIE:['Runs when monster # is killed by another monster',''],
+  MVMSEE:['Runs when monster # notices another monster','Stop: it does not go after it.'],SKILL:['Runs when a player uses skill #',''],
+};
+const FIXED={JOINGAME:'Runs when a player enters the game.',PARTGAME:'Runs when a player leaves the game (after any timers still pending run).',
+  PLAYERDIE:'Runs when a player dies. Stop: no items are dropped.',PLAYERRESURRECT:'Runs when a dead player comes back.',PLAYERREGEN:'Runs when a player regenerates.',
+  MINUTETIMER:'Runs every minute.',DAYTIMER:'Runs once a day, at midnight.',ATTACKPLAYER:'Runs when a player attacks another player. Stop: the attack is cancelled.',
+  KILLPLAYER:'Runs when a player would kill another player. Stop: the victim is spared.',ATTACKMONSTER:'Runs on every melee attack on a monster, after ATTACKMONSTER<number>. Stop: cancelled.',
+  CLICKPLAYER:'Runs when a player clicks another player.',BROADCAST:'Runs when a player broadcasts. Stop: the broadcast is not sent.',
+  COMMAND:'Runs for a /command the game does not know. Continue: "Invalid command."; Stop: the script handled it.',
+  GUILDJOIN:'Runs when a player accepts a guild invitation. Stop: they do not join.',GUILDLEAVE:'Runs when a player leaves their guild. Stop: they stay.',
+  GUILDINVITE:'Runs when a guild lord invites a player. Stop: no invitation is sent.',CATCHFISH:'Runs when a player fishes.',MINEORE:'Runs when a player mines.',CHOPLUMBER:'Runs when a player chops wood.'};
 function hookHelp(n){
   if(/^MAP\d+_\d+_\d+$/.test(n))return 'Runs when a player steps onto that script tile.';
-  const m=/^(USEOBJ|GETOBJ|DROPOBJ|SPELL|JOINMAP|PARTMAP|MAPSAY|MONSTERDIE|MONSTERSEE|ATTACKMONSTER|MONSTERKILL)(\d+)$/.exec(n);
-  const what={USEOBJ:'Runs when a player uses object',GETOBJ:'Runs when a player picks up object',DROPOBJ:'Runs when a player drops object',SPELL:'Runs when a player casts spell',JOINMAP:'Runs when a player enters map',PARTMAP:'Runs when a player leaves map',MAPSAY:'Runs when a player speaks on map',MONSTERDIE:'Runs when monster dies:',MONSTERSEE:'Runs when monster notices a player:',ATTACKMONSTER:'Runs when a player attacks monster',MONSTERKILL:'Runs when monster kills a player:'};
-  return m?`${what[m[1]]} ${m[2]}.`:'Helper script, called from other scripts and timers.';
+  if(/^MAPCLICK\d+_\d+_\d+$/.test(n))return 'Runs when a player clicks that tile.';
+  if(FIXED[n])return FIXED[n];
+  const m=/^([A-Z]+)(\d+)$/.exec(n);
+  if(m&&HOOKS[m[1]]){const [what,stop]=HOOKS[m[1]];return `${what.replace('#',m[2])}.${stop?` ${stop}`:''}`;}
+  return 'Helper script, called from other scripts and timers.';
 }
 
 /* ---------------------------------------------------------------- world map editor (frmMain map edit + frmMapAtt + frmMapProperties, world maps) */

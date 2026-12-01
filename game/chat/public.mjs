@@ -26,6 +26,11 @@ export class ChatSystem {
     const gate=chatGate(session,'say',players,this.now());if(gate)return gate;
     if(!map||map.id!==session.state.mapId)return blocked('Chat map context unavailable.');
     const notices=[];
+    // MAPSAY<map> (modProcess.bas Case 6) for the map spoken on, then ZONESAY<zone> for each zone
+    // the speaker stands in (the original maps merged into world maps became zones): the first
+    // nonzero result (Stop) keeps the line from being said aloud.
+    {const hook=this.hooks?this.hooks.run(session,`MAPSAY${map.id}`,[request.text]):{value:0,notices:[]};
+      notices.push(...(hook.notices??[]));if(hook.value!==0)return {ok:true,event:'say',notices};}
     for(const zone of zoneAt(map,session.state.x,session.state.y).ids){
       const hook=this.hooks?this.hooks.run(session,`ZONESAY${zone}`,[request.text]):{value:0,notices:[]};
       notices.push(...(hook.notices??[]));if(hook.value!==0)return {ok:true,event:'say',notices};

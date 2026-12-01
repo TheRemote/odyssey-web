@@ -25,7 +25,8 @@ export class GuildService {
     if(money.value<=0)session.inventory.items=session.inventory.items.filter(i=>i!==money);
     return true;
   }
-  level(session){return session.character?.level??0;}
+  // The character's level is kept on the inventory (session.character holds class and experience).
+  level(session){return session.inventory?.level??0;}
   memberSlot(guild,name){return Object.entries(guild.members).find(([,m])=>m.name.toUpperCase()===String(name).toUpperCase())?.[0]??null;}
   count(guild){return Object.keys(guild.members).length;}
   // Sessions keep guild/rank; the guild record is authoritative for membership.
@@ -78,11 +79,24 @@ export class GuildService {
     session.guild=id;session.guildRank=3;session.guildSlot=0;this.invites.delete(session.id);
     return {ok:true,event:'guild',message:`You have founded the guild "${name}".`};
   }
+  // GUILDJOIN / GUILDLEAVE / GUILDINVITE (modProcess.bas Case 31/32/34): run with the player as
+  // Parameter(0) once the basic checks pass; a nonzero result (Stop) cancels the action, with no
+  // message of its own. this.runHook(session,name) is set by the server (null in unit tests).
+  script(session,name){
+    const hook=this.runHook?.(session,name)??null;
+    if(hook?.error)return {stop:{ok:false,event:'blocked',message:'The guild script stopped with an error; staff can see it in the server log.',hook}};
+    if(hook?.present&&hook.value!==0)return {stop:{ok:true,event:'guild',message:'',hook}};
+    return {hook};
+  }
   invite(session,target){
     const no=message=>({ok:false,event:'blocked',message});
     const guild=this.sync(session);
     if(!guild)return no('You are not in a guild.');
     if(session.guildRank<2)return no('Only lords and founders may invite players.');
+    const {stop,hook}=this.script(session,'GUILDINVITE');if(stop)return stop;
+    const result=this.inviteChecked(session,target,guild,no);return hook?{...result,hook}:result;
+  }
+  inviteChecked(session,target,guild,no){
     if(!target||target===session)return no('No such player is connected.');
     if(!target.character||!target.name)return no('That player cannot join a guild yet.');
     if(this.sync(target))return no(`${target.name} is already in a guild.`);
@@ -95,6 +109,10 @@ export class GuildService {
     if(this.level(session)<r.joinLevel)return no(`You must be at least Level ${r.joinLevel} to join a guild!`);
     const guild=this.store.get(this.invites.get(session.id));
     if(!guild){this.invites.delete(session.id);return no('You have not been invited to join any guild.');}
+    const {stop,hook}=this.script(session,'GUILDJOIN');if(stop)return stop;
+    const result=this.joinChecked(session,guild,no,r);return hook?{...result,hook}:result;
+  }
+  joinChecked(session,guild,no,r){
     const slot=Array.from({length:r.maxMembers},(_,i)=>i).find(n=>!guild.members[n]);
     if(slot===undefined)return no('That guild is full!');
     if(!this.pay(session,r.joinPrice))return no(`Joining a guild costs ${r.joinPrice} gold.`);
@@ -111,9 +129,11 @@ export class GuildService {
     for(const s of online)if(s.guild===guild.id){s.guild=0;s.guildRank=0;}
     return true;
   }
-  leave(session,online=[]){
+  leave(session,online=[],{script=true}={}){
     const guild=this.sync(session);
     if(!guild)return {ok:false,event:'blocked',message:'You are not in a guild.'};
+    if(script){const {stop,hook}=this.script(session,'GUILDLEAVE');if(stop)return stop;
+      const result=this.leave(session,online,{script:false});return hook?{...result,hook}:result;}
     delete guild.members[this.memberSlot(guild,session.name)];
     session.guild=0;session.guildRank=0;
     const disbanded=this.check(guild,online);

@@ -19,7 +19,9 @@ test('GetPlayerGuildRank returns the raw Byte rank, independent of membership, w
  for(const rank of [0,1,3,255]){const f=fixture();f.c.session.guildRank=rank;f.c.session.guild=0;const before=structuredClone(f.c);assert.equal(run('Main = GetPlayerGuildRank(p)',f).value,rank);assert.deepEqual(f.c,before);}
  const f=fixture();for(const p of [0,81])assert.equal(run(`Main = GetPlayerGuildRank(${p})`,f).value,0);
  rollback('Main = GetPlayerGuildRank(2)',f,/authority/);
- for(const rank of [undefined,null,-1,256,1.5,'3',true]){f.c.session.guildRank=rank;rollback('Main = GetPlayerGuildRank(p)',f,/guild rank.*context/i);}
+ // Never in a guild: no rank stored, which the original's Byte reads as 0.
+ {const g=fixture();delete g.c.session.guildRank;assert.equal(run('Main = GetPlayerGuildRank(p)',g).value,0);}
+ for(const rank of [-1,256,1.5,'3',true]){f.c.session.guildRank=rank;rollback('Main = GetPlayerGuildRank(p)',f,/guild rank.*context/i);}
  rollback('SetPlayerStatus(p,9)\nMain = GetPlayerGuildRank(p)',f,/guild rank.*context/i);
 });
 test('GetPlayerStatus reads signed Integer storage, distinct from setter bounds, and observes preceding setters',()=>{

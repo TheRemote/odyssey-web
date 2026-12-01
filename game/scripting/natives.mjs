@@ -260,17 +260,19 @@ export function registerExpansion(bindings,{maps=null,objects,affixes=null,chara
  });
  // modScript.bas:928-936 slot91. Native trusted script mutation, not a client banking route.
  add('SetPlayerBank',([p,value],c)=>{
-  authority(c,p);if(!bank||value<0)throw new Error('Unsupported bank value/capability context');
+  // The original stores any Long; a saved balance can't be below 0, so a negative one is 0.
+  authority(c,p);if(!bank)throw new Error('Missing bank capability context');value=Math.max(0,value);
   if(!c.session)throw new Error('Missing bank session context');
   const state=c.session.bank===undefined?bank.createState():c.session.bank;
   if(!bank.validate(state))throw new Error('Invalid bank state context');state.balance=value;c.session.bank=state;return 0;
  });
+ // modScript.bas:1453-1487 slots137/138/139 set the maximum; the current value is brought down to
+ // it (the original left it above, which a save here can't hold: HP above max HP is refused).
+ add('SetPlayerMaxHP',([p,value],c)=>{authority(c,p);const state=c.session?.state;if(!state||!Number.isInteger(state.maxHp)||state.maxHp<1||state.maxHp>255)throw new Error('Invalid maximum vital context');state.maxHp=Math.min(255,Math.max(1,value));state.hp=Math.min(state.hp,state.maxHp);return 0;});
  // modScript.bas:1453-1487 slots137/138/139: maximum only, not current vital.
- add('SetPlayerMaxHP',([p,value],c)=>{authority(c,p);const state=c.session?.state;if(!state||!Number.isInteger(state.maxHp)||state.maxHp<1||state.maxHp>255)throw new Error('Invalid maximum vital context');state.maxHp=Math.min(255,Math.max(1,value));return 0;});
+ add('SetPlayerMaxEnergy',([p,value],c)=>{authority(c,p);const state=c.session?.state;if(!state||!Number.isInteger(state.maxEnergy)||state.maxEnergy<1||state.maxEnergy>255)throw new Error('Invalid maximum vital context');state.maxEnergy=Math.min(255,Math.max(1,value));state.energy=Math.min(state.energy,state.maxEnergy);return 0;});
  // modScript.bas:1453-1487 slots137/138/139: maximum only, not current vital.
- add('SetPlayerMaxEnergy',([p,value],c)=>{authority(c,p);const state=c.session?.state;if(!state||!Number.isInteger(state.maxEnergy)||state.maxEnergy<1||state.maxEnergy>255)throw new Error('Invalid maximum vital context');state.maxEnergy=Math.min(255,Math.max(1,value));return 0;});
- // modScript.bas:1453-1487 slots137/138/139: maximum only, not current vital.
- add('SetPlayerMaxMana',([p,value],c)=>{authority(c,p);const state=c.session?.state;if(!state||!Number.isInteger(state.maxMana)||state.maxMana<1||state.maxMana>255)throw new Error('Invalid maximum vital context');state.maxMana=Math.min(255,Math.max(1,value));return 0;});
+ add('SetPlayerMaxMana',([p,value],c)=>{authority(c,p);const state=c.session?.state;if(!state||!Number.isInteger(state.maxMana)||state.maxMana<1||state.maxMana>255)throw new Error('Invalid maximum vital context');state.maxMana=Math.min(255,Math.max(1,value));state.mana=Math.min(state.mana,state.maxMana);return 0;});
  // GetPlayerStamina registered by the frozen world-stat binder in script-runtime.mjs.
  // modScript.bas:1731-1753 / slots189-191. Raw stored fields, no warp performed.
  add('GetBootLocationMap',([id])=>{const m=readMap(id),value=(m.zones?m.zones[0]?.boot:m.boot)?.map??0;if(!Number.isInteger(value)||value<0||value>65535)throw new Error('Invalid boot location context');return value;});
@@ -302,11 +304,13 @@ export function registerExpansion(bindings,{maps=null,objects,affixes=null,chara
   monster.hp=Math.min(hp,monsterDefs.get(monster.monsterId).hp);return 0;
  });
  // modScript.bas:1020-1025 / slot100 -> modServer.bas:239-262 GainExp.
- add('GivePlayerExp',([p,amount],c,vm)=>{
+ // GivePlayerExp → GainExp gives nothing at level 80; GivePlayerEliteExp → GainEliteExp is the
+ // same but stops at World.MaxLevel instead (modServer.bas 239-262 / GainEliteExp).
+ const grantExp=elite=>([p,amount],c,vm)=>{
   authority(c,p);if(amount>50000)return 0;
   const engine=characterEngine(c),s=c.session,level=s.inventory?.level,maxLevel=engine.config.world.MaxLevel;
   if(!Number.isInteger(level)||level<1||level>80||!Number.isInteger(maxLevel)||maxLevel<1||maxLevel>80)throw new Error('Invalid experience level context');
-  if(level>=80)return 0;messageRecipient(c);
+  if(elite?level>=maxLevel:level>=80)return 0;messageRecipient(c);
   // Experience is always granted; past 20 floating numbers in one script (/level gives
   // dozens) the rest just aren't shown.
   // A negative amount takes experience away (GainExp adds it as given); the original's Long could
@@ -315,7 +319,9 @@ export function registerExpansion(bindings,{maps=null,objects,affixes=null,chara
   if(vm.floatTexts.length<20)vm.floatTexts.push({mapId:c.mapId,x:s.state.x,y:s.state.y,text:String(amount),color:13});
   if(s.character.experience>=Math.floor(1000*level**1.3)&&level<maxLevel){s.inventory.level++;s.character.experience=0;engine.apply(s);}
   return 0;
- });
+ };
+ add('GivePlayerExp',grantExp(false));
+ add('GivePlayerEliteExp',grantExp(true));
  // modScript.bas:351-357 -> NewString(Player(Index).Name); empty for absent/out-of-range players.
  add('GetPlayerName',([p],c)=>{
   if(p<1||p>80||p!==c.playerId)return '';
@@ -425,7 +431,8 @@ export function registerExpansion(bindings,{maps=null,objects,affixes=null,chara
  });
  // include120 -> modScript.bas:1188-1192 / modArrays GuildRank As Byte.
  add('GetPlayerGuildRank',([p],c)=>{
-  if(p<1||p>80)return 0;authority(c,p);const rank=c.session?.guildRank;
+  // A player never in a guild has no rank stored: the Byte reads 0.
+  if(p<1||p>80)return 0;authority(c,p);const rank=c.session?.guildRank??0;
   if(!Number.isInteger(rank)||rank<0||rank>255)throw new Error('Missing/invalid guild rank context');
   return rank;
  });
@@ -469,10 +476,6 @@ export function registerExpansion(bindings,{maps=null,objects,affixes=null,chara
     actors[monsterIndex].target=p;
     const hookName='ATTACKMONSTER'+actors[monsterIndex].monsterId;const hook=bindings.get(hookName);if(hook)hook(c);
     return 0;
- });
- add('BootPlayer',([p],c)=>{
-  authority(c,p);
-  throw new Error('Unsupported native BootPlayer: disconnect lifecycle unavailable');
  });
  add('SetPlayerName',([p,name],c)=>{if(p<1||p>80){authority(c,p);return 0;}if(typeof name!=='string')return 0;authority(c,p);c.session.name=name;return 0;
  });
@@ -520,7 +523,6 @@ export function registerExpansion(bindings,{maps=null,objects,affixes=null,chara
  // (DirectXClient CreateProjectile; damage resolves server-side on impact).
  add('CreatePlayerMagicProjectile',([index,direction,projectileType,damage],c)=>{if(index<1||index>80||direction<0||direction>3||projectileType<1||projectileType>255||damage<0||damage>255)throw new Error('Projectile context');(c.projectileRequests??=[]).push({player:index,direction,type:projectileType,damage,magic:true});return 0;});
  add('MagicAttackMonster',([attacker,attackee,damage],c)=>{if(attacker<0||attacker>9||attackee<0||attackee>9||damage<0||damage>255)throw new Error('Magic attack context');const actors=liveActors(c,c.mapId);if(attacker>=actors.length||attackee>=actors.length)throw new Error('Magic attack context');const def=monsterDefs.get(actors[attackee].monsterId);if(!def)return 0;let dmg=damage-(def.magicDefense??0);if(dmg<0)dmg=0;if(dmg>255)dmg=255;actors[attackee].hp=Math.max(1,actors[attackee].hp-dmg);actors[attackee].target=c.playerId;return 0;});
- add('GetPlayerIntelligence',([p],c)=>{if(p<1||p>80)return 0;authority(c,p);return c.session?.state?.intelligence??0;});
  // modScript.bas SetPlayerIsDead: nonzero = dead for 15 seconds (DeadTick), then
  // the normal respawn; zero = alive again where they stand, no respawn warp,
  // with the HP they had before the killing blow (at least 1).
@@ -540,11 +542,18 @@ export function registerExpansion(bindings,{maps=null,objects,affixes=null,chara
  add('GetPlayerConstitution',([p],c)=>{if(p<1||p>80)return 0;authority(c,p);return c.session?.state?.constitution??0;});
  add('GetPlayerDesc',([p],c)=>{if(p<1||p>80)return 0;authority(c,p);return c.session?.name??'';});
  add('MonsterAttackPlayer',([map,monster,player,damage],c)=>{if(map<1||map>3000||monster<0||monster>9||player<1||player>80||damage<0||damage>255)throw new Error('Monster attack context');if(c.mapId!==map)throw new Error('Monster attack context');const actors=liveActors(c,c.mapId);if(monster>=actors.length)throw new Error('Monster attack context');let dmg=damage;if(dmg<0)dmg=0;if(dmg>255)dmg=255;c.session.state.hp=Math.max(0,c.session.state.hp-dmg);return 0;});
- add('SetPlayerAgility',([p,value],c)=>{if(p<1||p>80)return 0;authority(c,p);if(!Number.isInteger(value)||value<0||value>255)return 0;c.session.state.agility=value;return 0;});
- add('SetPlayerConcentration',([p,value],c)=>{if(p<1||p>80)return 0;authority(c,p);if(!Number.isInteger(value)||value<0||value>255)return 0;c.session.state.concentration=value;return 0;});
- add('SetPlayerConstitution',([p,value],c)=>{if(p<1||p>80)return 0;authority(c,p);if(!Number.isInteger(value)||value<0||value>255)return 0;c.session.state.constitution=value;return 0;});
- add('SetPlayerEndurance',([p,value],c)=>{if(p<1||p>80)return 0;authority(c,p);if(!Number.isInteger(value)||value<0||value>255)return 0;c.session.state.endurance=value;return 0;});
- add('SetPlayerIntelligence',([p,value],c)=>{if(p<1||p>80)return 0;authority(c,p);if(!Number.isInteger(value)||value<0||value>255)return 0;c.session.state.intelligence=value;return 0;});
+ // modScript.bas SetPlayerAgility: the original's body is empty (and the two share swapped
+ // table slots 154/155): it changes nothing.
+ add('SetPlayerAgility',([p],c)=>{if(p<1||p>80)return 0;authority(c,p);return 0;});
+ // modScript.bas SetPlayerConcentration: the original's body is empty; it changes nothing.
+ add('SetPlayerConcentration',([p],c)=>{if(p<1||p>80)return 0;authority(c,p);return 0;});
+ // modScript.bas SetPlayerConstitution: the original's body is empty; it changes nothing.
+ add('SetPlayerConstitution',([p],c)=>{if(p<1||p>80)return 0;authority(c,p);return 0;});
+ // modScript.bas SetPlayerEndurance: the original's body is empty; it changes nothing.
+ add('SetPlayerEndurance',([p],c)=>{if(p<1||p>80)return 0;authority(c,p);return 0;});
+ // modScript.bas SetPlayerIntelligence: the original's body is empty (and the two share swapped
+ // table slots 154/155): it changes nothing.
+ add('SetPlayerIntelligence',([p],c)=>{if(p<1||p>80)return 0;authority(c,p);return 0;});
  add('SetPlayerSkillLevel',([p,skill,level],c,vm)=>{
   if(p<1||p>80)return 0;
   authority(c,p);
@@ -553,57 +562,43 @@ export function registerExpansion(bindings,{maps=null,objects,affixes=null,chara
   if(notice)vm.messages.push({player:c.playerId,...notice});
   return 0;
 });
- add('SetPlayerStrength',([p,value],c)=>{if(p<1||p>80)return 0;authority(c,p);if(!Number.isInteger(value)||value<0||value>255)return 0;c.session.state.strength=value;return 0;});
- add('CreatePlayerProjectile',([index,direction,projectileType,damage],c)=>{if(index<1||index>80||direction<0||direction>3||projectileType<1||projectileType>255||damage<0||damage>255)throw new Error('Projectile context');(c.projectileRequests??=[]).push({player:index,direction,type:projectileType,damage,magic:false});return 0;});
- add('DisplayObjDur',([p,invSlot],c)=>{if(p<1||p>80)return 0;authority(c,p);if(invSlot<1||invSlot>20)return 0;const item=bag(c).find(i=>i.slot===invSlot);return item?.durability??0;});
+ // modScript.bas SetPlayerStrength: the original's body is empty; it changes nothing.
+ add('SetPlayerStrength',([p],c)=>{if(p<1||p>80)return 0;authority(c,p);return 0;});
+ // modScript.bas CreatePlayerProjectile: a player number or direction out of range does nothing;
+ // damage is clamped to 0-255; the projectile type is sent as a byte (Chr$ fails past 255).
+ add('CreatePlayerProjectile',([index,direction,projectileType,damage],c)=>{if(index<1||index>80||direction<0||direction>3)return 0;if(projectileType<0||projectileType>255)throw new Error('Projectile type outside a byte');(c.projectileRequests??=[]).push({player:index,direction,type:projectileType,damage:Math.max(0,Math.min(255,damage)),magic:false});return 0;});
+ // modScript.bas DisplayObjDur: tells the player how worn the equipment in a bag slot is.
+ add('DisplayObjDur',([p,invSlot],c,vm)=>{
+  if(p<1||p>80)return 0;authority(c,p);
+  const item=invSlot>=1&&invSlot<=20?bag(c).find(i=>i.slot===invSlot&&!i.equipped):null,object=item&&objects.get(item.objectId);
+  if(!object||![1,2,3,4,8].includes(object.type)){say(vm,c.playerId,'This is an invalid object or no object.',2);return 0;}
+  // Percent = Value / (Data(0) * 10), Int(Percent * 100), at most 100 (a Data(0) of 0 reads as whole).
+  const full=object.data[0]*10,percent=full>0?Math.min(100,Math.floor(item.value/full*100)):100;
+  if(percent<=5)say(vm,c.playerId,`Your ${object.name} is about to break!`,2);
+  else say(vm,c.playerId,`Your ${object.name} is at ${percent}% durability.`,14);
+  return 0;
+ });
  // modScript.bas GetMapIsArena: ExamineBit(.Flags, 7) = True is never true (Byte 255
  // is not -1), so it always returns False, like GetMapIsFriendly/GetMapIsPK.
  add('GetMapIsArena',()=>0);
- add('GetMapObjVal',([map,object],c)=>{
-  if(map<1||map>3000||object<1||object>2000)return 0;
-  // Single-player port: map object values not persisted; return 0.
-  return 0;
-});
- add('GetPlayerArmor',([p,damage],c)=>{
-  if(p<1||p>80)return 0;
-  authority(c,p);
-  const engine = characterEngine(c);
-  return engine.totalDefense(c.session);
-});
- add('GetPlayerBaseAgility',([p],c)=>{if(p<1||p>80)return 0;authority(c,p);return c.session?.state?.baseAgility??0;});
- add('GetPlayerBaseConcentration',([p],c)=>{if(p<1||p>80)return 0;authority(c,p);return c.session?.state?.baseConcentration??0;});
- add('GetPlayerBaseConstitution',([p],c)=>{if(p<1||p>80)return 0;authority(c,p);return c.session?.state?.baseConstitution??0;});
- add('GetPlayerBaseEndurance',([p],c)=>{if(p<1||p>80)return 0;authority(c,p);return c.session?.state?.baseEndurance??0;});
- add('GetPlayerBaseIntelligence',([p],c)=>{if(p<1||p>80)return 0;authority(c,p);return c.session?.state?.baseIntelligence??0;});
- add('GetPlayerBaseStamina',([p],c)=>{if(p<1||p>80)return 0;authority(c,p);return c.session?.state?.baseStamina??0;});
- add('GetPlayerBaseStrength',([p],c)=>{if(p<1||p>80)return 0;authority(c,p);return c.session?.state?.baseStrength??0;});
- add('GetPlayerBaseWisdom',([p],c)=>{if(p<1||p>80)return 0;authority(c,p);return c.session?.state?.baseWisdom??0;});
- add('GetPlayerMagicArmor',([p,damage],c)=>{
-  if(p<1||p>80)return 0;
-  authority(c,p);
-  const engine = characterEngine(c);
-  return engine.magicDefense(c.session);
-});
  // modScript.bas GetPlayerMagicLevel: spells 1-255.
  add('GetPlayerMagicLevel',([p,magic],c)=>{if(p<1||p>80)return 0;authority(c,p);return readMagic(c.session,magic)?.level??0;});
  add('GetPlayerSkillLevel',([p,skill],c)=>{if(p<1||p>80)return 0;authority(c,p);return readSkill(c.session,skill)?.level??0;});
- add('GetPlayerStamina',([p],c)=>{if(p<1||p>80)return 0;authority(c,p);return c.session?.state?.stamina??0;});
- add('GetTime',()=>Date.now());
- add('GivePlayerEliteExp',([p,exp],c)=>{if(p<1||p>80)return 0;authority(c,p);c.session.state.eliteExp=(c.session.state.eliteExp??0)+exp;return 0;});
+ // GetTime (header slot 49; the original server left the slot empty): the server's millisecond
+ // tick like its getTime, since start, wrapped to a positive Long.
+ const started=Date.now();
+ add('GetTime',()=>(Date.now()-started)%2147483647);
  // modScript.bas GivePlayerMagicExp: experience toward the next magic level.
  add('GivePlayerMagicExp',([p,magic,exp],c,vm)=>{if(p<1||p>80)return 0;authority(c,p);const notice=giveMagicExp(c.session,magic,exp,magicName(magic));if(notice)vm.messages.push({player:c.playerId,...notice});return 0;});
  // modScript.bas GivePlayerSkillExp: below level 255, add experience; reaching
  // Int(5*Level^1.3) raises the level and resets experience.
  add('GivePlayerSkillExp',([p,skill,exp],c,vm)=>{if(p<1||p>80)return 0;authority(c,p);const notice=giveSkillExp(c.session,skill,exp);if(notice)vm.messages.push({player:c.playerId,...notice});return 0;});
- add('NPCTell',([p,message],c)=>{if(p<1||p>80)return 0;authority(c,p);if(typeof message!=='string')throw new Error('ANSI context');c.messages.push({player:c.playerId,text:message,color:14});return 0;});
- add('SetMapObjVal',([map,object,value],c)=>{
-  if(map<1||map>3000||object<1||object>2000)return 0;
-  // Single-player port: map object values not persisted; validated no-op.
-  return 0;
-});
+ add('NPCTell',([p,message],c,vm)=>{if(p<1||p>80)return 0;authority(c,p);say(vm,c.playerId,ansiText(message),14);return 0;});
  // modScript.bas SetPlayerMagicLevel: level 0-255, experience reset.
  add('SetPlayerMagicLevel',([p,magic,level],c,vm)=>{if(p<1||p>80)return 0;authority(c,p);const notice=setMagicLevel(c.session,magic,level,magicName(magic));if(notice)vm.messages.push({player:c.playerId,...notice});return 0;});
- add('SetPlayerStamina',([p,value],c)=>{if(p<1||p>80)return 0;authority(c,p);c.session.state.stamina=Math.min(255,Math.max(0,value));return 0;});
- add('SetPlayerWisdom',([p,value],c)=>{if(p<1||p>80)return 0;authority(c,p);c.session.state.wisdom=Math.min(255,Math.max(0,value));return 0;});
+ // modScript.bas SetPlayerStamina: the original's body is empty; it changes nothing.
+ add('SetPlayerStamina',([p],c)=>{if(p<1||p>80)return 0;authority(c,p);return 0;});
+ // modScript.bas SetPlayerWisdom: the original's body is empty; it changes nothing.
+ add('SetPlayerWisdom',([p],c)=>{if(p<1||p>80)return 0;authority(c,p);return 0;});
  // BINDINGS
 }
