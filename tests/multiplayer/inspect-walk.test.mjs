@@ -25,8 +25,18 @@ test('click to walk: a way inside Crendale, and to the desert through the Dragon
   assert.ok(Array.isArray(near.path)&&near.path.length>0);assert.deepEqual(near.path.at(-1),[1,125,93]);
   // The Draconis Wastes: through the Dragon's Mouth caves; never through a guild hall's
   // rooms (Desert Winds, Ice Mountain: their key doors want an object that is no key).
+  await settle(1100); // one walk route a second per player
   const far=await fetch(`${api.origin}/api/walk-route?x=66&y=54`,{headers:{'X-Session-Id':pc.id}}).then(r=>r.json());
   assert.ok(Array.isArray(far.path),JSON.stringify(far).slice(0,200));assert.deepEqual(far.path.at(-1),[1,66,54]);
   assert.ok(!far.path.some(([m])=>[645,646,1400].includes(m)),'no way through a guild hall');
+  await settle(1100);
   const bad=await fetch(`${api.origin}/api/walk-route?x=-1&y=5`,{headers:{'X-Session-Id':pc.id}});assert.equal(bad.status,400);
+});
+
+test('click to walk: one route at a time per player, at most one a second',async t=>{
+  const api=await start(t);const pc=await player(t,api,'Clicker');
+  api.internals.commit(pc.id,()=>{Object.assign(pc.session.state,{mapId:1,x:125,y:89});return {ok:true};});
+  const ask=()=>fetch(`${api.origin}/api/walk-route?x=125&y=93`,{headers:{'X-Session-Id':pc.id}});
+  assert.equal((await ask()).status,200);assert.equal((await ask()).status,429);
+  await settle(1100);assert.equal((await ask()).status,200);
 });
