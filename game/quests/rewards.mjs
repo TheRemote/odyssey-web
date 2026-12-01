@@ -4,7 +4,10 @@
 // one way (two tiles, an orb run) shows the range. Rewards a script works out at run time
 // (a variable amount, a random object) are not listed.
 const COMPLETES=/CompleteQuest\s*\(\s*\w+\s*,\s*(\d+)\s*\)/gi;
-const sum=(src,re)=>[...src.matchAll(re)].reduce((n,m)=>n+Number(m[1]),0);
+// Amounts in a script; one split by class (If GetPlayerClass … one branch a class) gives a
+// player one branch's worth, so its best branch counts, not all of them added up.
+const total=(src,re)=>[...src.matchAll(re)].reduce((n,m)=>n+Number(m[1]),0);
+const sum=(src,re)=>{const parts=src.split(/If\s+GetPlayerClass\b/i);return parts.length>1?Math.max(...parts.map(p=>total(p,re))):total(src,re);};
 // Objects a script hands out: GiveObj(Player, object, amount), or SpawnObject(map, object,
 // amount, x, y) dropping it in the reward room. [[object, amount], ...].
 export const objectsIn=src=>[...[...src.matchAll(/GiveObj\s*\(\s*\w+\s*,\s*(\d+)\s*,\s*(\d+)\s*\)/gi)].map(m=>[Number(m[1]),Number(m[2])]),

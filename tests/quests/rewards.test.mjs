@@ -20,3 +20,9 @@ test('experience below a level, and one object per ending (SpawnObject)',()=>{
   const r=questRewards([['MAP924_13_2',end(207,13)],['MAP924_22_2',end(208,22)]],id=>objects.get(id));
   assert.deepEqual(r.get(8).text,['50,000 experience (below level 70)','one of: Raven Shroud, Obsidian Helm']);
 });
+
+test('a script split by class gives one branch\'s worth, not every branch added up',()=>{
+  const src=['CompleteQuest(Player, 14)','If GetPlayerClass(Player) = 1 Then','  GivePlayerExp(Player, 50000)','  GivePlayerExp(Player, 50000)','End If',
+    'If GetPlayerClass(Player) = 2 Then','  GivePlayerExp(Player, 50000)','  GivePlayerExp(Player, 50000)','End If'].join('\n');
+  assert.deepEqual(questRewards([['MAP1826_0_1',src]]).get(14).text,['100,000 experience']);
+});

@@ -448,7 +448,14 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
   function rewardsFor(){
     const key=`${scriptRuntime.rows.size}:${questsVersion}:${quests.filter(q=>guideRaw(q.id)).length}`;
     if(rewardCache?.key!==key){
-      const value=questRewards([...scriptRuntime.rows].map(([n,r])=>[n,r.source]),id=>inventoryEngine.objects.get(id));
+      // A script that sends the player into a quest's end map (a treasure room's door, a class's
+      // reward room) is one of its endings too: what it gives counts.
+      const endMaps=new Map();for(const q of quests)for(const g of questRoutes.goals.get(q.id)??[])endMaps.set(g.mapId,q.id);
+      const sources=[...scriptRuntime.rows].map(([n,r])=>{const src=r.source??'';if(/CompleteQuest/i.test(src))return [n,src];
+        const own=Number(/^MAP(?:CLICK)?(\d+)_/i.exec(n)?.[1]??0); // (a warp within the end map itself is no way in)
+        const into=[...src.matchAll(/PlayerWarp\s*\(\s*\w+\s*,\s*(\d+)\s*,/gi)].map(m=>Number(m[1])).filter(m=>m!==own).map(m=>endMaps.get(m)).find(Boolean);
+        return [n,into&&/GivePlayer\w*Exp|GiveObj|SpawnObject/i.test(src)?`CompleteQuest(Player, ${into})\n${src}`:src];});
+      const value=questRewards(sources,id=>inventoryEngine.objects.get(id));
       // Objects lying about (Object tiles) and handed out by other scripts:
       //  - in the treasure room: Object tiles within 4 tiles of the tile that ends the quest,
       //    or inside the zone that ends it;

@@ -393,3 +393,4 @@ legend{color:var(--accent);padding:0 4px}
 .help-panel dl{display:grid;grid-template-columns:auto 1fr;gap:2px 8px;margin:0;align-items:center}
 .help-panel dt{white-space:nowrap}.help-panel dd{margin:0;color:var(--ink)}
 .help-panel kbd{display:inline-block;min-width:14px;padding:0 4px;font:bold 10px var(--font);color:#e8ebf5;background:#2a2f45;border:1px solid #4a5170;border-bottom-width:2px;border-radius:3px;text-align:center}
+.spell-list li.party-empty{display:block;white-space:pre-wrap;overflow:visible;line-height:1.4}
