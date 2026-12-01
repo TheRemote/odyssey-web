@@ -90,13 +90,15 @@ function picture(map,step){
 }
 
 /* --------------------------------------------------------------- pages */
+// The description without its own PK note: the badges say it.
+const questText=d=>String(d??'').replace(/\s*(?:It is |This is )?(?:a |not a )?PK area\.?\s*$/i,'').trim();
 const badges=q=>h('div',{class:'badges'},h('span',{class:'badge'},`Recommended level ${q.minLevel}+`),q.pk?h('span',{class:'badge pk'},'PK area'):h('span',{class:'badge'},'Not a PK area'));
 async function index(){
   document.title='Quest Guides - Odyssey Classic';
   const {quests}=await get('/api/quest-guides');
   const sorted=[...quests].sort((a,b)=>a.minLevel-b.minLevel||a.id-b.id);
   show(h('h1',{},'Quest Guides'),h('p',{class:'muted'},'Step-by-step ways through the quests of Odyssey Classic, with a map for every step. In the game, open Quests and set a waypoint to be guided along the same way.'),
-    h('ul',{class:'quest-list'},sorted.map(q=>h('li',{},h('a',{href:`/quests/${q.id}`},h('span',{class:'meta'},`Lv ${q.minLevel}+${q.pk?' · PK':''}`),h('div',{class:'name'},q.name),q.description?h('div',{class:'desc'},q.description):null)))));
+    h('ul',{class:'quest-list'},sorted.map(q=>h('li',{},h('a',{href:`/quests/${q.id}`},h('span',{class:'meta'},`Lv ${q.minLevel}+${q.pk?' · PK':''}`),h('div',{class:'name'},q.name),q.description?h('div',{class:'desc'},questText(q.description)):null)))));
 }
 async function guide(id){
   // A guide still being worked out on the server: say so and ask again.
@@ -110,7 +112,7 @@ async function guide(id){
     await new Promise(f=>setTimeout(f,4000));
   }
   const q=g.quest;document.title=`${q.name} - Quest Guides - Odyssey Classic`;
-  const head=[h('a',{class:'back',href:'/quests/'},'← All quests'),h('h1',{},q.name),badges(q),q.description?h('p',{},q.description):null];
+  const head=[h('a',{class:'back',href:'/quests/'},'← All quests'),h('h1',{},q.name),badges(q),q.description?h('p',{},questText(q.description)):null];
   if(!g.found||!g.steps.length){show(...head,h('p',{class:'muted'},'No way to this quest could be found yet.'));return;}
   const list=h('ol',{class:'steps'});
   const need=g.needs?.length?[h('h2',{class:'needs-title'},'You will need'),h('ul',{class:'needs'},g.needs.map(n=>h('li',{},h('b',{},n.name),` (${n.how})`))),h('p',{class:'muted'},'The steps below collect these on the way.')]:[];

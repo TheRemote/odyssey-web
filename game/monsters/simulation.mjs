@@ -87,12 +87,15 @@ export class MonsterSimulation {
   // Player opcode26:1737-1804; hooks PRECEDE cooldown, wear and damage.
   playerMelee(map,s,player,index,tick) {
     const m=s.monsters.find(m=>m.index===index),p=player.session.state;
-    const reject=()=>({ok:false,event:'blocked'});
-    if(!m||player.session.death||p.mapId!==hookMap(map)||zoneAt(map,p.x,p.y).flags&32||tick<=(player.nextAttack??0)
+    // why: a reason the web port tells the player (the original refused silently): 'zone' for a
+    // "Can't attack monsters" zone, 'script' when an ATTACKMONSTER script stopped it.
+    const reject=why=>({ok:false,event:'blocked',...(why?{why}:{})});
+    if(m&&!player.session.death&&p.mapId===hookMap(map)&&zoneAt(map,p.x,p.y).flags&32)return reject('zone');
+    if(!m||player.session.death||p.mapId!==hookMap(map)||tick<=(player.nextAttack??0)
       ||Math.hypot(p.x-m.x,p.y-m.y)>2||!this.motion.walls(map,p.x,p.y,p.direction))return reject();
     if(!this.hook||!this.characters)throw new Error('Monster player-combat context unavailable');
-    if(this.hook(`ATTACKMONSTER${m.monsterId}`,[player.index],{map,state:s})!==0)return reject();
-    if(this.hook('ATTACKMONSTER',[player.index,player.session.state.mapId,hookIndex(map,index)],{map,state:s})!==0)return reject();
+    if(this.hook(`ATTACKMONSTER${m.monsterId}`,[player.index],{map,state:s})!==0)return reject('script');
+    if(this.hook('ATTACKMONSTER',[player.index,player.session.state.mapId,hookIndex(map,index)],{map,state:s})!==0)return reject('script');
     player.nextAttack=tick+850;
     const def=this.definitions.get(m.monsterId),miss=Math.floor(this.rng()*100)<=Math.max(def.agility-30,0);
     const damage=miss?0:Math.max(0,Math.min(255,this.characters.playerDamage(player.session)-def.armor));

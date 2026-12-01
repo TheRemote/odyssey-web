@@ -101,3 +101,20 @@ test('clicking a monster names it ("You see a ...!"), as the original left click
   const r=await api.post('/api/click',{sessionId:hitter.id,x:rat.x,y:rat.y});assert.equal(r.status,200);await settle();
   assert.ok(hitter.notices().includes(`You see a ${name}!`),hitter.notices().join('|'));
 });
+
+test('attacking where monsters cannot be attacked says so (the original said nothing)',async t=>{
+  const {api,hitter,attack,home}=await arena(t);
+  // Mark the zone the hitter stands in "Can't attack monsters" (zone flag bit 5), as the inspector would.
+  const rec=api.internals.packMap(home.mapId),inside=z=>home.x>=z.x1&&home.x<=z.x2&&home.y>=z.y1&&home.y<=z.y2;
+  assert.ok(rec.zones.some(inside),'the arena has a zone');
+  api.internals.saveContent('maps',home.mapId,{id:home.mapId,name:rec.name,width:rec.width,height:rec.height,zones:rec.zones.map(z=>inside(z)?{...z,flags:z.flags|32}:z),npcs:rec.npcs,spawns:rec.spawns,edges:rec.edges,chunks:[]});
+  await attack();await settle();
+  assert.ok(hitter.notices().includes('You cannot attack monsters here.'));
+});
+
+test('a monster its script will not let you attack says so, unless the script spoke',async t=>{
+  const {api,hitter,attack}=await arena(t);
+  await api.post('/api/inspector/script-save',{sessionId:hitter.id,name:'ATTACKMONSTER2',source:CRLF(['Function Main(Player As Long) As Long','  Main = Stop','End Function'])});
+  await attack();await settle();
+  assert.ok(hitter.notices().some(n=>/^The .+ cannot be attacked\.$/.test(n)),JSON.stringify(hitter.notices()));
+});

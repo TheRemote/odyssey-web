@@ -324,7 +324,14 @@ export class SourceCombat {
     if(!found)return this.output(c,reject('Unknown monster instance.'));
     const {area,state,monster:m}=found,at={x:m.x,y:m.y},player={index:c.playerId,session,nextAttack:session.combat.nextAttack},result=this.fork(c).playerMelee(area,state,player,m.index,c.now);
     for(const f of [hitFloat(map.id,at.x,at.y,result),experienceFloat(map.id,result)])if(f)(c.floatTexts??=[]).push(f);
-    session.combat.nextAttack=player.nextAttack;return this.output(c,result);
+    session.combat.nextAttack=player.nextAttack;
+    // Say why an attack was refused (unless the monster's script already said something).
+    const {why,...rest}=result,name=this.monsters.get(m.monsterId)?.name??'monster';
+    const said=(c.messages??[]).some(x=>x.player===c.playerId&&x.text);
+    const tell=text=>{rest.notices=[...(rest.notices??[]),{text,color:7}];};
+    if(why==='zone')tell('You cannot attack monsters here.');
+    else if(why==='script'&&!said)tell(`The ${name} cannot be attacked.`);
+    return this.output(c,rest);
   }
   // modProcess.bas Case 25: friendly maps refuse; 850 ms attack timer; the
   // AttackPlayer native applies guild/PK-map/safe-tile rules, armour, hooks and death.

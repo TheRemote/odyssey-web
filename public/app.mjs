@@ -140,7 +140,7 @@ function playSound(n){
 let pixelScale=1;
 // [canvas, drawing width, drawing height, width on screen (CSS px)]: each canvas's backing
 // store matches its on-screen size, and prepare() scales its drawing to fill it.
-const SHARP=[['world',384,384,600],['stats',150,45,342],['inventory',181,145,240],['cur-object',32,32,32],['minimap',240,240,240],['worldmap-canvas',830,580,830]];
+const SHARP=[['world',384,384,600],['stats',150,45,342],['inventory',181,145,246],['cur-object',32,32,32],['minimap',240,240,240],['worldmap-canvas',830,580,830]];
 function sharpen(scale){
   const k=Math.max(1,Math.min(6,scale*(devicePixelRatio||1)));
   if(Math.abs(k-pixelScale)<0.01&&$('world').width===Math.round(600*k))return;
@@ -715,7 +715,7 @@ function renderCard(){
   const st=c?.stats;
   // Two lines: gold and where you are; damage, defense and magic defense.
   $('hud-facts').replaceChildren(
-    h('div',{class:'facts-line'},h('span',{},'Gold ',h('b',{},gold.toLocaleString())),h('span',{},'Position ',h('b',{},`${current.state.x}, ${current.state.y}`)),guild?h('span',{class:'facts-guild'},'Guild ',h('b',{},guild)):null),
+    h('div',{class:'facts-line'},h('span',{},'Gold ',h('b',{},gold.toLocaleString())),h('span',{title:`Map ${current.state.mapId}, x ${current.state.x}, y ${current.state.y}`},'Position ',h('b',{},`${current.state.mapId} · ${current.state.x}, ${current.state.y}`)),guild?h('span',{class:'facts-guild'},'Guild ',h('b',{},guild)):null),
     st?h('div',{class:'facts-line'},h('span',{},'Damage ',h('b',{},String(st.physicalAttack??0))),h('span',{},'Defense ',h('b',{},String(st.totalDefense??0))),h('span',{},'Magic def. ',h('b',{},String(st.magicDefense??0)))):null);
   renderEquipment();
 }
@@ -866,6 +866,9 @@ function startTick(){
   const first=quests.list.filter(q=>q.located&&!q.completed).sort((a,b)=>a.minLevel-b.minLevel)[0];
   if(first){autoWaypoint={quest:first.id,at:performance.now()};setWaypoint(first.id,{quiet:true});}
 }
+// A quest's description without its own PK note ("A PK area." / "Not a PK area."): the panel
+// says whether it is a PK area on its own line.
+const questText=d=>String(d??'').replace(/\s*(?:It is |This is )?(?:a |not a )?PK area\.?\s*$/i,'').trim();
 function renderQuests(){
   const list=$('spell-items'),button=$('quest-waypoint');
   $('spell-list-title').textContent='Quests';
@@ -875,9 +878,9 @@ function renderQuests(){
   const checklist=steps.length&&left?[h('li',{class:'start-list'},h('b',{},`Getting started (${steps.length-left}/${steps.length})`),
     ...steps.map(x=>h('div',{class:x.done?'done':''},`${x.done?'✓':'○'} ${x.text}`)))]:[];
   list.replaceChildren(...checklist,...(quests.list.length?quests.list.map(q=>h('li',{class:`quest${q.completed?' done':''}${quests.waypoint===q.id?' waypoint':''}`,'aria-selected':String(selectedSpell===`quest:${q.id}`),
-      title:q.description,
+      title:questText(q.description),
       onclick:()=>{selectedSpell=`quest:${q.id}`;
-        panelDetail={title:q.name,body:[q.description,`Recommended level: ${q.minLevel}${level<q.minLevel?' (above yours)':''}${q.pk?' · PK area: other players can attack you there':''}`,
+        panelDetail={title:q.name,body:[questText(q.description),`Recommended level: ${q.minLevel}${level<q.minLevel?' (above yours)':''}${q.pk?' · PK area: other players can attack you there':''}`,
           `Reward: ${q.rewards?.length?q.rewards.join(', '):'none listed'}`,
           q.completed?'Completed.':q.located?'Double-click or Set waypoint to be guided; Guide opens the step-by-step guide.':'This quest has no location yet.'].filter(Boolean).join('\n'),icons:q.rewardObjects??[]};
         renderSpells();renderDetails();},
@@ -1098,7 +1101,7 @@ function refresh(){
   const s=current.state;
   if(changed('hud',[s.hp,s.maxHp,s.mana,s.maxMana,s.energy,s.maxEnergy,current.character,current.inventory,selectedSlot,sidePanel,panelDetail,current.groundItems?.filter(i=>i.x===s.x&&i.y===s.y)]))renderHud();
   renderLights();renderCreator();questsTick();
-  if(changed('card',[current.identity?.name,current.character,current.inventory,current.state.x,current.state.y,current.guild?.guild?.name,selectedSlot]))renderCard();
+  if(changed('card',[current.identity?.name,current.character,current.inventory,current.state.mapId,current.state.x,current.state.y,current.guild?.guild?.name,selectedSlot]))renderCard();
   if(changed('hotbar',[prefs.hotkeys,current.spells,current.skills]))renderHotbar();
   $('spell-list').hidden=['inventory','stats'].includes(sidePanel);$('inventory').hidden=sidePanel!=='inventory';$('stats-panel').hidden=sidePanel!=='stats';
   document.querySelector('.side-panel').classList.toggle('stats',sidePanel==='stats');
@@ -1512,9 +1515,11 @@ canvas.addEventListener('mousemove',e=>{
   const r=canvas.getBoundingClientRect(),z=view.zoom??1,x=Math.floor(((e.clientX-r.left)/r.width*384/z+view.x)/32),y=Math.floor(((e.clientY-r.top)/r.height*384/z+view.y)/32);
   const m=current.combat?.monsters?.find(m=>m.x===x&&m.y===y);
   if(!m){monTip.hidden=true;canvas.style.cursor='';return;}
-  const [word,color]=DANGER[m.danger??2],pct=m.maxHp>0?Math.max(0,Math.min(1,m.hp/m.maxHp)):0;
-  monTip.replaceChildren(h('b',{style:`color:${color}`},m.name),h('div',{class:'danger'},`${word}${m.danger>=3?' for your level':''}`),
-    h('div',{class:'mon-hp'},h('i',{style:`width:${Math.round(pct*100)}%`})),h('small',{},`${Math.max(0,m.hp)} / ${m.maxHp} HP · Ctrl to attack`));
+  // Where you stand is a "Can't attack monsters" zone (flag bit 5): no fighting here.
+  const safe=!!((current.zone?.flags??0)&32);
+  const [word,color]=safe?['Cannot be attacked here','#9a9a9a']:DANGER[m.danger??2],pct=m.maxHp>0?Math.max(0,Math.min(1,m.hp/m.maxHp)):0;
+  monTip.replaceChildren(h('b',{style:`color:${color}`},m.name),h('div',{class:'danger'},safe?word:`${word}${m.danger>=3?' for your level':''}`),
+    h('div',{class:'mon-hp'},h('i',{style:`width:${Math.round(pct*100)}%`})),h('small',{},`${Math.max(0,m.hp)} / ${m.maxHp} HP${safe?'':' · Ctrl to attack'}`));
   monTip.hidden=false;canvas.style.cursor='crosshair';
   const t=monTip.getBoundingClientRect();monTip.style.left=`${Math.min(e.clientX+16,innerWidth-t.width-8)}px`;monTip.style.top=`${Math.min(e.clientY+16,innerHeight-t.height-8)}px`;
 });
