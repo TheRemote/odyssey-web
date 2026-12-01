@@ -1062,7 +1062,9 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
       if (req.method==='GET' && url.pathname==='/api/landmarks') {
         const session=getSession(sessionParam()),map=maps.get(session.state.mapId);
         const npcs=(map?.npcs??[]).map(n=>{const d=npcCatalog.npcs.find(x=>x.id===n.npc);if(!d)return null;
-          const services=[(d.offers??[]).some(o=>o.giveObjectId>0)&&'shop',d.flags&4&&'sell',d.flags&1&&'bank',d.flags&2&&'repair'].filter(Boolean);
+          // shop: sells (or buys) for gold; trade: only swaps one item for another (quest trades).
+          const offers=(d.offers??[]).filter(o=>o.giveObjectId>0),gold=o=>inventoryEngine.objects.get(o.takeObjectId)?.type===6||inventoryEngine.objects.get(o.giveObjectId)?.type===6;
+          const services=[offers.some(gold)&&'shop',offers.length&&!offers.some(gold)&&'trade',d.flags&4&&'sell',d.flags&1&&'bank',d.flags&2&&'repair'].filter(Boolean);
           return {x:n.x,y:n.y,name:d.name,services};}).filter(Boolean);
         const questStarts=[];
         // One mark per quest not yet completed: its first Quest tile on this map.

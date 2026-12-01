@@ -734,7 +734,7 @@ function renderHotbar(){
 // card with the NPC's name and a button for each service; clicking the NPC opens it too.
 function renderServices(){
   const shop=current?.shop,npc=shop?.npc,flags=npc?.flags??0,services=[
-    ['trade','Shop',!!shop?.offers?.length],['sell','Sell',!!(flags&4)],['bank','Bank',!!current?.bank],['repair','Repair',!!current?.repair]].filter(([,,on])=>on);
+    ['trade',shop?.offers?.length&&!shop.offers.some(o=>[o.giveObjectId,o.takeObjectId].some(id=>catalog.get(id)?.type===6))?'Trade':'Shop',!!shop?.offers?.length],['sell','Sell',!!(flags&4)],['bank','Bank',!!current?.bank],['repair','Repair',!!current?.repair]].filter(([,,on])=>on);
   const who=npc?.name??nearNpc()?.name??'',row=$('hud-services');
   row.classList.toggle('none',!services.length);
   row.replaceChildren(...(services.length?[h('span',{class:'services-who'},who||'Here'),...services.map(([w,label])=>h('button',{type:'button',class:'service',onclick:()=>openWindow===w?closeWindow():showWindow(w)},label))]

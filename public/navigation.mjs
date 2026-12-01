@@ -64,7 +64,7 @@ export function findPath(map,from,to,canStep,limit=40000){
 
 /* ------------------------------------------------------------------ landmarks and fog */
 // Landmarks: an NPC's first service as a letter, a quest entrance as "!".
-const SERVICE={shop:['$','#ffd34d'],sell:['¢','#ffd34d'],bank:['B','#5fd3ff'],repair:['R','#c0c0c0']};
+const SERVICE={shop:['$','#ffd34d'],trade:['T','#c79bff'],bank:['B','#5fd3ff'],repair:['R','#c0c0c0']};
 function glyph(x,cx,cy,text,color,size=10){
   x.save();x.font=`bold ${size}px Verdana, sans-serif`;x.textAlign='center';x.textBaseline='middle';
   x.fillStyle='#000';x.beginPath();x.arc(cx,cy,size*0.62,0,Math.PI*2);x.fill();x.strokeStyle=color;x.lineWidth=1;x.stroke();
