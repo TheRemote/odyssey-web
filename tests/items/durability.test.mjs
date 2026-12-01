@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {SourceCharacters} from '../../game/players/characters.mjs';
 import {Affixes} from '../../game/items/affixes.mjs';
-import {describeItem} from '../../public/hud.mjs';
+import {describeItem,durabilityPercent} from '../../public/hud.mjs';
 const load=p=>JSON.parse(readFileSync(new URL('../../'+p,import.meta.url)));
 const catalog=load('data/game/catalog.json'),config=load('data/game/character-config.json');
 const characters=new SourceCharacters(config,catalog,new Affixes(load('data/game/extended-catalog.json')));
@@ -31,6 +31,7 @@ test('an Indestructible item never breaks and shows "Indestructible", not its du
   for(let i=0;i<10;i++)characters.wear(session,item);
   assert.equal(session.inventory.items.length,1);assert.equal(item.value,1);assert.equal(characters.broken.length,0);
   assert.match(describeItem(item,dagger),/Condition: Indestructible/);assert.doesNotMatch(describeItem(item,dagger),/%/);
+  assert.equal(durabilityPercent(item,dagger),null,'no wear bar or warning for it (its durability is kept at 1)');
   const sword=weapon(0);assert.match(describeItem({...item,objectId:sword.id},sword),/Condition: \w[\w ]* \(\d+%\)/);
 });
 

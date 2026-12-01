@@ -85,8 +85,9 @@ export function itemAtSlot(slot,inventory,catalog){
   if(slot<=20)return items.find(i=>i.slot===slot)??null;
   return equipmentRow(items,catalog)[slot-21];
 }
+// null: no wear to show (no item, or an Indestructible one: object flag 2).
 export function durabilityPercent(item,object){
-  if(!item||!object)return null;
+  if(!item||!object||(object.flags??0)&2)return null;
   const max=[1,2,3,4].includes(object.type)?object.data?.[0]*10:object.type===8?object.data?.[1]*10:0;
   if(!(max>0)||item.durability==null)return null;
   return Math.min(100,Math.floor(item.durability/max*100));
