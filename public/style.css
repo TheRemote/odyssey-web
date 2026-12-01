@@ -120,7 +120,7 @@ legend{color:var(--accent);padding:0 4px}
 .tab{height:24px;padding:0 1px 0 11px;font-size:10px}
 .tab .light{left:3px}
 .side-body{position:relative;flex:1;min-height:0}
-.inventory{display:block;width:240px;height:240px;margin:0 auto;image-rendering:pixelated;cursor:pointer}
+.inventory{display:block;width:240px;height:192px;margin:0 auto;image-rendering:pixelated;cursor:pointer}
 .item-box{position:relative;flex:none;height:110px;display:grid;grid-template-columns:32px 1fr;grid-template-rows:auto auto 1fr;gap:2px 6px;padding:4px;background:#11131c;border:1px solid #10121a}
 .cur-object{width:32px;height:32px;image-rendering:pixelated;grid-row:1/4}
 .cur-object-name{font-size:12px;font-weight:bold;color:var(--gold);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -345,3 +345,17 @@ legend{color:var(--accent);padding:0 4px}
 .spell-list li.start-list div{color:var(--ink)}.spell-list li.start-list div.done{color:#6cdc6c;text-decoration:line-through}
 .touch-pad,.touch-actions{opacity:.72}
 @media (max-height:500px){.touch-pad{grid-template-columns:repeat(3,52px);grid-template-rows:repeat(3,52px);gap:4px}.touch-actions{grid-template-columns:repeat(2,52px);grid-template-rows:repeat(2,52px);gap:6px}.touch-pad button,.touch-actions button{font-size:20px}}
+
+/* Equipped items in the character card, with their wear. */
+.card-row{display:flex;gap:10px;align-items:center}
+.equip-strip{display:flex;gap:3px;flex:none}
+.equip-slot{width:36px;height:42px;box-sizing:border-box;background:#11131c;border:1px solid #2a2f45;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:1px 0 2px;cursor:pointer}
+.equip-slot:hover{border-color:#5a6384}.equip-slot.selected{border-color:var(--gold)}
+.equip-slot.empty{cursor:default;opacity:.55}
+.equip-label{font-size:8px;color:var(--ink-dim);margin-top:13px}
+.equip-icon{width:32px;height:32px;image-rendering:pixelated}
+.equip-bar{width:30px;height:3px;background:#000}.equip-bar>i{display:block;height:100%}
+.card-facts{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:1px 8px}
+/* Items tab: the item box takes the room below the bag. */
+.side-panel:not(.lists) .item-box{flex:1;height:auto;min-height:110px}
+.side-panel:not(.lists) .side-body{flex:none;height:194px}

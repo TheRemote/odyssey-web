@@ -9,7 +9,7 @@ import {bindMovementInput} from './movement-input.mjs';
 import {WorldConnection} from './world-connection.mjs';
 import {MapChatHistory,formatMapChat,CHANNEL_COLORS,TellHistory,formatTell} from './chat.mjs';
 import {validatePasswordChange} from './password-change.mjs';
-import {drawStats,drawInventory,slotAt,itemAtSlot,describeItem,drawObject,rarity,RARITY,compareItem} from './hud.mjs';
+import {drawStats,drawInventory,slotAt,itemAtSlot,describeItem,drawObject,rarity,RARITY,compareItem,equipmentRow,durabilityPercent} from './hud.mjs';
 import {VisualEffects} from './visual-effects.mjs';
 import {Lighting,Weather} from './lighting.mjs';
 import {tileAt,edgeAt,npcNear} from './world-map.mjs';
@@ -140,7 +140,7 @@ function playSound(n){
 let pixelScale=1;
 // [canvas, drawing width, drawing height, width on screen (CSS px)]: each canvas's backing
 // store matches its on-screen size, and prepare() scales its drawing to fill it.
-const SHARP=[['world',384,384,600],['stats',150,45,342],['inventory',181,181,240],['cur-object',32,32,32],['minimap',240,240,240]];
+const SHARP=[['world',384,384,600],['stats',150,45,342],['inventory',181,145,240],['cur-object',32,32,32],['minimap',240,240,240]];
 function sharpen(scale){
   const k=Math.max(1,Math.min(6,scale*(devicePixelRatio||1)));
   if(Math.abs(k-pixelScale)<0.01&&$('world').width===Math.round(600*k))return;
@@ -653,7 +653,7 @@ function selectedItem(){return current?itemAtSlot(selectedSlot,current.inventory
 function renderHud(){
   if(!current||!sheets)return;
   prepare(statsCtx,150,45);drawStats(statsCtx,sheets.stats,current.state,current.character,current.inventory?.level);
-  prepare(invCtx,181,181);drawInventory(invCtx,{background:sheets.inventory,objects:sheets.objects},current.inventory,catalog,selectedSlot||null);
+  prepare(invCtx,181,145);drawInventory(invCtx,{background:sheets.inventory,objects:sheets.objects},current.inventory,catalog,selectedSlot||null);
   renderDetails();
 }
 // The box under the side panel: the details of what is selected in the open tab (an item with
@@ -693,9 +693,11 @@ function renderCard(){
   $('hud-level').textContent=[c?.className,`Level ${level}`].filter(Boolean).join(' · ');
   const gold=(current.inventory?.items??[]).filter(i=>!i.equipped&&catalog.get(i.objectId)?.type===6).reduce((n,i)=>n+(i.value??0),0);
   const guild=current.guild?.guild?.name;
-  $('hud-facts').replaceChildren(...[h('span',{},'Gold ',h('b',{},gold.toLocaleString())),h('span',{},'Position ',h('b',{},`${current.state.x}, ${current.state.y}`)),guild?h('span',{},'Guild ',h('b',{},guild)):null].filter(Boolean));
   const st=c?.stats;
-  $('hud-combat').replaceChildren(...(st?[h('span',{},'Damage ',h('b',{},String(st.physicalAttack??0))),h('span',{},'Defense ',h('b',{},String(st.totalDefense??0))),h('span',{},'Magic defense ',h('b',{},String(st.magicDefense??0)))]:[]));
+  $('hud-facts').replaceChildren(...[h('span',{},'Gold ',h('b',{},gold.toLocaleString())),h('span',{},'Position ',h('b',{},`${current.state.x}, ${current.state.y}`)),
+    ...(st?[h('span',{},'Damage ',h('b',{},String(st.physicalAttack??0))),h('span',{},'Defense ',h('b',{},String(st.totalDefense??0))),h('span',{},'Magic def. ',h('b',{},String(st.magicDefense??0)))]:[]),
+    guild?h('span',{},'Guild ',h('b',{},guild)):null].filter(Boolean));
+  renderEquipment();
 }
 // The hotbar: ten slots (keys 1-0 unless changed) and what each is bound to (select a spell or
 // skill, then press the slot's key); a click uses it.
@@ -1075,7 +1077,7 @@ function refresh(){
   const s=current.state;
   if(changed('hud',[s.hp,s.maxHp,s.mana,s.maxMana,s.energy,s.maxEnergy,current.character,current.inventory,selectedSlot,sidePanel,panelDetail,current.groundItems?.filter(i=>i.x===s.x&&i.y===s.y)]))renderHud();
   renderLights();renderCreator();questsTick();
-  if(changed('card',[current.identity?.name,current.character,current.inventory,current.state.x,current.state.y,current.guild?.guild?.name]))renderCard();
+  if(changed('card',[current.identity?.name,current.character,current.inventory,current.state.x,current.state.y,current.guild?.guild?.name,selectedSlot]))renderCard();
   if(changed('hotbar',[prefs.hotkeys,current.spells,current.skills]))renderHotbar();
   $('spell-list').hidden=['inventory','stats'].includes(sidePanel);$('inventory').hidden=sidePanel!=='inventory';$('stats-panel').hidden=sidePanel!=='stats';
   document.querySelector('.side-panel').classList.toggle('stats',sidePanel==='stats');
@@ -1475,7 +1477,7 @@ addEventListener('blur',()=>{ctrlHeld=false;});
 
 /* ------------------------------------------------------------------ mouse */
 const inv=$('inventory');
-function invSlot(e){const r=inv.getBoundingClientRect();return slotAt((e.clientX-r.left)/r.width*181,(e.clientY-r.top)/r.height*181);}
+function invSlot(e){const r=inv.getBoundingClientRect();return Math.min(20,slotAt((e.clientX-r.left)/r.width*181,(e.clientY-r.top)/r.height*145));}
 inv.addEventListener('mousedown',e=>{if(!current)return;selectedSlot=invSlot(e);refresh();if(e.button===2)inventoryDrop(selectedSlot);
   else if(e.button===0&&selectedSlot<=20&&itemAtSlot(selectedSlot,current.inventory,catalog))invDrag={from:selectedSlot,x:e.clientX,y:e.clientY,moved:false};});
 // Hovering a slot shows the item's full description; dragging a bag item onto another bag slot
@@ -1496,12 +1498,33 @@ canvas.addEventListener('mousemove',e=>{
   const t=monTip.getBoundingClientRect();monTip.style.left=`${Math.min(e.clientX+16,innerWidth-t.width-8)}px`;monTip.style.top=`${Math.min(e.clientY+16,innerHeight-t.height-8)}px`;
 });
 canvas.addEventListener('mouseleave',()=>{monTip.hidden=true;});
+// The equipped items in the character card: their pictures and how worn they are, always in
+// view. Click: details in the item box (Items); double-click: take it off.
+const EQUIP_NAMES=['Weapon','Shield','Armour','Helmet','Ring'];
+function renderEquipment(){
+  if(!sheets)return;const row=equipmentRow(current?.inventory?.items??[],catalog),strip=$('equip-strip');
+  const key=JSON.stringify(row.map(i=>i&&[i.objectId,i.durability,i.displayName]))+selectedSlot;if(strip.dataset.key===key)return;strip.dataset.key=key;
+  strip.replaceChildren(...row.map((item,i)=>{
+    const object=item&&catalog.get(item.objectId),cv=h('canvas',{width:32,height:32,class:'equip-icon'}),pct=item?durabilityPercent(item,object):null;
+    if(object){const x=cv.getContext('2d');x.imageSmoothingEnabled=false;drawObject(x,sheets.objects,object.sprite,0,0);}
+    const slot=h('div',{class:`equip-slot${item?'':' empty'}${selectedSlot===21+i?' selected':''}`,title:item?'':`${EQUIP_NAMES[i]}: nothing worn`,
+      onclick:()=>{if(!item)return;selectedSlot=21+i;if(sidePanel!=='inventory')document.querySelector('[data-menu="inventory"]').click();else refresh();},
+      ondblclick:()=>{if(item&&!(current.state.hp<=0))inventoryUse(21+i);},
+      onmousemove:e=>{if(item)showItemTip(item,e);},onmouseleave:()=>{invTip.hidden=true;}},
+      item?cv:h('span',{class:'equip-label'},EQUIP_NAMES[i]),
+      h('div',{class:'equip-bar'},pct==null?null:h('i',{style:`width:${pct}%;background:${pct>=65?'#4c4':pct>=20?'#dc4':'#e44'}`})));
+    return slot;
+  }));
+}
 const invTip=document.createElement('div');invTip.className='item-tooltip';invTip.hidden=true;document.body.append(invTip);
 function showInvTip(e){
   if(!current||invDrag?.moved){invTip.hidden=true;return;}
   // The selected item's details are already in the box below: no tooltip repeating them.
   const slot=invSlot(e),item=slot!==selectedSlot?itemAtSlot(slot,current.inventory,catalog):null;
   if(!item){invTip.hidden=true;return;}
+  showItemTip(item,e);
+}
+function showItemTip(item,e){
   const object=catalog.get(item.objectId),[title,...lines]=describeItem(item,object,characterConfig?.classes).split('\n'),cmp=compareItem(item,object,current.inventory,catalog);
   invTip.replaceChildren(h('b',{style:`color:${RARITY[rarity(item,object)]}`},title),h('div',{},lines.join('\n')),
     ...(cmp?[h('div',{class:'compare'},cmp.worn?`Compared with your ${cmp.worn}:`:'You wear nothing there:',

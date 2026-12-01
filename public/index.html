@@ -78,8 +78,10 @@
         <div class="character-head"><span id="hud-name" class="hud-name"></span><span id="hud-level" class="hud-level"></span></div>
         <div class="vitals"><div class="vital-labels" aria-hidden="true"><span>HP</span><span>EN</span><span>MP</span><span>XP</span></div>
         <canvas id="stats" class="stats" width="150" height="45" aria-label="Health, energy, mana and experience"></canvas></div>
-        <div id="hud-facts" class="hud-facts"></div>
-        <div id="hud-combat" class="hud-facts"></div>
+        <div class="card-row">
+          <div id="equip-strip" class="equip-strip" aria-label="Equipped items. Click for details, double-click to take off."></div>
+          <div id="hud-facts" class="hud-facts card-facts"></div>
+        </div>
         <div id="hud-services" class="hud-services" aria-live="polite"></div>
         <nav class="menu" aria-label="Game menu">
           <button class="menu-button" data-menu="inventory"><span class="light" data-light="inventory"></span>Items</button>
@@ -96,7 +98,7 @@
       <!-- Side panel: inventory, magic, skills, quests; the selected item below. -->
       <section class="panel side-panel" aria-label="Inventory and abilities">
         <div class="side-body">
-          <canvas id="inventory" class="inventory" width="181" height="181" tabindex="0" aria-label="Inventory. Click to select, double-click to use or equip, right-click to drop."></canvas>
+          <canvas id="inventory" class="inventory" width="181" height="145" tabindex="0" aria-label="Inventory. Click to select, double-click to use or equip, right-click to drop."></canvas>
           <div id="stats-panel" class="stats-panel" hidden>
           <p class="char-name" id="traveler-name">—</p>
           <dl class="stat-grid" id="stat-grid"></dl>
