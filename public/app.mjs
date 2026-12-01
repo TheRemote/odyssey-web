@@ -140,7 +140,7 @@ function playSound(n){
 let pixelScale=1;
 // [canvas, drawing width, drawing height, width on screen (CSS px)]: each canvas's backing
 // store matches its on-screen size, and prepare() scales its drawing to fill it.
-const SHARP=[['world',384,384,600],['stats',150,45,342],['inventory',181,145,240],['cur-object',32,32,32],['minimap',240,240,240]];
+const SHARP=[['world',384,384,600],['stats',150,45,342],['inventory',181,145,240],['cur-object',32,32,32],['minimap',240,240,240],['worldmap-canvas',830,580,830]];
 function sharpen(scale){
   const k=Math.max(1,Math.min(6,scale*(devicePixelRatio||1)));
   if(Math.abs(k-pixelScale)<0.01&&$('world').width===Math.round(600*k))return;
@@ -558,6 +558,11 @@ function drawSideMinimap(map,centre){
   const next=nextStep(),cap=$('minimap-caption'),text=next?`Next: ${next}`:`${zone&&zone!==map.name?`${zone} · `:''}(${s.x}, ${s.y})`;
   if(cap.textContent!==text){cap.textContent=text;cap.title=next?`${questName(questRoute.quest)} — ${next}`:'';cap.classList.toggle('next-step',!!next);}
 }
+// The map window's legend toggles which kinds of marks are drawn (kept in the options).
+prefs.mapLayers??={};
+function renderLegend(){for(const b of document.querySelectorAll('#map-legend [data-layer]'))b.setAttribute('aria-pressed',String(prefs.mapLayers[b.dataset.layer]!==false));}
+for(const b of document.querySelectorAll('#map-legend [data-layer]'))b.addEventListener('click',()=>{const k=b.dataset.layer;prefs.mapLayers[k]=prefs.mapLayers[k]===false;savePrefs();renderLegend();if(openWindow==='worldmap')renderWindow();});
+renderLegend();
 // Landmarks (shops, banks, repairers, quest entrances) of the map you are on, from the server.
 let landmarks={mapId:0,data:null,asked:0};
 function landmarksFor(map){
@@ -603,7 +608,7 @@ function overviewFor(map){
 }
 $('worldmap-canvas').addEventListener('click',e=>{
   if(!worldMapView||!current)return;const c=$('worldmap-canvas'),r=c.getBoundingClientRect();
-  const t=worldMapView.tile((e.clientX-r.left)/r.width*c.width,(e.clientY-r.top)/r.height*c.height);
+  const t=worldMapView.tile((e.clientX-r.left)/r.width*830,(e.clientY-r.top)/r.height*580);
   if(t.x<0||t.y<0||t.x>=current.map.width||t.y>=current.map.height)return;
   walkTo(t);closeWindow();canvas.focus();
 });
@@ -619,7 +624,7 @@ function questDistance(){
 function toggleWorldMap(){if(openWindow==='worldmap')closeWindow();else showWindow('worldmap');}
 function drawWorld(){
   if(!current?.map)return;const map=current.map;
-  worldMapView=drawWorldMap($('worldmap-canvas'),overviewFor(map),{map,state:current.state,players:current.players,party:partyIds(),landmarks:landmarksFor(map),explored:exploredFor(map),monsters:current.combat?.monsters,npcs:current.npcs,route:questRoute?.path,target:routeTarget(questRoute?.path,map.id)});
+  prepare($('worldmap-canvas').getContext('2d'),830,580);worldMapView=drawWorldMap($('worldmap-canvas'),overviewFor(map),{size:{w:830,h:580},layers:prefs.mapLayers,map,state:current.state,players:current.players,party:partyIds(),landmarks:landmarksFor(map),explored:exploredFor(map),monsters:current.combat?.monsters,npcs:current.npcs,route:questRoute?.path,target:routeTarget(questRoute?.path,map.id)});
   const zone=current.zone?.name||map.name||'';$('worldmap-title').textContent=zone&&zone!==map.name?`${map.name} — ${zone}`:map.name||'Map';
 }
 // Click to walk (the map window): the server finds the way with the quest guides' router

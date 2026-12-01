@@ -70,15 +70,24 @@ function glyph(x,cx,cy,text,color,size=10){
   x.fillStyle='#000';x.beginPath();x.arc(cx,cy,size*0.62,0,Math.PI*2);x.fill();x.strokeStyle=color;x.lineWidth=1;x.stroke();
   x.fillStyle=color;x.fillText(text,cx,cy+0.5);x.restore();
 }
-function drawLandmarks(x,landmarks,px,py,size){
-  for(const n of landmarks?.npcs??[]){const s=SERVICE[n.services?.[0]];if(s)glyph(x,px(n.x),py(n.y),s[0],s[1],size);}
-  for(const q of landmarks?.quests??[])glyph(x,px(q.x),py(q.y),'!','#ff9a3c',size);
+// layers: which kinds to show (the map window's toggles); an NPC shows its first shown service.
+function drawLandmarks(x,landmarks,px,py,size,layers=null){
+  const on=k=>!layers||layers[k]!==false;
+  for(const n of landmarks?.npcs??[]){const k=(n.services??[]).map(v=>v==='sell'?'shop':v).find(on),s=k&&SERVICE[k];if(s)glyph(x,px(n.x),py(n.y),s[0],s[1],size);}
+  if(on('quest'))for(const q of landmarks?.quests??[])glyph(x,px(q.x),py(q.y),'!','#ff9a3c',size);
 }
-// Unexplored 12×12 blocks (explored: a Set of "bx,by") are greyed out.
+// Unexplored 12×12 blocks (explored: a Set of "bx,by") are greyed out: drawn as one small image
+// (a pixel a block) stretched over the blocks, so no seams show between them at any scale.
+const fogCanvas=typeof document!=='undefined'?document.createElement('canvas'):null;
 function drawFog(x,map,explored,bx0,by0,bx1,by1,rect){
-  if(!explored)return;x.fillStyle='rgba(5,6,10,0.78)';
-  for(let by=by0;by<=by1;by++)for(let bx=bx0;bx<=bx1;bx++)if(bx>=0&&by>=0&&bx*12<map.width&&by*12<map.height&&!explored.has(`${bx},${by}`)){
-    const [rx,ry,rw,rh]=rect(bx,by),x0=Math.round(rx),y0=Math.round(ry);x.fillRect(x0,y0,Math.round(rx+rw)-x0,Math.round(ry+rh)-y0);}
+  if(!explored||!fogCanvas)return;
+  bx0=Math.max(0,bx0);by0=Math.max(0,by0);bx1=Math.min(Math.ceil(map.width/12)-1,bx1);by1=Math.min(Math.ceil(map.height/12)-1,by1);
+  const w=bx1-bx0+1,h=by1-by0+1;if(w<=0||h<=0)return;
+  fogCanvas.width=w;fogCanvas.height=h;const f=fogCanvas.getContext('2d'),img=f.createImageData(w,h);
+  for(let by=by0;by<=by1;by++)for(let bx=bx0;bx<=bx1;bx++)if(!explored.has(`${bx},${by}`)){const i=((by-by0)*w+(bx-bx0))*4;img.data[i]=5;img.data[i+1]=6;img.data[i+2]=10;img.data[i+3]=199;}
+  f.putImageData(img,0,0);
+  const [x0,y0,bw,bh]=rect(bx0,by0);
+  x.save();x.imageSmoothingEnabled=false;x.drawImage(fogCanvas,0,0,w,h,x0,y0,w*bw,h*bh);x.restore();
 }
 
 /* ------------------------------------------------------------------ markers */
@@ -111,20 +120,22 @@ export function drawMinimap(x,overview,{map,state,centre,players,monsters,npcs,r
 
 // The whole current map scaled into a canvas, with the same markers and the waypoint route.
 // Returns the transform so a click can be turned back into a tile.
-export function drawWorldMap(canvas,overview,{map,state,players,monsters,npcs,route,target,party=new Set(),landmarks=null,explored=null}){
-  const x=canvas.getContext('2d'),W=canvas.width,H=canvas.height;
+// size: the canvas's size in CSS pixels (its context already scaled to them); layers: which
+// kinds of marks to show.
+export function drawWorldMap(canvas,overview,{map,state,players,monsters,npcs,route,target,party=new Set(),landmarks=null,explored=null,layers=null,size=null}){
+  const x=canvas.getContext('2d'),W=size?.w??canvas.width,H=size?.h??canvas.height,on=k=>!layers||layers[k]!==false;
   x.fillStyle='#05060a';x.fillRect(0,0,W,H);
   if(!overview)return null;
   const scale=Math.min(W/map.width,H/map.height),ox=(W-map.width*scale)/2,oy=(H-map.height*scale)/2;
   x.imageSmoothingEnabled=scale<(overview.ppt??1);x.drawImage(overview,0,0,overview.width,overview.height,ox,oy,map.width*scale,map.height*scale);
   const px=tx=>ox+(tx+0.5)*scale,py=ty=>oy+(ty+0.5)*scale,r=Math.max(1.5,scale*0.6);
-  drawFog(x,map,explored,0,0,Math.ceil(map.width/12),Math.ceil(map.height/12),(bx,by)=>[ox+bx*12*scale,oy+by*12*scale,Math.min(12,map.width-bx*12)*scale,Math.min(12,map.height-by*12)*scale]);
-  x.fillStyle=MARK.route;for(const [m,tx,ty] of route??[])if(m===map.id)x.fillRect(px(tx)-r/2,py(ty)-r/2,r,r);
-  for(const n of npcs??[])dot(x,px(n.x),py(n.y),r,MARK.npc);
-  for(const m of monsters??[])dot(x,px(m.x),py(m.y),r*0.8,MARK.monster);
-  for(const p of players??[])if(!p.dead)dot(x,px(p.x),py(p.y),r,party.has(p.id)?MARK.party:MARK.player);
-  if(target){x.strokeStyle='#000';x.lineWidth=4;x.beginPath();x.arc(px(target.x),py(target.y),r*3,0,Math.PI*2);x.stroke();x.strokeStyle=MARK.route;x.lineWidth=2;x.stroke();}
-  drawLandmarks(x,landmarks,px,py,10);
+  drawFog(x,map,explored,0,0,Math.ceil(map.width/12),Math.ceil(map.height/12),(bx,by)=>[ox+bx*12*scale,oy+by*12*scale,12*scale,12*scale]);
+  if(on('route')){x.fillStyle=MARK.route;for(const [m,tx,ty] of route??[])if(m===map.id)x.fillRect(px(tx)-r/2,py(ty)-r/2,r,r);}
+  if(on('npcs'))for(const n of npcs??[])dot(x,px(n.x),py(n.y),r,MARK.npc);
+  if(on('monsters'))for(const m of monsters??[])dot(x,px(m.x),py(m.y),r*0.8,MARK.monster);
+  for(const p of players??[])if(!p.dead&&on(party.has(p.id)?'party':'players'))dot(x,px(p.x),py(p.y),r,party.has(p.id)?MARK.party:MARK.player);
+  if(target&&on('route')){x.strokeStyle='#000';x.lineWidth=4;x.beginPath();x.arc(px(target.x),py(target.y),r*3,0,Math.PI*2);x.stroke();x.strokeStyle=MARK.route;x.lineWidth=2;x.stroke();}
+  drawLandmarks(x,landmarks,px,py,10,layers);
   dot(x,px(state.x),py(state.y),r*1.3,MARK.self);
   return {scale,ox,oy,tile:(cx,cy)=>({x:Math.floor((cx-ox)/scale),y:Math.floor((cy-oy)/scale)})};
 }
