@@ -125,3 +125,12 @@ test('native AttackMonster executes the real lethal pipeline for slot20 and retu
   assert.equal(receipt.value,-1);assert.equal(f.state.monsters.length,0);assert.equal(f.state.remnants[20].hp,1);
   assert.equal(f.session.character.experience,monsters.monsters.find(m=>m.id===2).experience);
 });
+test('on an arena (map flag bit 7) a lethal hit kills without PLAYERDIE and drops nothing (modServer.bas 1077)',()=>{
+ const f=fixture(),map=f.maps.get(119);map.flags=(map.flags??0)|128;
+ const sword=catalog.objects.find(o=>o.type===1);f.session.state.hp=1;
+ f.session.inventory.items.push({slot:5,objectId:sword.id,quantity:1,value:100,durability:100,equipped:false});
+ const r=f.run('Sub Main()\nMonsterAttackPlayer(119,20,1,255)\nEnd Sub');
+ assert.ok(!r.scripts.some(n=>n.toUpperCase()==='PLAYERDIE'),'PLAYERDIE does not run on an arena');
+ assert.equal(f.session.state.hp,0);assert.ok(f.session.death,'still dead');
+ assert.ok(f.session.inventory.items.some(i=>i.objectId===sword.id),'nothing dropped');
+});

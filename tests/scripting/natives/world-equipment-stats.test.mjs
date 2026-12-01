@@ -40,13 +40,19 @@ test('GetTileAtt2 reads independent secondary layer and refuses malformed tiles'
  assert.equal(run('Main = GetTileAtt2(119,12,4)',f).value,0);
  tile.att2='17';fails('Main = GetTileAtt2(119,4,4)',f,/tile context/i);
 });
-test('GetMapIsFriendly preserves source Byte255 comparison against Boolean True=-1',()=>{
- const f=fixture();for(const [flags,want] of [[0,0],[1,0],[2,0],[65,0]]){f.map.flags=flags;assert.equal(run('Main = GetMapIsFriendly(119)',f).value,want);}
- fails('Main = GetMapIsFriendly(999)',f,/map.*context/i);
-});
-test('GetMapIsPK preserves source Byte255 comparison rather than repairing its flag bug',()=>{
- const f=fixture();for(const [flags,want] of [[0,0],[1,0],[64,0],[65,0]]){f.map.flags=flags;assert.equal(run('Main = GetMapIsPK(119)',f).value,want);}
- fails('Main = GetMapIsPK(999)',f,/map.*context/i);
+// ExamineBit gives a Byte 255 for a set bit and "= True" converts True to that Byte type (255),
+// so GetMapIsFriendly / PK / Arena are True (-1) exactly when bits 0 / 6 / 7 are set.
+test('GetMapIsFriendly, GetMapIsPK and GetMapIsArena read map flag bits 0, 6 and 7',()=>{
+ const f=fixture();
+ for(const [flags,friendly,pk,arena] of [[0,0,0,0],[1,-1,0,0],[2,0,0,0],[64,0,-1,0],[65,-1,-1,0],[128,0,0,-1],[193,-1,-1,-1]]){
+  f.map.flags=flags;
+  assert.deepEqual(['GetMapIsFriendly','GetMapIsPK','GetMapIsArena'].map(n=>run(`Main = ${n}(119)`,f).value),[friendly,pk,arena],`flags ${flags}`);
+ }
+ assert.equal(run('Main = GetMapIsFriendly(999)',f).value,0,'a map that is not there: False');
+ // After the world merge an original map is a zone: its flags answer for its number.
+ f.map.zones=[{id:119,name:'Whole',x1:0,y1:0,x2:11,y2:11,flags:64}];assert.equal(run('Main = GetMapIsPK(119)',f).value,-1);
+ f.maps.set(1,{id:1,name:'World',tiles:[],zones:[{id:1,flags:0},{id:240,flags:129}]});
+ assert.equal(run('Main = GetMapIsArena(240)',f).value,-1);assert.equal(run('Main = GetMapIsFriendly(240)',f).value,-1);
 });
 test('GetTileNoDirectionalWalls honors all eight primary bits, edges and ignores secondary directional walls',()=>{
  for(const [dir,dx,dy,enter,leave] of [[0,0,-1,3,1],[1,0,1,0,2],[2,-1,0,6,4],[3,1,0,5,7]]){

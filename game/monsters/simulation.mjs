@@ -4,7 +4,9 @@
 import {randomUUID} from 'node:crypto';
 import {MonsterMotion,LEASH,leashBounds} from './motion.mjs';
 // Double Monsters (flags bit 4, 16): set on the spawn area, or on the zone at its centre.
-const doubleMonsters=map=>!!((map.flags??0)&16)||(!!map.world&&!!(zoneAt(map.world,Math.floor((map.x1+map.x2)/2),Math.floor((map.y1+map.y2)/2)).flags&16));
+// An area's flags: its own, with those of the zone at its centre (world maps).
+const zoneFlags=map=>(map.flags??0)|(map.world?zoneAt(map.world,Math.floor((map.x1+map.x2)/2),Math.floor((map.y1+map.y2)/2)).flags??0:0);
+const doubleMonsters=map=>!!(zoneFlags(map)&16);
 // A monster may roam up to LEASH tiles outside its area (game/monsters/motion.mjs).
 const withinLeash=(map,x,y)=>map.world?x>=map.x1-LEASH&&x<=map.x2+LEASH&&y>=map.y1-LEASH&&y<=map.y2+LEASH&&x>=0&&y>=0&&x<(map.world.width??12)&&y<(map.world.height??12):inArea(map,x,y);
 import {tileAt,zoneAt,inArea,monsterIndex} from '../world/map.mjs';
@@ -125,8 +127,8 @@ export class MonsterSimulation {
     if(m.x<victim.x&&m.direction!==3)m.direction=3;else if(m.x>victim.x&&m.direction!==2)m.direction=2;
     else if(m.y<victim.y&&m.direction!==1)m.direction=1;else if(m.y>victim.y&&m.direction!==0)m.direction=0;
     if(!this.motion.walls(map,m.x,m.y,m.direction))return;
-    // '= True' against ExamineBit's Byte 255 does not select fast attack.
-    m.attackTimer=tick+800;
+    // modMonsters.bas 449-453: a monster with flag bit 5 (fast attack) attacks every 440 ms.
+    m.attackTimer=tick+((def.flags??0)&32?440:800);
     if(!m.targetIsMonster){
       const player=players.find(p=>p.index===m.target);
       if(Math.floor(this.rng()*100)<=Math.max(30-def.agility,0)){
@@ -216,7 +218,13 @@ export class MonsterSimulation {
   }
   // ResetMap:1476-1504. Byte=True bit3 is false; actors clear,
   // source spawn timers survive. Object/door reset belongs to the host.
-  reset(map,s) {for(const m of [...s.monsters])this.remove(map,s,m.index);s.resetAt=0;}
+  // modServer.bas ResetMap 1476-1490: with flag bit 3 (Monsters start on map) every natural slot
+  // (0-9) gets a new monster at once and script-spawned ones stay; otherwise all are cleared.
+  reset(map,s) {
+    if(zoneFlags(map)&8)for(let index=0;index<=9;index++){this.remove(map,s,index);this.naturalSpawn(map,s,index);}
+    else for(const m of [...s.monsters])this.remove(map,s,m.index);
+    s.resetAt=0;
+  }
   remove(map,s,index) {
     if(!integer(index,0,20)||s.mapId!==map.id)return 0;
     const at=s.monsters.findIndex(m=>m.index===index);if(at<0)return 0;
@@ -276,9 +284,8 @@ export class MonsterSimulation {
   // no player/monster occupancy test, unlike the old encounter facade.
   naturalSpawn(map,s,index) {
     if(!integer(index,0,9))throw new Error('Invalid natural monster index');
-    // modServer.bas:973 meant odd slots to spawn only with Double Monsters (flags bit 4),
-    // but ExamineBit returns Byte 0/255 and '= True' compares to -1, so it never did.
-    // The flag works here: an area's own flags or those of the zone over it.
+    // modServer.bas:973: odd slots spawn only with Double Monsters (flags bit 4): an area's own
+    // flags or those of the zone over it.
     if(index%2&&!doubleMonsters(map))return null;
     const id=map.monsterSpawns[Math.floor(index/2)]?.monster;
     if(!id)return null;

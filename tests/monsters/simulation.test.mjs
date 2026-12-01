@@ -53,9 +53,9 @@ test('MvM hits use armor without miss/loot RNG; lethal hook observes pre-hit HP 
   const defs=structuredClone(catalog);Object.assign(defs.monsters.find(m=>m.id===1),{flags:32,strength:20});Object.assign(defs.monsters.find(m=>m.id===2),{hp:40,armor:5});
   let draws=0;const calls=[],sim=new MonsterSimulation(defs,{rng:()=>{draws++;return 0;},hook:(name,parameters)=>{calls.push({name,parameters});return 0;}}),s=sim.create(map);
   const a=sim.spawn(map,s,20,1,4,5),b=sim.spawn(map,s,1,2,5,5);a.target=1;a.targetIsMonster=true;draws=0;const events=[];
-  sim.attack(map,s,[],a,100,events);assert.equal(b.hp,25);assert.equal(b.target,20);assert.equal(b.targetIsMonster,true);assert.equal(a.attackTimer,900,'Byte=True fast flag retains source normal timer');
-  sim.attack(map,s,[],a,900,events);assert.equal(b.hp,25);sim.attack(map,s,[],a,901,events);assert.equal(b.hp,10);
-  sim.attack(map,s,[],a,1802,events);assert.equal(s.monsters.includes(b),false);assert.equal(a.target,0);assert.equal(a.targetIsMonster,false);assert.equal(draws,0);
+  sim.attack(map,s,[],a,100,events);assert.equal(b.hp,25);assert.equal(b.target,20);assert.equal(b.targetIsMonster,true);assert.equal(a.attackTimer,540,'fast attack (flag bit 5): 440 ms (modMonsters.bas 449)');
+  sim.attack(map,s,[],a,540,events);assert.equal(b.hp,25);sim.attack(map,s,[],a,541,events);assert.equal(b.hp,10);
+  sim.attack(map,s,[],a,982,events);assert.equal(s.monsters.includes(b),false);assert.equal(a.target,0);assert.equal(a.targetIsMonster,false);assert.equal(draws,0);
   assert.deepEqual(calls.at(-1),{name:'MVMDIE2',parameters:[map.id,20,1]});assert.equal(events.at(-1).targetHp,10);assert.equal(events.at(-1).damage,15);
 });
 test('pursuing monster also alerts an idle MvM hunter',()=>{
@@ -113,4 +113,18 @@ test('explicit spawning admits every original definition into all 21 instance sl
     assert.equal(new Set(state.monsters.map(m=>m.instanceId)).size,21);
     assert.throws(()=>sim.spawn(map,state,21,def.id,0,0),/index/i);
   }
+});
+
+test('a monster without fast attack waits 800 ms; a map reset with "Monsters start on map" (flag bit 3) fills every natural slot at once',()=>{
+  const defs=structuredClone(catalog);Object.assign(defs.monsters.find(m=>m.id===1),{flags:0,strength:20});
+  const sim=new MonsterSimulation(defs,{rng:()=>0,hook:()=>0}),s=sim.create(map);
+  const a=sim.spawn(map,s,20,1,4,5),b=sim.spawn(map,s,1,2,5,5);a.target=1;a.targetIsMonster=true;
+  sim.attack(map,s,[],a,100,[]);assert.equal(a.attackTimer,900);
+  // Two natural spawn points (slots 0 and 2); a script's monster in slot 15.
+  const starting={...structuredClone(map),flags:8,monsterSpawns:[{monster:1,rate:0},{monster:2,rate:0},...Array.from({length:8},()=>({monster:0,rate:0}))]};
+  const t=sim.create(starting);sim.spawn(starting,t,15,1,3,3);
+  sim.reset(starting,t);
+  assert.deepEqual(t.monsters.map(m=>m.index).sort((x,y)=>x-y),[0,2,15],'natural slots filled; the script monster stays');
+  // Without the flag a reset clears every monster.
+  const plain=sim.create(map);sim.spawn(map,plain,15,1,3,3);sim.naturalSpawn(map,plain,0);sim.reset(map,plain);assert.equal(plain.monsters.length,0);
 });

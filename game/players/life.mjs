@@ -1,4 +1,5 @@
 // Original PlayerDied / PlayerTimer lifecycle, operating on VM-staged state.
+import {zoneAt} from '../world/map.mjs';
 export class SourceLife {
   // areaAt(mapId, x, y): the ground-item area at a world position (set by the services).
   constructor({characters,ground,maps,worldConfig}) {Object.assign(this,{characters,ground,maps,worldConfig});this.monsterName=()=>'';this.areaAt=null;}
@@ -58,6 +59,10 @@ export class SourceLife {
     session.death={respawnAt:c.now+this.worldConfig.deathTime*1000,sourceHp};
     // IsDead/DeadTick are set BEFORE PLAYERDIE. Stop protects possessions;
     // it does not veto death or its six-second wait.
+    // modServer.bas 1077: on an arena (map flag bit 7) the player dies but drops nothing and
+    // PLAYERDIE does not run.
+    const map0=this.maps.get(session.state.mapId);
+    if(map0&&(zoneAt(map0,session.state.x,session.state.y).flags&128)){session.state.hp=0;return false;}
     const protectedDeath=invoke('PLAYERDIE',[p])!==0;
     session.state.hp=0;
     if(protectedDeath)return false;

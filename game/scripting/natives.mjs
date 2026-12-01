@@ -98,14 +98,20 @@ export function registerExpansion(bindings,{maps=null,objects,affixes=null,chara
  // modScript.bas:52-62, slots95/170. Never mutate shared decoded maps.
  add('GetTileAtt',([id,x,y],c)=>validXY(x,y,id)?effectiveTile(id,x,y,c).att:0);
  add('GetTileAtt2',([id,x,y])=>validXY(x,y,id)?tileAt(id,x,y).att2:0);
- // modScript.bas:1755-1777 compare ExamineBit(Byte) = True numerically.
- // modServer.bas:1690-1692 returns Byte255, not Boolean-1. Preserve the bug.
- // The bit is never "True", so these always return 0, whatever the map (or a map
- // number merged into a bigger map). Converted scripts use GetZoneIs* instead.
- // An unloaded map fails closed; a number merged into a world map is still answered.
- const mapOrMerged=id=>{if(!maps?.retired?.has?.(id))readMap(id);return 0;};
- add('GetMapIsFriendly',([id])=>mapOrMerged(id));
- add('GetMapIsPK',([id])=>mapOrMerged(id));
+ // modScript.bas:1755-1789 GetMapIsFriendly / PK / Arena: map flag bits 0, 6 and 7, True (-1)
+ // when set. (ExamineBit gives a Byte 255 for a set bit, and "= True" converts True to that
+ // Byte type, 255, so the test holds.) A script's map number is an original map: after the
+ // world merge its flags are on the zone with that number (a map kept whole has it as its own
+ // zone). A number with no such zone answers False, as an out-of-range map did.
+ const mapFlags=id=>{
+  if(!Number.isInteger(id)||id<1||id>3000||!maps)return 0;
+  const whole=maps.get?.(id);if(whole&&!whole.zones)return whole.flags??0; // original-format map
+  const own=whole?.zones?.find(z=>z.id===id);if(own)return own.flags??0;
+  for(const [,map] of maps)for(const z of map.zones??[])if(z.id===id)return z.flags??0;
+  return 0;
+ };
+ add('GetMapIsFriendly',([id])=>mapFlags(id)&1?-1:0);
+ add('GetMapIsPK',([id])=>mapFlags(id)&64?-1:0);
  // modScript.bas:170-174 -> modServer.bas:3388-3465 (PRIMARY layer only).
  add('GetTileNoDirectionalWalls',([id,x,y,d])=>{
   if(!validXY(x,y,id)||d<0||d>3)return 0;
@@ -578,9 +584,7 @@ export function registerExpansion(bindings,{maps=null,objects,affixes=null,chara
   else say(vm,c.playerId,`Your ${object.name} is at ${percent}% durability.`,14);
   return 0;
  });
- // modScript.bas GetMapIsArena: ExamineBit(.Flags, 7) = True is never true (Byte 255
- // is not -1), so it always returns False, like GetMapIsFriendly/GetMapIsPK.
- add('GetMapIsArena',()=>0);
+ add('GetMapIsArena',([id])=>mapFlags(id)&128?-1:0);
  // modScript.bas GetPlayerMagicLevel: spells 1-255.
  add('GetPlayerMagicLevel',([p,magic],c)=>{if(p<1||p>80)return 0;authority(c,p);return readMagic(c.session,magic)?.level??0;});
  add('GetPlayerSkillLevel',([p,skill],c)=>{if(p<1||p>80)return 0;authority(c,p);return readSkill(c.session,skill)?.level??0;});
