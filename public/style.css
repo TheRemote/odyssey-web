@@ -1,6 +1,4 @@
-/* Odyssey Classic web client.
-   The 800×600 stage reproduces frmMain (ScaleMode pixels, twips/15) over the
-   original interface.rsc artwork, and is scaled as one unit to fit the window. */
+/* Odyssey Classic web client. The 1280×720 game stage is scaled as one unit to fit the window. */
 :root{
   --ink:#e9ecf5;
   --ink-dim:#a9b0c6;
@@ -25,7 +23,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 
 /* ---------- frame & scaling ---------- */
 #frame{position:fixed;inset:env(safe-area-inset-top,0) env(safe-area-inset-right,0) env(safe-area-inset-bottom,0) env(safe-area-inset-left,0);overflow:hidden}
-.stage{position:absolute;left:50%;top:50%;width:800px;height:600px;transform:translate(-50%,-50%);transform-origin:center center;box-shadow:0 0 0 1px #000,0 20px 60px #000c}
+.stage{position:absolute;left:50%;top:50%;width:1280px;height:720px;transform:translate(-50%,-50%);transform-origin:center center;box-shadow:0 0 0 1px #000,0 20px 60px #000c}
 .screen{position:absolute;inset:0}
 
 /* ---------- shared controls ---------- */
@@ -64,72 +62,79 @@ legend{color:var(--accent);padding:0 4px}
 #account-form .button-row{justify-content:flex-end;margin-top:4px}
 .login-loading{position:absolute;bottom:24px;left:0;right:0;text-align:center;color:var(--ink-dim)}
 
-/* ---------- game screen: frmMain absolute layout ---------- */
-/* Interface art is 4x (assets/hd, tools/hd_interface.py) laid out at its original 800x600 size, so it stays sharp when the stage is scaled. */
-.game-screen{background:#000 url(/assets/hd/interface@4x.webp) 0 0/800px 600px no-repeat}
-.viewport{position:absolute;left:4px;top:4px;width:384px;height:384px;image-rendering:pixelated;background:#000;cursor:crosshair}
-.viewport-banner{position:absolute;left:4px;top:330px;width:384px;padding:0 6px;color:#ff5555;text-shadow:1px 1px 0 #000;font-weight:bold;pointer-events:none}
-.location{position:absolute;left:394px;top:4px;width:241px;height:21px;line-height:21px;text-align:center;font-weight:bold;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:1px 1px 0 #000;color:#fff}
+/* ---------- game screen: 1280×720, scaled as one unit to fit the window ----------
+   Left: the game view (12×12 tiles at 1.5×) and the hotbar under it. Right: the minimap and
+   the character card, then the inventory/abilities panel and the chat. Windows open over the
+   game view. Nothing is drawn over the view itself except the waypoint arrow. */
+.game-screen{background:radial-gradient(ellipse at 30% 20%,#1d2233 0%,#0c0e15 75%)}
+.panel{position:absolute;background:linear-gradient(#232838,#1a1e2b);border:1px solid;border-color:#4a5170 #10121a #10121a #4a5170;box-shadow:0 2px 10px #0008;border-radius:3px}
+
+/* top bar */
+.topbar{position:absolute;left:16px;right:16px;top:8px;height:34px;display:flex;align-items:center;gap:12px;padding:0 6px 0 12px;background:linear-gradient(#2c3247,#1d2130);border:1px solid;border-color:#4a5170 #10121a #10121a #4a5170;border-radius:3px}
+.location{flex:1;min-width:0;font-size:15px;font-weight:bold;letter-spacing:.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:1px 1px 0 #000;color:#fff}
 .location.safe{color:#55ffff}
 .location.pk{color:#ff5555}
-.stats{position:absolute;left:480px;top:32px;width:150px;height:45px;image-rendering:pixelated}
-.inventory{position:absolute;left:451px;top:86px;width:181px;height:181px;image-rendering:pixelated;cursor:pointer}
-.cur-object{position:absolute;left:400px;top:256px;width:32px;height:32px;image-rendering:pixelated}
-.cur-object-name{position:absolute;left:640px;top:280px;width:156px;height:16px;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
-.object-info{position:absolute;left:400px;top:298px;width:393px;height:89px;padding:3px 5px;font-size:11px;overflow:auto;white-space:pre-wrap;color:var(--ink);text-shadow:1px 1px 0 #000}
-.object-info b{color:var(--gold);font-weight:normal}
-.menu-button{position:absolute;left:636px;width:72px;height:20px;padding:0 0 0 6px;background:transparent;border:0;text-align:left;font-size:12px;font-weight:bold;color:#dfe3ef;text-shadow:1px 1px 0 #000}
-.menu-button:hover:not(:disabled){background:linear-gradient(90deg,#ffffff1c,transparent);color:#fff}
-.menu-button:active:not(:disabled){background:#ffffff10}
+.topbar-waypoint{color:var(--gold);font-size:12px;white-space:nowrap;text-shadow:1px 1px 0 #000}
+.topbar-buttons{display:flex;gap:4px}
+.topbar-button{min-width:34px;height:26px;padding:0 8px;font-size:13px}
+
+/* game view and hotbar */
+.view-frame{position:absolute;left:16px;top:50px;width:580px;height:580px;padding:1px;background:#000;border:1px solid;border-color:#10121a #4a5170 #4a5170 #10121a;border-radius:2px}
+.viewport{display:block;width:576px;height:576px;image-rendering:pixelated;background:#000;cursor:crosshair}
+.viewport-banner{position:absolute;left:2px;right:2px;bottom:8px;padding:0 8px;color:#ff5555;text-shadow:1px 1px 0 #000;font-weight:bold;pointer-events:none}
+.hotbar{position:absolute;left:16px;top:638px;width:580px;height:74px;display:grid;grid-template-columns:repeat(10,1fr);gap:4px}
+.hotkey{position:relative;display:flex;flex-direction:column;justify-content:flex-end;padding:3px 4px;background:linear-gradient(#262b3c,#191c27);border:1px solid;border-color:#4a5170 #10121a #10121a #4a5170;border-radius:3px;font-size:10px;line-height:1.15;text-align:left;overflow:hidden;color:var(--ink);text-shadow:1px 1px 0 #000}
+.hotkey kbd{position:absolute;left:4px;top:3px;font:bold 11px var(--font);color:var(--gold)}
+.hotkey.empty{color:var(--ink-faint)}
+.hotkey .name{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.hotkey:hover:not(:disabled){background:linear-gradient(#323853,#22263a)}
+
+/* minimap */
+.minimap-panel{left:612px;top:50px;width:248px;height:268px;padding:5px}
+.minimap{display:block;width:236px;height:236px;background:#05060a;cursor:pointer;image-rendering:pixelated;border:1px solid #10121a}
+.minimap-caption{margin:3px 1px 0;font-size:11px;color:var(--ink-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* character card */
+.character-panel{left:872px;top:50px;width:392px;height:268px;padding:8px 10px;display:flex;flex-direction:column;gap:6px}
+.character-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.hud-name{font-size:15px;font-weight:bold;color:var(--gold);text-shadow:1px 1px 0 #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hud-level{color:var(--ink-dim);white-space:nowrap}
+.vitals{display:grid;grid-template-columns:24px 1fr;gap:6px;align-items:stretch}
+.vital-labels{display:grid;grid-template-rows:repeat(4,1fr);font:bold 11px var(--font);color:var(--ink-dim);align-items:center}
+.stats{display:block;width:342px;height:103px;image-rendering:pixelated}
+.hud-facts{display:flex;justify-content:space-between;gap:8px;font-size:11px;color:var(--ink-dim)}
+.hud-facts b{color:var(--ink);font-weight:normal}
+.menu{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:auto}
+.menu-button{position:relative;height:26px;padding:0 4px 0 16px;font-size:12px;font-weight:bold;text-align:left;white-space:nowrap}
 .menu-button[aria-pressed="true"]{color:var(--gold)}
-.light{position:absolute;left:709px;width:7px;height:7px;background:url(/assets/hd/InterfaceLights@4x.webp) -7px 0/28px 7px;pointer-events:none}
-.light[data-state="on"]{background-position:0 0}
-.light[data-state="dim"]{background-position:-14px 0}
-.light[data-state="active"]{background-position:-21px 0}
-/* frmMain lblMenu / picButtonLight tops (twips ÷ 15) */
-.menu-button[data-menu="stats"]{top:5px}
-.menu-button[data-menu="trade"]{top:29px}
-.menu-button[data-menu="sell"]{top:53px}
-.menu-button[data-menu="bank"]{top:77px}
-.menu-button[data-menu="repair"]{top:101px}
-.menu-button[data-menu="guilds"]{top:125px}
-.menu-button[data-menu="options"]{top:148px}
-.menu-button[data-menu="inventory"]{top:182px}
-.menu-button[data-menu="magic"]{top:206px}
-.menu-button[data-menu="skills"]{top:230px}
-.menu-button[data-menu="quests"]{top:254px}
-.light[data-light="stats"]{top:8px}
-.light[data-light="trade"]{top:32px}
-.light[data-light="sell"]{top:56px}
-.light[data-light="bank"]{top:80px}
-.light[data-light="repair"]{top:104px}
-.light[data-light="guilds"]{top:128px}
-.light[data-light="options"]{top:152px}
-.light[data-light="inventory"]{top:185px}
-.light[data-light="magic"]{top:209px}
-.light[data-light="skills"]{top:233px}
-.light[data-light="quests"]{top:257px}
+.light{position:absolute;left:5px;top:50%;margin-top:-3.5px;width:7px;height:7px;border-radius:50%;background:#2a2f40;box-shadow:inset 0 0 0 1px #000;pointer-events:none}
+.light[data-state="on"]{background:#5dff7a;box-shadow:0 0 6px #5dff7a}
+.light[data-state="dim"]{background:#3c4258}
+.light[data-state="active"]{background:var(--gold);box-shadow:0 0 6px var(--gold)}
+
+/* side panel: tabs, inventory / lists, the selected item */
+.side-panel{left:612px;top:326px;width:248px;height:386px;padding:5px;display:flex;flex-direction:column;gap:5px}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:3px}
+.tab{height:24px;padding:0 2px 0 13px;font-size:11px}
+.tab .light{left:3px}
+.side-body{position:relative;height:238px;flex:none}
+.inventory{display:block;width:236px;height:236px;margin:0 auto;image-rendering:pixelated;cursor:pointer}
+.item-box{position:relative;flex:1;min-height:0;display:grid;grid-template-columns:32px 1fr;grid-template-rows:auto 1fr;gap:2px 6px;padding:4px;background:#11131c;border:1px solid #10121a}
+.cur-object{width:32px;height:32px;image-rendering:pixelated;grid-row:1/3}
+.cur-object-name{font-size:12px;font-weight:bold;color:var(--gold);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.object-info{font-size:11px;overflow:auto;white-space:pre-wrap;color:var(--ink);text-shadow:1px 1px 0 #000}
+.object-info b{color:var(--gold);font-weight:normal}
 /* Quests panel */
-.quest-actions{display:flex;justify-content:center;padding:3px;border-top:1px solid #000}
-.quest-actions button{font:bold 11px Verdana,Tahoma,sans-serif;padding:2px 8px;background:#2a2448;color:#dfe3ef;border:1px solid #4a4280;cursor:pointer}
-.quest-actions button:hover:not(:disabled){background:#3a3260;color:#fff}
+.quest-actions{display:flex;justify-content:center;gap:6px;padding:3px;border-top:1px solid #000}
+.quest-actions button,.quest-guide{font:bold 11px var(--font);padding:2px 8px;background:#2a2448;color:#dfe3ef;border:1px solid #4a4280;cursor:pointer;text-decoration:none}
+.quest-actions button:hover:not(:disabled),.quest-guide:hover{background:#3a3260;color:#fff}
 .quest-actions button:disabled{opacity:.5;cursor:default}
-.quest-actions{gap:6px}
-.quest-guide{font:bold 11px Verdana,Tahoma,sans-serif;padding:2px 8px;background:#2a2448;color:#dfe3ef;border:1px solid #4a4280;text-decoration:none}
-.quest-guide:hover{background:#3a3260;color:#fff}
 .spell-list li.quest .quest-meta{color:#9ab;flex:none}
 .spell-list li.quest.done span:first-child{color:#8c8;text-decoration:line-through}
 .spell-list li.quest.waypoint span:first-child::before{content:"\25C6 ";color:#4da3ff}
-.title-button{position:absolute;top:3px;width:24px;height:18px;padding:0;background:transparent;border:0}
-/* The icons are part of the interface art: hover and press only tint over them (the generic
-   button:hover/:active rules are more specific and painted a solid grey brick). */
-.title-button:hover:not(:disabled){background:#ffffff18}
-.title-button:active:not(:disabled){background:#ffffff28;border:0}
-.title-button.fullscreen{left:727px}
-.title-button.close{left:770px}
 
-/* spell list (picSkills) replaces the inventory grid */
-.spell-list{position:absolute;left:448px;top:86px;width:187px;height:181px;background:#120f22;border:1px solid #000;display:flex;flex-direction:column}
+/* spell list (replaces the inventory grid in the side panel) */
+.spell-list{position:absolute;inset:0;background:#120f22;border:1px solid #000;display:flex;flex-direction:column}
 .spell-list-title{padding:2px 6px;background:#2a2448;color:var(--accent);font-weight:bold}
 .spell-list ol{list-style:none;margin:0;padding:0;overflow:auto;flex:1}
 .spell-list li{padding:2px 6px;cursor:pointer;display:flex;justify-content:space-between;gap:4px;white-space:nowrap}
@@ -144,19 +149,19 @@ legend{color:var(--accent);padding:0 4px}
 .skill-text{position:absolute;inset:0;text-align:center;font:bold 9px Verdana,Tahoma,sans-serif;line-height:12px;color:#fff;text-shadow:1px 1px 0 #000}
 .spell-hint{margin:0;padding:2px 4px;font-size:9px;color:var(--ink-faint);border-top:1px solid #2a2448}
 
-/* chat (picChatContainer: 4,392 → 791×203) */
-.chat{position:absolute;left:4px;top:392px;width:792px;height:204px;background:#000;display:flex;flex-direction:column}
-.chat-log{flex:1;margin:0;padding:2px 5px;list-style:none;overflow-y:auto;font:13px/1.3 var(--font);color:#c0c0c0;overflow-wrap:anywhere;scrollbar-color:#454c64 #000}
+/* chat */
+.chat{left:872px;top:326px;width:392px;height:386px;background:#05060a;display:flex;flex-direction:column;overflow:hidden}
+.chat-log{flex:1;margin:0;padding:4px 6px;list-style:none;overflow-y:auto;font:12px/1.35 var(--font);color:#c0c0c0;overflow-wrap:anywhere;scrollbar-color:#454c64 #000}
 .chat-log li{white-space:pre-wrap}
 .chat-form{border-top:1px solid #23283a}
-.chat-form input{width:100%;background:#05060a;border:0;padding:4px 6px;font:13px var(--font);color:#fff}
+.chat-form input{width:100%;background:#0b0d14;border:0;padding:6px 8px;font:12px var(--font);color:#fff}
 .chat-form input::placeholder{color:#4d546b}
 /* QBColor palette used by PrintChat */
 .c0{color:#000}.c1{color:#000080}.c2{color:#008000}.c3{color:#008080}.c4{color:#800000}.c5{color:#800080}.c6{color:#808000}.c7{color:#c0c0c0}
 .c8{color:#808080}.c9{color:#5c5cff}.c10{color:#00ff00}.c11{color:#00ffff}.c12{color:#ff4040}.c13{color:#ff00ff}.c14{color:#ffff00}.c15{color:#ffffff}
 
 /* ---------- windows over the viewport ---------- */
-.window{position:absolute;left:8px;top:8px;width:376px;max-height:376px;display:flex;flex-direction:column;background:var(--panel);border:1px solid;border-color:var(--edge-hi) var(--edge-lo) var(--edge-lo) var(--edge-hi);box-shadow:0 6px 18px #000c;z-index:5}
+.window{position:absolute;left:44px;top:70px;width:520px;max-height:540px;display:flex;flex-direction:column;background:var(--panel);border:1px solid;border-color:var(--edge-hi) var(--edge-lo) var(--edge-lo) var(--edge-hi);box-shadow:0 6px 18px #000c;z-index:5}
 .window-title{display:flex;align-items:center;justify-content:space-between;padding:3px 4px 3px 8px;background:linear-gradient(#4f5778,#353b53);border-bottom:1px solid var(--edge-lo)}
 .window-title h2{margin:0;font-size:12px;letter-spacing:.06em;text-transform:uppercase;text-shadow:0 1px 0 #000}
 .window-close{width:20px;height:18px;padding:0;line-height:14px;font-size:15px}
@@ -189,10 +194,10 @@ legend{color:var(--accent);padding:0 4px}
 .class-grid small{font-size:9px;color:var(--ink-dim)}
 .gender-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px}
 
-.prompt{position:absolute;left:96px;top:150px;width:200px;padding:10px;background:var(--panel);border:1px solid;border-color:var(--edge-hi) var(--edge-lo) var(--edge-lo) var(--edge-hi);box-shadow:0 6px 18px #000c;z-index:9}
-.death-banner{position:absolute;left:4px;top:4px;width:384px;height:384px;display:grid;place-content:center;text-align:center;background:#30000088;color:#ff6b6b;font-size:20px;font-weight:bold;text-shadow:2px 2px 0 #000;pointer-events:none;z-index:4}
+.prompt{position:absolute;left:204px;top:280px;width:200px;padding:10px;background:var(--panel);border:1px solid;border-color:var(--edge-hi) var(--edge-lo) var(--edge-lo) var(--edge-hi);box-shadow:0 6px 18px #000c;z-index:9}
+.death-banner{position:absolute;left:18px;top:52px;width:576px;height:576px;display:grid;place-content:center;text-align:center;background:#30000088;color:#ff6b6b;font-size:20px;font-weight:bold;text-shadow:2px 2px 0 #000;pointer-events:none;z-index:4}
 .death-banner span{font-size:12px;color:#fff;font-weight:normal}
-.connection-banner{position:absolute;left:4px;top:4px;width:384px;padding:6px 8px;display:flex;justify-content:space-between;align-items:center;gap:8px;background:#5a1f1fe6;color:#fff;z-index:10}
+.connection-banner{position:absolute;left:18px;top:52px;width:576px;padding:6px 8px;display:flex;justify-content:space-between;align-items:center;gap:8px;background:#5a1f1fe6;color:#fff;z-index:10}
 
 /* ---------- touch ---------- */
 .touch-pad{position:fixed;left:calc(12px + env(safe-area-inset-left,0px));bottom:calc(12px + env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:repeat(3,56px);grid-template-rows:repeat(3,56px);gap:4px;z-index:20;opacity:.85;touch-action:manipulation}
@@ -216,7 +221,7 @@ legend{color:var(--accent);padding:0 4px}
 
 /* World map window and the waypoint line in the Quests panel. */
 .window.worldmap .window-body{display:flex;flex-direction:column;align-items:center;gap:4px}
-.worldmap-canvas{width:352px;height:300px;background:#05060a;border:1px solid #4a5170;cursor:crosshair;image-rendering:pixelated}
+.worldmap-canvas{width:496px;height:440px;background:#05060a;border:1px solid #4a5170;cursor:crosshair;image-rendering:pixelated}
 .legend .key{display:inline-block;width:8px;height:8px;margin:0 3px 0 8px;border:1px solid #000;vertical-align:middle}
 .legend .key.self{background:#fff}.legend .key.player{background:#5fd3ff}.legend .key.npc{background:#ffe066}.legend .key.monster{background:#ff5a4f}.legend .key.route{background:#ffd64d}
 .quest-distance{margin:2px 4px;font-size:11px;color:var(--gold)}

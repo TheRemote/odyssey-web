@@ -1,4 +1,4 @@
-// Odyssey Classic browser client: frmMain-style 800×600 interface.
+// Odyssey Classic browser client: a 1280×720 game screen scaled to fit the window.
 // The server owns all gameplay; this file renders snapshots and sends intents.
 import {playerSprite} from './character.mjs';
 import {createMotion,createAttack,sampleActor,monsterAttackPose,canStartMove} from './animation.mjs';
@@ -133,23 +133,25 @@ function playSound(n){
 // Canvases get a backing store at the real on-screen resolution so text stays
 // sharp; pixel art is still drawn with smoothing off, as before.
 let pixelScale=1;
-const SHARP=[['world',384,384],['stats',150,45],['inventory',181,181],['cur-object',32,32]];
+// [canvas, drawing width, drawing height, width on screen (CSS px)]: each canvas's backing
+// store matches its on-screen size, and prepare() scales its drawing to fill it.
+const SHARP=[['world',384,384,576],['stats',150,45,342],['inventory',181,181,236],['cur-object',32,32,32],['minimap',236,236,236]];
 function sharpen(scale){
   const k=Math.max(1,Math.min(6,scale*(devicePixelRatio||1)));
-  if(Math.abs(k-pixelScale)<0.01&&$('world').width===Math.round(384*k))return;
+  if(Math.abs(k-pixelScale)<0.01&&$('world').width===Math.round(576*k))return;
   pixelScale=k;
-  for(const [id,w,h] of SHARP){const c=$(id);c.width=Math.round(w*k);c.height=Math.round(h*k);}
+  for(const [id,w,h,css] of SHARP){const c=$(id);c.width=Math.round(css*k);c.height=Math.round(css*h/w*k);}
   // Resizing clears the canvases: redraw every panel.
   for(const k of Object.keys(shown))delete shown[k];
   if(current)refresh();
 }
-function prepare(context,w,h){context.setTransform(pixelScale,0,0,pixelScale,0,0);context.imageSmoothingEnabled=false;context.clearRect(0,0,w,h);}
+function prepare(context,w,h){const s=context.canvas.width/w;context.setTransform(s,0,0,s,0,0);context.imageSmoothingEnabled=false;context.clearRect(0,0,w,h);}
 function fit(){
   const stage=$('stage'),frame=$('frame'),w=frame.clientWidth||innerWidth,hgt=frame.clientHeight||innerHeight;
-  let scale=Math.min(w/800,hgt/600);
+  let scale=Math.min(w/1280,hgt/720);
   if(scale>=1)scale=Math.max(1,Math.floor(scale*4)/4); // crisp quarter steps when there is room
   // Portrait phones: pin to the top so the touch pad has room underneath.
-  const top=matchMedia('(pointer: coarse)').matches&&hgt-600*scale>220;
+  const top=matchMedia('(pointer: coarse)').matches&&hgt-720*scale>220;
   stage.style.top=top?'0':'50%';stage.style.transformOrigin=top?'top center':'center center';
   stage.style.transform=`translate(-50%,${top?'0':'-50%'}) scale(${scale})`;
   sharpen(scale);
@@ -495,13 +497,24 @@ function render(){
   // Getting around: the waypoint compass, the corner minimap, and the world map window when open.
   const target=routeTarget(questRoute?.path,map.id);
   if(target)drawCompass(ctx,{cam,state:current.state,target,steps:questRoute.path.length});
-  const overviewImage=overviewFor(map);
-  if(prefs.minimap&&overviewImage)drawMinimap(ctx,overviewImage,{map,state:current.state,players:current.players,monsters:current.combat?.monsters,npcs:current.npcs,route:questRoute?.path});
+  if(now-minimapDrawn>100){minimapDrawn=now;drawSideMinimap(map);}
   if(openWindow==='worldmap'&&now-worldMapDrawn>200){worldMapDrawn=now;drawWorld();}
 }
 /* ------------------------------------------------------------------ getting around */
 // The overview of the current map (one pixel per tile), built when the browser is idle.
-let overview={map:null,canvas:null,building:false},tileColors=null,worldMapDrawn=0,worldMapView=null;
+let overview={map:null,canvas:null,building:false},tileColors=null,worldMapDrawn=0,worldMapView=null,minimapDrawn=0;
+// The minimap panel (its own canvas beside the view): 52×52 tiles around you.
+const minimapCtx=$('minimap').getContext('2d');
+function drawSideMinimap(map){
+  prepare(minimapCtx,236,236);minimapCtx.fillStyle='#05060a';minimapCtx.fillRect(0,0,236,236);
+  const image=prefs.minimap?overviewFor(map):null;
+  if(image)drawMinimap(minimapCtx,image,{map,state:current.state,players:current.players,monsters:current.combat?.monsters,npcs:current.npcs,route:questRoute?.path,at:{x:0,y:0},size:236,tiles:52});
+  else{minimapCtx.fillStyle='#4d546b';minimapCtx.font='11px Verdana, sans-serif';minimapCtx.textAlign='center';minimapCtx.fillText(prefs.minimap?'Drawing the map…':'Minimap off (Options)',118,118);}
+  const s=current.state,zone=current.zone?.name;
+  $('minimap-caption').textContent=`${zone&&zone!==map.name?`${zone} · `:''}(${s.x}, ${s.y})`;
+}
+$('minimap').addEventListener('click',()=>toggleWorldMap());
+$('open-map').addEventListener('click',()=>{toggleWorldMap();canvas.focus();});
 function overviewFor(map){
   if(overview.map===map)return overview.canvas;
   if(!overview.building&&sheets){overview.building=true;
@@ -509,7 +522,6 @@ function overviewFor(map){
       const canvas=buildOverview(map,tileColors);overview={map,canvas,building:false};});}
   return overview.map&&overview.map.id===map.id?overview.canvas:null;
 }
-const MINIMAP={x:384-100,y:4,size:96};
 $('worldmap-canvas').addEventListener('click',e=>{
   if(!worldMapView||!current)return;const c=$('worldmap-canvas'),r=c.getBoundingClientRect();
   const t=worldMapView.tile((e.clientX-r.left)/r.width*c.width,(e.clientY-r.top)/r.height*c.height);
@@ -520,9 +532,10 @@ $('worldmap-canvas').addEventListener('click',e=>{
 function questDistance(){
   const el=$('quest-distance');if(!el)return;
   const steps=questRoute?.path?.length??0,target=current&&routeTarget(questRoute?.path,current.state.mapId);
-  el.hidden=!(quests.waypoint&&steps);if(el.hidden)return;
+  el.hidden=!(quests.waypoint&&steps);$('topbar-waypoint').hidden=el.hidden;if(el.hidden)return;
   const way=target?heading(target.x-current.state.x,target.y-current.state.y):'';
   el.textContent=`${questName(quests.waypoint)}: ${steps} step${steps===1?'':'s'} away${way&&way!=='here'?`, ${way}`:''}`;
+  $('topbar-waypoint').textContent=`◆ ${el.textContent}`;
 }
 function toggleWorldMap(){if(openWindow==='worldmap')closeWindow();else showWindow('worldmap');}
 function drawWorld(){
@@ -589,6 +602,25 @@ function helpText(){
   return 'Arrows/WASD move · Shift runs · Ctrl attacks · G picks up · M map\nClick the ground to walk there · hover items for details, drag to rearrange, double-click to use, right-click to drop';
 }
 function setLight(name,state){const el=document.querySelector(`[data-light="${name}"]`);if(el)el.dataset.state=state;}
+// The character card: name, class and level, carried gold, position and guild.
+function renderCard(){
+  const c=current.character,level=current.inventory?.level??c?.level??1;
+  $('hud-name').textContent=current.identity?.name||'—';
+  $('hud-level').textContent=[c?.className,`Level ${level}`].filter(Boolean).join(' · ');
+  const gold=(current.inventory?.items??[]).filter(i=>!i.equipped&&catalog.get(i.objectId)?.type===6).reduce((n,i)=>n+(i.value??0),0);
+  const guild=current.guild?.guild?.name;
+  $('hud-facts').replaceChildren(...[h('span',{},'Gold ',h('b',{},gold.toLocaleString())),h('span',{},'Position ',h('b',{},`${current.state.x}, ${current.state.y}`)),guild?h('span',{},'Guild ',h('b',{},guild)):null].filter(Boolean));
+}
+// The hotbar: F1–F10 and what each is bound to (select a spell or skill, then press the key);
+// a click uses it.
+function renderHotbar(){
+  const nameOf=id=>{const skill=/^skill:(\d+)$/.exec(String(id));if(skill)return current.skills?.find(k=>k.id===Number(skill[1]))?.name??'Skill';return current.spells?.spells?.find(x=>x.id===id)?.name??'Spell';};
+  $('hotbar').replaceChildren(...Array.from({length:10},(_,i)=>{
+    const key=`F${i+1}`,id=prefs.hotkeys[key],bound=id!==undefined;
+    return h('button',{type:'button',class:`hotkey${bound?'':' empty'}`,title:bound?`${key}: ${nameOf(id)}`:`${key}: select a spell or skill, then press ${key} to bind it`,
+      onclick:()=>{canvas.focus();if(bound)cast(id);}},h('kbd',{},key),h('span',{class:'name'},bound?nameOf(id):'—'));
+  }));
+}
 function renderLights(){
   const npc=current?.shop?.npc,flags=npc?.flags??0;
   setLight('stats',current&&!current.character?'on':'off');
@@ -615,6 +647,7 @@ async function loadQuests(){
   catch(error){announce(error.message,true);}
   finally{quests.loading=false;}
   if(sidePanel==='quests')renderSpells();
+  questDistance();
 }
 async function fetchRoute(){
   routeAsked=performance.now();
@@ -658,6 +691,8 @@ function trimRoute(){
 }
 // Called on every state update: progress changes reload the list; a new waypoint gets a route.
 function questsTick(){
+  // The waypoint's name is shown in the top bar: the list is needed even with the panel closed.
+  if(current?.questState?.waypoint&&!quests.list&&!quests.loading)loadQuests();
   questDistance();
   const q=current?.questState;if(!q)return;
   const key=`${q.version}:${q.completed}:${q.waypoint}`;
@@ -801,6 +836,8 @@ function refresh(){
   const s=current.state;
   if(changed('hud',[s.hp,s.maxHp,s.mana,s.maxMana,s.energy,s.maxEnergy,current.character,current.inventory,selectedSlot,current.groundItems?.filter(i=>i.x===s.x&&i.y===s.y)]))renderHud();
   renderLights();renderCreator();questsTick();
+  if(changed('card',[current.identity?.name,current.character,current.inventory,current.state.x,current.state.y,current.guild?.guild?.name]))renderCard();
+  if(changed('hotbar',[prefs.hotkeys,current.spells,current.skills]))renderHotbar();
   $('spell-list').hidden=sidePanel==='inventory';$('inventory').hidden=sidePanel!=='inventory';
   if(sidePanel!=='inventory'&&changed('spells',[sidePanel,current.spells,current.skills,selectedSpell,prefs.hotkeys]))renderSpells();
   if(openWindow&&changed('window',[openWindow,busy,selectedSlot,guildList,prefs,openWindow==='players'?[current.players,current.inspection]:null,volatileFree()]))renderWindow();
@@ -971,7 +1008,7 @@ function cast(id){
   const skill=/^skill:(\d+)$/.exec(id);if(skill){useSkill(Number(skill[1]));return;}
   const s=current?.spells?.spells?.find(x=>x.id===id);
   if(!s)return;
-  if(!s.supported){announce(`${s.name} is not available in the web port yet.`);return;}
+  if(!s.supported){announce(`${s.name} has no effect.`);return;}
   command('/api/cast',{spellId:id});
 }
 function inventoryUse(slot){
@@ -1143,7 +1180,7 @@ document.addEventListener('keydown',e=>{
     // Select an entry, then F-key binds it; its own key then uses it.
     if(sidePanel!=='inventory'&&sidePanel!=='quests'&&selectedSpell!==null&&prefs.hotkeys[e.key]!==selectedSpell){
       for(const [k,v] of Object.entries(prefs.hotkeys))if(v===selectedSpell)delete prefs.hotkeys[k];
-      prefs.hotkeys[e.key]=selectedSpell;savePrefs();renderSpells();announce(`Bound to ${e.key}.`);return;
+      prefs.hotkeys[e.key]=selectedSpell;savePrefs();renderSpells();renderHotbar();announce(`Bound to ${e.key}.`);return;
     }
     if(prefs.hotkeys[e.key]!==undefined)cast(prefs.hotkeys[e.key]);
   }
@@ -1186,8 +1223,6 @@ canvas.addEventListener('click',e=>{
   if(!current)return;
   // Screen pixel -> world tile through the camera (the view scrolls with the player).
   const r=canvas.getBoundingClientRect(),vx=(e.clientX-r.left)/r.width*384,vy=(e.clientY-r.top)/r.height*384;
-  // The minimap opens the world map.
-  if(prefs.minimap&&vx>=MINIMAP.x-2&&vx<=MINIMAP.x+MINIMAP.size+2&&vy>=MINIMAP.y-2&&vy<=MINIMAP.y+MINIMAP.size+2){toggleWorldMap();return;}
   const x=Math.floor((vx+view.x)/32),y=Math.floor((vy+view.y)/32);
   // frmMain picViewport_MouseDown: a left click only looks ("You see a <monster>!"); Ctrl attacks.
   if(x===current.state.x&&y===current.state.y&&current.groundItems?.some(i=>i.x===x&&i.y===y)){pickup();return;}

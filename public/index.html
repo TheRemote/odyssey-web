@@ -37,58 +37,82 @@
 
     <!-- ===================== Main game screen (frmMain) ===================== -->
     <section id="game-screen" class="screen game-screen" hidden>
-      <canvas id="world" class="viewport" width="384" height="384" tabindex="0" aria-label="Game world"></canvas>
-      <div id="viewport-banner" class="viewport-banner" hidden></div>
+      <!-- Top bar: where you are, the waypoint, and the screen buttons. -->
+      <header class="topbar">
+        <div id="location" class="location" title="Current map">[—]</div>
+        <div id="topbar-waypoint" class="topbar-waypoint" hidden></div>
+        <div class="topbar-buttons">
+          <button id="open-map" type="button" class="topbar-button" title="World map (M)">Map</button>
+          <button id="fullscreen" type="button" class="topbar-button" title="Toggle full screen" aria-label="Toggle full screen">⛶</button>
+          <button id="account-logout" type="button" class="topbar-button" title="Log out" aria-label="Log out">⏻</button>
+        </div>
+      </header>
 
-      <div id="location" class="location" title="Current map">[—]</div>
-      <canvas id="stats" class="stats" width="150" height="45" aria-label="Health, energy, mana and experience"></canvas>
-      <canvas id="inventory" class="inventory" width="181" height="181" tabindex="0" aria-label="Inventory. Click to select, double-click to use or equip, right-click to drop."></canvas>
-      <div id="spell-list" class="spell-list" hidden>
-        <div class="spell-list-title" id="spell-list-title">Magic</div>
-        <ol id="spell-items" tabindex="0" aria-label="Spells and skills. Double-click to cast; press F1–F10 to bind a hotkey."></ol>
-        <p class="spell-hint" id="spell-hint">Double-click to use · select, then F1–F10 to bind</p>
-        <p class="quest-distance" id="quest-distance" hidden></p><div class="quest-actions" id="quest-actions" hidden><button id="quest-waypoint" type="button" disabled>Set waypoint</button><a id="quest-guide" class="quest-guide" href="/quests/" target="_blank" rel="noopener" hidden>Guide</a></div>
+      <!-- The game view: 12×12 tiles at 1.5× (nothing is drawn over it but the waypoint arrow). -->
+      <div class="view-frame">
+        <canvas id="world" class="viewport" width="384" height="384" tabindex="0" aria-label="Game world"></canvas>
+        <div id="viewport-banner" class="viewport-banner" hidden></div>
       </div>
-      <canvas id="cur-object" class="cur-object" width="32" height="32" aria-hidden="true"></canvas>
-      <div id="cur-object-name" class="cur-object-name"></div>
-      <div id="object-info" class="object-info" aria-live="polite"></div>
 
-      <nav class="menu" aria-label="Game menu">
-        <button class="menu-button" data-menu="stats">Stats</button>
-        <button class="menu-button" data-menu="trade">Trade</button>
-        <button class="menu-button" data-menu="sell">Sell</button>
-        <button class="menu-button" data-menu="bank">Bank</button>
-        <button class="menu-button" data-menu="repair">Repair</button>
-        <button class="menu-button" data-menu="guilds">Guilds</button>
-        <button class="menu-button" data-menu="options">Options</button>
-        <button class="menu-button" data-menu="inventory">Inventory</button>
-        <button class="menu-button" data-menu="magic">Magic</button>
-        <button class="menu-button" data-menu="skills">Skills</button>
-        <button class="menu-button" data-menu="quests">Quests</button>
-      </nav>
-      <span class="light" data-light="stats"></span>
-      <span class="light" data-light="trade"></span>
-      <span class="light" data-light="sell"></span>
-      <span class="light" data-light="bank"></span>
-      <span class="light" data-light="repair"></span>
-      <span class="light" data-light="guilds"></span>
-      <span class="light" data-light="options"></span>
-      <span class="light" data-light="inventory"></span>
-      <span class="light" data-light="magic"></span>
-      <span class="light" data-light="skills"></span>
-      <span class="light" data-light="quests"></span>
-      <button id="fullscreen" class="title-button fullscreen" title="Toggle full screen" aria-label="Toggle full screen"></button>
-      <button id="account-logout" class="title-button close" title="Log out" aria-label="Log out"></button>
+      <!-- Hotbar: F1–F10 (bind a spell or skill: select it, then press the key). -->
+      <div id="hotbar" class="hotbar" aria-label="Hotkeys F1–F10"></div>
 
-      <!-- Chat (picChatContainer) -->
-      <section class="chat" aria-label="Chat">
+      <!-- Minimap panel -->
+      <section class="panel minimap-panel" aria-label="Minimap">
+        <canvas id="minimap" class="minimap" width="236" height="236" aria-label="Minimap. Click for the world map."></canvas>
+        <p id="minimap-caption" class="minimap-caption"></p>
+      </section>
+
+      <!-- Character card: vitals and the windows. -->
+      <section class="panel character-panel" aria-label="Character">
+        <div class="character-head"><span id="hud-name" class="hud-name"></span><span id="hud-level" class="hud-level"></span></div>
+        <div class="vitals"><div class="vital-labels" aria-hidden="true"><span>HP</span><span>EN</span><span>MP</span><span>XP</span></div>
+        <canvas id="stats" class="stats" width="150" height="45" aria-label="Health, energy, mana and experience"></canvas></div>
+        <div id="hud-facts" class="hud-facts"></div>
+        <nav class="menu" aria-label="Game menu">
+          <button class="menu-button" data-menu="stats"><span class="light" data-light="stats"></span>Stats</button>
+          <button class="menu-button" data-menu="trade"><span class="light" data-light="trade"></span>Trade</button>
+          <button class="menu-button" data-menu="sell"><span class="light" data-light="sell"></span>Sell</button>
+          <button class="menu-button" data-menu="bank"><span class="light" data-light="bank"></span>Bank</button>
+          <button class="menu-button" data-menu="repair"><span class="light" data-light="repair"></span>Repair</button>
+          <button class="menu-button" data-menu="guilds"><span class="light" data-light="guilds"></span>Guilds</button>
+          <button class="menu-button" data-menu="players"><span class="light" data-light="players"></span>Players</button>
+          <button class="menu-button" data-menu="options"><span class="light" data-light="options"></span>Options</button>
+        </nav>
+      </section>
+
+      <!-- Side panel: inventory, magic, skills, quests; the selected item below. -->
+      <section class="panel side-panel" aria-label="Inventory and abilities">
+        <div class="tabs" role="tablist">
+          <button class="menu-button tab" data-menu="inventory"><span class="light" data-light="inventory"></span>Items</button>
+          <button class="menu-button tab" data-menu="magic"><span class="light" data-light="magic"></span>Magic</button>
+          <button class="menu-button tab" data-menu="skills"><span class="light" data-light="skills"></span>Skills</button>
+          <button class="menu-button tab" data-menu="quests"><span class="light" data-light="quests"></span>Quests</button>
+        </div>
+        <div class="side-body">
+          <canvas id="inventory" class="inventory" width="181" height="181" tabindex="0" aria-label="Inventory. Click to select, double-click to use or equip, right-click to drop."></canvas>
+          <div id="spell-list" class="spell-list" hidden>
+            <div class="spell-list-title" id="spell-list-title">Magic</div>
+            <ol id="spell-items" tabindex="0" aria-label="Spells and skills. Double-click to cast; press F1–F10 to bind a hotkey."></ol>
+            <p class="spell-hint" id="spell-hint">Double-click to use · select, then F1–F10 to bind</p>
+            <p class="quest-distance" id="quest-distance" hidden></p><div class="quest-actions" id="quest-actions" hidden><button id="quest-waypoint" type="button" disabled>Set waypoint</button><a id="quest-guide" class="quest-guide" href="/quests/" target="_blank" rel="noopener" hidden>Guide</a></div>
+          </div>
+        </div>
+        <div class="item-box">
+          <canvas id="cur-object" class="cur-object" width="32" height="32" aria-hidden="true"></canvas>
+          <div id="cur-object-name" class="cur-object-name"></div>
+          <div id="object-info" class="object-info" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <!-- Chat -->
+      <section class="panel chat" aria-label="Chat">
         <ol id="chat-log" class="chat-log" role="log" aria-live="polite"></ol>
         <form id="chat-form" class="chat-form" autocomplete="off">
           <label for="chat-input" class="sr-only">Chat</label>
           <input id="chat-input" maxlength="255" placeholder="Press Enter to talk · /help for commands" spellcheck="false">
         </form>
       </section>
-
 
       <!-- ============ Windows (picBuy / picBank / picRepair / … overlay the viewport) ============ -->
       <section class="window" id="window-stats" data-window="stats" hidden aria-labelledby="stats-title">
@@ -140,7 +164,7 @@
       <section class="window worldmap" id="window-worldmap" data-window="worldmap" hidden aria-labelledby="worldmap-title">
         <header class="window-title"><h2 id="worldmap-title">Map</h2><button class="window-close" aria-label="Close">×</button></header>
         <div class="window-body">
-          <canvas id="worldmap-canvas" class="worldmap-canvas" width="352" height="300" aria-label="Map of the area. Click a place to walk there."></canvas>
+          <canvas id="worldmap-canvas" class="worldmap-canvas" width="496" height="440" aria-label="Map of the area. Click a place to walk there."></canvas>
           <p class="legend fine"><span class="key self"></span>You <span class="key player"></span>Players <span class="key npc"></span>NPCs <span class="key monster"></span>Monsters <span class="key route"></span>Waypoint · click to walk there · M to close</p>
         </div>
       </section>
