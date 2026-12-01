@@ -142,7 +142,6 @@ export class QuestRoutes {
   // then, for the doors that way passes, the way that fetches their keys first (again if that
   // way meets other doors), so only keys that matter are looked for. A door whose key can't be
   // found on the way is passed anyway, with a note that the key is needed.
-  // options.allowMaps: closed maps (guild halls) this walker may cross (their guild's hall).
   detail(from,questId,options={}){const was=this.allow;this.allow=options.allowMaps??null;
     try{const run=this.plan(from,questId,options);let r=run.next();while(!r.done)r=run.next();return r.value;}finally{this.allow=was;}}
   // The same, giving the event loop back between slices of the search (for the guides).

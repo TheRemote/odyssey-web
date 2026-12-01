@@ -57,8 +57,17 @@ export class LiveServer {
   }
   publish(owner=null,result={},updates=null,commandId=null){
     const results=updates??new Map(owner!==null&&result&&!(result instanceof Map)?[[owner,result]]:[]);
+    // One player's action changes what that player and those who can see them see, plus anyone a
+    // result names (deliveries, tells; chat goes wider): only they are brought up to date now.
+    // Everyone else is on the next world tick (every 50 ms), which publishes to all - building
+    // every client's view on every step made each move cost as much as the number of players.
+    const actor=owner!==null&&updates===null?this.session(owner):null;
+    const wide=[...results.values()].some(r=>r?.chat);
+    const named=new Set();for(const r of results.values()){for(const d of r?.deliveries??[])named.add(d.player);if(r?.tell)named.add(r.tell.recipient?.id);}
+    const near=me=>[[0,0],[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy])=>seen(me,actor.state.mapId,actor.state.x+dx,actor.state.y+dy));
     for(const [id,client] of this.clients){
-      if(!this.session(id))continue;
+      const me=this.session(id);if(!me)continue;
+      if(actor&&!wide&&id!==owner&&!results.has(id)&&!named.has(client.slot)&&!near(me))continue;
       try{
         const value=this.view(id,{}),mapId=value.state.mapId;
         const extra=results.get(id)??{};

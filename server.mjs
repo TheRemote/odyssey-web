@@ -850,12 +850,12 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
   // Sessions idle past the TTL end here (their progress is already in the account:
   // every commit mirrors sessions into it); the account's session is retired too.
   for(const [id,s] of sessions){
-    if(Date.now()-s.touched>TTL){sharedAccounts.logout(id);sessions.delete(id);}
+    if(Date.now()-s.touched>TTL){const acc=sharedAccounts.accounts.get(s.accountUsername);if(acc)acc.player=structuredClone(stripRuntime(s));sharedAccounts.logout(id);sessions.delete(id);}
     else s.lastMove=0;
   }
   // Derived stats are recomputed on load, never trusted from disk.
   for(const s of sessions.values()) if(s.character!==undefined) charactersEngine.apply(s);
-  function stripRuntime(s){const{stats,combat,regenAt,projectile,effect,tellFloodAt,ip,moveClock,nearNpc,npcGreeted,npcTalked,deathCause,...rest}=s;return rest;}
+  function stripRuntime(s){const{stats,combat,regenAt,projectile,effect,tellFloodAt,ip,moveClock,nearNpc,npcGreeted,npcTalked,deathCause,walkRouting,walkRoutedAt,...rest}=s;return rest;}
   // A session's combat.maps/parameters/monsters alias the shared monster state, which is
   // snapshotted once below; copying them with every session cost a copy of all hosted
   // areas per player per commit (the world maps host many more areas at once).
@@ -915,7 +915,9 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
       result=mutate();combatEngine.rebind();
       if(outside&&outside()!==outsideBefore)throw new Error('A scoped commit changed a session or account outside its scope.');
       // The account keeps a copy of its player for the next sign-in.
-      for(const [sid,s] of sessions)if(!inScope||inScope.has(sid)){const acc=sharedAccounts.accounts.get(s.accountUsername);if(acc)acc.player=structuredClone(stripRuntime(s));}
+      // (The account's copy of its player, for the next sign-in, is taken when a session ends:
+      // logout, sign-in elsewhere, expiry. Copying every player on every change was most of the
+      // server's time with many players.)
       const seen={sessions:new Map(),accounts:new Map(),auth:inScope?durableCache.auth:authJson(),ids:inScope?durableCache.ids:[...sessions.keys()].join()};
       let changed=seen.auth!==durableCache.auth||seen.ids!==durableCache.ids;
       for(const [sid,s] of sessions)if(!inScope||inScope.has(sid)){const json=JSON.stringify(stripRuntime(s));seen.sessions.set(sid,json);if(json!==durableCache.sessions.get(sid))changed=true;}
@@ -1170,8 +1172,11 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
         const x=Number(url.searchParams.get('x')),y=Number(url.searchParams.get('y'));
         if(!map||!Number.isInteger(x)||!Number.isInteger(y)||x<0||y<0||x>=map.width||y>=map.height)throw new HttpError(400,'Invalid place.');
         const keys=[...new Set((session.inventory?.items??[]).map(i=>i.objectId))];
-        const hall=halls.find(h=>h.id===guildService.lookup(session)?.guild?.hall)?.start?.map;
-        const found=questRoutes.detail({mapId:s.mapId,x:s.x,y:s.y},0,{keys,ends:[{mapId:s.mapId,x,y}],limit:600000,rounds:4,replan:false,allowMaps:hall?new Set([hall]):null});
+        // A long search runs in slices (the server keeps serving everyone meanwhile); one at a
+        // time per player, at most one a second.
+        const now=Date.now();if(session.walkRouting||now-(session.walkRoutedAt??0)<1000)throw new HttpError(429,'Still working out the last way; try again in a moment.');
+        session.walkRouting=true;session.walkRoutedAt=now;
+        let found;try{found=await questRoutes.detailAsync({mapId:s.mapId,x:s.x,y:s.y},0,{keys,ends:[{mapId:s.mapId,x,y}],limit:600000,rounds:4,replan:false});}finally{session.walkRouting=false;}
         // Walking does what stepping does: plates and lever tiles on the way open their gates
         // as the walker crosses them. A way that needs more (picking up a key, clicking
         // something, a key door without its key) is not walked: the reply says why.

@@ -37,11 +37,14 @@ export class SessionStore {
     const temporary=path.join(dir,`.sessions-${randomUUID()}.tmp`);
     let fd;
     try {
-      fd=openSync(temporary,'wx',0o600);writeFileSync(fd,data);fsyncSync(fd);closeSync(fd);fd=undefined;
+      // Every change is written and renamed into place at once (a crashed process loses nothing:
+      // the system has the file). Forcing it onto the disk (fsync, which waits for the drive) is
+      // done at most once a second: a write per player step was most of the server's time.
+      const now=Date.now(),flush=now-(this.flushedAt??0)>=1000;
+      fd=openSync(temporary,'wx',0o600);writeFileSync(fd,data);if(flush)fsyncSync(fd);closeSync(fd);fd=undefined;
       renameSync(temporary,this.file);
       // Persist directory entry on systems that support fsync on directories.
-      const directory=openSync(dir,'r');
-      try{fsyncSync(directory);}finally{closeSync(directory);}
+      if(flush){const directory=openSync(dir,'r');try{fsyncSync(directory);}finally{closeSync(directory);}this.flushedAt=now;}
       this.metadata=structuredClone(metadata);
     }catch(error){
       if(fd!==undefined)closeSync(fd);

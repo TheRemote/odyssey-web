@@ -715,7 +715,7 @@ let walk=null,walkAsk=0;
 async function walkTo(target,tries=0){
   if(!current?.map)return;const s=current.state,ask=++walkAsk;walk=null;
   if(s.x===target.x&&s.y===target.y)return;
-  let r=null;try{r=await api(`/api/walk-route?x=${target.x}&y=${target.y}`);}catch{}
+  let r=null;try{r=await api(`/api/walk-route?x=${target.x}&y=${target.y}`);}catch(error){if(error.status===429)return;}
   if(ask!==walkAsk)return; // clicked again meanwhile
   if(!r?.path){announce(r?.reason??'There is no way to walk there from here.');return;}
   walk={path:r.path,target,mapId:current.state.mapId,wait:0,tries};
@@ -876,11 +876,13 @@ async function fetchRoute(){
     questRoute=r.route&&r.route.quest===quests.waypoint?{quest:r.route.quest,path:r.route.path,notes:r.route.notes??[],told,arrived:false}:null;
     // No way from here (staff walking through walls, a gate shut for now...): no message, just
     // ask again every 2 s while the waypoint is set; the line comes back once there is a way.
-    if(r.route&&!r.route.path)retryRoute();
+    if(r.route&&!r.route.path)retryRoute();else if(r.route?.path)routeRetries=0;
     trimRoute();
   }catch{retryRoute();}
 }
-function retryRoute(){clearTimeout(routeTimer);routeTimer=setTimeout(()=>{if(quests.waypoint)fetchRoute();},2000);}
+// No way yet: ask again, less often each time (2 s, 4 s, … up to 30 s; reset by a route).
+let routeRetries=0;
+function retryRoute(){clearTimeout(routeTimer);const wait=Math.min(30000,2000*2**Math.min(4,routeRetries++));routeTimer=setTimeout(()=>{if(quests.waypoint)fetchRoute();},wait);}
 const questName=id=>quests.list?.find(q=>q.id===id)?.name??`quest ${id}`;
 async function setWaypoint(id,{quiet=false}={}){
   const r=await command('/api/quests',{waypoint:id});if(!r)return;
