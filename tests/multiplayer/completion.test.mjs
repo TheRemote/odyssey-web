@@ -48,7 +48,7 @@ test('clicking an NPC within its radius opens its menu; too far away it only say
   commit(a.id,()=>{Object.assign(a.session.state,{...at(7,5,8)});return {ok:true};});
   const npc=at(7,5,5),near=await api.post('/api/click',{sessionId:a.id,x:npc.x,y:npc.y});
   assert.equal(near.status,200);assert.equal(near.data.event,'npc');
-  assert.deepEqual(near.data.npcMenu,{id:7,name:'Granny Korgins',shop:true,bank:false,repair:false,sell:false},'the menu rides on the ack');
+  assert.deepEqual(near.data.npcMenu,{id:7,name:'Granny Korgins',greeting:'Welcome to my lab of alchemy, young one.',talk:5,shop:true,bank:false,repair:false,sell:false},'the menu rides on the ack');
   await settle();assert.ok(a.notices().some(n=>n.startsWith('Granny Korgins says')),a.notices().join('|'));
   // On the overworld, a placement's radius limits who can trade.
   const map=api.internals.maps.get(1),placement=map.npcs[0];
