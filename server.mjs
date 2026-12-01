@@ -433,13 +433,25 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
     }
     return questRoutes.detail(from,questId,{keys,limit:150000,rounds:4,replan:false});
   }
-  // The time of day from the LIGHTTIMER script's light cycle: flag 71 is the light (20 darkest
-  // to 140 brightest, 5 a minute), flag 70 is 0 while it brightens and 1 while it dims.
-  // Darkest is midnight and brightest noon, so the hour is approximate (half-hour steps).
+  // The world clock drives the daylight (a web-port change: the LIGHTTIMER script stepped the
+  // light 5 a minute and the clock was read back from it). The light is a darkness level (0 is
+  // full light): 20 at noon, 140 at midnight, as the script's range, changing smoothly. One day
+  // lasts 48 minutes, as the script's cycle did. Flags 71 (light) and 70 (0 while it darkens,
+  // 1 while it brightens) are kept as LIGHTTIMER kept them for the scripts that read them.
+  // LIGHTTIMER still runs each minute; whatever it sets is replaced by the clock in the same
+  // change. A GM's /light N moves the clock to that light.
+  const DAY_MS=48*60000;let clockEpoch=0,scriptLight=false;
+  const hourAt=(now=Date.now())=>(((now-clockEpoch)%DAY_MS)+DAY_MS)%DAY_MS/DAY_MS*24;
+  const lightAt=hour=>Math.round(80+60*Math.cos(2*Math.PI*hour/24));
+  // The hour a light level is reached: in the morning (brightening) or the afternoon.
+  const hourFor=(light,brightening)=>{const t=Math.acos((Math.max(20,Math.min(140,light))-80)/60)/(2*Math.PI)*24;return brightening?t:24-t;};
+  const setClock=hour=>{clockEpoch=Date.now()-hour/24*DAY_MS;};
+  function applyClock(){
+    const hour=hourAt(),light=lightAt(hour),f=combatEngine.scriptFlags??(combatEngine.scriptFlags={});
+    combatEngine.outdoorLight=light;f[71]=light;f[70]=hour<12?1:0;
+  }
   function worldClock(){
-    const f=combatEngine.scriptFlags??{},light=Math.max(20,Math.min(140,f[71]??20)),dimming=(f[70]??0)===1;
-    const hour=dimming?12+12*(140-light)/120:12*(light-20)/120;
-    return {hour:Math.round(hour*2)/2%24,day:hour>=6&&hour<18};
+    const hour=hourAt();return {hour:Math.floor(hour*6)/6,day:hour>=6&&hour<18};
   }
   // Quest rewards (game/quests/rewards.mjs), worked out again after a script or object edit.
   let rewardCache=null;
@@ -643,7 +655,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
       doors:combatEngine.shared.doors.serializeAll(),
       world:combatEngine.shared.world.serialize(),
       guilds:combatEngine.shared.guilds.serialize(),
-      day:worldDay,motd:worldOptions.MOTD,scriptFlags:combatEngine.scriptFlags??{},scriptIni:combatEngine.scriptIni??{},
+      day:worldDay,clockHour:hourAt(),motd:worldOptions.MOTD,scriptFlags:combatEngine.scriptFlags??{},scriptIni:combatEngine.scriptIni??{},
       // Monster actors respawn from original map definitions after restart.
       monsters:{},worldMerge:1
     };
@@ -652,7 +664,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
   function runMinuteTimer(){
     const hostId=[...(liveRuntime?.clients.keys()??[])].find(id=>sessions.get(id)?.character&&sessions.get(id)?.name);
     if(!hostId)return false;
-    try{commit(null,()=>new Map([[hostId,withHook({},runLiveHook(sessions.get(hostId),'MINUTETIMER',[]))]]));}catch(error){liveRuntime.fault(error);return false;}
+    try{commit(null,()=>{scriptLight=true;try{return new Map([[hostId,withHook({},runLiveHook(sessions.get(hostId),'MINUTETIMER',[]))]]);}finally{scriptLight=false;applyClock();}});}catch(error){scriptLight=false;liveRuntime.fault(error);return false;}
     return true;
   }
   // modServer.bas JoinGame: everyone else sees "<name> has joined the game!"
@@ -843,8 +855,11 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
   store.metadata.worldMerge=1;
   combatEngine.scriptFlags=worldData.scriptFlags&&typeof worldData.scriptFlags==='object'?{...worldData.scriptFlags}:{};
   combatEngine.scriptIni=worldData.scriptIni&&typeof worldData.scriptIni==='object'?structuredClone(worldData.scriptIni):{};
-  // LIGHTTIMER keeps the light level in flag 71; resume from it rather than full daylight.
-  combatEngine.outdoorLight=(combatEngine.scriptFlags[71]??0)&255;
+  // The clock resumes where it was (an older save: from LIGHTTIMER's light, flags 71 and 70).
+  if(Number.isFinite(worldData.clockHour))setClock(worldData.clockHour);
+  else setClock(hourFor(combatEngine.scriptFlags[71]??20,(combatEngine.scriptFlags[70]??0)===1));
+  combatEngine.onSetLight=light=>{if(scriptLight)return;setClock(hourFor(light,hourAt()<12));applyClock();};
+  applyClock();
   for(const [id,s] of sessions)if((!sharedAccounts.accounts.has(s.accountUsername)||sharedAccounts.getSession(id)?.accountUsername!==s.accountUsername))throw new Error('Invalid saved account ownership.');
   for(const s of sessions.values())s.user=sharedAccounts.getByUsername(s.accountUsername).username;
   // Sessions idle past the TTL end here (their progress is already in the account:
@@ -1041,6 +1056,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
         };
         const online={scope:[...liveRuntime.clients.keys()]};
         if(groups.size)try{commit(null,()=>{
+          applyClock();
           const all=new Map();for(const ids of groups.values())for(const [id,r] of frameOf(ids))all.set(id,r);
           combatEngine.shared.world.advance(tick);
           return all;
@@ -2047,7 +2063,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
   });
   {const close=server.close.bind(server);server.close=(...args)=>{liveRuntime.stop();return close(...args);};server.on('listening',()=>{liveRuntime.start();if(warmQuestGuides)setTimeout(warmGuides,3000).unref?.();});server.on('close',()=>{liveRuntime.stop();if(guideSaveTimer){clearTimeout(guideSaveTimer);saveGuides();}});if(worldSaveInterval){server.on('close',()=>{if(worldSaveInterval){clearInterval(worldSaveInterval);worldSaveInterval=null;saveWorldNow();}});}}
   // Test/tooling only: never enabled by the production entry point.
-  if(exposeInternals)server.internals={scriptRows:()=>scriptRuntime.rows,questRoutes,parties,guideFor:id=>questGuide(id),combatEngine,sessions,skills:skillsEngine,bank:bankEngine,guildService:guildService,get liveRuntime(){return liveRuntime;},maps,catalog,commit,guildService,sharedAccounts,runMinuteTimer,saveWorldNow,guidesKept,saveGuides,saveContent,packMap:id=>packMap(maps.get(id))};
+  if(exposeInternals)server.internals={clock:{hour:()=>hourAt(),set:h=>{setClock(h);applyClock();},view:()=>worldClock()},scriptRows:()=>scriptRuntime.rows,questRoutes,parties,guideFor:id=>questGuide(id),combatEngine,sessions,skills:skillsEngine,bank:bankEngine,guildService:guildService,get liveRuntime(){return liveRuntime;},maps,catalog,commit,guildService,sharedAccounts,runMinuteTimer,saveWorldNow,guidesKept,saveGuides,saveContent,packMap:id=>packMap(maps.get(id))};
   return server;
 }
 

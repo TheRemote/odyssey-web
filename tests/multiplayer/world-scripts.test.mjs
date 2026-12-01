@@ -33,17 +33,23 @@ async function player(t,api,name){
 }
 const settle=()=>new Promise(r=>setTimeout(r,250));
 
-test('MINUTETIMER advances the shared minute counter and LIGHTTIMER day/night light',async t=>{
+test('MINUTETIMER advances the shared minute counter; the world clock drives the light',async t=>{
   const api=await start(t);
   await player(t,api,'Timekeeper');await player(t,api,'Watcher');
-  const engine=api.internals.combatEngine;
+  const engine=api.internals.combatEngine,clock=api.internals.clock;
+  clock.set(6);
   assert.equal(api.internals.runMinuteTimer(),true);
   assert.equal(engine.scriptFlags[94],1,'flag 94 is the minute counter');
-  assert.equal(engine.scriptFlags[71],5,'LIGHTTIMER: daytime light rises by 5');
-  assert.equal(engine.outdoorLight,5,'SetOutdoorLight(Light)');
+  assert.equal(engine.outdoorLight,80,'6 AM: halfway between midnight (140, darkest) and noon (20), whatever LIGHTTIMER stepped');
+  assert.equal(engine.scriptFlags[71],80,'flag 71 keeps the light for scripts');assert.equal(engine.scriptFlags[70],1,'brightening (the light value falling)');
   api.internals.runMinuteTimer();
   assert.equal(engine.scriptFlags[94],2,'one shared counter, not one per player');
-  assert.equal(engine.outdoorLight,10);
+  clock.set(0);assert.equal(engine.outdoorLight,140);assert.equal(clock.view().day,false);
+  clock.set(12);assert.equal(engine.outdoorLight,20);assert.equal(clock.view().day,true);
+  clock.set(18);assert.equal(engine.outdoorLight,80);assert.equal(engine.scriptFlags[70],0,'darkening');
+  // A GM's /light (SetOutdoorLight) moves the clock to that light.
+  engine.scripts.runtime.registry.get('SETOUTDOORLIGHT')([20]);
+  assert.ok(Math.abs(clock.hour()-12)<0.01);assert.equal(engine.outdoorLight,20);
 });
 
 test('GlobalMessage reaches every player and MapMessage only players on that map',async t=>{
@@ -88,5 +94,5 @@ test('script INI values persist with the world and World.Flag survives a restart
   const again=await start(t,{saveFile});
   assert.equal(again.internals.combatEngine.scripts.runtime.registry.get('READINISTR')(['Market','merchant','1','']),'100000042');
   assert.equal(again.internals.combatEngine.scriptFlags[94],1);
-  assert.equal(again.internals.combatEngine.outdoorLight,5,'light resumes from flag 71');
+  assert.ok(Math.abs(again.internals.clock.hour()-api.internals.clock.hour())<0.05,'the clock resumes where it was');
 });

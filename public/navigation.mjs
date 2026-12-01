@@ -94,7 +94,7 @@ function drawFog(x,map,explored,bx0,by0,bx1,by1,rect){
   const slot=`${w}x${h}`,key=`${map.id}:${bx0},${by0}:${explored.size}`;let c=fogCanvases.get(slot);
   if(!c){c=document.createElement('canvas');c.width=w;c.height=h;fogCanvases.set(slot,c);if(fogCanvases.size>8)fogCanvases.delete(fogCanvases.keys().next().value);}
   if(c.key!==key){c.key=key;const f=c.getContext('2d'),img=f.createImageData(w,h);
-    for(let by=by0;by<=by1;by++)for(let bx=bx0;bx<=bx1;bx++)if(!explored.has(`${bx},${by}`)){const i=((by-by0)*w+(bx-bx0))*4;img.data[i]=5;img.data[i+1]=6;img.data[i+2]=10;img.data[i+3]=199;}
+    for(let by=by0;by<=by1;by++)for(let bx=bx0;bx<=bx1;bx++)if(!explored.has(`${bx},${by}`)){const i=((by-by0)*w+(bx-bx0))*4;img.data[i]=5;img.data[i+1]=6;img.data[i+2]=10;img.data[i+3]=228;}
     f.putImageData(img,0,0);}
   const fog=c;
   const [x0,y0,bw,bh]=rect(bx0,by0);

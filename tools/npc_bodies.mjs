@@ -20,7 +20,7 @@ if(!saveFile){console.error('Usage: node tools/npc_bodies.mjs --save <sessions.j
 // [map, NPC number]: the NPCs whose body is a same-named monster that doesn't attack, and the
 // Sanguine Fiend (chosen although its monster attacks).
 const SWAPS=[[192,24],[323,19],[350,28],[427,14],[469,116],[500,30],[550,29],[551,49],[552,63],[580,72],[598,189],[638,161],
-  [850,142],[911,200],[918,58],[922,64],[1113,72],[1234,42],[1238,44],[1315,84],[1316,86],[1403,72],[1550,110],[1,81]];
+  [850,142],[911,200],[918,58],[922,64],[1113,72],[1234,42],[1238,44],[1315,84],[1316,86],[1403,72],[1550,110],[1,81],[1,114]];
 // Archangel Lorae's body is an Angel, the Amazon Dealer's an Amazon. One slot is the body; other
 // monsters of the name nearby are guards or passers-by and stay, except for the Sanguine Fiend,
 // whose two fiends both stood in as the NPC.

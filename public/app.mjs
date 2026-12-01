@@ -170,7 +170,7 @@ function playSound(n){
 let pixelScale=1;
 // [canvas, drawing width, drawing height, width on screen (CSS px)]: each canvas's backing
 // store matches its on-screen size, and prepare() scales its drawing to fill it.
-const SHARP=[['world',384,384,600],['stats',150,45,300],['inventory',181,145,246],['cur-object',32,32,32],['minimap',240,240,240],['worldmap-canvas',830,556,830]];
+const SHARP=[['world',384,384,600],['stats',175,45,350],['inventory',181,145,246],['cur-object',32,32,32],['minimap',240,240,240],['worldmap-canvas',830,556,830]];
 function sharpen(scale){
   const k=Math.max(1,Math.min(6,scale*(devicePixelRatio||1)));
   if(Math.abs(k-pixelScale)<0.01&&$('world').width===Math.round(600*k))return;
@@ -762,7 +762,7 @@ requestAnimationFrame(animate);
 function selectedItem(){return current?itemAtSlot(selectedSlot,current.inventory,catalog):null;}
 function renderHud(){
   if(!current||!sheets)return;
-  prepare(statsCtx,150,45);drawStats(statsCtx,sheets.stats,current.state,current.character,current.inventory?.level);
+  prepare(statsCtx,175,45);drawStats(statsCtx,sheets.stats,current.state,current.character,current.inventory?.level,175);
   prepare(invCtx,181,145);drawInventory(invCtx,{background:sheets.inventory,objects:sheets.objects},current.inventory,catalog,selectedSlot||null);
   renderDetails();
 }
@@ -852,8 +852,8 @@ function renderServices(){
 // The time of day (worldClock on the server: the daylight cycle).
 function renderClock(){
   const c=current?.clock,el=$('clock');if(!c){el.textContent='';return;}
-  const h24=Math.floor(c.hour),m=c.hour%1?'30':'00',h12=(h24%12)||12;
-  el.textContent=`${c.day?'☀':'☾'} ${h12}:${m} ${h24<12?'AM':'PM'}`;el.classList.toggle('night',!c.day);el.title=`${c.day?'Day':'Night'}: about ${h12}:${m} ${h24<12?'AM':'PM'} (the time follows the daylight)`;
+  const h24=Math.floor(c.hour),m=String(Math.round(c.hour%1*60)%60).padStart(2,'0'),h12=(h24%12)||12;
+  el.textContent=`${c.day?'☀':'☾'} ${h12}:${m} ${h24<12?'AM':'PM'}`;el.classList.toggle('night',!c.day);el.title=`${c.day?'Day':'Night'}: about ${h12}:${m} ${h24<12?'AM':'PM'} (a day lasts 48 minutes; the daylight follows the clock)`;
 }
 function renderLights(){
   const npc=current?.shop?.npc,flags=npc?.flags??0;

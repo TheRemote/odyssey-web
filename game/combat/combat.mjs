@@ -271,7 +271,9 @@ export class SourceCombat {
     registry.set('GETOBJECTBASE',Object.assign(([id,x,y])=>{const a=this.services.mapSlots.at(id,x,y);return a?objectIndex(a,0):0;},{routesPlayers:true}));
     registry.set('GETMAPWIDTH',Object.assign(([id])=>this.maps.get(id)?.width??0,{routesPlayers:true}));
     registry.set('GETMAPHEIGHT',Object.assign(([id])=>this.maps.get(id)?.height??0,{routesPlayers:true}));
-    registry.set('SETOUTDOORLIGHT',Object.assign(([light])=>{if(Number.isInteger(light))this.outdoorLight=light&255;return 0;},{routesPlayers:true}));
+    // The light follows the world clock (server.mjs): onSetLight moves the clock to that light
+    // (a GM's /light); without it (tests, the bare engine) the level is set as before.
+    registry.set('SETOUTDOORLIGHT',Object.assign(([light])=>{if(!Number.isInteger(light))return 0;if(this.onSetLight)this.onSetLight(light&255);else this.outdoorLight=light&255;return 0;},{routesPlayers:true}));
     // modScript.bas OpenDoor: any tile becomes passable for ten seconds for everyone on the map.
     registry.set('OPENDOOR',Object.assign(([id,x,y],c)=>{
       const map=Number.isInteger(id)?this.maps.get(id):null;if(!map||!inBounds(map,x,y))return 0;

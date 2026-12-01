@@ -102,7 +102,7 @@ legend{color:var(--accent);padding:0 4px}
 .hud-level{color:var(--ink-dim);white-space:nowrap}
 .vitals{display:grid;grid-template-columns:24px 1fr;gap:6px;align-items:stretch}
 .vital-labels{display:grid;grid-template-rows:repeat(4,1fr);font:bold 11px var(--font);color:var(--ink-dim);align-items:center}
-.stats{display:block;width:300px;height:90px;image-rendering:pixelated}
+.stats{display:block;width:350px;height:90px;image-rendering:pixelated}
 .hud-facts{display:flex;justify-content:space-between;gap:8px;font-size:11px;color:var(--ink-dim)}
 .hud-facts b{color:var(--ink);font-weight:normal}
 .menu{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:auto}

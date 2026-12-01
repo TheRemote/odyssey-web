@@ -66,6 +66,16 @@ export class Lighting {
     // Darkness per tile from its zone (modLighting UpdateLights per zone).
     const dark=new Int16Array(cols*(ty1-ty0+1));
     for(let ty=ty0;ty<=ty1;ty++)for(let tx=tx0;tx<=tx1;tx++)dark[(ty-ty0)*cols+tx-tx0]=this.darkness(map.zones?zoneAt(map,tx,ty).flags:flags,outdoor);
+    // A darker zone's darkness spills a few tiles into the lighter one next to it, fading out
+    // (a web-port softening: an always-dark zone met its neighbour in a hard line). Inside the
+    // dark zone nothing changes.
+    let lo=dark[0],hi=dark[0];for(const v of dark){if(v<lo)lo=v;if(v>hi)hi=v;}
+    if(hi>lo){const R=4,rows=ty1-ty0+1,src=dark.slice();
+      for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){let v=src[y*cols+x];
+        for(let dy=-R;dy<=R;dy++){const yy=y+dy;if(yy<0||yy>=rows)continue;
+          for(let dx=-R;dx<=R;dx++){const xx=x+dx;if(xx<0||xx>=cols)continue;const n=src[yy*cols+xx];if(n<=v)continue;
+            const w=n*(R+1-Math.max(Math.abs(dx),Math.abs(dy)))/(R+1);if(w>v)v=w;}}
+        dark[y*cols+x]=Math.round(v);}}
     const darknessAt=(tx,ty)=>tx>=tx0&&tx<=tx1&&ty>=ty0&&ty<=ty1?dark[(ty-ty0)*cols+tx-tx0]:outdoor;
     const ambientAt=(tx,ty)=>255-darknessAt(tx,ty);
     const special=[],sources=[],opts=new Uint8Array(dark.length);let anyDark=false;

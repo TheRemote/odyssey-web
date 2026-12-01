@@ -14,9 +14,10 @@ function drawArt(ctx,image,w,h){
   const smooth=ctx.imageSmoothingEnabled;
   ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.drawImage(image,0,0,w,h);ctx.imageSmoothingEnabled=smooth;
 }
-export function drawStats(ctx,bars,state,character,inventoryLevel){
-  ctx.clearRect(0,0,150,45);
-  drawArt(ctx,bars,150,45);
+// w: the drawing width (the original's bars are 150 wide; the card stretches them to its column).
+export function drawStats(ctx,bars,state,character,inventoryLevel,w=150){
+  ctx.clearRect(0,0,w,45);
+  drawArt(ctx,bars,w,45);
   ctx.font='bold 9px Verdana,Tahoma,sans-serif';ctx.textAlign='center';ctx.textBaseline='top';
   const level=inventoryLevel??character?.level??1;
   const rows=[
@@ -28,8 +29,8 @@ export function drawStats(ctx,bars,state,character,inventoryLevel){
   for(const [value,max,top] of rows){
     const v=Math.max(0,Number(value)||0),m=Math.max(0,Number(max)||0),p=m>0?Math.min(1,v/m):0;
     // stats.rsc bars are 10 rows tall (0–9, 12–21, 24–33, 36–45); blank the whole bar height.
-    ctx.fillStyle='#000';ctx.fillRect(Math.floor(150*p),top,150-Math.floor(150*p),10);
-    if(m>0)text3d(ctx,`${Math.floor(p*100)}% ${v}/${m}`,75,top);
+    ctx.fillStyle='#000';ctx.fillRect(Math.floor(w*p),top,w-Math.floor(w*p),10);
+    if(m>0)text3d(ctx,`${Math.floor(p*100)}% ${v}/${m}`,w/2,top);
   }
 }
 export function slotOrigin(slot){
