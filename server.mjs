@@ -761,7 +761,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
   }
   // Derived stats are recomputed on load, never trusted from disk.
   for(const s of sessions.values()) if(s.character!==undefined) charactersEngine.apply(s);
-  function stripRuntime(s){const{stats,combat,regenAt,projectile,effect,tellFloodAt,ip,moveClock,nearNpc,npcGreeted,npcTalked,...rest}=s;return rest;}
+  function stripRuntime(s){const{stats,combat,regenAt,projectile,effect,tellFloodAt,ip,moveClock,nearNpc,npcGreeted,npcTalked,deathCause,...rest}=s;return rest;}
   // A session's combat.maps/parameters/monsters alias the shared monster state, which is
   // snapshotted once below; copying them with every session cost a copy of all hosted
   // areas per player per commit (the world maps host many more areas at once).
@@ -994,6 +994,12 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
       // Quests: the list with this character's progress; with route=1 also the path to the
       // waypoint quest ([[map, x, y], ...], the next step first; [] when there; null when
       // no Quest tile can be reached).
+      // The login screen: players online, the message of the day and news (public).
+      if (req.method==='GET' && url.pathname==='/api/welcome'){
+        let news=[];try{news=JSON.parse(readFileSync(path.join(ROOT,'data/game/news.json'),'utf8')).slice(0,6);}catch{}
+        const online=liveRuntime?Object.values(liveRuntime.players()).filter(s=>s.name&&s.status!==25).length:0;
+        return json(200,{online,motd:worldOptions.MOTD??'',news});
+      }
       // Written guides for the /quests pages: public, no sign-in.
       if (req.method==='GET' && url.pathname==='/api/quest-guides')return json(200,{quests:quests.map(q=>({id:q.id,name:q.name,description:q.description,minLevel:q.minLevel,pk:q.pk,located:questRoutes.located(q.id)}))});
       if (req.method==='GET' && url.pathname==='/api/quest-guide'){
@@ -1017,6 +1023,18 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
           route={quest:progress.waypoint,from:[s.mapId,s.x,s.y],path:found?.path??null,notes:found?describeNotes(found):[]};
         }
         return json(200,{version:questsVersion,quests:list,waypoint:progress.waypoint,route});
+      }
+      // The map's landmarks for the minimap and map: NPCs and what they offer, quest entrances.
+      if (req.method==='GET' && url.pathname==='/api/landmarks') {
+        const session=getSession(sessionParam()),map=maps.get(session.state.mapId);
+        const npcs=(map?.npcs??[]).map(n=>{const d=npcCatalog.npcs.find(x=>x.id===n.npc);if(!d)return null;
+          const services=[(d.offers??[]).some(o=>o.giveObjectId>0)&&'shop',d.flags&4&&'sell',d.flags&1&&'bank',d.flags&2&&'repair'].filter(Boolean);
+          return {x:n.x,y:n.y,name:d.name,services};}).filter(Boolean);
+        const questStarts=[];
+        // One mark per quest not yet completed: its first Quest tile on this map.
+        const done=new Set(session.quests?.completed??[]);
+        for(const q of quests){if(done.has(q.id))continue;const t=(questRoutes.targets.get(q.id)??[]).find(t=>t.mapId===map?.id);if(t)questStarts.push({x:t.x,y:t.y,quest:q.id,name:q.name,minLevel:q.minLevel});}
+        return json(200,{mapId:map?.id??0,npcs,quests:questStarts});
       }
       // Click to walk (minimap and map window): the way to a tile with the quest guides' router
       // (doors, warps, map edges), [[map, x, y], ...] with the next step first; null: no way.

@@ -11,6 +11,8 @@ export class SourceLife {
   announceDeath(c,p,{killer=0,monsterId=0}={}){
     const victim=c.players?.[p]??(p===c.playerId?c.session:null);if(!victim)return;
     const name=victim.name??'',state=victim.state;
+    // For the death screen: what killed them (kill() keeps it on the death).
+    victim.deathCause=monsterId?{kind:'monster',name:this.monsterName(monsterId)}:killer>=1?{kind:'player',name:(c.players?.[killer]??null)?.name??'another player'}:null;
     const tell=(player,text)=>(c.messages??=[]).push({player,text,color:12});
     const others=(text,except)=>(c.broadcasts??=[]).push({map:null,text,color:12,except});
     // "The victim's map" is everyone who can see the victim (docs/world-merge.md).
@@ -56,7 +58,13 @@ export class SourceLife {
   kill(c,p,killer,{playerAt,invoke,draw}) {
     const session=playerAt(c,p);if(!session)return false;
     const sourceHp=session.death?.sourceHp??session.state.hp;
-    session.death={respawnAt:c.now+this.worldConfig.deathTime*1000,sourceHp};
+    // The death screen: the cause (announceDeath's, or the killing player, or the place) and
+    // where they will wake (their guild hall, else the start location resurrect() picks).
+    const cause=session.deathCause??(killer>=1&&killer!==p?{kind:'player',name:playerAt(c,killer)?.name??'another player'}:{kind:'place'});delete session.deathCause;
+    const hall=(c.guilds?.[session.guild]??this.worldConfig.guilds.find(g=>g.id===session.guild))?.hall;
+    const start=hall>0?this.worldConfig.halls.find(h=>h.id===hall):session.inventory.level<=15?this.worldConfig.starts[2]:null;
+    const wake=hall>0?`your guild hall${start?.name?` (${start.name})`:''}`:start?(this.maps.get(start.mapId)?.name||'town'):'one of the town inns';
+    session.death={respawnAt:c.now+this.worldConfig.deathTime*1000,sourceHp,cause,wake};
     // IsDead/DeadTick are set BEFORE PLAYERDIE. Stop protects possessions;
     // it does not veto death or its six-second wait.
     // modServer.bas 1077: on an arena (map flag bit 7) the player dies but drops nothing and

@@ -65,10 +65,11 @@ export function drawInventory(ctx,{background,objects},inventory,catalog,selecte
     const {x,y}=slotOrigin(item.slot);
     if(item.equipped){ctx.fillStyle='rgb(0,255,255)';ctx.fillRect(x+4,y+4,24,24);}
     drawObject(ctx,objects,catalog.get(item.objectId)?.sprite,x,y);
+    qualityFrame(ctx,item,catalog,x,y);
   }
   // Equipment row (EquippedObject 1–5): items equipped out of the bag.
   equipmentRow(items,catalog).forEach((item,i)=>{
-    if(!item)return;const {x,y}=slotOrigin(21+i);drawObject(ctx,objects,catalog.get(item.objectId)?.sprite,x,y);
+    if(!item)return;const {x,y}=slotOrigin(21+i);drawObject(ctx,objects,catalog.get(item.objectId)?.sprite,x,y);qualityFrame(ctx,item,catalog,x,y);
   });
   if(selected){
     // modInterface.bas DrawSelection: the equipment row's square sits 1 px lower (the items
@@ -127,4 +128,37 @@ export function describeItem(item,object,classes=[]){
   if(f&64)lines.push('Cannot be traded');
   if(object.sellPrice>0)lines.push(`Sells for ${object.sellPrice} gold`);
   return lines.join('\n');
+}
+
+// Item quality for its name's colour (a web-port help): rare (two or more bonuses), magic (a
+// bonus or an affix name), special (a key, or one that cannot be traded), or common.
+export const RARITY={common:'#e8e8e8',magic:'#6aa8ff',rare:'#c77dff',special:'#ffd34d'};
+export function rarity(item,object){
+  const bonuses=item?.bonuses?.length??0;
+  if(bonuses>=2)return 'rare';
+  if(bonuses===1||(item?.displayName&&object&&item.displayName!==object.name))return 'magic';
+  if(object&&(object.type===7||(object.flags??0)&64))return 'special';
+  return 'common';
+}
+// What an item adds compared with the one worn in its place: [[label, difference], ...].
+const SLOT=t=>t===10?1:t;
+function itemNumbers(object){
+  const d=object?.data??[];
+  switch(object?.type){
+    case 1:return {Damage:d[1]??0};case 10:return {Damage:d[0]??0};
+    case 2:case 3:case 4:return {Defense:d[1]??0,'Magic Defense':d[2]??0};
+    case 8:return (d[0]??0)===0?{Damage:d[2]??0}:{Defense:d[2]??0};
+    default:return null;
+  }
+}
+export function compareItem(item,object,inventory,catalog){
+  const mine=itemNumbers(object);if(!mine||item?.equipped)return null;
+  const worn=(inventory?.items??[]).find(i=>i.equipped&&SLOT(catalog.get(i.objectId)?.type)===SLOT(object.type));
+  const theirs=worn?itemNumbers(catalog.get(worn.objectId))??{}:{};
+  return {worn:worn?(worn.displayName||catalog.get(worn.objectId)?.name):null,changes:Object.keys({...mine,...theirs}).map(k=>[k,(mine[k]??0)-(theirs[k]??0)]).filter(([,v])=>v!==0)};
+}
+// A thin frame in the item's quality colour (none for common items).
+function qualityFrame(ctx,item,catalog,x,y){
+  const q=rarity(item,catalog.get(item.objectId));if(q==='common')return;
+  ctx.save();ctx.strokeStyle=RARITY[q];ctx.globalAlpha=0.85;ctx.lineWidth=1;ctx.strokeRect(x+1.5,y+1.5,29,29);ctx.restore();
 }

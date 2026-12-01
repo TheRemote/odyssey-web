@@ -62,13 +62,32 @@ export function findPath(map,from,to,canStep,limit=40000){
   return null;
 }
 
+/* ------------------------------------------------------------------ landmarks and fog */
+// Landmarks: an NPC's first service as a letter, a quest entrance as "!".
+const SERVICE={shop:['$','#ffd34d'],sell:['¢','#ffd34d'],bank:['B','#5fd3ff'],repair:['R','#c0c0c0']};
+function glyph(x,cx,cy,text,color,size=10){
+  x.save();x.font=`bold ${size}px Verdana, sans-serif`;x.textAlign='center';x.textBaseline='middle';
+  x.fillStyle='#000';x.beginPath();x.arc(cx,cy,size*0.62,0,Math.PI*2);x.fill();x.strokeStyle=color;x.lineWidth=1;x.stroke();
+  x.fillStyle=color;x.fillText(text,cx,cy+0.5);x.restore();
+}
+function drawLandmarks(x,landmarks,px,py,size){
+  for(const n of landmarks?.npcs??[]){const s=SERVICE[n.services?.[0]];if(s)glyph(x,px(n.x),py(n.y),s[0],s[1],size);}
+  for(const q of landmarks?.quests??[])glyph(x,px(q.x),py(q.y),'!','#ff9a3c',size);
+}
+// Unexplored 12×12 blocks (explored: a Set of "bx,by") are greyed out.
+function drawFog(x,map,explored,bx0,by0,bx1,by1,rect){
+  if(!explored)return;x.fillStyle='rgba(5,6,10,0.78)';
+  for(let by=by0;by<=by1;by++)for(let bx=bx0;bx<=bx1;bx++)if(bx>=0&&by>=0&&bx*12<map.width&&by*12<map.height&&!explored.has(`${bx},${by}`)){
+    const [rx,ry,rw,rh]=rect(bx,by),x0=Math.round(rx),y0=Math.round(ry);x.fillRect(x0,y0,Math.round(rx+rw)-x0,Math.round(ry+rh)-y0);}
+}
+
 /* ------------------------------------------------------------------ markers */
 export const MARK={self:'#ffffff',party:'#7dff6a',player:'#5fd3ff',monster:'#ff5a4f',npc:'#ffe066',route:'#ffd64d'};
 function dot(x,cx,cy,r,color){x.fillStyle='#000';x.fillRect(cx-r-1,cy-r-1,r*2+2,r*2+2);x.fillStyle=color;x.fillRect(cx-r,cy-r,r*2,r*2);}
 
 // The minimap: 48×48 tiles around the player, 2 px each, in a corner of the game view.
 // centre: the player's drawn position in tiles (fractional while walking), so the minimap glides.
-export function drawMinimap(x,overview,{map,state,centre,players,monsters,npcs,route,party=new Set(),at={x:384-100,y:4},size=96,tiles=48}){
+export function drawMinimap(x,overview,{map,state,centre,players,monsters,npcs,route,party=new Set(),landmarks=null,explored=null,at={x:384-100,y:4},size=96,tiles=48}){
   if(!overview)return;
   const c=centre??state,half=tiles/2;
   const sx=Math.max(0,Math.min(map.width-tiles,c.x+0.5-half)),sy=Math.max(0,Math.min(map.height-tiles,c.y+0.5-half));
@@ -78,8 +97,10 @@ export function drawMinimap(x,overview,{map,state,centre,players,monsters,npcs,r
   // From the whole tile before the view's edge, offset by the fraction: smooth, never blurred.
   const k=overview.ppt??1,tx0=Math.floor(sx),ty0=Math.floor(sy),w=Math.min(tiles+2,map.width-tx0),hgt=Math.min(tiles+2,map.height-ty0);
   x.imageSmoothingEnabled=false;x.drawImage(overview,tx0*k,ty0*k,w*k,hgt*k,at.x+(tx0-sx)*scale,at.y+(ty0-sy)*scale,w*scale,hgt*scale);
+  drawFog(x,map,explored,Math.floor(sx/12),Math.floor(sy/12),Math.floor((sx+tiles)/12),Math.floor((sy+tiles)/12),(bx,by)=>[at.x+(bx*12-sx)*scale,at.y+(by*12-sy)*scale,12*scale,12*scale]);
   for(const [m,tx,ty] of route??[])if(m===map.id){x.fillStyle=MARK.route;x.fillRect(px(tx)-0.5,py(ty)-0.5,1.5,1.5);}
   for(const n of npcs??[])dot(x,px(n.x),py(n.y),1.5,MARK.npc);
+  drawLandmarks(x,landmarks,px,py,9);
   for(const m of monsters??[])dot(x,px(m.x),py(m.y),1,MARK.monster);
   for(const p of players??[])if(!p.dead)dot(x,px(p.x),py(p.y),1.5,party.has(p.id)?MARK.party:MARK.player);
   dot(x,px(c.x),py(c.y),2,MARK.self);
@@ -90,18 +111,20 @@ export function drawMinimap(x,overview,{map,state,centre,players,monsters,npcs,r
 
 // The whole current map scaled into a canvas, with the same markers and the waypoint route.
 // Returns the transform so a click can be turned back into a tile.
-export function drawWorldMap(canvas,overview,{map,state,players,monsters,npcs,route,target,party=new Set()}){
+export function drawWorldMap(canvas,overview,{map,state,players,monsters,npcs,route,target,party=new Set(),landmarks=null,explored=null}){
   const x=canvas.getContext('2d'),W=canvas.width,H=canvas.height;
   x.fillStyle='#05060a';x.fillRect(0,0,W,H);
   if(!overview)return null;
   const scale=Math.min(W/map.width,H/map.height),ox=(W-map.width*scale)/2,oy=(H-map.height*scale)/2;
   x.imageSmoothingEnabled=scale<(overview.ppt??1);x.drawImage(overview,0,0,overview.width,overview.height,ox,oy,map.width*scale,map.height*scale);
   const px=tx=>ox+(tx+0.5)*scale,py=ty=>oy+(ty+0.5)*scale,r=Math.max(1.5,scale*0.6);
+  drawFog(x,map,explored,0,0,Math.ceil(map.width/12),Math.ceil(map.height/12),(bx,by)=>[ox+bx*12*scale,oy+by*12*scale,Math.min(12,map.width-bx*12)*scale,Math.min(12,map.height-by*12)*scale]);
   x.fillStyle=MARK.route;for(const [m,tx,ty] of route??[])if(m===map.id)x.fillRect(px(tx)-r/2,py(ty)-r/2,r,r);
   for(const n of npcs??[])dot(x,px(n.x),py(n.y),r,MARK.npc);
   for(const m of monsters??[])dot(x,px(m.x),py(m.y),r*0.8,MARK.monster);
   for(const p of players??[])if(!p.dead)dot(x,px(p.x),py(p.y),r,party.has(p.id)?MARK.party:MARK.player);
   if(target){x.strokeStyle='#000';x.lineWidth=4;x.beginPath();x.arc(px(target.x),py(target.y),r*3,0,Math.PI*2);x.stroke();x.strokeStyle=MARK.route;x.lineWidth=2;x.stroke();}
+  drawLandmarks(x,landmarks,px,py,10);
   dot(x,px(state.x),py(state.y),r*1.3,MARK.self);
   return {scale,ox,oy,tile:(cx,cy)=>({x:Math.floor((cx-ox)/scale),y:Math.floor((cy-oy)/scale)})};
 }

@@ -30,6 +30,12 @@
           </form>
           <p id="account-status" class="status" role="status" aria-live="polite"></p>
           <p class="fine">Account names are 3–15 letters, numbers or underscores. Use a password you don’t use anywhere else.</p>
+          <div id="welcome" class="welcome" hidden>
+            <p id="welcome-online" class="welcome-online"></p>
+            <p id="welcome-motd" class="welcome-motd"></p>
+            <h2>What’s new</h2>
+            <ul id="welcome-news" class="welcome-news"></ul>
+          </div>
         </div>
       </div>
       <div class="login-loading" id="loading" hidden><span id="loading-text">Loading…</span></div>
@@ -117,7 +123,10 @@
 
       <!-- Chat -->
       <section class="panel chat" aria-label="Chat">
-        <ol id="chat-log" class="chat-log" role="log" aria-live="polite"></ol>
+        <div class="chat-tabs" role="tablist" aria-label="Chat channels">
+          <button type="button" data-chat-tab="all" class="active">All</button><button type="button" data-chat-tab="party">Party</button><button type="button" data-chat-tab="guild">Guild</button><button type="button" data-chat-tab="tell">Tells</button><button type="button" data-chat-tab="system">System</button>
+        </div>
+        <ol id="chat-log" class="chat-log" role="log" aria-live="polite" data-tab="all"></ol>
         <form id="chat-form" class="chat-form" autocomplete="off">
           <label for="chat-input" class="sr-only">Chat</label>
           <input id="chat-input" maxlength="255" placeholder="Press Enter to talk · /help for commands" spellcheck="false">
@@ -155,6 +164,11 @@
         <div class="window-body" id="guilds-body"></div>
       </section>
 
+      <section class="window levelup" id="window-levelup" data-window="levelup" hidden aria-labelledby="levelup-title">
+        <header class="window-title"><h2 id="levelup-title">Level up!</h2><button class="window-close" aria-label="Close">×</button></header>
+        <div class="window-body" id="levelup-body"></div>
+      </section>
+
       <section class="window" id="window-inspect" data-window="inspect" hidden aria-labelledby="inspect-title">
         <header class="window-title"><h2 id="inspect-title">Inspect</h2><button class="window-close" aria-label="Close">×</button></header>
         <div class="window-body" id="inspect-body"><div id="inspection-result" class="inspection" role="status"></div></div>
@@ -164,7 +178,7 @@
         <header class="window-title"><h2 id="worldmap-title">Map</h2><button class="window-close" aria-label="Close">×</button></header>
         <div class="window-body">
           <canvas id="worldmap-canvas" class="worldmap-canvas" width="496" height="440" aria-label="Map of the area. Click a place to walk there."></canvas>
-          <p class="legend fine"><span class="key self"></span>You <span class="key player"></span>Players <span class="key party"></span>Party <span class="key npc"></span>NPCs <span class="key monster"></span>Monsters <span class="key route"></span>Waypoint · click to walk there · M to close</p>
+          <p class="legend fine"><span class="key self"></span>You <span class="key player"></span>Players <span class="key party"></span>Party <span class="key npc"></span>NPCs <span class="key monster"></span>Monsters <span class="key route"></span>Waypoint <b class="glyph shop">$</b>Shop <b class="glyph bank">B</b>Bank <b class="glyph repair">R</b>Repair <b class="glyph quest">!</b>Quest · click to walk there · M to close</p>
         </div>
       </section>
 
@@ -190,6 +204,7 @@
           <fieldset>
             <legend>Getting around</legend>
             <label class="check"><input type="checkbox" id="opt-minimap" checked> Minimap (click it for the world map)</label>
+            <label class="check"><input type="checkbox" id="opt-chat-times"> Show the time on chat lines</label>
           </fieldset>
           <fieldset>
             <legend>Keys</legend>
@@ -243,6 +258,7 @@
         <div class="window-body">
           <div id="creator-class" class="stack">
             <p class="fine">Choose your class. This cannot be changed later.</p>
+            <div class="creator-preview"><canvas id="creator-preview" width="64" height="64" aria-hidden="true"></canvas><span id="creator-preview-label"></span></div>
             <div class="class-grid" id="class-grid"></div>
           </div>
           <div id="creator-gender" class="stack">
@@ -258,18 +274,22 @@
         </div>
       </section>
 
-      <div id="death-banner" class="death-banner" hidden>You have died.<br><span id="death-wait">Waiting to be resurrected…</span></div>
+      <div id="death-banner" class="death-banner" hidden>You have died.<div id="death-detail" class="death-detail"></div><span id="death-wait">Waiting to be resurrected…</span></div>
       <div id="connection-banner" class="connection-banner" hidden><span id="connection-text">Reconnecting…</span><button id="retry" type="button">Retry</button></div>
     </section>
   </div>
   <!-- Touch controls -->
-  <div class="touch-pad" id="touch-pad" hidden>
+  <div class="touch-pad" id="touch-pad" hidden aria-label="Movement">
     <button data-direction="up" aria-label="Move up">▲</button>
     <button data-direction="left" aria-label="Move left">◀</button>
     <button data-direction="right" aria-label="Move right">▶</button>
     <button data-direction="down" aria-label="Move down">▼</button>
-    <button data-touch="attack" aria-label="Attack">⚔</button>
+  </div>
+  <div class="touch-actions" id="touch-actions" hidden aria-label="Actions">
+    <button data-touch="attack" aria-label="Attack (hold)">⚔</button>
     <button data-touch="pickup" aria-label="Pick up">✋</button>
+    <button data-touch="run" aria-label="Run" aria-pressed="false">🏃</button>
+    <button data-touch="chat" aria-label="Chat">💬</button>
   </div>
 </div>
 </body>

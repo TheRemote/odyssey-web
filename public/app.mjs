@@ -9,7 +9,7 @@ import {bindMovementInput} from './movement-input.mjs';
 import {WorldConnection} from './world-connection.mjs';
 import {MapChatHistory,formatMapChat,CHANNEL_COLORS,TellHistory,formatTell} from './chat.mjs';
 import {validatePasswordChange} from './password-change.mjs';
-import {drawStats,drawInventory,slotAt,itemAtSlot,describeItem,drawObject} from './hud.mjs';
+import {drawStats,drawInventory,slotAt,itemAtSlot,describeItem,drawObject,rarity,RARITY,compareItem} from './hud.mjs';
 import {VisualEffects} from './visual-effects.mjs';
 import {Lighting,Weather} from './lighting.mjs';
 import {tileAt,edgeAt,npcNear} from './world-map.mjs';
@@ -165,9 +165,18 @@ addEventListener('resize',fit);fit();
 
 /* ------------------------------------------------------------------ chat log */
 const MAX_LINES=300;
-function chat(text,color=14){
+// A chat line. kind: public (say, yell, emote, broadcast), guild, party, tell or system (the
+// tabs filter by it); name: the player who spoke (click to send them a tell, right-click to
+// inspect them if they are near). Party lines come as notices ("Name -> Party: text").
+function chat(text,color=14,{kind='system',name=null}={}){
   const log=$('chat-log'),atBottom=log.scrollHeight-log.scrollTop-log.clientHeight<30;
-  log.append(h('li',{class:`c${color}`},text));
+  const party=kind==='system'&&/^(.+?) -> Party: /.exec(text);if(party){kind='party';name=party[1];}
+  const time=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+  let parts=[text];const at=name?text.indexOf(name):-1;
+  if(at>=0)parts=[text.slice(0,at),h('span',{class:'chat-name',title:`Click: send ${name} a tell · right-click: inspect`,
+    onclick:()=>{const i=$('chat-input');i.value=`/t ${name} `;i.focus();},
+    oncontextmenu:e=>{e.preventDefault();const p=current?.players?.find(p=>p.name?.toUpperCase()===name.toUpperCase());if(p)inspectPlayer(p.id);else announce(`${name} is not nearby.`);}},name),text.slice(at+name.length)];
+  log.append(h('li',{class:`c${color}`,dataset:{kind}},h('time',{class:'chat-time'},time),...parts));
   while(log.children.length>MAX_LINES)log.firstChild.remove();
   if(atBottom)log.scrollTop=log.scrollHeight;
 }
@@ -177,10 +186,10 @@ function receiveChat(data){
   for(const m of publicChat.receive(data.mapChat,data.sessionId)){
     if(m.channel==='broadcast'&&m.direction==='incoming'&&!prefs.broadcasts)continue;
     if(m.direction==='incoming'&&ignoring(m.sender?.name))continue;
-    chat(formatMapChat(m),CHANNEL_COLORS[m.channel]);
+    chat(formatMapChat(m),CHANNEL_COLORS[m.channel],{kind:m.channel==='guild'?'guild':'public',name:m.sender?.name??null});
   }
   const before=tells.items.length;tells.receive(data.tells,data.sessionId);
-  for(const m of tells.items.slice(before)){if(m.direction==='incoming'&&ignoring(m.sender?.name))continue;chat(formatTell(m),10);}
+  for(const m of tells.items.slice(before)){if(m.direction==='incoming'&&ignoring(m.sender?.name))continue;chat(formatTell(m),10,{kind:'tell',name:m.direction==='incoming'?m.sender?.name:(m.recipient?.name??m.target??null)});}
 }
 
 /* ------------------------------------------------------------------ status line */
@@ -539,10 +548,36 @@ const minimapCtx=$('minimap').getContext('2d');
 function drawSideMinimap(map,centre){
   prepare(minimapCtx,240,240);minimapCtx.fillStyle='#05060a';minimapCtx.fillRect(0,0,240,240);
   const image=prefs.minimap?overviewFor(map):null;
-  if(image)minimapView=drawMinimap(minimapCtx,image,{map,state:current.state,centre,players:current.players,party:partyIds(),monsters:current.combat?.monsters,npcs:current.npcs,route:questRoute?.path,at:{x:0,y:0},size:240,tiles:36});
+  if(image)minimapView=drawMinimap(minimapCtx,image,{map,state:current.state,centre,players:current.players,party:partyIds(),landmarks:landmarksFor(map),explored:exploredFor(map),monsters:current.combat?.monsters,npcs:current.npcs,route:questRoute?.path,at:{x:0,y:0},size:240,tiles:36});
   else{minimapCtx.fillStyle='#4d546b';minimapCtx.font='11px Verdana, sans-serif';minimapCtx.textAlign='center';minimapCtx.fillText(prefs.minimap?'Drawing the map…':'Minimap off (Options)',120,120);}
   const s=current.state,zone=current.zone?.name;
-  $('minimap-caption').textContent=`${zone&&zone!==map.name?`${zone} · `:''}(${s.x}, ${s.y})`;
+  // With a waypoint: the quest's next step (its guide's note ahead on the way) instead.
+  const next=nextStep(),cap=$('minimap-caption'),text=next?`Next: ${next}`:`${zone&&zone!==map.name?`${zone} · `:''}(${s.x}, ${s.y})`;
+  if(cap.textContent!==text){cap.textContent=text;cap.title=next?`${questName(questRoute.quest)} — ${next}`:'';cap.classList.toggle('next-step',!!next);}
+}
+// Landmarks (shops, banks, repairers, quest entrances) of the map you are on, from the server.
+let landmarks={mapId:0,data:null,asked:0};
+function landmarksFor(map){
+  if(landmarks.mapId!==map.id&&performance.now()-landmarks.asked>2000){landmarks={mapId:map.id,data:null,asked:performance.now()};
+    api('/api/landmarks').then(r=>{if(r?.mapId===map.id)landmarks.data=r;}).catch(()=>{});}
+  return landmarks.mapId===map.id?landmarks.data:null;
+}
+// Fog of war: the 12×12 blocks of each map this character has seen (kept in this browser).
+let explored={key:null,maps:new Map(),dirty:false,savedAt:0};
+function exploredStore(){
+  const key=`odyssey.explored.${current?.identity?.name??''}`;
+  if(explored.key!==key){explored={key,maps:new Map(),dirty:false,savedAt:0};
+    const saved=storage(()=>JSON.parse(localStorage.getItem(key)||'{}'),{})??{};
+    for(const [m,list] of Object.entries(saved))explored.maps.set(Number(m),new Set(String(list).split(';').filter(Boolean)));}
+  return explored;
+}
+function exploredFor(map){return exploredStore().maps.get(map.id)??new Set();}
+function exploreTick(){
+  if(!current?.map||!current.identity?.name)return;const e=exploredStore(),s=current.state,map=current.map;
+  let set=e.maps.get(map.id);if(!set)e.maps.set(map.id,set=new Set());
+  for(let by=Math.floor(Math.max(0,s.y-6)/12);by<=Math.floor((s.y+6)/12);by++)for(let bx=Math.floor(Math.max(0,s.x-6)/12);bx<=Math.floor((s.x+6)/12);bx++){const k=`${bx},${by}`;if(!set.has(k)){set.add(k);e.dirty=true;}}
+  if(e.dirty&&performance.now()-e.savedAt>5000){e.dirty=false;e.savedAt=performance.now();
+    storage(()=>localStorage.setItem(e.key,JSON.stringify(Object.fromEntries([...e.maps].map(([m,v])=>[m,[...v].join(';')])))));}
 }
 // Clicking the minimap opens the full map (click a place there to walk to it).
 let minimapView=null;
@@ -573,7 +608,7 @@ function questDistance(){
 function toggleWorldMap(){if(openWindow==='worldmap')closeWindow();else showWindow('worldmap');}
 function drawWorld(){
   if(!current?.map)return;const map=current.map;
-  worldMapView=drawWorldMap($('worldmap-canvas'),overviewFor(map),{map,state:current.state,players:current.players,party:partyIds(),monsters:current.combat?.monsters,npcs:current.npcs,route:questRoute?.path,target:routeTarget(questRoute?.path,map.id)});
+  worldMapView=drawWorldMap($('worldmap-canvas'),overviewFor(map),{map,state:current.state,players:current.players,party:partyIds(),landmarks:landmarksFor(map),explored:exploredFor(map),monsters:current.combat?.monsters,npcs:current.npcs,route:questRoute?.path,target:routeTarget(questRoute?.path,map.id)});
   const zone=current.zone?.name||map.name||'';$('worldmap-title').textContent=zone&&zone!==map.name?`${map.name} — ${zone}`:map.name||'Map';
 }
 // Click to walk (the map window): the server finds the way with the quest guides' router
@@ -602,7 +637,7 @@ function stepWalk(){
 }
 let frames=0,frameRate=0,frameWindow=0;
 function animate(now){
-  movement.poll();stepWalk();
+  movement.poll();stepWalk();if(touchDir)move(touchDir,{running:touchRun});
   if(ctrlHeld)attackFacing();
   // Every display frame: the view scrolls with the player, so a capped rate shows as judder.
   if(current){const t0=PERF?performance.now():0,built=PERF?.built??0;render();
@@ -629,12 +664,14 @@ function renderDetails(){
   const item=sidePanel==='inventory'?selectedItem():null,object=item&&catalog.get(item.objectId);
   prepare(curCtx,32,32);if(object)drawObject(curCtx,sheets.objects,object.sprite,0,0);
   let title='',body='';
-  if(item){title=item.displayName||object?.name||'';body=describeItem(item,object,characterConfig?.classes).split('\n').slice(1).join('\n');}
+  if(item){title=item.displayName||object?.name||'';body=describeItem(item,object,characterConfig?.classes).split('\n').slice(1).join('\n');
+    const cmp=compareItem(item,object,current.inventory,catalog);if(cmp?.changes.length)body+=`\nCompared with ${cmp.worn?`your ${cmp.worn}`:'nothing worn'}: ${cmp.changes.map(([k,v])=>`${v>0?'+':''}${v} ${k}`).join(', ')}`;}
   else if(sidePanel!=='inventory'&&panelDetail){({title,body}=panelDetail);}
   else{const ground=sidePanel==='inventory'&&current.groundItems?.find(i=>i.x===current.state.x&&i.y===current.state.y);
     body=ground?`On the ground: ${catalog.get(ground.objectId)?.name??'an object'}${ground.quantity>1?` × ${ground.quantity}`:''}\nPress G to pick it up.`:helpText();}
   const box=document.querySelector('.item-box');box.classList.toggle('bare',!object);box.classList.toggle('titled',!!title);
   if($('cur-object-name').textContent!==title)$('cur-object-name').textContent=title;
+  $('cur-object-name').style.color=item?RARITY[rarity(item,object)]:'';
   if($('object-info').textContent!==body)$('object-info').textContent=body;
   // A quest's reward objects, with their pictures.
   const icons=sidePanel!=='inventory'&&panelDetail?.icons?.length?panelDetail.icons:[],strip=$('detail-icons'),key=icons.map(o=>o.id).join();
@@ -734,6 +771,18 @@ async function setWaypoint(id,{quiet=false}={}){
   if(id)fetchRoute();
   if(sidePanel==='quests')renderSpells();
 }
+// The waypoint quest's next step: the first note still ahead on the way, else "Follow the line".
+let nextStepMemo={key:null,value:null};
+function nextStep(){
+  if(!questRoute?.path?.length||!quests.waypoint)return null;
+  const key=`${questRoute.quest}:${questRoute.path.length}:${questRoute.told.size}`;if(nextStepMemo.key===key)return nextStepMemo.value;
+  nextStepMemo={key,value:findNextStep()};return nextStepMemo.value;
+}
+function findNextStep(){
+  const ahead=new Set(questRoute.path.map(([m,x,y])=>`${m}:${x}:${y}`));
+  const n=(questRoute.notes??[]).find(n=>n.text&&n.at&&ahead.has(n.at.join(':'))&&!questRoute.told.has(`${n.kind}:${n.at.join(':')}`)&&!['warp','edge'].includes(n.kind));
+  return n?n.text:`follow the line to ${questName(questRoute.quest)}`;
+}
 // Keep the route in step with the player: drop the steps already taken; ask again when they
 // leave the path (at most every 0.7 s).
 function trimRoute(){
@@ -767,12 +816,43 @@ function questsTick(){
   }
   trimRoute();
 }
+// Getting started (characters below level 10): five first steps, ticked off as they happen;
+// the first quest becomes the waypoint on a new character's first visit.
+const START_STEPS=[['talk','Talk to someone: click an NPC (a name over a figure)'],['buy','Buy something in a shop (an NPC\'s Shop button)'],
+  ['weapon','Equip a weapon: double-click it in Items'],['kill','Defeat a monster: face it and hold Ctrl'],['waypoint','Set a quest waypoint and follow the line']];
+function startState(){const key=`odyssey.start.${current?.identity?.name??''}`;return {key,data:storage(()=>JSON.parse(localStorage.getItem(key)||'{}'),{})??{}};}
+function startDone(step){const s=startState();if(s.data[step])return;s.data[step]=1;storage(()=>localStorage.setItem(s.key,JSON.stringify(s.data)));if(sidePanel==='quests')renderSpells();}
+function startSteps(){
+  const done=startState().data,inv=current?.inventory?.items??[];
+  const auto={weapon:inv.some(i=>i.equipped&&[1,10].includes(catalog.get(i.objectId)?.type)),kill:(current?.character?.experience??0)>0||(current?.inventory?.level??1)>1,waypoint:quests.waypoint>0&&quests.waypoint!==autoWaypoint.quest};
+  return START_STEPS.map(([k,text])=>({k,text,done:!!(done[k]||auto[k])}));
+}
+// (Tried quietly: kept, and announced, once there is a way from here; a starting area that
+// must be finished first, such as the tutorial, has none, so it is tried again a minute later.)
+let autoWaypoint={quest:0,at:0};
+function startTick(){
+  if(!current?.identity?.name||(current.inventory?.level??1)>=10)return;
+  const s=startState();if(s.data.auto)return;
+  if(!quests.list){if(!quests.loading)loadQuests();return;}
+  if(autoWaypoint.quest){
+    if(questRoute?.quest===autoWaypoint.quest&&questRoute.path?.length){s.data.auto=1;storage(()=>localStorage.setItem(s.key,JSON.stringify(s.data)));
+      chat(`Your first quest, ${questName(autoWaypoint.quest)}, is set as your waypoint: follow the line on the map. The Quests panel has a getting-started list.`,15);autoWaypoint={quest:0,at:0};}
+    else if(performance.now()-autoWaypoint.at>8000){if(quests.waypoint===autoWaypoint.quest)setWaypoint(0,{quiet:true});autoWaypoint={quest:0,at:performance.now()+52000};}
+    return;
+  }
+  if(quests.waypoint||performance.now()<autoWaypoint.at)return;
+  const first=quests.list.filter(q=>q.located&&!q.completed).sort((a,b)=>a.minLevel-b.minLevel)[0];
+  if(first){autoWaypoint={quest:first.id,at:performance.now()};setWaypoint(first.id,{quiet:true});}
+}
 function renderQuests(){
   const list=$('spell-items'),button=$('quest-waypoint');
   $('spell-list-title').textContent='Quests';
   if(!quests.list){list.replaceChildren(h('li',{class:'unsupported'},'Loading quests…'));button.disabled=true;return;}
   const level=current?.character?.level??current?.inventory?.level??1;
-  list.replaceChildren(...(quests.list.length?quests.list.map(q=>h('li',{class:`quest${q.completed?' done':''}${quests.waypoint===q.id?' waypoint':''}`,'aria-selected':String(selectedSpell===`quest:${q.id}`),
+  const steps=(current?.inventory?.level??1)<10?startSteps():[],left=steps.filter(x=>!x.done).length;
+  const checklist=steps.length&&left?[h('li',{class:'start-list'},h('b',{},`Getting started (${steps.length-left}/${steps.length})`),
+    ...steps.map(x=>h('div',{class:x.done?'done':''},`${x.done?'✓':'○'} ${x.text}`)))]:[];
+  list.replaceChildren(...checklist,...(quests.list.length?quests.list.map(q=>h('li',{class:`quest${q.completed?' done':''}${quests.waypoint===q.id?' waypoint':''}`,'aria-selected':String(selectedSpell===`quest:${q.id}`),
       title:q.description,
       onclick:()=>{selectedSpell=`quest:${q.id}`;
         panelDetail={title:q.name,body:[q.description,`Recommended level: ${q.minLevel}${level<q.minLevel?' (above yours)':''}${q.pk?' · PK area: other players can attack you there':''}`,
@@ -841,6 +921,29 @@ function levelRow({id,label,name,level,experience,next,title,info,use,unsupporte
 }
 function useSkill(n){if(current)command('/api/skill',{skillId:n});}
 function context(){return {current,catalog,objects:sheets?.objects,selected:selectedSlot,busy:!ready||busy,act:command,guildList,refreshList:refreshGuilds};}
+// Level up: a summary of what changed (health, energy and mana; gear you carry that you can
+// now use; spells that are now learnable; quests now at your level).
+let levelSeen=null,levelUp=null;
+function levelTick(){
+  const level=current?.inventory?.level,s=current?.state;if(!Number.isInteger(level)||!s)return;
+  const was=levelSeen;levelSeen={level,maxHp:s.maxHp,maxEnergy:s.maxEnergy,maxMana:s.maxMana};
+  if(!was||level<=was.level)return;
+  const within=v=>Number.isFinite(v)&&v>was.level&&v<=level;
+  const gear=(current.inventory?.items??[]).map(i=>catalog.get(i.objectId)).filter(o=>o&&within(o.levelRequired)).map(o=>o.name);
+  const spells=(current.spells?.spells??[]).filter(x=>within(x.level)).map(x=>x.name);
+  levelUp={from:was.level,level,gains:[['Health',s.maxHp-was.maxHp],['Energy',s.maxEnergy-was.maxEnergy],['Mana',s.maxMana-was.maxMana]].filter(([,v])=>v>0),
+    gear:[...new Set(gear)],spells,quests:(quests.list??[]).filter(q=>within(q.minLevel)).map(q=>`${q.name} (level ${q.minLevel})`)};
+  if(!quests.list)loadQuests();
+  showWindow('levelup');
+}
+function renderLevelUp(root){
+  const u=levelUp;if(!u){root.replaceChildren();return;}
+  const list=(title,items)=>items.length?[h('h3',{},title),h('ul',{class:'levelup-list'},...items.map(t=>h('li',{},t)))]:[];
+  root.replaceChildren(h('p',{class:'levelup-big'},`You are now level ${u.level}!`),
+    h('div',{class:'levelup-gains'},...u.gains.map(([k,v])=>h('span',{},h('b',{},`+${v}`),` ${k}`))),
+    ...list('You can now use',u.gear),...list('New spells to learn',u.spells),...list('Quests now at your level',u.quests),
+    h('p',{class:'fine'},'Train your statistics and see your character in Stats.'));
+}
 // Clicking a player: the inspect window (their class, level, guild, what they wear, their
 // description and what CLICKPLAYER said).
 let inspected=null;
@@ -875,7 +978,7 @@ function renderWindow(){
   ({
     trade:()=>renderTrade($('trade-body'),c),sell:()=>renderSell($('sell-body'),c),bank:()=>renderBank($('bank-body'),c),
     repair:()=>renderRepair($('repair-body'),c),guilds:()=>renderGuilds($('guilds-body'),c),
-    inspect:()=>renderInspect($('inspect-body'),inspected,c),options:renderOptions,worldmap:drawWorld})[openWindow]?.();
+    inspect:()=>renderInspect($('inspect-body'),inspected,c),levelup:()=>renderLevelUp($('levelup-body')),options:renderOptions,worldmap:drawWorld})[openWindow]?.();
 }
 function renderOptions(){
   $('options-account').textContent=current?.account?`Logged in as ${current.account.username}.`:'';
@@ -884,7 +987,7 @@ function renderOptions(){
   $('opt-broadcasts').checked=prefs.broadcasts;$('opt-names').checked=prefs.names;
   for(const [id,key] of [['opt-sound-volume','soundVolume'],['opt-music-volume','musicVolume']]){$(id).value=String(prefs[key]);$(`${id}-value`).textContent=`${prefs[key]}%`;}
   $('dev-tools').hidden=!DEV;$('opt-lighting').checked=prefs.lighting;
-  $('opt-damage-numbers').checked=prefs.damageNumbers;$('opt-minimap').checked=prefs.minimap;
+  $('opt-damage-numbers').checked=prefs.damageNumbers;$('opt-minimap').checked=prefs.minimap;$('opt-chat-times').checked=!!prefs.chatTimes;
   renderKeys();
 }
 // Key rebinding: click an action's key, then press the new one. A key already bound to
@@ -907,8 +1010,27 @@ addEventListener('keydown',e=>{
   renderKeys();
 },true);
 $('keys-reset').addEventListener('click',()=>{prefs.keys={...KEY_DEFAULTS};savePrefs();renderKeys();});
+// Chat tabs: All, or one kind of line (the log keeps everything).
+for(const b of document.querySelectorAll('[data-chat-tab]'))b.addEventListener('click',()=>{
+  for(const o of document.querySelectorAll('[data-chat-tab]'))o.classList.toggle('active',o===b);
+  const log=$('chat-log');log.dataset.tab=b.dataset.chatTab;log.scrollTop=log.scrollHeight;canvas.focus();});
+$('opt-chat-times').addEventListener('change',e=>{prefs.chatTimes=e.target.checked;savePrefs();$('chat-log').classList.toggle('times',prefs.chatTimes);});
+$('chat-log').classList.toggle('times',!!prefs.chatTimes);
 for(const [id,key] of [['opt-damage-numbers','damageNumbers'],['opt-minimap','minimap']])
   $(id).addEventListener('change',e=>{prefs[key]=e.target.checked;savePrefs();});
+// The login screen's welcome: players online, the message of the day, what's new.
+async function loadWelcome(){
+  try{const r=await fetch('/api/welcome',{headers:{Accept:'application/json'}}).then(r=>r.json());
+    $('welcome-online').textContent=r.online===1?'1 player is online now.':`${r.online} players are online now.`;
+    $('welcome-motd').textContent=r.motd||'';$('welcome-motd').hidden=!r.motd;
+    $('welcome-news').replaceChildren(...(r.news??[]).map(n=>h('li',{},h('time',{},n.date),' ',n.text)));
+    $('welcome').hidden=false;}catch{}
+}
+loadWelcome();
+// Character creation: each class's part, its starting and highest health/energy/mana, and a
+// larger picture of the character as chosen.
+const CLASS_ROLE={1:'Front-line fighter: the most health, strong in melee.',2:'Spellcaster: the most mana and magic, but fragile.',
+  3:'Quick and nimble: the most energy for running and skills.',4:'Healer and helper: balanced health and mana, holy magic.'};
 function renderCreator(){
   const need=current&&(!current.character||!current.appearance||!current.identity?.name);
   $('creator').hidden=!need;if(!need)return;
@@ -920,13 +1042,18 @@ function renderCreator(){
   if(!hasClass)$('class-grid').replaceChildren(...characterConfig.classes.map(c=>{
     const cv=h('canvas',{width:32,height:32});
     cv.getContext('2d').drawImage(sheets.sprites,96,(c.id*2-2)*32,32,32,0,0,32,32);
-    return h('button',{type:'button','aria-pressed':String(creatorChoice.classId===c.id),onclick:()=>{creatorChoice.classId=c.id;renderCreator();}},cv,c.name,h('small',{},`HP ${c.StartHP} · MP ${c.StartMana}`));
+    return h('button',{type:'button',class:'class-card','aria-pressed':String(creatorChoice.classId===c.id),onclick:()=>{creatorChoice.classId=c.id;renderCreator();}},cv,h('b',{},c.name),
+      h('span',{class:'class-role'},CLASS_ROLE[c.id]??''),h('small',{},`Start: HP ${c.StartHP} · EN ${c.StartEnergy} · MP ${c.StartMana}`),h('small',{},`Up to: HP ${c.MaxHP} · EN ${c.MaxEnergy} · MP ${c.MaxMana}`));
   }));
   if(!current.appearance)$('gender-grid').replaceChildren(...[[0,'Male'],[1,'Female']].map(([g,n])=>{
     const cv=h('canvas',{width:32,height:32});
     if(classId)cv.getContext('2d').drawImage(sheets.sprites,96,(classId*2+g-2)*32,32,32,0,0,32,32);
     return h('button',{type:'button','aria-pressed':String(creatorChoice.gender===g),onclick:()=>{creatorChoice.gender=g;renderCreator();}},cv,n);
   }));
+  // The chosen character, larger.
+  const pv=$('creator-preview'),pc=pv.getContext('2d'),g=current.appearance?.gender??creatorChoice.gender??0;pc.clearRect(0,0,64,64);pc.imageSmoothingEnabled=false;
+  if(classId&&sheets)pc.drawImage(sheets.sprites,96,(classId*2+g-2)*32,32,32,0,0,64,64);
+  $('creator-preview-label').textContent=classId?`${characterConfig.classes.find(c=>c.id===classId)?.name??''}${creatorChoice.gender!==null||current.appearance?` · ${g?'Female':'Male'}`:''}`:'Choose a class';
   const blocked=!ready||busy||(!hasClass&&!creatorChoice.classId)||(!current.appearance&&creatorChoice.gender===null);
   $('identity-submit').disabled=blocked&&!current.identity?.name;
   if(current.identity?.name&&(!hasClass||!current.appearance)){
@@ -957,16 +1084,18 @@ function refresh(){
   if(changed('clock',[current.clock]))renderClock();
   document.querySelector('.side-panel').classList.toggle('lists',sidePanel!=='inventory');
   document.querySelector('.side-panel').classList.toggle('quests',sidePanel==='quests');
-  if(!['inventory','stats'].includes(sidePanel)&&changed('spells',[sidePanel,current.spells,current.skills,selectedSpell,prefs.hotkeys,sidePanel==='party'?[current.party,current.self,busy]:null]))renderSpells();
+  if(!['inventory','stats'].includes(sidePanel)&&changed('spells',[sidePanel,current.spells,current.skills,selectedSpell,prefs.hotkeys,sidePanel==='party'?[current.party,current.self,busy]:sidePanel==='quests'?[current.inventory,current.character?.experience,quests.waypoint]:null]))renderSpells();
   if(openWindow&&changed('window',[openWindow,busy,selectedSlot,guildList,prefs,nearNpc()?.id,npcChat,inspected,volatileFree()]))renderWindow();
   $('death-banner').hidden=!(current.state.hp<=0||current.death);
-  deathCountdown();
+  trackHp();deathCountdown();renderDeathDetail();exploreTick();levelTick();startTick();
   $('touch-pad').hidden=!coarse||$('game-screen').hidden;
+  $('touch-actions').hidden=$('touch-pad').hidden;
 }
 
 /* ------------------------------------------------------------------ windows */
 const NEEDS={trade:c=>c.shop?null:'There is not a store here!',sell:c=>c.shop?.npc?.flags&4?null:'You cannot sell items here!',bank:c=>c.bank?null:'This is not a bank!',repair:c=>c.repair?null:'You cannot repair items here!'};
 function showWindow(name){
+  if(['trade','sell','bank','repair','npc'].includes(name))startDone('talk');
   if(!current)return;
   const problem=NEEDS[name]?.(current);
   if(problem){announce(problem);return;}
@@ -994,6 +1123,12 @@ for(const b of document.querySelectorAll('.window-close'))b.addEventListener('cl
 // One mutation at a time. Results come back through the event stream.
 let queue=Promise.resolve();
 async function command(path,body={},fallback=''){
+  const result=await commandRaw(path,body,fallback);
+  // The getting-started checklist notices a purchase and talking to an NPC.
+  if(result?.ok!==false&&result){if(path==='/api/trade')startDone('buy');if(path==='/api/npc')startDone('talk');}
+  return result;
+}
+async function commandRaw(path,body={},fallback=''){
   // Movement/attacks are dropped while busy (held keys resample next frame);
   // everything else waits its turn so typed chat and clicks are never lost.
   if(path==='/api/move'){if(!ready||busy||!sessionId)return null;return run(path,body,fallback);}
@@ -1185,6 +1320,22 @@ function showHelp(topic){
 // The death screen counts down to resurrection: the server sends the whole seconds left; the
 // browser counts on from there.
 let deathDeadline=null,deathKey=null,deathTimer=null;
+// The death summary: what killed you, the damage taken in the last ten seconds, where you
+// will wake. (Damage is the drops in your health the browser saw.)
+let hpSeen=null;const hpLosses=[];
+function trackHp(){
+  const hp=current?.state?.hp;if(!Number.isFinite(hp))return;
+  if(hpSeen!==null&&hp<hpSeen)hpLosses.push([performance.now(),hpSeen-hp]);hpSeen=hp;
+  while(hpLosses.length&&performance.now()-hpLosses[0][0]>15000)hpLosses.shift();
+}
+let deathShown=null;
+function renderDeathDetail(){
+  const d=current?.death,key=d?`${d.respawnAt}`:null;if(key===deathShown)return;deathShown=key;
+  if(!d){$('death-detail').textContent='';return;}
+  const at=performance.now(),taken=hpLosses.filter(([t])=>at-t<=10000).reduce((n,[,v])=>n+v,0);
+  const cause=d.cause?.kind==='monster'?`Killed by ${/^[aeiou]/i.test(d.cause.name??'')?'an':'a'} ${d.cause.name}.`:d.cause?.kind==='player'?`Killed by ${d.cause.name}.`:d.cause?.kind==='place'?'Killed by your surroundings.':'';
+  $('death-detail').textContent=[cause,taken>0?`You took ${taken} damage in the last 10 seconds.`:'',d.wake?`You will wake at ${d.wake}.`:''].filter(Boolean).join('\n');
+}
 function deathCountdown(){
   const d=current?.death,el=$('death-wait');if(!el)return;
   if(!d||!Number.isInteger(d.seconds)){deathDeadline=null;deathKey=null;clearInterval(deathTimer);deathTimer=null;el.textContent='Waiting to be resurrected…';return;}
@@ -1330,13 +1481,32 @@ inv.addEventListener('mousedown',e=>{if(!current)return;selectedSlot=invSlot(e);
 // Hovering a slot shows the item's full description; dragging a bag item onto another bag slot
 // swaps them (a web-port convenience; equipment slots 21-25 are not dragged).
 let invDrag=null;
+// Hovering a monster: its name in a colour for how dangerous it is for you, and its health.
+const DANGER=[['Trivial','#9a9a9a'],['Easy','#6cdc6c'],['Fair','#ffe066'],['Hard','#ff9a3c'],['Deadly ☠','#ff4a4a']];
+const monTip=document.createElement('div');monTip.className='item-tooltip monster-tooltip';monTip.hidden=true;document.body.append(monTip);
+canvas.addEventListener('mousemove',e=>{
+  if(!current||!view){monTip.hidden=true;return;}
+  const r=canvas.getBoundingClientRect(),z=view.zoom??1,x=Math.floor(((e.clientX-r.left)/r.width*384/z+view.x)/32),y=Math.floor(((e.clientY-r.top)/r.height*384/z+view.y)/32);
+  const m=current.combat?.monsters?.find(m=>m.x===x&&m.y===y);
+  if(!m){monTip.hidden=true;canvas.style.cursor='';return;}
+  const [word,color]=DANGER[m.danger??2],pct=m.maxHp>0?Math.max(0,Math.min(1,m.hp/m.maxHp)):0;
+  monTip.replaceChildren(h('b',{style:`color:${color}`},m.name),h('div',{class:'danger'},`${word}${m.danger>=3?' for your level':''}`),
+    h('div',{class:'mon-hp'},h('i',{style:`width:${Math.round(pct*100)}%`})),h('small',{},`${Math.max(0,m.hp)} / ${m.maxHp} HP · Ctrl to attack`));
+  monTip.hidden=false;canvas.style.cursor='crosshair';
+  const t=monTip.getBoundingClientRect();monTip.style.left=`${Math.min(e.clientX+16,innerWidth-t.width-8)}px`;monTip.style.top=`${Math.min(e.clientY+16,innerHeight-t.height-8)}px`;
+});
+canvas.addEventListener('mouseleave',()=>{monTip.hidden=true;});
 const invTip=document.createElement('div');invTip.className='item-tooltip';invTip.hidden=true;document.body.append(invTip);
 function showInvTip(e){
   if(!current||invDrag?.moved){invTip.hidden=true;return;}
   // The selected item's details are already in the box below: no tooltip repeating them.
   const slot=invSlot(e),item=slot!==selectedSlot?itemAtSlot(slot,current.inventory,catalog):null;
   if(!item){invTip.hidden=true;return;}
-  invTip.textContent=describeItem(item,catalog.get(item.objectId),characterConfig?.classes);invTip.hidden=false;
+  const object=catalog.get(item.objectId),[title,...lines]=describeItem(item,object,characterConfig?.classes).split('\n'),cmp=compareItem(item,object,current.inventory,catalog);
+  invTip.replaceChildren(h('b',{style:`color:${RARITY[rarity(item,object)]}`},title),h('div',{},lines.join('\n')),
+    ...(cmp?[h('div',{class:'compare'},cmp.worn?`Compared with your ${cmp.worn}:`:'You wear nothing there:',
+      ...(cmp.changes.length?cmp.changes.map(([k,v])=>h('div',{class:v>0?'better':'worse'},`${v>0?'+':''}${v} ${k}`)):[h('div',{},'No difference')]))]:[]));
+  invTip.hidden=false;
   const r=invTip.getBoundingClientRect(),x=Math.min(e.clientX+16,innerWidth-r.width-8),y=Math.min(e.clientY+16,innerHeight-r.height-8);
   invTip.style.left=`${Math.max(8,x)}px`;invTip.style.top=`${Math.max(8,y)}px`;
 }
@@ -1367,9 +1537,18 @@ canvas.addEventListener('click',e=>{
   // Clicking an NPC within reach opens its menu (world merge: NPCs stand on a tile).
   command('/api/click',{x,y}).then(r=>{if(p)inspectPlayer(p.id);const n=r?.npcMenu;if(n)showWindow(n.shop?'trade':n.bank?'bank':n.repair?'repair':n.sell?'sell':n.talk?'npc':'trade');});
 });
-for(const b of document.querySelectorAll('#touch-pad [data-direction]'))b.addEventListener('click',e=>move(b.dataset.direction,{running:e.shiftKey}));
-document.querySelector('#touch-pad [data-touch="attack"]').addEventListener('click',attackFacing);
-document.querySelector('#touch-pad [data-touch="pickup"]').addEventListener('click',pickup);
+// Touch: hold a direction to keep walking (the Run toggle runs), hold ⚔ to keep attacking.
+let touchDir=null,touchRun=false;
+for(const b of document.querySelectorAll('#touch-pad [data-direction]')){
+  b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture?.(e.pointerId);walk=null;touchDir=b.dataset.direction;move(touchDir,{running:touchRun});});
+  for(const end of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(end,()=>{if(touchDir===b.dataset.direction)touchDir=null;});
+}
+const attackButton=document.querySelector('#touch-actions [data-touch="attack"]');
+attackButton.addEventListener('pointerdown',e=>{e.preventDefault();ctrlHeld=true;attackFacing();});
+for(const end of ['pointerup','pointercancel','pointerleave'])attackButton.addEventListener(end,()=>{ctrlHeld=false;});
+document.querySelector('#touch-actions [data-touch="pickup"]').addEventListener('click',pickup);
+document.querySelector('#touch-actions [data-touch="run"]').addEventListener('click',e=>{touchRun=!touchRun;e.currentTarget.setAttribute('aria-pressed',String(touchRun));});
+document.querySelector('#touch-actions [data-touch="chat"]').addEventListener('click',()=>{const i=$('chat-input');i.focus();});
 const coarse=matchMedia('(pointer: coarse)').matches;
 $('fullscreen').addEventListener('click',()=>{document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.().catch(()=>{});});
 

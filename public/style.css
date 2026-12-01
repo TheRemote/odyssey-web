@@ -205,14 +205,17 @@ legend{color:var(--accent);padding:0 4px}
 .connection-banner{position:absolute;left:10px;top:46px;width:600px;padding:6px 8px;display:flex;justify-content:space-between;align-items:center;gap:8px;background:#5a1f1fe6;color:#fff;z-index:10}
 
 /* ---------- touch ---------- */
-.touch-pad{position:fixed;left:calc(12px + env(safe-area-inset-left,0px));bottom:calc(12px + env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:repeat(3,56px);grid-template-rows:repeat(3,56px);gap:4px;z-index:20;opacity:.85;touch-action:manipulation}
-.touch-pad button{padding:0;font-size:20px;background:#2c3142e0;border-radius:8px}
+.touch-pad{position:fixed;z-index:40;left:calc(12px + env(safe-area-inset-left,0px));bottom:calc(12px + env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:repeat(3,64px);grid-template-rows:repeat(3,64px);gap:6px;touch-action:none;user-select:none}
+.touch-pad button,.touch-actions button{padding:0;font-size:24px;background:#2c3142cc;border:1px solid #5a6384;border-radius:12px;color:#fff;touch-action:none;user-select:none}
+.touch-pad button:active,.touch-actions button:active,.touch-actions button[aria-pressed="true"]{background:#4a5a8ccc}
+.touch-actions{position:fixed;z-index:40;right:calc(12px + env(safe-area-inset-right,0px));bottom:calc(12px + env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:repeat(2,64px);grid-template-rows:repeat(2,64px);gap:8px;touch-action:none}
+.touch-actions [data-touch="attack"]{background:#5a2a2acc;border-color:#a55}
+/* Bigger targets on touch screens. */
+@media (pointer: coarse){.menu-button{min-height:28px}.chat-tabs button{height:26px}.hotkey{min-height:56px}.window-close{min-width:36px;min-height:32px}}
 .touch-pad [data-direction="up"]{grid-area:1/2}
 .touch-pad [data-direction="left"]{grid-area:2/1}
 .touch-pad [data-direction="right"]{grid-area:2/3}
 .touch-pad [data-direction="down"]{grid-area:3/2}
-.touch-pad [data-touch="attack"]{grid-area:1/3}
-.touch-pad [data-touch="pickup"]{grid-area:3/3}
 
 /* Item tooltip (hovering the inventory) and dragging items between slots. */
 .item-tooltip{position:fixed;z-index:50;max-width:260px;padding:5px 7px;background:#0b0d16ee;border:1px solid #4a5170;color:var(--ink);font:12px/1.35 var(--font);white-space:pre-wrap;pointer-events:none;box-shadow:0 2px 8px #000a}
@@ -300,3 +303,45 @@ legend{color:var(--accent);padding:0 4px}
 .detail-item{position:relative;display:inline-block;width:32px;height:32px;background:#1a1d2a;border:1px solid #000}
 .detail-item small{position:absolute;right:1px;bottom:0;font-size:9px;color:#fff;text-shadow:1px 1px 0 #000}
 .detail-icon{width:32px;height:32px;image-rendering:pixelated}
+.death-detail{font-size:13px;color:#ffd9d9;font-weight:normal;white-space:pre-line;margin:10px 0 6px;line-height:1.5}
+.monster-tooltip b{font-size:13px}
+.monster-tooltip .danger{font-size:11px;color:var(--ink-dim)}
+.monster-tooltip .mon-hp{width:140px;height:5px;background:#300;border:1px solid #000;margin:3px 0}
+.monster-tooltip .mon-hp>i{display:block;height:100%;background:#d33}
+.monster-tooltip small{font-size:10px;color:var(--ink-dim)}
+/* Chat tabs and lines. */
+.chat-tabs{display:flex;gap:2px;padding:3px 4px 0;background:#0b0d14;border-bottom:1px solid #1d2130}
+.chat-tabs button{flex:1;height:20px;font-size:11px;padding:0;background:#151827;color:var(--ink-dim);border:1px solid #23283c;border-bottom:none;cursor:pointer}
+.chat-tabs button.active{background:#262c44;color:var(--gold)}
+.chat-log[data-tab="party"] li:not([data-kind="party"]),.chat-log[data-tab="guild"] li:not([data-kind="guild"]),
+.chat-log[data-tab="tell"] li:not([data-kind="tell"]),.chat-log[data-tab="system"] li:not([data-kind="system"]){display:none}
+.chat-time{display:none;color:#6c7290;font-size:10px;margin-right:5px}
+.chat-log.times .chat-time{display:inline}
+.chat-name{cursor:pointer;text-decoration:underline dotted;text-underline-offset:2px}
+.chat-name:hover{color:#fff}
+.item-tooltip b{display:block}
+.item-tooltip .compare{margin-top:4px;padding-top:3px;border-top:1px solid #333;font-size:11px;color:var(--ink-dim)}
+.item-tooltip .better{color:#6cdc6c}.item-tooltip .worse{color:#ff6b6b}
+.legend .glyph{display:inline-block;width:12px;height:12px;line-height:12px;margin:0 3px 0 8px;border-radius:50%;background:#000;font-size:9px;text-align:center;border:1px solid}
+.legend .glyph.shop{color:#ffd34d}.legend .glyph.bank{color:#5fd3ff}.legend .glyph.repair{color:#c0c0c0}.legend .glyph.quest{color:#ff9a3c}
+.levelup .levelup-big{font-size:18px;color:var(--gold);font-weight:bold;margin:4px 0 8px}
+.levelup .levelup-gains{display:flex;gap:14px;margin-bottom:8px}.levelup .levelup-gains b{color:#6cdc6c}
+.levelup .levelup-list{margin:2px 0 8px;padding-left:18px}
+.minimap-caption.next-step{color:var(--gold)}
+/* Login welcome. */
+.welcome{margin-top:10px;padding-top:8px;border-top:1px solid #2a2f45;font-size:12px}
+.welcome h2{font-size:12px;margin:8px 0 4px;color:var(--gold)}
+.welcome-online{color:#6cdc6c;margin:0 0 4px}.welcome-motd{color:#ffe066;margin:0 0 4px}
+.welcome-news{margin:0;padding-left:16px;max-height:110px;overflow:auto}.welcome-news time{color:var(--ink-dim);font-size:10px}
+/* Character creation. */
+.class-card{display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center}
+.class-card .class-role{font-size:10px;color:var(--ink);font-weight:normal;white-space:normal}
+.class-card small{font-size:9px;color:var(--ink-dim);font-weight:normal}
+.creator-preview{display:flex;align-items:center;gap:10px;margin:4px 0 8px}
+.creator-preview canvas{width:64px;height:64px;image-rendering:pixelated;background:#11131c;border:1px solid #2a2f45}
+.creator-preview span{color:var(--gold);font-weight:bold}
+.spell-list li.start-list{display:block;background:#1d2236;border-bottom:1px solid #2e3552;padding:4px 6px;font-size:11px;cursor:default}
+.spell-list li.start-list b{display:block;color:var(--gold);margin-bottom:2px}
+.spell-list li.start-list div{color:var(--ink)}.spell-list li.start-list div.done{color:#6cdc6c;text-decoration:line-through}
+.touch-pad,.touch-actions{opacity:.72}
+@media (max-height:500px){.touch-pad{grid-template-columns:repeat(3,52px);grid-template-rows:repeat(3,52px);gap:4px}.touch-actions{grid-template-columns:repeat(2,52px);grid-template-rows:repeat(2,52px);gap:6px}.touch-pad button,.touch-actions button{font-size:20px}}
