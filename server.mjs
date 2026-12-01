@@ -444,29 +444,49 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
   }
   // Quest rewards (game/quests/rewards.mjs), worked out again after a script or object edit.
   let rewardCache=null;
+  // The guide's worked-out way for a quest (once ready), or null.
+  function guideRaw(id){const e=guideCache.get(id);return e?.key===guideKey(id)?e.ready?.raw??null:null;}
   function rewardsFor(){
-    const key=`${scriptRuntime.rows.size}:${questsVersion}`;
+    const key=`${scriptRuntime.rows.size}:${questsVersion}:${quests.filter(q=>guideRaw(q.id)).length}`;
     if(rewardCache?.key!==key){
       const value=questRewards([...scriptRuntime.rows].map(([n,r])=>[n,r.source]),id=>inventoryEngine.objects.get(id));
-      // Objects handed out by the other script tiles on the maps where a quest ends (a trade
-      // with an NPC on the way, a chest): "Along the way".
+      // Objects lying about (Object tiles) and handed out by other scripts:
+      //  - in the treasure room: Object tiles within 4 tiles of the tile that ends the quest,
+      //    or inside the zone that ends it;
+      //  - along the way: Object tiles within 3 tiles of the guide's way (once worked out), the
+      //    rest of a small end map, and objects other script tiles on the end maps hand out.
+      const objectAt=t=>t&&(t.att===7||t.att2===7)?inventoryEngine.objects.get(t.attData[0]+t.attData[1]*256):null;
+      const found=[];
       for(const q of quests){
-        const ends=new Set((questRoutes.goals.get(q.id)??[]).map(g=>g.mapId)),found=new Map();if(!ends.size)continue;
+        const goals=questRoutes.goals.get(q.id)??[];if(!goals.length)continue;
+        const treasure=new Map(),along=new Map(),seen=new Set(),add=(into,o,key)=>{if(!o||seen.has(key))return;seen.add(key);if(![...into.values()].includes(o.name))into.set(o.id,o.name);};
+        for(const g of goals){const map=maps.get(g.mapId);if(!map)continue;
+          if(g.kind==='zone'){add(treasure,objectAt(tileAt(map,g.x,g.y)),`${g.mapId}:${g.x}:${g.y}`);continue;}
+          for(let y=g.y-4;y<=g.y+4;y++)for(let x=g.x-4;x<=g.x+4;x++)if(inBounds(map,x,y))add(treasure,objectAt(tileAt(map,x,y)),`${g.mapId}:${x}:${y}`);}
+        const path=guideRaw(q.id)?.path??[];
+        for(const [m,px,py] of path){const map=maps.get(m);if(!map)continue;
+          for(let y=py-3;y<=py+3;y++)for(let x=px-3;x<=px+3;x++)if(inBounds(map,x,y))add(along,objectAt(tileAt(map,x,y)),`${m}:${x}:${y}`);}
+        // (On the quest's own end map: its own, whatever other ways pass.)
+        const own=new Set();
+        for(const id of new Set(goals.map(g=>g.mapId))){const map=maps.get(id);if(!map||map.width*map.height>64*64)continue;
+          for(const t of map.tiles??[]){const o=t&&objectAt(t);if(o){own.add(o.name);add(along,o,`${id}:${t.x}:${t.y}`);}}}
+        const ends=new Set(goals.map(g=>g.mapId));
         for(const [name,row] of scriptRuntime.rows){const m=/^MAP(\d+)_\d+_\d+$/i.exec(name);const src=row.source??'';
           if(!m||!ends.has(Number(m[1]))||/CompleteQuest/i.test(src))continue;
-          for(const [id] of objectsIn(src)){const o=inventoryEngine.objects.get(id);if(o&&o.type!==6&&![...found.values()].includes(o.name))found.set(id,o.name);}}
-        if(!found.size)continue;
-        const r=value.get(q.id)??{objects:[],text:[]};
-        for(const [id,name] of found)if(!r.objects.some(o=>o.id===id))r.objects.push({id,name,min:1,max:1});
-        r.text=[...(r.text??[]),`Along the way: ${[...found.values()].join(', ')}`];value.set(q.id,r);
+          for(const [id] of objectsIn(src)){const o=inventoryEngine.objects.get(id);if(o&&o.type!==6&&![...along.values()].includes(o.name))along.set(id,o.name);}}
+        found.push([q,treasure,along,own]);
       }
-      // A quest finished by reaching its treasure room (a JOINZONE script) gives what lies there:
-      // the Object tiles (attribute 7) in its goal zone.
-      for(const q of quests){
-        if(value.get(q.id)?.text?.some(t=>!t.startsWith('Along the way')))continue;const found=new Map();
-        for(const g of questRoutes.goals.get(q.id)??[]){if(g.kind!=='zone')continue;const t=tileAt(maps.get(g.mapId),g.x,g.y);
-          if(t?.att===7){const id=t.attData[0]+t.attData[1]*256,o=inventoryEngine.objects.get(id);if(o&&![...found.values()].includes(o.name))found.set(id,o.name);}}
-        if(found.size){const r=value.get(q.id)??{objects:[],text:[]};value.set(q.id,{...r,objects:[...r.objects,...[...found].map(([id,name])=>({id,name,min:1,max:1}))],text:[`In the treasure room: ${[...found.values()].join(', ')}`,...(r.text??[])]});}
+      // Objects along many quests' ways are the towns' and starting areas' (flowers, the
+      // starting kit), not this quest's: left out when on four or more ways.
+      const common=new Map();for(const [,,along] of found)for(const n of new Set(along.values()))common.set(n,(common.get(n)??0)+1);
+      for(const [q,treasure,along,own] of found){
+        const r=value.get(q.id)??{objects:[],text:[]},given=new Set(r.objects.map(o=>o.name));
+        for(const [id,n] of treasure)if(given.has(n))treasure.delete(id);
+        for(const [id,n] of along)if(given.has(n)||(!own.has(n)&&(common.get(n)??0)>=4)||[...treasure.values()].includes(n))along.delete(id);
+        if(!treasure.size&&!along.size)continue;
+        const objects=[...r.objects];
+        for(const [id,name] of [...treasure,...along])if(!objects.some(o=>o.id===id))objects.push({id,name,min:1,max:1});
+        value.set(q.id,{...r,objects,text:[...(r.text??[]),...(treasure.size?[`In the treasure room: ${[...treasure.values()].join(', ')}`]:[]),...(along.size?[`Along the way: ${[...along.values()].join(', ')}`]:[])]});
       }
       rewardCache={key,value};
     }
@@ -1898,7 +1918,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
   });
   {const close=server.close.bind(server);server.close=(...args)=>{liveRuntime.stop();return close(...args);};server.on('listening',()=>{liveRuntime.start();if(warmQuestGuides)setTimeout(warmGuides,3000).unref?.();});server.on('close',()=>{liveRuntime.stop();if(guideSaveTimer){clearTimeout(guideSaveTimer);saveGuides();}});if(worldSaveInterval){server.on('close',()=>{if(worldSaveInterval){clearInterval(worldSaveInterval);worldSaveInterval=null;saveWorldNow();}});}}
   // Test/tooling only: never enabled by the production entry point.
-  if(exposeInternals)server.internals={scriptRows:()=>scriptRuntime.rows,questRoutes,combatEngine,sessions,skills:skillsEngine,bank:bankEngine,guildService:guildService,get liveRuntime(){return liveRuntime;},maps,catalog,commit,guildService,sharedAccounts,runMinuteTimer,saveWorldNow,guidesKept,saveGuides,saveContent,packMap:id=>packMap(maps.get(id))};
+  if(exposeInternals)server.internals={scriptRows:()=>scriptRuntime.rows,questRoutes,guideFor:id=>questGuide(id),combatEngine,sessions,skills:skillsEngine,bank:bankEngine,guildService:guildService,get liveRuntime(){return liveRuntime;},maps,catalog,commit,guildService,sharedAccounts,runMinuteTimer,saveWorldNow,guidesKept,saveGuides,saveContent,packMap:id=>packMap(maps.get(id))};
   return server;
 }
 
