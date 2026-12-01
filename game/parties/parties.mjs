@@ -14,6 +14,28 @@ export class Parties {
   constructor({players,slot,mapName=()=>''}){this.players=players;this.slotOf=slot;this.mapName=mapName;this.parties=new Map();this.member=new WeakMap();this.invited=new WeakMap();}
 
   of(session){const id=this.member.get(session);return id?this.parties.get(id)??null:null;}
+  // Loot: 'free' (anyone picks up) or 'turns' (a member's kill drops for the next member in
+  // turn, theirs alone for 30 seconds). reservations: ground key -> {session, name, until}.
+  setLoot(session,mode){
+    const party=this.of(session);if(!party)return this.fail(session,'You are not in a party.');
+    if(party.leader!==session)return this.fail(session,'You are not Leader of the Party.');
+    if(!['free','turns'].includes(mode))return this.fail(session,'Loot is free or turns.');
+    party.loot=mode;party.turn=0;
+    return this.out(session,this.tell(party,mode==='turns'?'Party loot: taking turns (a kill\'s drop is held for the next member for 30 seconds).':'Party loot: free for all.',YELLOW));
+  }
+  reserveLoot(killer,key,now=Date.now()){
+    const party=this.of(killer);if(!key||!party||party.loot!=='turns')return null;
+    const members=this.members(party);if(!members.length)return null;
+    const to=members[(party.turn??0)%members.length];party.turn=(party.turn??0)+1;
+    (this.reservations??=new Map()).set(key,{session:to,name:to.name,until:now+30000});
+    for(const [k,r] of this.reservations)if(r.until<now)this.reservations.delete(k);
+    return to;
+  }
+  // Someone else's turn: why this player may not pick it up yet, or null.
+  heldFrom(session,key,now=Date.now()){
+    const r=this.reservations?.get(key);if(!r||r.until<now||r.session===session)return null;
+    return `That belongs to ${r.name} for ${Math.ceil((r.until-now)/1000)} more seconds (party loot: taking turns).`;
+  }
   // A player who logs in is in no party.
   join(session){this.member.delete(session);this.invited.delete(session);}
 
@@ -132,6 +154,7 @@ export class Parties {
       case 'roll':return this.roll(session,random);
       case 'who':return this.who(session);
       case 'list':case 'all':return this.list(session);
+      case 'loot':return this.setLoot(session,arg.toLowerCase());
       case 'chat':return this.chat(session,arg);
       default:return this.fail(session,'Unknown party command. Type /party help.');
     }
@@ -156,7 +179,7 @@ export class Parties {
     const party=this.of(session),inviteId=this.invited.get(session),inviter=this.parties.get(inviteId)?.leader;
     const invite=inviter&&!party?{from:inviter.name}:null;
     if(!party)return invite?{members:[],invite}:null;
-    return {id:party.id,leader:this.slotOf(party.leader),invite:null,members:this.members(party).map(s=>{const st=s.state;
+    return {id:party.id,leader:this.slotOf(party.leader),loot:party.loot??'free',waypoint:party.leader.quests?.waypoint??0,invite:null,members:this.members(party).map(s=>{const st=s.state;
       return {id:this.slotOf(s),name:s.name,level:s.inventory?.level??1,hp:st.hp,maxHp:st.maxHp,mana:st.mana,maxMana:st.maxMana,mapId:st.mapId,map:this.mapName(st.mapId),x:st.x,y:st.y,dead:st.hp<=0||!!s.death};})};
   }
 }

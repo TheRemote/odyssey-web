@@ -119,10 +119,11 @@ function switchTab(next){
   if(tab==='world'&&next!=='world'&&!leaveWorldEditor())return;
   script.dirty=false;tab=next;selected=null;draft=null;filter='';$('search').value='';
   for(const b of document.querySelectorAll('#tabs button'))b.setAttribute('aria-selected',String(b.dataset.tab===tab));
-  $('new-record').hidden=tab==='world';$('show-deleted').hidden=tab!=='maps';$('search').placeholder=tab==='world'?'Flag number or script name':tab==='maps'?'Name, map or original map number (#123)':'Search by name or number';worldView.dirty=false;
+  $('new-record').hidden=tab==='world'||tab==='dashboard';$('show-deleted').hidden=tab!=='maps';$('search').placeholder=tab==='world'?'Flag number or script name':tab==='maps'?'Name, map or original map number (#123)':'Search by name or number';worldView.dirty=false;
   $('editor').replaceChildren(h('p',{class:'muted'},tab==='scripts'?'Select a script to view or edit it, or create a new one.':tab==='world'?'Choose the world options, or a world flag to view or change it.':'Select a record on the left, or create a new one.'));
   clearInterval(flagView.timer);
   if(tab==='world'){selected='options';loadFlags();openWorldOptions();flagView.timer=setInterval(()=>{if(tab==='world')loadFlags();},5000);return;}
+  if(tab==='dashboard'){$('list').replaceChildren();loadDashboard();flagView.timer=setInterval(()=>{if(tab==='dashboard')loadDashboard();},5000);return;}
   renderList();
 }
 for(const b of document.querySelectorAll('#tabs button'))b.addEventListener('click',()=>switchTab(b.dataset.tab));
@@ -209,6 +210,22 @@ const worldView={data:null,draft:null,dirty:false,errors:{}};
 function leaveWorldEditor(){
   if((flagView.dirty||worldView.dirty)&&!confirm('Discard your unsaved changes?'))return false;
   flagView.dirty=false;worldView.dirty=false;return true;
+}
+// The staff dashboard: who is online and where, recent script errors, deaths and valuable
+// items picked up or dropped, and a backup button (refreshed every 5 seconds).
+async function loadDashboard(){
+  let d;try{d=await api('/api/inspector/dashboard'+q({}));}catch(e){toast(e.message,true);return;}
+  if(tab!=='dashboard')return;
+  const ago=t=>{const s=Math.round((Date.now()-t)/1000);return s<60?`${s}s ago`:s<3600?`${Math.round(s/60)}m ago`:`${Math.round(s/3600)}h ago`;};
+  const table=(head,rows)=>rows.length?h('table',{class:'dash'},h('tr',{},...head.map(x=>h('th',{},x))),...rows.map(r=>h('tr',{},...r.map(c=>h('td',{},c))))):h('p',{class:'muted'},'None.');
+  const warp=name=>h('button',{onclick:async()=>{try{await api('/api/god',{text:`warpme ${name}`});toast(`Warped to ${name}.`);}catch(e){toast(`${e.message} (have the game open in another tab)`,true);}}},'Warp to');
+  $('editor').replaceChildren(h('h2',{},'Dashboard'),
+    h('div',{class:'button-row'},h('button',{onclick:async()=>{try{const r=await api('/api/inspector/backup',{});toast(r.message);loadDashboard();}catch(e){toast(e.message,true);}}},'Back up now'),
+      h('span',{class:'muted'},d.backups.length?`Latest backups: ${d.backups.join(', ')}`:'No backups yet.')),
+    h('h3',{},`Online (${d.online.length})`),table(['Name','Account','Level','Access','Where','Health',''],d.online.map(p=>[p.name??'(unnamed)',p.account,String(p.level),p.access?String(p.access):'',`${p.mapName} (${p.map}: ${p.x}, ${p.y})`,p.dead?'dead':`${p.hp}/${p.maxHp}`,p.name?warp(p.name):''])),
+    h('h3',{},'Script errors'),table(['When','Script','Player','Error'],d.errors.map(e=>[ago(e.at),e.script,e.player??'',e.message])),
+    h('h3',{},'Deaths'),table(['When','Player','Level','Killed by','Where'],d.deaths.map(e=>[ago(e.at),e.player,String(e.level??''),e.cause,`${e.map} (${e.x}, ${e.y})`])),
+    h('h3',{},'Valuable items (worth 5,000+)'),table(['When','Player','Item','Worth','What','Where'],d.items.map(e=>[ago(e.at),e.player,e.item,e.worth.toLocaleString(),e.what,e.map])));
 }
 async function openWorldOptions(){
   try{worldView.data=await api('/api/inspector/world'+q({}));}catch(e){toast(e.message,true);return;}
@@ -451,7 +468,7 @@ function afterScriptChange(r){
   const edited=new Set(content.edited.scripts??[]);if(r.edited)edited.add(r.name);else edited.delete(r.name);content.edited.scripts=[...edited];
   script.dirty=false;selected=r.exists?r.name:null;renderList();
   if(r.exists)renderScript({name:r.name,source:r.source,edited:r.edited,original:r.original});
-  else $('editor').replaceChildren(h('p',{class:'muted'},`${r.name} no longer exists.`),r.edited?h('div',{class:'bar'},h('button',{onclick:()=>{script.name=r.name;revertScript();}},'Undo delete (revert)')):null);
+  else $('editor').replaceChildren(h('p',{class:'muted'},`${r.name} no longer exists.`),r.edited?h('div',{class:'bar'},h('button',{onclick:()=>{script.name=r.name;revertScript();}},'Undo delete (revert)')):'');
 }
 // Every hook the server runs (Server/*.bas RunScript, frmMain timers, and the zone hooks of the
 // world merge). "Stop" (Main = Stop, 1) cancels what the game would do next; "Continue" (0) or no

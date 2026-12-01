@@ -119,3 +119,4 @@ button.link:hover:not(:disabled){background:none;color:var(--ink)}
 ul.plain{margin:4px 0 8px;padding-left:18px}
 ul.plain li{margin:2px 0}
 .usage h4{margin:10px 0 2px;font-size:12px;color:var(--faint);text-transform:uppercase;letter-spacing:.04em}
+.dash{border-collapse:collapse;width:100%;font-size:12px;margin-bottom:10px}.dash th,.dash td{border-bottom:1px solid #2a2f45;padding:3px 6px;text-align:left;vertical-align:top}.dash th{color:#9aa}

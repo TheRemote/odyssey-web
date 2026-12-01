@@ -112,13 +112,13 @@ export class MonsterSimulation {
       session.character.experience=Math.min(2147483647,session.character.experience+def.experience);
       if(session.character.experience>=Math.floor(1000*level**1.3)&&level<max){session.inventory.level++;session.character.experience=0;this.characters.apply(session);}
     }
-    const loot=def.loot[Math.floor(this.rng()*3)];
+    const loot=def.loot[Math.floor(this.rng()*3)];let lootKey=null;
     if(loot.objectId>0){
       if(!this.sharedGround)throw new Error('Monster ground-object context unavailable');
-      this.sharedGround.drop(map,{...loot,x:m.x,y:m.y});
+      lootKey=(d=>d?.ok?`loot:${map.id}:${d.item.id}`:null)(this.sharedGround.drop(map,{...loot,x:m.x,y:m.y}));
     }
-    // Parties share the kill's experience (game/parties/parties.mjs; set by the server).
-    MonsterSimulation.onKill?.(session,def);
+    // Parties share the kill's experience and may hold its drop for a member (set by the server).
+    MonsterSimulation.onKill?.(session,def,{lootKey});
     this.hook(`MONSTERDIE${m.monsterId}`,[player.index],{map,state:s});
     this.remove(map,s,m.index);
     return {ok:true,event:'kill',damage,experience:def.experience,...(gained>0?{gained,at:{x:session.state.x,y:session.state.y}}:{})};

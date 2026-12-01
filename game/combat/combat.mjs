@@ -290,7 +290,7 @@ export class SourceCombat {
     // Player-triggered hooks loop over the whole roster (party lists etc.); allow
     // a larger, still bounded, instruction budget than per-tick monster hooks.
     try{value=this.invoke(c,name,[c.playerId,...args],{instructions:400000});}
-    catch(error){console.error(`Hook ${name} unavailable:`,error.message);return {present:true,value:0,notices:[],error:error.message};}
+    catch(error){console.error(`Hook ${name} unavailable:`,error.message);this.onScriptError?.(name,error.message,session);return {present:true,value:0,notices:[],error:error.message};}
     // String parameters are call-local; never leave them in the shared slots.
     for(let i=0;i<c.parameters.length;i++)if(typeof c.parameters[i]==='string')c.parameters[i]=0;
     this.sync(c);
@@ -510,13 +510,18 @@ export class SourceCombat {
     const events=this.areasInSight(map.id,session.state.x,session.state.y,LEASH).flatMap(area=>this.advanceArea(c,area.id,tick)),lifecycle=this.advancePlayer(c,tick);
     return this.output(c,{ok:true,event:'tick',message:'',sourceEvents:events,...lifecycle});
   }
+  // How dangerous a monster definition is for this player (0 trivial … 4 deadly): the hits it
+  // takes to kill it against the hits it takes to kill you, both at full health.
+  dangerFor(session,supported=true){
+    const st=supported?this.characters.calculate(session):null,attack=st?.physicalAttack??1,defense=st?.totalDefense??0,life=Math.max(1,session.state.maxHp??1);
+    return d=>{const toKill=Math.ceil(d.hp/Math.max(1,attack-d.armor)),toDie=Math.ceil(life/Math.max(1,d.strength-defense)),r=toKill/toDie;return r<0.15?0:r<0.5?1:r<1?2:r<2?3:4;};
+  }
   // The monsters a player can see: every area within sight, with script indices.
   describe(session,map){
     const supported=this.supported(session,map),me=this.live?this.live.slot(session):1,s=session.state;
     // How dangerous each monster is for this player (a web-port help, 0 trivial … 4 deadly):
     // the hits it takes to kill it against the hits it takes to kill you, both at full health.
-    const st=supported?this.characters.calculate(session):null,attack=st?.physicalAttack??1,defense=st?.totalDefense??0,life=Math.max(1,s.maxHp??1);
-    const danger=d=>{const toKill=Math.ceil(d.hp/Math.max(1,attack-d.armor)),toDie=Math.ceil(life/Math.max(1,d.strength-defense)),r=toKill/toDie;return r<0.15?0:r<0.5?1:r<1?2:r<2?3:4;};
+    const danger=this.dangerFor(session,supported);
     const monsters=supported?this.areasInSight(map.id,s.x,s.y,LEASH).flatMap(area=>(this.shared.maps[area.id]?.monsters??[]).filter(m=>inSight(s.x,s.y,m.x,m.y)).map(m=>{const d=this.monsters.get(m.monsterId);
       return {...m,index:monsterIndex(area,m.index),name:d.name,sprite:d.sprite,maxHp:d.hp,danger:danger(d),targeted:m.target===me&&!m.targetIsMonster};})):[];
     return {supported,message:'Original data-driven monster spawning, AI and script contexts.',monsters};

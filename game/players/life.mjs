@@ -65,6 +65,7 @@ export class SourceLife {
     const start=hall>0?this.worldConfig.halls.find(h=>h.id===hall):session.inventory.level<=15?this.worldConfig.starts[2]:null;
     const wake=hall>0?`your guild hall${start?.name?` (${start.name})`:''}`:start?(this.maps.get(start.mapId)?.name||'town'):'one of the town inns';
     session.death={respawnAt:c.now+this.worldConfig.deathTime*1000,sourceHp,cause,wake};
+    this.onDeath?.(session,cause);
     // IsDead/DeadTick are set BEFORE PLAYERDIE. Stop protects possessions;
     // it does not veto death or its six-second wait.
     // modServer.bas 1077: on an arena (map flag bit 7) the player dies but drops nothing and

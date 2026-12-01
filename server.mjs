@@ -2,7 +2,7 @@ import http from 'node:http';
 import { randomUUID,createHash } from 'node:crypto';
 import {LiveServer} from './game/live/live-server.mjs';
 import { readFile, stat } from 'node:fs/promises';
-import { readFileSync, createReadStream, existsSync, writeFileSync, mkdirSync, openSync, closeSync, fsyncSync, renameSync, unlinkSync } from 'node:fs';
+import { readFileSync, createReadStream, existsSync, writeFileSync, mkdirSync, openSync, closeSync, fsyncSync, renameSync, unlinkSync, readdirSync, copyFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -443,6 +443,29 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
   }
   // Quest rewards (game/quests/rewards.mjs), worked out again after a script or object edit.
   let rewardCache=null;
+  // Where each object comes from (the item tooltips' "Where to find"): lying on a map (Object
+  // tiles), dropped by monsters, sold or traded by NPCs, handed out by a map's scripts, caught
+  // fishing or mined. Built on first use; edits to content or scripts clear it.
+  let itemSourceCache=null,monsterHomes=null;
+  function itemSources(id){
+    if(!itemSourceCache){
+      const idx=new Map(),add=(o,kind,text)=>{if(!o)return;const l=idx.get(o)??idx.set(o,[]).get(o);if(!l.some(x=>x.text===text))l.push({kind,text});};
+      for(const [mid,m] of maps){const counts=new Map();
+        for(const t of m.tiles??[])if(t&&(t.att===7||t.att2===7)){const o=t.attData[0]+t.attData[1]*256;counts.set(o,(counts.get(o)??0)+1);}
+        for(const [o,n] of counts)add(o,'floor',`lies in ${m.name||`map ${mid}`}${n>1?` (${n})`:''}`);}
+      for(const mon of monsterCatalog.monsters)for(const l of mon.loot??[])if(l.objectId>0)add(l.objectId,'drop',`dropped by ${/^[aeiou]/i.test(mon.name)?'an':'a'} ${mon.name}`);
+      const npcMaps=new Map();for(const [mid,m] of maps)for(const n of m.npcs??[])if(!npcMaps.has(n.npc))npcMaps.set(n.npc,m.name);
+      for(const d of npcCatalog.npcs)for(const o of d.offers??[])if(o.giveObjectId>0){const pay=inventoryEngine.objects.get(o.takeObjectId);
+        const gives=inventoryEngine.objects.get(o.giveObjectId);
+        add(o.giveObjectId,'npc',`${gives?.type===6?'paid by':pay?.type===6?'sold by':'traded by'} ${d.name}${npcMaps.get(d.id)?` (${npcMaps.get(d.id)})`:''}${gives?.type===6?' for items':''}`);}
+      for(const [name,row] of scriptRuntime.rows){const src=row.source??'';const objs=objectsIn(src);if(!objs.length)continue;
+        const m=/^(?:MAP|MAPCLICK)(\d+)_/i.exec(name),where=m?maps.get(Number(m[1]))?.name:null;
+        const text=/FISH/i.test(name)?'caught fishing (rarely)':/MINE|ORE/i.test(name)?'found mining':where?`given in ${where}`:null;
+        if(text)for(const [o] of objs)add(o,'script',text);}
+      itemSourceCache=idx;
+    }
+    return itemSourceCache.get(id)??[];
+  }
   // The guide's worked-out way for a quest (once ready), or null.
   function guideRaw(id){const e=guideCache.get(id);return e?.key===guideKey(id)?e.ready?.raw??null:null;}
   function rewardsFor(){
@@ -556,7 +579,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
   // Validate, store and apply one content record (the inspector's Save; maintenance tools reach
   // it through internals.saveContent). A record that fails validation throws with .invalid set.
   function saveContent(kind,id,data){
-    rewardCache=null; // scripts or objects may change what quests give
+    rewardCache=null;itemSourceCache=null;monsterHomes=null; // scripts or objects may change what quests give, where items come from
     let record;
     try{record=validateRecord(kind,id,data);}catch(error){error.invalid=true;throw error;}
     const before=structuredClone(contentEdits[kind][id]);
@@ -651,11 +674,16 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
   const parties=new Parties({players:()=>liveRuntime?.players()??{},slot:s=>liveRuntime?.slot(s)??null,mapName:id=>maps.get(id)?.name??''});
   // Shared kill experience: granted at the kill, the "+N party experience" lines a moment later.
   let partyLines=new Map();
-  MonsterSimulation.onKill=(killer,def)=>{
+  const flushPartyLines=()=>{const lines=partyLines;partyLines=new Map();
+    commit(null,()=>new Map([...lines].filter(([sid])=>sessions.has(sid)).map(([sid,notices])=>[sid,{ok:true,event:'party',notices}])));};
+  MonsterSimulation.onKill=(killer,def,{lootKey=null}={})=>{
+    // The monster book: kills by monster (game data id; at most 100,000 each).
+    if(def?.id>0){const b=killer.bestiary??={};b[def.id]=Math.min(100000,(b[def.id]??0)+1);}
+    const holder=parties.reserveLoot(killer,lootKey);
+    if(holder&&holder!==killer){const sid=[...sessions].find(([,v])=>v===holder)?.[0];if(sid){if(!partyLines.size)setImmediate(flushPartyLines);(partyLines.get(sid)??partyLines.set(sid,[]).get(sid)).push({text:`Your turn: ${killer.name}'s kill dropped loot for you (30 seconds).`,color:14});}}
     for(const {session,amount} of parties.shareKill(killer,def,{maxLevel:characterConfig.world.MaxLevel,levelUp:s=>charactersEngine.apply(s)})){
       const sid=[...sessions].find(([,v])=>v===session)?.[0];if(!sid)continue;
-      if(!partyLines.size)setImmediate(()=>{const lines=partyLines;partyLines=new Map();
-        commit(null,()=>new Map([...lines].filter(([sid])=>sessions.has(sid)).map(([sid,notices])=>[sid,{ok:true,event:'party',notices}])));});
+      if(!partyLines.size)setImmediate(flushPartyLines);
       (partyLines.get(sid)??partyLines.set(sid,[]).get(sid)).push({text:`+${amount} party experience (${killer.name})`,color:13});
     }
   };
@@ -671,6 +699,15 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
     });
   }
   // CloseSocket: PARTGAME, status 2 ends, everyone else sees "<name> has left the game!".
+  // The newest backup folders next to the save (for the dashboard).
+  function backupList(){if(!saveFile)return [];try{const d=path.join(path.dirname(saveFile),'backups');return readdirSync(d).sort().reverse().slice(0,6);}catch{return [];}}
+  // The staff dashboard's recent events (newest first, kept in memory): script errors, deaths,
+  // and valuable items picked up or dropped.
+  const staffLog={errors:[],deaths:[],items:[]};
+  const logStaff=(list,entry,max=50)=>{list.unshift({at:Date.now(),...entry});if(list.length>max)list.length=max;};
+  combatEngine.onScriptError=(name,message,s)=>logStaff(staffLog.errors,{script:name,message:String(message).slice(0,300),player:s?.name??null});
+  combatEngine.services.life.onDeath=(s,cause)=>logStaff(staffLog.deaths,{player:s.name,level:s.inventory?.level,cause:cause?.kind==='monster'?cause.name:cause?.kind==='player'?`${cause.name} (player)`:'surroundings',map:maps.get(s.state.mapId)?.name??'',x:s.state.x,y:s.state.y},30);
+  const logItem=(s,objectId,what)=>{const o=inventoryEngine.objects.get(objectId);if(o&&(o.sellPrice??0)>=5000)logStaff(staffLog.items,{player:s.name,item:o.name,worth:o.sellPrice,what,map:maps.get(s.state.mapId)?.name??''},30);};
   // NPCs greet a player who comes within their range (the NPC's radius): once, then not again
   // for that player until NPC_GREET_COOLDOWN has passed, however often they step in and out.
   const NPC_GREET_COOLDOWN=5*60*1000;
@@ -754,6 +791,19 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
   }
   const objects=new Set(catalog.objects.map(o=>o.id));
   // Every player belongs to an account (login with a username and password).
+  // A character's browser settings kept on the server (options, keys, explored map, …): JSON
+  // text in their own file (<save>-prefs.json), out of the saved sessions so the per-change
+  // save checks stay small. Keyed by account and character name; written 2 s after a change.
+  const PREFS_MAX=200000,prefsFile=saveFile?saveFile.replace(/\.json$/,'-prefs.json'):null,clientPrefs=new Map();
+  if(prefsFile){try{const d=JSON.parse(readFileSync(prefsFile,'utf8'));for(const [k,v] of Object.entries(d?.prefs??{}))if(typeof v?.data==='string'&&v.data.length<=PREFS_MAX)clientPrefs.set(k,{data:v.data,at:Number(v.at)||0});}
+    catch(error){if(error.code!=='ENOENT')console.error('Settings file not used:',error.message);}}
+  let prefsTimer=null;
+  const prefsKey=s=>`${s.accountUsername}:${s.name??''}`;
+  function savePrefsFile(){
+    if(!prefsFile||prefsTimer)return;prefsTimer=setTimeout(()=>{prefsTimer=null;const dir=path.dirname(prefsFile),tmp=path.join(dir,`.prefs-${randomUUID()}.tmp`);let fd;
+      try{fd=openSync(tmp,'wx',0o600);writeFileSync(fd,JSON.stringify({version:1,prefs:Object.fromEntries(clientPrefs)}));fsyncSync(fd);closeSync(fd);fd=undefined;renameSync(tmp,prefsFile);}
+      catch(error){if(fd!==undefined)closeSync(fd);try{unlinkSync(tmp);}catch{}console.error('Could not save settings:',error.message);}},2000);prefsTimer.unref?.();
+  }
   const validatePlayer=s=>{
     // A save from before the world merge: original positions -> world coordinates.
     if(!store.metadata.worldMerge&&s?.state)toWorld(s.state);
@@ -777,6 +827,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
       && (s.death===undefined || (p.hp===0 && s.character!==undefined))
       && validateScriptFlags(s) && validSkills(s.skills) && validMagic(s.magic) && validProgress(s.quests)
       && appearance.validate(s) && identity.validStored(s)
+      && (s.bestiary===undefined||(s.bestiary&&typeof s.bestiary==='object'&&!Array.isArray(s.bestiary)&&Object.entries(s.bestiary).every(([k,v])=>/^\d{1,5}$/.test(k)&&Number.isSafeInteger(v)&&v>=0)))
       && !Object.hasOwn(s,'stats') && !Object.hasOwn(s,'combat') && !Object.hasOwn(s,'regenAt') && !Object.hasOwn(s,'tellFloodAt');
   };
   const sessions=store.load(validatePlayer);
@@ -1067,6 +1118,28 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
         }
         return json(200,{version:questsVersion,quests:list,waypoint:progress.waypoint,route});
       }
+      // The character's settings kept on the server (GET; POST /api/prefs saves them).
+      if (req.method==='GET' && url.pathname==='/api/prefs') {
+        const session=getSession(sessionParam()),saved=clientPrefs.get(prefsKey(session));return json(200,{data:saved?.data??null,at:saved?.at??0});
+      }
+      // The monster book: the monsters this character has killed, with where they live, how
+      // dangerous they are now, and (after 10 kills) what they drop.
+      if (req.method==='GET' && url.pathname==='/api/bestiary') {
+        const session=getSession(sessionParam()),killed=session.bestiary??{};
+        if(!monsterHomes){monsterHomes=new Map();for(const [mid,m] of maps)for(const a of m.spawns??[])for(const sl of a.monsters??[])if(sl.monster>0){const set=monsterHomes.get(sl.monster)??monsterHomes.set(sl.monster,new Set()).get(sl.monster);if(set.size<6)set.add(m.name||`map ${mid}`);}}
+        const danger=combatEngine.dangerFor(session);
+        const list=Object.entries(killed).map(([id,kills])=>{const d=monsterCatalog.monsters.find(m=>m.id===Number(id));if(!d)return null;
+          const drops=kills>=10?[...new Set((d.loot??[]).filter(l=>l.objectId>0).map(l=>inventoryEngine.objects.get(l.objectId)?.name).filter(Boolean))]:null;
+          return {id:d.id,name:d.name,sprite:d.sprite,kills,hp:d.hp,danger:danger(d),experience:d.experience,homes:[...(monsterHomes.get(d.id)??[])],drops};}).filter(Boolean).sort((a,b)=>a.name.localeCompare(b.name));
+        return json(200,{monsters:list,known:monsterCatalog.monsters.length});
+      }
+      // Where an object comes from (item tooltips).
+      if (req.method==='GET' && url.pathname==='/api/item-sources') {
+        getSession(sessionParam());const id=Number(url.searchParams.get('id'));
+        if(!Number.isInteger(id)||id<1||id>65535)throw new HttpError(400,'Invalid object.');
+        const all=itemSources(id),order=['npc','floor','drop','script'];
+        return json(200,{id,sources:[...all].sort((a,b)=>order.indexOf(a.kind)-order.indexOf(b.kind)).slice(0,6),more:Math.max(0,all.length-6)});
+      }
       // The map's landmarks for the minimap and map: NPCs and what they offer, quest entrances.
       if (req.method==='GET' && url.pathname==='/api/landmarks') {
         const session=getSession(sessionParam()),map=maps.get(session.state.mapId);
@@ -1225,6 +1298,23 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
         // Magic). Quests (a port addition) also need 2, like scripts. Viewing needs 1.
         const canEdit=kind=>{const need=kind==='maps'?1:2;if((staff.access??0)<need)throw new HttpError(403,`Saving ${kind} needs access level ${need} or higher.`);};
         if(route==='content'&&!post)return json(200,inspectorContent(staff));
+        // The staff dashboard: who is online and where, and the recent errors, deaths and items.
+        if(route==='dashboard'&&!post){
+          const online=Object.entries(liveRuntime.players()).map(([slot,s])=>({slot:Number(slot),name:s.name,account:s.accountUsername,access:s.access??0,level:s.inventory?.level??0,
+            map:s.state.mapId,mapName:maps.get(s.state.mapId)?.name??'',x:s.state.x,y:s.state.y,hp:s.state.hp,maxHp:s.state.maxHp,dead:!!s.death}));
+          return json(200,{online,errors:staffLog.errors,deaths:staffLog.deaths,items:staffLog.items,backups:backupList()});
+        }
+        // Backup now (access 2+): the world saved, then the save files copied to backups/manual-<time>.
+        if(route==='backup'&&post){
+          if((staff.access??0)<2)throw new HttpError(403,'Backups need access level 2 or higher.');
+          if(!saveFile)throw new HttpError(400,'This server has no save file.');
+          await saveWorldNow?.();
+          const dir=path.join(path.dirname(saveFile),'backups',`manual-${new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d+Z$/,'Z')}`);
+          mkdirSync(dir,{recursive:true,mode:0o700});const base=path.basename(saveFile,'.json');
+          const files=readdirSync(path.dirname(saveFile)).filter(f=>f.startsWith(base)&&f.endsWith('.json'));for(const f of files)copyFileSync(path.join(path.dirname(saveFile),f),path.join(dir,f));
+          console.log(`[god] ${staff.name??staff.user} backed up the save (${files.length} files) to ${dir}`);
+          return json(200,{ok:true,message:`Backed up ${files.length} files to ${path.basename(dir)}.`,backups:backupList()});
+        }
         // The map in its compact stored form (12x12 chunks of packed tiles).
         // Where an object or monster is used (game/editor/usage.mjs), from the live data.
         if(route==='usage'&&!post){
@@ -1276,7 +1366,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
           }
           if(edit===undefined)delete contentEdits.scripts[key];else contentEdits.scripts[key]=edit;
           try{contentStore.save();}catch(error){if(before===undefined)delete contentEdits.scripts[key];else contentEdits.scripts[key]=before;throw error;}
-          applyScript(key,edit);questRoutes.reindex();guideChanged();
+          applyScript(key,edit);questRoutes.reindex();guideChanged();itemSourceCache=null;rewardCache=null;
           console.log(`[god] ${staff.name??staff.user} (${route==='script-revert'?'Revert':'Change'} Script) ${key}`);
           const exists=scriptRuntime.rows.has(key);
           return json(200,{ok:true,name:key,exists,edited:edit!==undefined,original:originalScripts.has(key),source:exists?scriptSource(key):'',
@@ -1375,7 +1465,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
         }
         throw new HttpError(404,'Unknown inspector request.');
       }
-      if (req.method==='POST' && ['/api/quests','/api/move','/api/jump','/api/inventory','/api/pickup','/api/trade','/api/bank','/api/character','/api/identity','/api/description','/api/look','/api/tell','/api/chat','/api/appearance','/api/combat','/api/command','/api/cast','/api/skill','/api/click','/api/repair','/api/sell','/api/guild','/api/god','/api/info','/api/npc','/api/party'].includes(url.pathname)) {
+      if (req.method==='POST' && ['/api/quests','/api/move','/api/jump','/api/inventory','/api/pickup','/api/trade','/api/bank','/api/character','/api/identity','/api/description','/api/look','/api/tell','/api/chat','/api/appearance','/api/combat','/api/command','/api/cast','/api/skill','/api/click','/api/repair','/api/sell','/api/guild','/api/god','/api/info','/api/npc','/api/party','/api/prefs'].includes(url.pathname)) {
         if (req.headers.origin) {
           let host;
           try { host=new URL(req.headers.origin).host; } catch { throw new HttpError(403,'Invalid origin.'); }
@@ -1599,13 +1689,19 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
         }
         // The party panel's buttons (the same as /party <word>).
         if(url.pathname==='/api/party'){
-          const actions=['invite','join','decline','leave','leader','boot','roll','chat','who','list'];
+          const actions=['invite','join','decline','leave','leader','boot','roll','chat','who','list','loot'];
           if(!actions.includes(data.action)||Object.keys(data).some(k=>!['sessionId','action','playerId','text'].includes(k))||(data.playerId!==undefined&&(!Number.isInteger(data.playerId)||data.playerId<1||data.playerId>80))||(data.text!==undefined&&(typeof data.text!=='string'||data.text.length>255)))throw new HttpError(400,'Invalid party request.');
           const target=data.playerId?liveRuntime.players()[data.playerId]??null:null;
           return reply(execute(()=>{switch(data.action){
             case 'invite':return parties.invite(session,target);case 'join':return parties.accept(session);case 'decline':return parties.decline(session);
             case 'leave':return parties.leave(session);case 'leader':return parties.lead(session,target);case 'boot':return parties.boot(session,target);
-            case 'roll':return parties.roll(session,rng);case 'chat':return parties.chat(session,data.text);case 'who':return parties.who(session);default:return parties.list(session);}}));
+            case 'roll':return parties.roll(session,rng);case 'chat':return parties.chat(session,data.text);case 'loot':return parties.setLoot(session,String(data.text??''));case 'who':return parties.who(session);default:return parties.list(session);}}));
+        }
+        if(url.pathname==='/api/prefs'){
+          if(Object.keys(data).some(k=>!['sessionId','data'].includes(k))||typeof data.data!=='string'||data.data.length>PREFS_MAX)throw new HttpError(400,'Settings are JSON text up to 200,000 characters.');
+          try{const v=JSON.parse(data.data);if(!v||typeof v!=='object'||Array.isArray(v))throw 0;}catch{throw new HttpError(400,'Settings must be a JSON object.');}
+          if(!session.name)throw new HttpError(409,'Choose a name first.');
+          clientPrefs.set(prefsKey(session),{data:data.data,at:Date.now()});savePrefsFile();return json(200,{ok:true});
         }
         if(url.pathname==='/api/npc'){
           if(data.action!=='talk'||Object.keys(data).some(k=>!['sessionId','action'].includes(k)))throw new HttpError(400,'Invalid NPC request.');
@@ -1673,7 +1769,10 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
           // Ground items belong to the area under the player (docs/world-merge.md).
           const map=combatEngine.services.mapSlots.of(session);if(!map)throw new HttpError(400,'Nothing to pick up here.');
           const ground=combatEngine.shared.ground;
-          const result=execute(()=>ground.pickup(session,map,data.key));
+          // Party loot taking turns: another member's for a while.
+          const held=parties.heldFrom(session,data.key);if(held)return reply({ok:false,event:'blocked',message:held});
+          const before=ground.list(map).find(i=>i.key===data.key)?.objectId;
+          const result=execute(()=>ground.pickup(session,map,data.key));if(result?.ok!==false&&before)logItem(session,before,'picked up');
           return reply(result);
         }
         if (url.pathname==='/api/inventory') {
@@ -1692,8 +1791,9 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
           if(data.action==='give' && (!Number.isInteger(data.objectId) || data.objectId<1 || data.objectId>1000 || !Number.isInteger(data.quantity) || data.quantity<1 || data.quantity>255))throw new HttpError(400,'Invalid give parameters.');
           const map=maps.get(session.state.mapId);
           const ground=combatEngine.shared.ground;
+          const dropping=data.action==='drop'?session.inventory.items.find(i=>i.slot===data.slot)?.objectId:null;
           const result=execute(()=>{
-            if(data.action==='drop')return ground.playerDrop(session,combatEngine.services.mapSlots.of(session)??map,{slot:data.slot,...(Object.hasOwn(data,'amount')?{amount:data.amount}:{})});
+            if(data.action==='drop'){const r=ground.playerDrop(session,combatEngine.services.mapSlots.of(session)??map,{slot:data.slot,...(Object.hasOwn(data,'amount')?{amount:data.amount}:{})});if(r?.ok!==false&&dropping)logItem(session,dropping,'dropped');return r;}
             if(data.action==='give'){
               const obj=catalog.objects.find(o=>o.id===data.objectId);
               if(!obj)throw new HttpError(400,'Unknown object.');
@@ -1928,7 +2028,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
   });
   {const close=server.close.bind(server);server.close=(...args)=>{liveRuntime.stop();return close(...args);};server.on('listening',()=>{liveRuntime.start();if(warmQuestGuides)setTimeout(warmGuides,3000).unref?.();});server.on('close',()=>{liveRuntime.stop();if(guideSaveTimer){clearTimeout(guideSaveTimer);saveGuides();}});if(worldSaveInterval){server.on('close',()=>{if(worldSaveInterval){clearInterval(worldSaveInterval);worldSaveInterval=null;saveWorldNow();}});}}
   // Test/tooling only: never enabled by the production entry point.
-  if(exposeInternals)server.internals={scriptRows:()=>scriptRuntime.rows,questRoutes,guideFor:id=>questGuide(id),combatEngine,sessions,skills:skillsEngine,bank:bankEngine,guildService:guildService,get liveRuntime(){return liveRuntime;},maps,catalog,commit,guildService,sharedAccounts,runMinuteTimer,saveWorldNow,guidesKept,saveGuides,saveContent,packMap:id=>packMap(maps.get(id))};
+  if(exposeInternals)server.internals={scriptRows:()=>scriptRuntime.rows,questRoutes,parties,guideFor:id=>questGuide(id),combatEngine,sessions,skills:skillsEngine,bank:bankEngine,guildService:guildService,get liveRuntime(){return liveRuntime;},maps,catalog,commit,guildService,sharedAccounts,runMinuteTimer,saveWorldNow,guidesKept,saveGuides,saveContent,packMap:id=>packMap(maps.get(id))};
   return server;
 }
 

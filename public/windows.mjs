@@ -41,7 +41,12 @@ export function renderStats(root,{current,config}){
   grid.replaceChildren(...rows.flatMap(([k,v])=>[h('dt',{},k),h('dd',{},String(v))]));
 }
 
-export function renderTrade(root,{current,catalog,objects,act,busy}){
+// How many of an object the player carries (money and ammunition by amount).
+function carried(current,catalog,id){
+  const stack=[6,11].includes(catalog.get(id)?.type);
+  return (current?.inventory?.items??[]).filter(i=>i.objectId===id&&!i.equipped).reduce((n,i)=>n+(stack?(i.value??i.quantity??0):1),0);
+}
+export function renderTrade(root,{current,catalog,objects,act,busy,sources}){
   const shop=current?.shop;
   if(!shop){root.replaceChildren(empty('There is not a store here!'));return;}
   const level=current.inventory?.level??1;
@@ -50,8 +55,13 @@ export function renderTrade(root,{current,catalog,objects,act,busy}){
     const reason=offer.unsupportedReason||(required>level?`Requires level ${required}.`:'');
     return h('li',{class:'offer',title:describeItem({objectId:offer.giveObjectId,value:give?.type===6||give?.type===11?offer.giveQuantity:(give?.data?.[0]??0)*10,durability:null},give)},
       icon(objects,give?.sprite),
-      h('div',{class:'grow'},h('div',{},`${offer.giveQuantity>1?offer.giveQuantity+' × ':''}${offer.giveName}`),h('div',{class:'price'},`for ${offer.takeQuantity>1?offer.takeQuantity+' × ':''}${offer.takeName}`)),
-      h('button',{type:'button',disabled:busy||!offer.supported||required>level,onclick:()=>act('/api/trade',{offerIndex:offer.index}),dataset:{tradeOffer:offer.index}},'Buy'),
+      h('div',{class:'grow'},h('div',{},`${offer.giveQuantity>1?offer.giveQuantity+' × ':''}${offer.giveName}`),h('div',{class:'price'},`for ${offer.takeQuantity>1?offer.takeQuantity+' × ':''}${offer.takeName}`),
+        // A swap: what you carry of the object it wants, and where to get more.
+        ...(()=>{const pay=catalog.get(offer.takeObjectId),gold=pay?.type===6,have=carried(current,catalog,offer.takeObjectId),enough=have>=offer.takeQuantity;
+          if(gold)return [];
+          const where=!enough?sources?.(offer.takeObjectId):null;
+          return [h('div',{class:enough?'have ok':'have short'},`You have ${have}`),where?.sources?.length?h('div',{class:'where'},`Find it: ${where.sources.slice(0,2).map(x=>x.text).join('; ')}`):null];})()),
+      h('button',{type:'button',disabled:busy||!offer.supported||required>level,onclick:()=>act('/api/trade',{offerIndex:offer.index}),dataset:{tradeOffer:offer.index}},catalog.get(offer.takeObjectId)?.type===6?'Buy':'Trade'),
       reason?h('div',{class:'why'},reason):null);
   });
   // The NPC's name, greeting and Talk button are in the window's NPC bar (app.mjs renderNpcBar).
@@ -87,15 +97,32 @@ export function renderSell(root,{current,catalog,objects,selected,act,busy}){
       stack&&item.value>1?h('button',{type:'button',disabled:busy,onclick:()=>act('/api/sell',{slot:item.slot,mode:'all'})},`Sell all (${price*item.value} gold)`):null));
 }
 
+// The bank's search and sort, kept while the window re-renders (the search box is one element,
+// so typing is never interrupted).
+const bankView={search:'',sort:'slot'};let refresh=null,prefs=null,togglePin=null;
+export function bankOptions(o){({refresh,prefs,togglePin}=o);}
+let bankSearch=null;
+function searchBox(){
+  bankSearch??=h('input',{type:'search',placeholder:'Search stored items',oninput:e=>{bankView.search=e.target.value;refresh?.();}});
+  if(bankSearch.value!==bankView.search)bankSearch.value=bankView.search;return bankSearch;
+}
 export function renderBank(root,{current,catalog,objects,act,busy}){
   const bank=current?.bank;
   if(!bank){root.replaceChildren(empty('This is not a bank!'));return;}
   const amount=h('input',{type:'number',min:1,step:1,value:root.querySelector('input')?.value||'100','aria-label':'Gold amount'});
   const gold=action=>{const n=Number(amount.value);if(Number.isInteger(n)&&n>0)act('/api/bank',{action,amount:n});};
-  // Drag a stored item onto another to swap their places (the vault keeps its order).
-  const stored=[...(bank.items??[])].sort((a,b)=>a.slot-b.slot).map(item=>{
-    const object=catalog.get(item.objectId),stack=[6,11].includes(object?.type);
-    const row=h('li',{draggable:'true',title:describeItem(item,object),dataset:{bankSlot:item.slot}},icon(objects,object?.sprite),h('span',{class:'grow'},`${object?.name??'Object'}${stack?` × ${item.quantity}`:''}`),
+  // Search, sort and favourites (bankView: kept by the browser, prefs.bankPins: starred objects
+  // shown first). Drag a stored item onto another to swap their places (the vault keeps its order).
+  const view=bankView,pins=new Set(prefs?.bankPins??[]),q=view.search.trim().toLowerCase();
+  const worth=item=>{const o=catalog.get(item.objectId);return [6,11].includes(o?.type)?(o.type===6?item.quantity:0):sellPrice(item,o);};
+  const order={slot:(a,b)=>a.slot-b.slot,name:(a,b)=>(catalog.get(a.objectId)?.name??'').localeCompare(catalog.get(b.objectId)?.name??''),value:(a,b)=>worth(b)-worth(a)}[view.sort]??((a,b)=>a.slot-b.slot);
+  const items=[...(bank.items??[])].filter(i=>!q||(catalog.get(i.objectId)?.name??'').toLowerCase().includes(q))
+    .sort((a,b)=>(pins.has(b.objectId)-pins.has(a.objectId))||order(a,b));
+  const stored=items.map(item=>{
+    const object=catalog.get(item.objectId),stack=[6,11].includes(object?.type),pinned=pins.has(item.objectId);
+    const row=h('li',{draggable:'true',title:describeItem(item,object),dataset:{bankSlot:item.slot}},
+      h('button',{type:'button',class:`pin${pinned?' on':''}`,title:pinned?'Unstar (stop keeping it at the top)':'Star: keep it at the top',onclick:()=>togglePin?.(item.objectId)},pinned?'★':'☆'),
+      icon(objects,object?.sprite),h('span',{class:'grow'},`${object?.name??'Object'}${stack?` × ${item.quantity}`:''}`),
       h('button',{type:'button',disabled:busy,onclick:()=>act('/api/bank',{action:'withdrawItem',slot:item.slot,...(stack?{amount:item.quantity}:{})})},'Withdraw'));
     row.addEventListener('dragstart',e=>{e.dataTransfer.setData('text/x-bank-slot',String(item.slot));e.dataTransfer.effectAllowed='move';});
     row.addEventListener('dragover',e=>{if([...e.dataTransfer.types].includes('text/x-bank-slot')){e.preventDefault();row.classList.add('drop-target');}});
@@ -103,6 +130,11 @@ export function renderBank(root,{current,catalog,objects,act,busy}){
     row.addEventListener('drop',e=>{e.preventDefault();row.classList.remove('drop-target');const from=Number(e.dataTransfer.getData('text/x-bank-slot'));if(from&&from!==item.slot&&!busy)act('/api/bank',{action:'moveItem',slot:from,to:item.slot});});
     return row;
   });
+  // Deposit all of one kind: a button per kind of thing in the bag (not gold, not worn).
+  const kinds=new Map();for(const i of current.inventory?.items??[]){const o=catalog.get(i.objectId);if(i.equipped||!o||o.type===6)continue;(kinds.get(i.objectId)??kinds.set(i.objectId,[]).get(i.objectId)).push(i);}
+  const deposits=[...kinds].map(([id,list])=>{const o=catalog.get(id),stack=[11].includes(o.type);
+    return h('button',{type:'button',disabled:busy,title:`Deposit every ${o.name} you carry`,onclick:async()=>{for(const i of list)await act('/api/bank',{action:'depositItem',slot:i.slot,...(stack?{amount:i.value}:{})});}},
+      icon(objects,o.sprite),`${o.name}${list.length>1?` × ${list.length}`:''}`);});
   // "All" buttons: every coin you carry, or the whole balance.
   const carried=(current.inventory?.items??[]).find(i=>!i.equipped&&catalog.get(i.objectId)?.type===6)?.value??0;
   root.replaceChildren(
@@ -112,9 +144,14 @@ export function renderBank(root,{current,catalog,objects,act,busy}){
     h('div',{class:'button-row'},
       h('button',{type:'button',id:'bank-deposit-all',disabled:busy||!(carried>0),onclick:()=>act('/api/bank',{action:'depositMoney',amount:carried})},carried>0?`Deposit all (${carried.toLocaleString()})`:'Deposit all'),
       h('button',{type:'button',id:'bank-withdraw-all',disabled:busy||!(bank.balance>0),onclick:()=>act('/api/bank',{action:'withdrawMoney',amount:bank.balance})},'Withdraw all')),
+    h('p',{class:'fine'},`Worth in all: ${(bank.balance+(bank.items??[]).reduce((n,i)=>n+worth(i),0)).toLocaleString()} gold (gold and what the items sell for)`),
+    h('h3',{},'From your bag'),
+    deposits.length?h('div',{class:'bank-deposits'},deposits):empty('Nothing to deposit.'),
     h('h3',{},'Stored items'),
-    stored.length?h('ul',{class:'list'},stored):empty('Nothing stored.'),
-    h('p',{class:'fine'},'Double-click an item in your inventory to deposit it. Drag stored items to rearrange them.'));
+    h('div',{class:'button-row bank-tools'},searchBox(),h('select',{'aria-label':'Sort stored items',onchange:e=>{bankView.sort=e.target.value;refresh?.();}},
+      ...[['slot','In vault order'],['name','By name'],['value','By value']].map(([v,t])=>h('option',{value:v,selected:view.sort===v},t)))),
+    stored.length?h('ul',{class:'list'},stored):empty(q?'Nothing stored matches.':'Nothing stored.'),
+    h('p',{class:'fine'},'Double-click an item in your inventory to deposit it. Drag stored items to rearrange them; ☆ keeps one at the top.'));
 }
 
 export function renderRepair(root,{current,catalog,objects,act,busy}){
@@ -127,7 +164,7 @@ export function renderRepair(root,{current,catalog,objects,act,busy}){
   });
   const total=(repair.items??[]).reduce((n,r)=>n+r.cost,0);
   root.replaceChildren(h('h3',{},repair.npc?.name??'Repair'),
-    repair.note?npcTalk(repair.note):null,
+    repair.note?npcTalk(repair.note):'',
     rows.length?h('ul',{class:'list'},rows):empty('Nothing needs repair.'),
     h('div',{class:'button-row'},h('button',{type:'button',id:'repair-all',class:'primary',disabled:busy||!rows.length,onclick:()=>act('/api/repair',{})},rows.length?`Repair all (${total} gold)`:'Repair all')));
 }
@@ -145,7 +182,7 @@ export function renderInspect(root,i,{catalog,objects,act,busy,current}){
     return h('li',{},icon,h('span',{},h('b',{},e.name||o?.name||'Unknown item'),h('small',{},EQUIP_TYPES[o?.type]??'')));
   });
   root.replaceChildren(
-    facts.length?h('p',{class:'inspect-facts'},facts.join(' · ')):null,
+    facts.length?h('p',{class:'inspect-facts'},facts.join(' · ')):'',
     h('h3',{},'Equipped'),gear.length?h('ul',{class:'inspect-gear'},...gear):h('p',{class:'fine'},'Nothing equipped.'),
     h('h3',{},'Description'),h('p',{class:'inspect-text'},i.description||'(none)'),
     ...(i.notices?.length?[h('h3',{},'Notes'),...i.notices.map(n=>h('p',{class:'inspect-text'},n.text))]:[]),

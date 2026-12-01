@@ -314,7 +314,8 @@ legend{color:var(--accent);padding:0 4px}
 .chat-tabs button{flex:1;height:20px;font-size:11px;padding:0;background:#151827;color:var(--ink-dim);border:1px solid #23283c;border-bottom:none;cursor:pointer}
 .chat-tabs button.active{background:#262c44;color:var(--gold)}
 .chat-log[data-tab="party"] li:not([data-kind="party"]),.chat-log[data-tab="guild"] li:not([data-kind="guild"]),
-.chat-log[data-tab="tell"] li:not([data-kind="tell"]),.chat-log[data-tab="system"] li:not([data-kind="system"]){display:none}
+.chat-log[data-tab="tell"] li:not([data-kind="tell"]),.chat-log[data-tab="system"] li:not([data-kind="system"]),.chat-log[data-tab="combat"] li:not([data-kind="combat"]){display:none}
+.chat-log[data-tab="all"] li[data-kind="combat"]{display:none}
 .chat-time{display:none;color:#6c7290;font-size:10px;margin-right:5px}
 .chat-log.times .chat-time{display:inline}
 .chat-name{cursor:pointer;text-decoration:underline dotted;text-underline-offset:2px}
@@ -394,3 +395,16 @@ legend{color:var(--accent);padding:0 4px}
 .help-panel dt{white-space:nowrap}.help-panel dd{margin:0;color:var(--ink)}
 .help-panel kbd{display:inline-block;min-width:14px;padding:0 4px;font:bold 10px var(--font);color:#e8ebf5;background:#2a2f45;border:1px solid #4a5170;border-bottom-width:2px;border-radius:3px;text-align:center}
 .spell-list li.party-empty{display:block;white-space:pre-wrap;overflow:visible;line-height:1.4}
+.item-tooltip .sources{margin-top:4px;padding-top:3px;border-top:1px solid #333;font-size:11px;color:#b9c4dd}.item-tooltip .sources>span{color:var(--ink-dim)}
+.offer .have{font-size:10px}.offer .have.ok{color:#6cdc6c}.offer .have.short{color:#ff8a7a}.offer .where{font-size:10px;color:var(--ink-dim)}
+@keyframes worn-pulse{0%,100%{box-shadow:0 0 0 0 rgba(255,70,70,0)}50%{box-shadow:0 0 0 2px rgba(255,70,70,.8)}}
+.equip-slot.worn{border-color:#c33;animation:worn-pulse 1.6s ease-in-out infinite}
+/* Bank: favourites, deposit buttons, search and sort. */
+.pin{background:none;border:none;color:#777;font-size:14px;padding:0 4px;cursor:pointer}.pin.on{color:#ffd34d}
+.bank-deposits{display:flex;flex-wrap:wrap;gap:4px}.bank-deposits button{display:flex;align-items:center;gap:4px;font-size:11px;padding:2px 6px}
+.bank-deposits button canvas,.bank-deposits button img{width:20px;height:20px}
+.bank-tools input[type=search]{flex:1;min-width:0}
+/* Monster book. */
+.book-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.book-card{display:flex;gap:8px;align-items:flex-start;background:#161a26;border:1px solid #23283c;padding:6px;font-size:11px}
+.book-card b{font-size:13px}.book-sprite{width:48px;height:48px;image-rendering:pixelated;flex:none;background:#0d0f17}

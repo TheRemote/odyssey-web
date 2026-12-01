@@ -103,6 +103,7 @@
           <div id="stats-panel" class="stats-panel" hidden>
           <p class="char-name" id="traveler-name">—</p>
           <dl class="stat-grid" id="stat-grid"></dl>
+          <div class="button-row"><button type="button" id="open-book">Monster book</button><button type="button" id="open-stats-session">Session stats</button></div>
           <form id="description-form" class="stack">
             <label for="description-text">Description <span class="fine">(shown when others look at you)</span></label>
             <textarea id="description-text" maxlength="255" rows="3" required></textarea>
@@ -127,7 +128,7 @@
       <!-- Chat -->
       <section class="panel chat" aria-label="Chat">
         <div class="chat-tabs" role="tablist" aria-label="Chat channels">
-          <button type="button" data-chat-tab="all" class="active">All</button><button type="button" data-chat-tab="party">Party</button><button type="button" data-chat-tab="guild">Guild</button><button type="button" data-chat-tab="tell">Tells</button><button type="button" data-chat-tab="system">System</button>
+          <button type="button" data-chat-tab="all" class="active">All</button><button type="button" data-chat-tab="party">Party</button><button type="button" data-chat-tab="guild">Guild</button><button type="button" data-chat-tab="tell">Tells</button><button type="button" data-chat-tab="system">System</button><button type="button" data-chat-tab="combat">Combat</button>
         </div>
         <ol id="chat-log" class="chat-log" role="log" aria-live="polite" data-tab="all"></ol>
         <form id="chat-form" class="chat-form" autocomplete="off">
@@ -170,6 +171,16 @@
       <section class="window levelup" id="window-levelup" data-window="levelup" hidden aria-labelledby="levelup-title">
         <header class="window-title"><h2 id="levelup-title">Level up!</h2><button class="window-close" aria-label="Close">×</button></header>
         <div class="window-body" id="levelup-body"></div>
+      </section>
+
+      <section class="window" id="window-session" data-window="session" hidden aria-labelledby="session-title">
+        <header class="window-title"><h2 id="session-title">Session stats</h2><button class="window-close" aria-label="Close">×</button></header>
+        <div class="window-body" id="session-body"></div>
+      </section>
+
+      <section class="window large book" id="window-book" data-window="book" hidden aria-labelledby="book-title">
+        <header class="window-title"><h2 id="book-title">Monster book</h2><button class="window-close" aria-label="Close">×</button></header>
+        <div class="window-body" id="book-body"></div>
       </section>
 
       <section class="window" id="window-inspect" data-window="inspect" hidden aria-labelledby="inspect-title">
