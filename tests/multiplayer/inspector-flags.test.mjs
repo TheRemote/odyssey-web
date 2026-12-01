@@ -13,7 +13,7 @@ const CRLF=lines=>lines.join('\r\n');
 test('staff see every world flag with the scripts that read and set it; only access 2 may change one',async t=>{
   const api=await start(t);const watcher=await player(t,api,'Flag Watcher');watcher.session.access=1;
   const r=await get(api,`/api/inspector/flags?sessionId=${watcher.id}`);
-  assert.equal(r.status,200);assert.equal(r.data.flags.length,256);assert.ok(r.data.flags.every(v=>v===0));assert.equal(r.data.editable,false);
+  assert.equal(r.status,200);assert.equal(r.data.flags.length,256);assert.ok(r.data.flags.every((v,i)=>v===0||i===70||i===71),'all clear but the daylight (70, 71: the world clock)');assert.equal(r.data.editable,false);
   const names=list=>(list??[]).map(n=>n.toLowerCase());
   assert.ok(names(r.data.reads[10]).includes('ctfbluescore'),JSON.stringify(r.data.reads[10]));
   assert.ok(names(r.data.writes[10]).includes('ctf'));
