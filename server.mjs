@@ -682,7 +682,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
   }
   // Derived stats are recomputed on load, never trusted from disk.
   for(const s of sessions.values()) if(s.character!==undefined) charactersEngine.apply(s);
-  function stripRuntime(s){const{stats,combat,regenAt,projectile,effect,tellFloodAt,ip,...rest}=s;return rest;}
+  function stripRuntime(s){const{stats,combat,regenAt,projectile,effect,tellFloodAt,ip,moveClock,...rest}=s;return rest;}
   // A session's combat.maps/parameters/monsters alias the shared monster state, which is
   // snapshotted once below; copying them with every session cost a copy of all hosted
   // areas per player per commit (the world maps host many more areas at once).
@@ -1656,10 +1656,18 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
         // energy); holding Shift they move like players (the original used Alt, which is
         // the browser's Back shortcut). Players can't ask for it.
         const free=data.free===true&&(session.access??0)>0;
-        // The wait follows the previous step: a staff step (about 50 ms on screen) allows the
-        // next step 40 ms later whatever it is, so pressing Shift mid-run isn't refused (a
-        // refused step snaps the client back a tile).
-        if (Date.now()-session.lastMove<(session.lastMoveFree?40:90)) return reply({ok:false,event:'cooldown',message:''});
+        // The client streams its moves (up to a few awaiting answers, as the original client
+        // wrote them to its socket) so the pace doesn't depend on the round trip. Each is a
+        // step from wherever the player is when it arrives: two the network swaps still end
+        // where the client put the player.
+        // Pace: each accepted step moves the earliest-next-step clock on by 40 ms (staff) or
+        // 90 ms (walking); a step is refused only while that clock is more than three steps
+        // ahead. The average speed is the same as a fixed wait, but steps the network delivers
+        // bunched together aren't refused (a refused step snaps the client back a tile).
+        const now=Date.now(),interval=free?40:90;
+        if(!session.lastMove)session.moveClock=0; // lastMove 0: no wait owed (login, tests)
+        const clock=Math.max(session.moveClock??0,now);
+        if(clock-now>interval*3) return reply({ok:false,event:'cooldown',message:''});
         // IsVacant (modServer.bas) counts live monsters as occupied, and the
         // aggro scan (modMovement.bas:76-104) runs only after a tile move.
         const result=execute(()=>{
@@ -1669,7 +1677,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
             session.state.direction={up:0,down:1,left:2,right:3}[data.direction];
             return {ok:false,event:'blocked',message:'A monster is in the way.'};
           }
-          session.lastMove=Date.now();session.lastMoveFree=free;
+          session.lastMove=now;session.lastMoveFree=free;session.moveClock=clock+interval;
           const moveStep=free?16:playerMovementStep(session.state,data.running);
           const oldMapId=session.state.mapId;
           const moved=world.move(session.state,data.direction,{running:!free&&data.running===true,free,onLethal:(map,position)=>combatEngine.killPlayer(session,map,position)});

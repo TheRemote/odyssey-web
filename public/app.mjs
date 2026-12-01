@@ -199,10 +199,12 @@ function createConnection(){return new WorldConnection({
 });}
 
 function accept(data){
-  // A predicted step the server has not applied yet keeps its position (see move()).
-  if(pendingMove){
-    if(data.state?.mapId!==pendingMove.mapId||(pendingMove.revision!==null&&data.revision>=pendingMove.revision))pendingMove=null;
-    else data={...data,state:{...data.state,x:pendingMove.x,y:pendingMove.y,direction:pendingMove.direction}};
+  // Predicted steps the server has not applied yet keep the position of the latest (see
+  // move()); a step is applied once an update reaches its receipt's revision.
+  if(pendingMoves.length){
+    pendingMoves=pendingMoves.filter(m=>data.state?.mapId===m.mapId&&!(m.revision!==null&&data.revision>=m.revision));
+    const last=pendingMoves.at(-1);
+    if(last)data={...data,state:{...data.state,x:last.x,y:last.y,direction:last.direction}};
   }
   const {state}=data;
   if(!Number.isInteger(state?.x)||!Number.isInteger(state?.y)||!DIRS[state.direction])throw new Error('Invalid position from server.');
@@ -777,7 +779,11 @@ async function run(path,body,fallback,{exclusive=true}={}){
 // the server has applied the step, updates keep the predicted position; if the
 // server disagrees, its position wins and the player walks (or snaps) back.
 const WALKABLE=new Set([0,5,6,7,10,18,21,22,23]);
-let pendingMove=null,moveInFlight=false;
+// Moves are streamed: up to MOVES_AHEAD sent and not yet answered, as the original client
+// wrote them to its socket. The pace is the step timer (nextMoveAt), not the round trip to
+// the server, so it doesn't change with the connection.
+const MOVES_AHEAD=4;
+let pendingMoves=[];
 // free: a staff move, which walls and monsters don't block (warps, scripts and damage
 // tiles still wait for the server).
 function predictedStep(direction,free=false){
@@ -794,33 +800,35 @@ function predictedStep(direction,free=false){
 }
 function move(direction,{running=false}={}){
   const now=performance.now();
-  if(!ready||busy||moveInFlight||!current||now<nextMoveAt||!canStartMove(animations.get('player'),now)||!$('creator').hidden)return;
+  if(!ready||busy||pendingMoves.length>=MOVES_AHEAD||!current||now<nextMoveAt||!canStartMove(animations.get('player'),now)||!$('creator').hidden)return;
   // Staff (any access level) move a tile in two frames through walls and monsters unless
   // Shift is held, which moves them like a player (the original used Alt: in a browser
   // Alt+arrow is Back).
   const free=(current.access??0)>0&&!running;
   nextMoveAt=now+(free?40:115);
   const step=predictedStep(direction,free);
-  if(!step)return command('/api/move',free?{direction,free}:{direction,running});
+  // A step the client can't predict (a wall, a warp, a script tile...) waits for the ones
+  // already sent, then goes on its own.
+  if(!step){if(pendingMoves.length){nextMoveAt=now;return;}return command('/api/move',free?{direction,free}:{direction,running});}
   // game/world/movement.mjs playerMovementStep: running needs energy (1–255).
   const e=current.state.energy,pixels=free?16:running&&Number.isInteger(e)&&e>0&&e<=255?4:2,old=animations.get('player')??{walkFrame:0};
   animations.set('player',{...old,motion:createMotion(current.state,step,now,{walkFrame:old.walkFrame,step:pixels})});
   current={...current,state:{...current.state,x:step.x,y:step.y,direction:step.direction}};
-  pendingMove=step;moveInFlight=true;
+  pendingMoves.push(step);
   sendPredictedMove(step,direction,running,free);
 }
 async function sendPredictedMove(step,direction,running,free=false){
   let receipt=null;
   try{receipt=await api('/api/move',free?{sessionId,direction,free}:{sessionId,direction,running});}
   catch(error){
-    moveInFlight=false;if(pendingMove===step){pendingMove=null;settleMove();}
+    pendingMoves=pendingMoves.filter(m=>m!==step);if(!pendingMoves.length)settleMove();
     announce(error.message,true);
     if(error.status===401||error.status===404||error.status===410)endSession('Your session has ended. Please log in again.');
     return;
   }
-  // The next step may be sent now: requests stay in order, one at a time.
-  moveInFlight=false;step.revision=receipt.revision;
-  if(pendingMove===step&&connection.revision>=receipt.revision){pendingMove=null;settleMove();}
+  step.revision=receipt.revision;
+  // Every step answered and the world already at their revision: the server's position stands.
+  if(pendingMoves.length&&pendingMoves.every(m=>m.revision!==null&&connection.revision>=m.revision)){pendingMoves=[];settleMove();}
   try{const data=await connection.ack(receipt);if(data.ok===false&&data.message&&!['cooldown','blocked'].includes(data.event))announce(data.message,true);}
   catch(error){announce(error.message,true);}
 }

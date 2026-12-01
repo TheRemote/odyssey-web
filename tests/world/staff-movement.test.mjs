@@ -47,6 +47,24 @@ test('pressing Shift mid-run: the normal step right after a staff step is not re
   // A player's steps keep the normal wait.
   const pc=await player(t,api,'Walker');
   api.internals.commit(pc.id,()=>{Object.assign(pc.session.state,{mapId:1,...spot,direction:3});return {ok:true};});pc.session.lastMove=0;
-  await api.post('/api/move',{sessionId:pc.id,direction:'right'});await settle(45);
-  assert.equal((await api.post('/api/move',{sessionId:pc.id,direction:'right'})).data.event,'cooldown');
+  // (a few steps bunched by the network are allowed; a rapid burst is not all accepted)
+  const events=[];for(let i=0;i<6;i++)events.push((await api.post('/api/move',{sessionId:pc.id,direction:i%2?'left':'right'})).data.event);
+  assert.ok(events.includes('cooldown'),events.join(','));
+});
+
+test('moves stream: several sent at once all apply, the pace still holds',async t=>{
+  const api=await start(t);
+  const staff=await player(t,api,'Runner');staff.session.access=1;
+  const place=()=>{api.internals.commit(staff.id,()=>{Object.assign(staff.session.state,{mapId:1,x:110,y:92,direction:3});return {ok:true};});staff.session.lastMove=0;};
+  place();
+  // Four steps sent without waiting for answers (the client keeps up to four in flight).
+  const sent=await Promise.all([1,2,3,4].map(()=>api.post('/api/move',{sessionId:staff.id,direction:'right',free:true})));
+  assert.deepEqual(sent.map(r=>r.status),[200,200,200,200]);await settle(100);
+  assert.equal(staff.session.state.x,114,'all four applied, though they arrived together');
+  // The average pace holds: steps beyond the allowance are refused until time catches up.
+  place();let refused=0;
+  for(let i=0;i<10;i++){const r=await api.post('/api/move',{sessionId:staff.id,direction:'right',free:true});if(r.data.event==='cooldown')refused++;}
+  assert.ok(refused>0,'a burst of ten in a few milliseconds is not all accepted');
+  await settle(300);
+  assert.equal((await api.post('/api/move',{sessionId:staff.id,direction:'right',free:true})).data.event,'move','once time has passed, moving again is fine');
 });

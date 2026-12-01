@@ -25,7 +25,9 @@ test('every live gameplay endpoint acknowledges a commit and the event consumer 
     assert.equal(client.revision>=ack.revision,true,name);
     if(name==='jump'){assert.equal(accepted.bank.items.length,0);assert.equal(accepted.map.id,5);const bank=await(await fetch(origin+`/api/bank?sessionId=${sessionId}`)).json();assert.deepEqual(Object.keys(bank),['bank']);const shop=await(await fetch(origin+`/api/shop?sessionId=${sessionId}`)).json();assert.deepEqual(Object.keys(shop),['shop']);}
   }
-  const cooldown=await post('/api/move',{sessionId,direction:'down'});assert.equal((await client.ack(cooldown)).event,'cooldown','unchanged command must still complete');
+  // Steps faster than the pace allowance (a few may run ahead) are refused; the refusal still completes.
+  let refused=null;for(let i=0;i<8&&!refused;i++){const r=await client.ack(await post('/api/move',{sessionId,direction:i%2?'up':'down'}));if(r.event==='cooldown')refused=r;}
+  assert.equal(refused?.event,'cooldown','unchanged command must still complete');
   await client.ack(await post('/api/jump',{sessionId,mapId:119}));assert.equal(accepted.bank,null,'leaving bank must clear its private view');
   const actual=await(await fetch(origin+`/api/state?sessionId=${sessionId}`)).json();
   for(const key of ['inventory','bank','identity','character','appearance','ordinaryDoors','unlockedDoors'])assert.deepEqual(accepted[key],actual[key],key);
