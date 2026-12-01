@@ -476,6 +476,16 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
     if(kind==='halls'&&!(record.name.length<=15))throw new Error('Hall names are up to 15 characters.');
     return structuredClone(record);
   }
+  // Validate, store and apply one content record (the inspector's Save; maintenance tools reach
+  // it through internals.saveContent). A record that fails validation throws with .invalid set.
+  function saveContent(kind,id,data){
+    let record;
+    try{record=validateRecord(kind,id,data);}catch(error){error.invalid=true;throw error;}
+    const before=structuredClone(contentEdits[kind][id]);
+    contentEdits[kind][id]=record;
+    try{contentStore.save();}catch(error){if(before===undefined)delete contentEdits[kind][id];else contentEdits[kind][id]=before;throw error;}
+    return {record,applied:applyContent(kind,id,record)};
+  }
   // Apply a saved record to the running world where engines can take it safely.
   function applyContent(kind,id,record){
     const key=contentKey(kind),list=contentList(kind);
@@ -1179,12 +1189,9 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
         if(route==='save'&&post){
           if(Object.keys(data).some(k=>!['sessionId','kind','id','record'].includes(k))||!KINDS.includes(data.kind)||!Number.isInteger(data.id)||data.id<1||data.id>65535)throw new HttpError(400,'Invalid save request.');
           canEdit(data.kind);
-          let record;
-          try{record=validateRecord(data.kind,data.id,data.record);}catch(error){throw new HttpError(400,error.message);}
-          const before=structuredClone(contentEdits[data.kind][data.id]);
-          contentEdits[data.kind][data.id]=record;
-          try{contentStore.save();}catch(error){if(before===undefined)delete contentEdits[data.kind][data.id];else contentEdits[data.kind][data.id]=before;throw error;}
-          const applied=applyContent(data.kind,data.id,record);
+          let saved;
+          try{saved=saveContent(data.kind,data.id,data.record);}catch(error){if(error.invalid)throw new HttpError(400,error.message);throw error;}
+          const {record,applied}=saved;
           console.log(`Inspector: ${staff.name??staff.user} saved ${data.kind} ${data.id}`);
           return json(200,{ok:true,record:data.kind==='maps'?{...record,chunks:undefined}:record,applied,message:applied==='live'?'Saved and applied to the live world.':'Saved. Takes effect when the server restarts.'});
         }
@@ -1739,7 +1746,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
   });
   {const close=server.close.bind(server);server.close=(...args)=>{liveRuntime.stop();return close(...args);};server.on('listening',()=>{liveRuntime.start();if(warmQuestGuides)setTimeout(warmGuides,3000).unref?.();});server.on('close',()=>{liveRuntime.stop();if(guideSaveTimer){clearTimeout(guideSaveTimer);saveGuides();}});if(worldSaveInterval){server.on('close',()=>{if(worldSaveInterval){clearInterval(worldSaveInterval);worldSaveInterval=null;saveWorldNow();}});}}
   // Test/tooling only: never enabled by the production entry point.
-  if(exposeInternals)server.internals={combatEngine,sessions,skills:skillsEngine,bank:bankEngine,guildService:guildService,get liveRuntime(){return liveRuntime;},maps,catalog,commit,guildService,sharedAccounts,runMinuteTimer,saveWorldNow,guidesKept,saveGuides};
+  if(exposeInternals)server.internals={combatEngine,sessions,skills:skillsEngine,bank:bankEngine,guildService:guildService,get liveRuntime(){return liveRuntime;},maps,catalog,commit,guildService,sharedAccounts,runMinuteTimer,saveWorldNow,guidesKept,saveGuides,saveContent,packMap:id=>packMap(maps.get(id))};
   return server;
 }
 
