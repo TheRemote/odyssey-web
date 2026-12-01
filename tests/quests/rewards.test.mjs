@@ -10,6 +10,13 @@ test('experience, objects and ranges from the completing scripts',()=>{
     ['MAP1_1_2','CompleteQuest(Player, 3)\nGivePlayerExp(Player, 50000)\nGivePlayerExp(Player, 30000)\nGiveObj(Player, 6, 900)'],
     ['OTHER','GivePlayerExp(Player, 1)'],
   ],id=>objects.get(id));
-  assert.deepEqual(r.get(3).text,['50,000–80,000 experience','500–900 Gold Coins','Battle Axe']);
+  assert.deepEqual(r.get(3).text,['50,000–80,000 experience','500–900 Gold Coins','possibly Battle Axe']);
   assert.equal(r.size,1,'a script that completes no quest gives no quest anything');
+});
+
+test('experience below a level, and one object per ending (SpawnObject)',()=>{
+  const objects=new Map([[207,{name:'Raven Shroud',type:3}],[208,{name:'Obsidian Helm',type:4}]]);
+  const end=(o,x)=>`CompleteQuest(Player, 8)\nSpawnObject(924, ${o}, 1, ${x}, 1)\nIf GetPlayerLevel(Player) < 70 Then\n  GivePlayerExp(Player, 50000)\nEnd If`;
+  const r=questRewards([['MAP924_13_2',end(207,13)],['MAP924_22_2',end(208,22)]],id=>objects.get(id));
+  assert.deepEqual(r.get(8).text,['50,000 experience (below level 70)','one of: Raven Shroud, Obsidian Helm']);
 });

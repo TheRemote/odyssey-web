@@ -10,7 +10,7 @@ import {validateScriptFlags} from './game/scripting/flags.mjs';
 import {objectUsage,monsterUsage,npcUsage} from './game/editor/usage.mjs';
 import {QuestRoutes,validateQuest,validProgress,blankQuest,progressOf} from './game/quests/quests.mjs';
 import {buildGuide,noteText,needs as guideNeeds} from './game/quests/guide.mjs';
-import {questRewards} from './game/quests/rewards.mjs';
+import {questRewards,objectsIn} from './game/quests/rewards.mjs';
 import {Appearance} from './game/players/appearance.mjs';
 import {CharacterIdentity} from './game/players/identity.mjs';
 import {PrivateTells} from './game/chat/tells.mjs';
@@ -448,13 +448,25 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
     const key=`${scriptRuntime.rows.size}:${questsVersion}`;
     if(rewardCache?.key!==key){
       const value=questRewards([...scriptRuntime.rows].map(([n,r])=>[n,r.source]),id=>inventoryEngine.objects.get(id));
+      // Objects handed out by the other script tiles on the maps where a quest ends (a trade
+      // with an NPC on the way, a chest): "Along the way".
+      for(const q of quests){
+        const ends=new Set((questRoutes.goals.get(q.id)??[]).map(g=>g.mapId)),found=new Map();if(!ends.size)continue;
+        for(const [name,row] of scriptRuntime.rows){const m=/^MAP(\d+)_\d+_\d+$/i.exec(name);const src=row.source??'';
+          if(!m||!ends.has(Number(m[1]))||/CompleteQuest/i.test(src))continue;
+          for(const [id] of objectsIn(src)){const o=inventoryEngine.objects.get(id);if(o&&o.type!==6&&![...found.values()].includes(o.name))found.set(id,o.name);}}
+        if(!found.size)continue;
+        const r=value.get(q.id)??{objects:[],text:[]};
+        for(const [id,name] of found)if(!r.objects.some(o=>o.id===id))r.objects.push({id,name,min:1,max:1});
+        r.text=[...(r.text??[]),`Along the way: ${[...found.values()].join(', ')}`];value.set(q.id,r);
+      }
       // A quest finished by reaching its treasure room (a JOINZONE script) gives what lies there:
       // the Object tiles (attribute 7) in its goal zone.
       for(const q of quests){
-        if(value.get(q.id)?.text?.length)continue;const found=new Map();
+        if(value.get(q.id)?.text?.some(t=>!t.startsWith('Along the way')))continue;const found=new Map();
         for(const g of questRoutes.goals.get(q.id)??[]){if(g.kind!=='zone')continue;const t=tileAt(maps.get(g.mapId),g.x,g.y);
           if(t?.att===7){const id=t.attData[0]+t.attData[1]*256,o=inventoryEngine.objects.get(id);if(o&&![...found.values()].includes(o.name))found.set(id,o.name);}}
-        if(found.size)value.set(q.id,{objects:[...found].map(([id,name])=>({id,name})),text:[`In the treasure room: ${[...found.values()].join(', ')}`]});
+        if(found.size){const r=value.get(q.id)??{objects:[],text:[]};value.set(q.id,{...r,objects:[...r.objects,...[...found].map(([id,name])=>({id,name,min:1,max:1}))],text:[`In the treasure room: ${[...found.values()].join(', ')}`,...(r.text??[])]});}
       }
       rewardCache={key,value};
     }
@@ -1886,7 +1898,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
   });
   {const close=server.close.bind(server);server.close=(...args)=>{liveRuntime.stop();return close(...args);};server.on('listening',()=>{liveRuntime.start();if(warmQuestGuides)setTimeout(warmGuides,3000).unref?.();});server.on('close',()=>{liveRuntime.stop();if(guideSaveTimer){clearTimeout(guideSaveTimer);saveGuides();}});if(worldSaveInterval){server.on('close',()=>{if(worldSaveInterval){clearInterval(worldSaveInterval);worldSaveInterval=null;saveWorldNow();}});}}
   // Test/tooling only: never enabled by the production entry point.
-  if(exposeInternals)server.internals={scriptRows:()=>scriptRuntime.rows,combatEngine,sessions,skills:skillsEngine,bank:bankEngine,guildService:guildService,get liveRuntime(){return liveRuntime;},maps,catalog,commit,guildService,sharedAccounts,runMinuteTimer,saveWorldNow,guidesKept,saveGuides,saveContent,packMap:id=>packMap(maps.get(id))};
+  if(exposeInternals)server.internals={scriptRows:()=>scriptRuntime.rows,questRoutes,combatEngine,sessions,skills:skillsEngine,bank:bankEngine,guildService:guildService,get liveRuntime(){return liveRuntime;},maps,catalog,commit,guildService,sharedAccounts,runMinuteTimer,saveWorldNow,guidesKept,saveGuides,saveContent,packMap:id=>packMap(maps.get(id))};
   return server;
 }
 
