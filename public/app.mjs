@@ -329,7 +329,9 @@ function drawTile(tile,layer,opened,target=ctx,ox=0,oy=0){
   if(layer==='bg1'&&opened.has(`${current.state.mapId}:${tile.x}:${tile.y}`))return false;
   const v=tile[layer];if(!Number.isInteger(v)||v<1)return false;
   const sx=((v-1)%7)*32,sy=Math.floor((v-1)/7)*32;if(sy+32>sheets.tiles.naturalHeight)return false;
-  target.drawImage(layer==='ground'?sheets.tiles:sheets.overlays,sx,sy,32,32,tile.x*32-ox,tile.y*32-oy,32,32);return true;
+  // Into a block image (1:1) straight from the sheet; onto the scaled view, from its own frame.
+  const sheet=layer==='ground'?sheets.tiles:sheets.overlays;
+  if(target===ctx)target.drawImage(sheetFrame(sheet,sx,sy),tile.x*32-ox,tile.y*32-oy);else target.drawImage(sheet,sx,sy,32,32,tile.x*32-ox,tile.y*32-oy,32,32);return true;
 }
 // Tile layers are drawn once per 12x12 block into a cached image: 'below' (ground,
 // ground 2, background) under the actors and 'above' (foreground) over them, so a
@@ -437,20 +439,31 @@ function drawDisplays(map,cam){
   // Sprites stand 16 px above their tile, so one more row below the view is checked.
   for(let ty=Math.floor(cam.y/32);ty<=Math.floor((cam.y+383)/32)+1;ty++)for(let tx=Math.floor(cam.x/32);tx<=Math.floor((cam.x+383)/32);tx++){
     const d=displayOf(tileAt(map,tx,ty));if(!d)continue;
-    if(d.kind==='object')drawObject(ctx,sheets.objects,catalog.get(d.object)?.sprite,tx*32,ty*32);
-    else if(d.sprite>=1&&d.sprite*32<=sheets.sprites.height)ctx.drawImage(sheets.sprites,(d.direction*3+d.frame)*32,(d.sprite-1)*32,32,32,tx*32,ty*32-d.lift,32,32);
+    if(d.kind==='object'){const sp=catalog.get(d.object)?.sprite;if(sp>0&&sp*32<=sheets.objects.height)ctx.drawImage(sheetFrame(sheets.objects,0,(sp-1)*32),tx*32,ty*32);}
+    else if(d.sprite>=1&&d.sprite*32<=sheets.sprites.height)ctx.drawImage(sheetFrame(sheets.sprites,(d.direction*3+d.frame)*32,(d.sprite-1)*32),tx*32,ty*32-d.lift);
   }
 }
 // modOdyssey.bas DrawNextFrame: a dead player is drawn as a body, tile 623 of the tile
 // sheet (column 0, row 89) on the player's own tile (no 16 px lift), with no name or
 // health bar, instead of the character sprite.
-function drawBody(tx,ty){ctx.drawImage(sheets.overlays,0,89*32,32,32,tx*32,ty*32,32,32);}
+function drawBody(tx,ty){ctx.drawImage(sheetFrame(sheets.overlays,0,89*32),tx*32,ty*32);}
+// One 32x32 frame of a sheet as its own small canvas (cached): drawn scaled, a frame cut
+// straight from the sheet can show a sliver of its neighbour at its edge (the scaler reads one
+// texel past the frame); on its own it has nothing next to it to read.
+const frameCache=new Map();
+function sheetFrame(sheet,sx,sy){
+  let bySheet=frameCache.get(sheet);if(!bySheet)frameCache.set(sheet,bySheet=new Map());
+  const key=sy*65536+sx;let c=bySheet.get(key);
+  if(!c){c=document.createElement('canvas');c.width=c.height=32;const x=c.getContext('2d');x.drawImage(sheet,sx,sy,32,32,0,0,32,32);bySheet.set(key,c);
+    if(bySheet.size>4000)bySheet.delete(bySheet.keys().next().value);}
+  return c;
+}
 function drawActor(actor,id){
   const p=animations.get(id)??{walkFrame:0},frame=sampleActor(actor,performance.now(),p);
   if(!frame)return null;
   if(!frame.active){p.walkFrame=frame.walkFrame;p.motion=null;}
   const a=frame.source,b=frame.destination;
-  if(a.y+32<=sheets.sprites.height)ctx.drawImage(sheets.sprites,a.x,a.y,32,32,b.x,b.y,32,32);
+  if(a.y+32<=sheets.sprites.height)ctx.drawImage(sheetFrame(sheets.sprites,a.x,a.y),b.x,b.y);
   return b;
 }
 // DirectXClient UpdatePlayerColor: guild relations decide the name colour.
@@ -499,7 +512,7 @@ function render(){
   if(PERF&&PERF.frames.length<5000)PERF.frames.push([now,cam.x,cam.y,state.x,state.y]);
   ctx.save();ctx.scale(zoom,zoom);ctx.translate(-cam.x,-cam.y);
   syncDoors(opened);drawBlocks(map,cam,'below',frame,opened);
-  for(const item of current.groundItems??[])drawObject(ctx,sheets.objects,catalog.get(item.objectId)?.sprite,item.x*32,item.y*32);
+  for(const item of current.groundItems??[]){const sp=catalog.get(item.objectId)?.sprite;if(sp>0&&sp*32<=sheets.objects.height)ctx.drawImage(sheetFrame(sheets.objects,0,(sp-1)*32),item.x*32,item.y*32);}
   drawDisplays(map,cam);
   drawRoute(now);
   for(const m of current.combat?.monsters??[]){

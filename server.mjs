@@ -880,7 +880,14 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
   // sessions, their accounts and the sign-in tokens are left out of the rollback snapshot,
   // the account mirror and the save check. Under tests a scoped commit that changes one of
   // them anyway fails, so the narrowing stays honest.
-  function commit(id,mutate,commandId=null,{scope=null}={}){
+  // scope: the sessions a commit may change. By default the players in the game and the acting
+  // session: scripts and game actions only ever reach players who are online, so offline ones
+  // are neither copied for rollback nor re-checked for saving on every change (that cost grew
+  // with every character ever made). 'all' for the account actions that can reach offline
+  // sessions (sign-in, logout, password, registration).
+  function commit(id,mutate,commandId=null,{scope}={}){
+    if(scope===undefined)scope=liveRuntime?[...liveRuntime.clients.keys()]:'all';
+    if(scope==='all')scope=null;
     const inScope=scope?new Set([...scope,...(id===null?[]:[id])].filter(sid=>sessions.has(sid))):null;
     const scopedAccounts=inScope?new Set([...inScope].map(sid=>sessions.get(sid).accountUsername)):null;
     const outside=verifyScope&&inScope?()=>JSON.stringify([[...sessions].filter(([sid])=>!inScope.has(sid)).map(([sid,s])=>[sid,stripRuntime(s)]),[...sharedAccounts.accounts].filter(([lower])=>!scopedAccounts.has(lower)).map(([,a])=>accountJson(a)),authJson()]):null;
@@ -923,7 +930,14 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
       for(const [sid,s] of sessions)if(!inScope||inScope.has(sid)){const json=JSON.stringify(stripRuntime(s));seen.sessions.set(sid,json);if(json!==durableCache.sessions.get(sid))changed=true;}
       for(const [lower,a] of sharedAccounts.accounts)if(!scopedAccounts||scopedAccounts.has(lower)){const json=accountJson(a);seen.accounts.set(lower,json);if(json!==durableCache.accounts.get(lower))changed=true;}
       if(!inScope&&(durableCache.sessions.size!==seen.sessions.size||durableCache.accounts.size!==seen.accounts.size))changed=true;
-      if(changed)store.save(new Map([...sessions].map(([sid,s])=>[sid,stripRuntime(s)])),{...store.metadata,accounts:sharedAccounts.serialize()});
+      if(changed){
+        // The save from the JSON the change check already has (this commit's, else the last), so
+        // offline characters and untouched accounts are not serialised again on every change.
+        const entries=[...sessions].map(([sid,s])=>[sid,seen.sessions.get(sid)??durableCache.sessions.get(sid)??JSON.stringify(stripRuntime(s))]);
+        const accountsText=`{"accounts":{${[...sharedAccounts.accounts].map(([lower,a])=>`${JSON.stringify(lower)}:${seen.accounts.get(lower)??durableCache.accounts.get(lower)??accountJson(a)}`).join(',')}},"sessions":${JSON.stringify(Object.fromEntries(sharedAccounts.sessions))}}`;
+        const {accounts:_accounts,...rest}=store.metadata,base=JSON.stringify(rest);
+        store.saveText(entries,base==='{}'?`{"accounts":${accountsText}}`:`${base.slice(0,-1)},"accounts":${accountsText}}`,rest);
+      }
       if(!inScope){durableCache.sessions=seen.sessions;durableCache.accounts=seen.accounts;}
       else{for(const [k,v] of seen.sessions)durableCache.sessions.set(k,v);for(const [k,v] of seen.accounts)durableCache.accounts.set(k,v);}
       durableCache.auth=seen.auth;durableCache.ids=seen.ids;
@@ -953,7 +967,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
         const slot=liveRuntime.clients.get(id)?.slot;if(slot)combatEngine.disconnect(session,slot);
         const account=sharedAccounts.accounts.get(session.accountUsername);if(account)account.player=structuredClone(stripRuntime(session));
         sharedAccounts.logout(id);sessions.delete(id);
-      });
+      },null,{scope:'all'});
       liveRuntime.evict(id);
       throw new HttpError(404,'Session expired. Please log in again.');
     }
@@ -1221,7 +1235,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
               const player=sessions.get(id);if(player){const slot=liveRuntime.clients.get(id)?.slot;if(slot)combatEngine.disconnect(player,slot);sharedAccounts.accounts.get(player.accountUsername).player=structuredClone(stripRuntime(player));sessions.delete(id);}
             }
             return result;
-          });
+          },null,{scope:'all'});
           for(const id of changed.revoked)liveRuntime.evict(id);
           return json(200,{ok:true,message:'Password changed. Log in again with the new password.'});
         }
@@ -1230,7 +1244,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
         if(data.action==='logout'){
           const s=getSession(data.sessionId);
           leaveGame(data.sessionId);
-          commit(null,()=>{const slot=liveRuntime.clients.get(data.sessionId)?.slot;if(slot)combatEngine.disconnect(s,slot);const acc=sharedAccounts.accounts.get(s.accountUsername);if(acc)acc.player=structuredClone(stripRuntime(s));sharedAccounts.logout(data.sessionId);sessions.delete(data.sessionId);});
+          commit(null,()=>{const slot=liveRuntime.clients.get(data.sessionId)?.slot;if(slot)combatEngine.disconnect(s,slot);const acc=sharedAccounts.accounts.get(s.accountUsername);if(acc)acc.player=structuredClone(stripRuntime(s));sharedAccounts.logout(data.sessionId);sessions.delete(data.sessionId);},null,{scope:'all'});
           liveRuntime.evict(data.sessionId);return json(200,{ok:true,message:'Logged out.'});
         }
         if(!['register','login'].includes(data.action))throw new HttpError(400,'Invalid account action.');
@@ -1244,7 +1258,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
           const result=commit(null,()=>{
             const created=sharedAccounts.create(data.username,data.password,data.email??'');if(!created.ok)throw new HttpError(400,created.message);
             return {username:created.account.username};
-          });
+          },null,{scope:'all'});
           made.push(now);registrations.set(ip,made);
           if(registrations.size>10000)for(const [k,list] of registrations)if(list.every(t=>now-t>=3600000))registrations.delete(k);
           return json(201,{ok:true,...result,message:'Account created. You may now log in.'});
@@ -1281,7 +1295,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
           if(session.character)charactersEngine.apply(session);
           for(const sid of revoked)sessions.delete(sid);
           sessions.set(login.sessionId,session);return {sessionId:login.sessionId};
-        });
+        },null,{scope:'all'});
         for(const sid of revoked)liveRuntime.evict(sid);
         return json(200,{ok:true,sessionId:result.sessionId,message:'Login successful.'});
       }

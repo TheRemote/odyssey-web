@@ -32,7 +32,20 @@ export class SessionStore {
   save(sessions,metadata=this.metadata){
     if(!this.file)return;
     const data=JSON.stringify({version:1,sessions:[...sessions],...(Object.keys(metadata).length?{metadata}:{})})+'\n';
-    if(Buffer.byteLength(data)>MAX_BYTES || sessions.size>2048)throw new Error('Save exceeds size limit.');
+    if(sessions.size>2048)throw new Error('Save exceeds size limit.');
+    this.write(data);this.metadata=structuredClone(metadata);
+  }
+  // The same file, from text already made: [[id, session JSON], ...] and the metadata's JSON
+  // (the server keeps each session's and account's JSON from its last change check, so a save
+  // re-serialises only what changed). metadata: the object kept as this.metadata.
+  saveText(entries,metadataJson,metadata){
+    if(!this.file)return;
+    if(entries.length>2048)throw new Error('Save exceeds size limit.');
+    const data=`{"version":1,"sessions":[${entries.map(([id,json])=>`[${JSON.stringify(id)},${json}]`).join(',')}]${metadataJson&&metadataJson!=='{}'?`,"metadata":${metadataJson}`:''}}\n`;
+    this.write(data);this.metadata=metadata;
+  }
+  write(data){
+    if(Buffer.byteLength(data)>MAX_BYTES)throw new Error('Save exceeds size limit.');
     const dir=path.dirname(this.file);mkdirSync(dir,{recursive:true,mode:0o700});
     const temporary=path.join(dir,`.sessions-${randomUUID()}.tmp`);
     let fd;
@@ -45,7 +58,6 @@ export class SessionStore {
       renameSync(temporary,this.file);
       // Persist directory entry on systems that support fsync on directories.
       if(flush){const directory=openSync(dir,'r');try{fsyncSync(directory);}finally{closeSync(directory);}this.flushedAt=now;}
-      this.metadata=structuredClone(metadata);
     }catch(error){
       if(fd!==undefined)closeSync(fd);
       try{unlinkSync(temporary);}catch{}
