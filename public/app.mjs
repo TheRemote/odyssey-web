@@ -140,7 +140,7 @@ function playSound(n){
 let pixelScale=1;
 // [canvas, drawing width, drawing height, width on screen (CSS px)]: each canvas's backing
 // store matches its on-screen size, and prepare() scales its drawing to fill it.
-const SHARP=[['world',384,384,600],['stats',150,45,342],['inventory',181,145,246],['cur-object',32,32,32],['minimap',240,240,240],['worldmap-canvas',830,580,830]];
+const SHARP=[['world',384,384,600],['stats',150,45,342],['inventory',181,145,246],['cur-object',32,32,32],['minimap',240,240,240],['worldmap-canvas',830,556,830]];
 function sharpen(scale){
   const k=Math.max(1,Math.min(6,scale*(devicePixelRatio||1)));
   if(Math.abs(k-pixelScale)<0.01&&$('world').width===Math.round(600*k))return;
@@ -608,7 +608,7 @@ function overviewFor(map){
 }
 $('worldmap-canvas').addEventListener('click',e=>{
   if(!worldMapView||!current)return;const c=$('worldmap-canvas'),r=c.getBoundingClientRect();
-  const t=worldMapView.tile((e.clientX-r.left)/r.width*830,(e.clientY-r.top)/r.height*580);
+  const t=worldMapView.tile((e.clientX-r.left)/r.width*830,(e.clientY-r.top)/r.height*556);
   if(t.x<0||t.y<0||t.x>=current.map.width||t.y>=current.map.height)return;
   walkTo(t);closeWindow();canvas.focus();
 });
@@ -624,7 +624,7 @@ function questDistance(){
 function toggleWorldMap(){if(openWindow==='worldmap')closeWindow();else showWindow('worldmap');}
 function drawWorld(){
   if(!current?.map)return;const map=current.map;
-  prepare($('worldmap-canvas').getContext('2d'),830,580);worldMapView=drawWorldMap($('worldmap-canvas'),overviewFor(map),{size:{w:830,h:580},layers:prefs.mapLayers,map,state:current.state,players:current.players,party:partyIds(),landmarks:landmarksFor(map),explored:exploredFor(map),monsters:current.combat?.monsters,npcs:current.npcs,route:questRoute?.path,target:routeTarget(questRoute?.path,map.id)});
+  prepare($('worldmap-canvas').getContext('2d'),830,556);worldMapView=drawWorldMap($('worldmap-canvas'),overviewFor(map),{size:{w:830,h:556},layers:prefs.mapLayers,map,state:current.state,players:current.players,party:partyIds(),landmarks:landmarksFor(map),explored:exploredFor(map),monsters:current.combat?.monsters,npcs:current.npcs,route:questRoute?.path,target:routeTarget(questRoute?.path,map.id)});
   const zone=current.zone?.name||map.name||'';$('worldmap-title').textContent=zone&&zone!==map.name?`${map.name} — ${zone}`:map.name||'Map';
 }
 // Click to walk (the map window): the server finds the way with the quest guides' router
