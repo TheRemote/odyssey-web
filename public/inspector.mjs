@@ -525,7 +525,7 @@ function chunkCanvas(k){
     // background layers, under the foreground. A sprite stands 16 px up its tile.
     if(l==='bg2'&&ed.show.att)c.tiles.forEach((t,i)=>{const dx=(i%12)*ts,dy=Math.floor(i/12)*ts,d=t.slice(7,11);
       if(t[6]===21){const o=content.objects.find(o=>o.id===d[0]+d[1]*256);if(o?.sprite>0)x.drawImage(sheets.objects,0,(o.sprite-1)*32,32,32,dx,dy,ts,ts);}
-      if(t[6]===18){const n=d[0]+d[1]*256;if(n>0&&n*32<=sheets.sprites.height)x.drawImage(sheets.sprites,((d[2]&3)*3+Math.min(2,d[3]))*32,(n-1)*32,32,32,dx,dy-ts/2,ts,ts);}
+      if(t[6]===18){const n=d[0]+d[1]*256;if(n>0&&n*32<=sheets.sprites.height)x.drawImage(sheets.sprites,((d[2]&3)*3+Math.min(2,d[3]&3))*32,(n-1)*32,32,32,dx,dy-(d[3]&128?0:ts/2),ts,ts);}
     });}
   // Attributes: full tiles while painting them; small corner badges otherwise (hidden when zoomed out).
   const full=ed.mode==='tiles'&&(ed.layer==='att'||ed.layer==='att2');x.globalAlpha=full?.75:.9;
@@ -727,11 +727,15 @@ function attFields(){
         h('div',{class:'swatch'},icon('object',o?.sprite??0,32),h('span',{},o?`${o.name} — drawn on the tile, nothing spawns`:'Choose an object'))];}
     // Display sprite: a character/monster picture with a facing and pose, no actor.
     case 18:{const n=d[0]+d[1]*256,preview=h('canvas',{width:32,height:32});preview.style.cssText='width:64px;height:64px;image-rendering:pixelated;background:#000;border:1px solid var(--line)';
-      const pc=preview.getContext('2d');if(n>0&&n*32<=sheets.sprites.height)pc.drawImage(sheets.sprites,((d[2]&3)*3+Math.min(2,d[3]))*32,(n-1)*32,32,32,0,0,32,32);
-      const choose=(label,i,options)=>h('label',{class:'field'},label,h('select',{onchange:e=>{d[i]=Number(e.target.value);renderSide();}},options.map(([v,t])=>h('option',{value:v,selected:v===d[i]},t))));
-      return [field('Sprite (1–643)',n,643,v=>{d[0]=v&255;d[1]=v>>8&255;renderSide();}),
+      const pc=preview.getContext('2d');if(n>0&&n*32<=sheets.sprites.height)pc.drawImage(sheets.sprites,((d[2]&3)*3+Math.min(2,d[3]&3))*32,(n-1)*32,32,32,0,0,32,32);
+      // Pose is byte 3's low bits; +128 draws the sprite on its tile, not 16 px up (figures
+      // painted to fill a tile, such as sprites 645-653, the NPCs that were map tiles).
+      const choose=(label,i,options,get=v=>v,put=v=>v)=>h('label',{class:'field'},label,h('select',{onchange:e=>{d[i]=put(Number(e.target.value));renderSide();}},options.map(([v,t])=>h('option',{value:v,selected:v===get(d[i])},t))));
+      const rows=Math.floor(sheets.sprites.height/32);
+      return [field(`Sprite (1–${rows})`,n,rows,v=>{d[0]=v&255;d[1]=v>>8&255;renderSide();}),
         choose('Facing',2,[[0,'Up'],[1,'Down'],[2,'Left'],[3,'Right']]),
-        choose('Pose',3,[[0,'Standing'],[1,'Walking'],[2,'Attacking']]),
+        choose('Pose',3,[[0,'Standing'],[1,'Walking'],[2,'Attacking']],v=>v&3,v=>(d[3]&128)|v),
+        h('label',{class:'check'},h('input',{type:'checkbox',checked:!!(d[3]&128),onchange:e=>{d[3]=(d[3]&3)|(e.target.checked?128:0);renderSide();}}),'Stands on its tile (no 16 px lift)'),
         h('div',{class:'swatch'},preview,h('span',{},'Drawn on the tile like a monster or player; nothing spawns.'))];}
     case 7:return [field('Object',d[0]+d[1]*256,65535,v=>{d[0]=v&255;d[1]=v>>8&255;renderSide();}),field('Value',d[2]*256+d[3],65535,v=>{d[2]=v>>8&255;d[3]=v&255;renderSide();})];
     case 8:return [field('Opens X',d[0],65535,v=>set(0,v,65535)),field('Opens Y',d[1],65535,v=>set(1,v,65535)),field('Hall (0 = anyone)',d[2],255,v=>set(2,v))];

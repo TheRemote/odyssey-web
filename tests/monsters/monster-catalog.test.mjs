@@ -60,7 +60,8 @@ test('source sprite indices fit the verified shared 12-frame sheet and loot refe
     indexBase: 1, framesPerDirection: 3, directions: ['up', 'down', 'left', 'right'] });
   const png = readFileSync(new URL('../../assets/sprites_rsc.png', import.meta.url));
   assert.equal(png.readUInt32BE(16), 384);
-  assert.equal(png.readUInt32BE(20), 20608); // 644 rows; source MaxSprite is 643.
+  assert.equal(png.readUInt32BE(20), 20896); // 653 rows: the original 644 (MaxSprite 643) and 645-653, NPCs
+  // painted into the map tiles, now display sprites (tools/npc_tiles.mjs).
   const objectIds = new Set(JSON.parse(readFileSync(new URL('../../data/game/catalog.json', import.meta.url), 'utf8')).objects.map(o => o.id));
   for (const m of monsters) {
     assert.ok(m.sprite >= 1 && m.sprite <= 643);

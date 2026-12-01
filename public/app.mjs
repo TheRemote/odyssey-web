@@ -342,10 +342,11 @@ function prebuild(map,cam,frame,opened,deadline){
 // Attributes 21 (display object) and 18 (display sprite): a picture on the map with no
 // real object or actor behind it (shop counters, statues, scenery people). AttData:
 //   21: object number (bytes 0-1, as attribute 7)
-//   18: sprite number (bytes 0-1), facing 0-3 (byte 2), pose (byte 3: 0/1 walking, 2 attack)
+//   18: sprite number (bytes 0-1), facing 0-3 (byte 2), pose (byte 3: 0/1 walking, 2 attack;
+//       +128: stands on its tile instead of 16 px up, for figures drawn to fill a tile)
 function displayOf(tile){
   if(tile?.att===21)return {kind:'object',object:tile.attData[0]+tile.attData[1]*256};
-  if(tile?.att===18)return {kind:'sprite',sprite:tile.attData[0]+tile.attData[1]*256,direction:tile.attData[2]&3,frame:Math.min(2,tile.attData[3])};
+  if(tile?.att===18)return {kind:'sprite',sprite:tile.attData[0]+tile.attData[1]*256,direction:tile.attData[2]&3,frame:Math.min(2,tile.attData[3]&3),lift:tile.attData[3]&128?0:16};
   return null;
 }
 // The waypoint's way, like a GPS line: a dotted trail over the ground along the route's steps
@@ -378,7 +379,7 @@ function drawDisplays(map,cam){
   for(let ty=Math.floor(cam.y/32);ty<=Math.floor((cam.y+383)/32)+1;ty++)for(let tx=Math.floor(cam.x/32);tx<=Math.floor((cam.x+383)/32);tx++){
     const d=displayOf(tileAt(map,tx,ty));if(!d)continue;
     if(d.kind==='object')drawObject(ctx,sheets.objects,catalog.get(d.object)?.sprite,tx*32,ty*32);
-    else if(d.sprite>=1&&d.sprite*32<=sheets.sprites.height)ctx.drawImage(sheets.sprites,(d.direction*3+d.frame)*32,(d.sprite-1)*32,32,32,tx*32,ty*32-16,32,32);
+    else if(d.sprite>=1&&d.sprite*32<=sheets.sprites.height)ctx.drawImage(sheets.sprites,(d.direction*3+d.frame)*32,(d.sprite-1)*32,32,32,tx*32,ty*32-d.lift,32,32);
   }
 }
 // modOdyssey.bas DrawNextFrame: a dead player is drawn as a body, tile 623 of the tile
@@ -473,7 +474,9 @@ function render(){
   drawBlocks(map,cam,'above',frame,opened);
   // NPCs have no sprite: their name marks the tile to click (world merge).
   // NPCs have no sprite (player sprites, and so their names, sit 16 px above the tile).
-  if(prefs.names)for(const n of current.npcs??[])label(n.name,n.x*32+16,n.y*32+2,'#ffff80');
+  // An NPC's name sits at the top of its figure: over a display sprite drawn 16 px up, at the
+  // sprite's top, as a player's name; otherwise at the top of its tile.
+  if(prefs.names)for(const n of current.npcs??[]){const d=displayOf(tileAt(map,n.x,n.y));label(n.name,n.x*32+16,n.y*32+2-(d?.kind==='sprite'?d.lift:0),'#ffff80');}
   if(prefs.names)for(const [n,b,c] of names)label(n,b.x+16,b.y+2,c);
   if(DEV&&$('overlay').checked)for(let ty=Math.floor(cam.y/32);ty<=Math.floor((cam.y+383)/32);ty++)for(let tx=Math.floor(cam.x/32);tx<=Math.floor((cam.x+383)/32);tx++){const t=tileAt(map,tx,ty);if(!t)continue;if(!t.att&&!t.att2)continue;ctx.fillStyle='rgba(224,140,89,.3)';ctx.fillRect(t.x*32,t.y*32,32,32);ctx.fillStyle='#fff';ctx.font='9px monospace';ctx.textAlign='left';ctx.textBaseline='top';ctx.fillText(`${t.att}/${t.att2}`,t.x*32+2,t.y*32+2);}
   floatTexts.draw(ctx,now,{numbers:prefs.damageNumbers});
