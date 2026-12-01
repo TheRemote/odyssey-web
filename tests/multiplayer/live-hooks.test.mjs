@@ -65,9 +65,10 @@ test('spells run their unchanged spell<n> script: Void Bolt spends 3 mana and la
 test('unknown slash commands reach the original COMMAND script',async t=>{
   const api=await start(t,{joinGame:false});
   const a=await player(t,api,'Partier');
-  const r=await api.post('/api/command',{sessionId:a.id,command:'/party nonsense'});
+  // (/party is the party system's now, not the script's; /rules is still the script's.)
+  const r=await api.post('/api/command',{sessionId:a.id,command:'/rules'});
   assert.equal(r.status,200);await settle();
-  assert.ok(a.notices().includes('That is an invalid Party command.'),JSON.stringify(a.notices()));
+  assert.ok(a.notices().includes('The Rules of Odyssey'),JSON.stringify(a.notices()));
   // COMMAND chains to Command2/Command3, which decide unknown words themselves.
   const other=await api.post('/api/command',{sessionId:a.id,command:'/definitelynotacommand'});
   assert.equal(other.status,200);assert.equal(other.data.type,'ack');
