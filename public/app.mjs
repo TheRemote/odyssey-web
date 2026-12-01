@@ -14,7 +14,6 @@ import {VisualEffects} from './visual-effects.mjs';
 import {Lighting,Weather} from './lighting.mjs';
 import {tileAt,edgeAt} from './world-map.mjs';
 import {TileColors,buildOverview,findPath,drawMinimap,drawWorldMap,drawCompass,routeTarget,heading} from './navigation.mjs';
-import {camera} from './viewport.mjs';
 import {MapMusic} from './music.mjs';
 import {h,renderStats,renderTrade,renderSell,renderBank,renderRepair,renderPlayers,renderGuilds} from './windows.mjs';
 
@@ -41,8 +40,12 @@ let creatorChoice={classId:null,gender:null};
 const animations=new Map(),seenMonsterAttacks=new Set(),floatTexts=new FloatTexts(),visualEffects=new VisualEffects();
 const tells=new TellHistory(),publicChat=new MapChatHistory();
 // Keys the player can change (Options): movement besides the arrows, and single-key actions.
-const KEY_DEFAULTS=Object.freeze({up:'w',down:'s',left:'a',right:'d',pickup:'g',reply:'r',tell:"'",broadcast:';',map:'m',minimap:'n'});
-const KEY_LABELS={up:'Move up',down:'Move down',left:'Move left',right:'Move right',pickup:'Pick up',reply:'Reply to last tell',tell:'Tell',broadcast:'Broadcast',map:'World map',minimap:'Minimap'};
+// Hotbar slots 1-10 are keys 1-9 and 0 unless changed.
+const SLOTS=Array.from({length:10},(_,i)=>i+1);
+const KEY_DEFAULTS=Object.freeze({up:'w',down:'s',left:'a',right:'d',pickup:'g',reply:'r',tell:"'",broadcast:';',map:'m',minimap:'n',
+  ...Object.fromEntries(SLOTS.map(n=>[`slot${n}`,String(n%10)]))});
+const KEY_LABELS={up:'Move up',down:'Move down',left:'Move left',right:'Move right',pickup:'Pick up',reply:'Reply to last tell',tell:'Tell',broadcast:'Broadcast',map:'World map',minimap:'Minimap',
+  ...Object.fromEntries(SLOTS.map(n=>[`slot${n}`,`Hotbar ${n}`]))};
 const prefs=loadPrefs();
 const lighting=new Lighting(),weather=new Weather();
 const music=new MapMusic();
@@ -61,7 +64,9 @@ const movement=bindMovementInput(document,window,(direction,options)=>{walk=null
 function storage(fn,fallback=null){try{return fn();}catch{return fallback;}}
 function loadPrefs(){
   const saved=storage(()=>JSON.parse(localStorage.getItem(PREFS_KEY)||'{}'),{})??{};
-  const p={broadcasts:true,names:true,lighting:true,damageNumbers:true,minimap:true,clickToWalk:true,hotkeys:{},macros:Array.from({length:10},()=>({text:'',send:false})),...saved};
+  const p={broadcasts:true,names:true,lighting:true,damageNumbers:true,minimap:true,clickToWalk:true,zoom:0,hotkeys:{},macros:Array.from({length:10},()=>({text:'',send:false})),...saved};
+  // Hotbar bindings were F1-F10 before; they are slots 1-10 now.
+  p.hotkeys=Object.fromEntries(Object.entries(p.hotkeys??{}).map(([k,v])=>[/^F(\d+)$/.exec(k)?.[1]??k,v]).filter(([k])=>/^([1-9]|10)$/.test(k)));
   p.keys={...KEY_DEFAULTS,...Object.fromEntries(Object.entries(saved.keys??{}).filter(([a,k])=>Object.hasOwn(KEY_DEFAULTS,a)&&typeof k==='string'&&k.length>=1&&k.length<=12))};
   // Volumes are 0–100; the old on/off checkboxes become 0 (off) or the usual level.
   const level=(v,fallback)=>Number.isFinite(v)?Math.max(0,Math.min(100,Math.round(v))):fallback;
@@ -135,10 +140,10 @@ function playSound(n){
 let pixelScale=1;
 // [canvas, drawing width, drawing height, width on screen (CSS px)]: each canvas's backing
 // store matches its on-screen size, and prepare() scales its drawing to fill it.
-const SHARP=[['world',384,384,576],['stats',150,45,342],['inventory',181,181,236],['cur-object',32,32,32],['minimap',236,236,236]];
+const SHARP=[['world',384,384,600],['stats',150,45,342],['inventory',181,181,240],['cur-object',32,32,32],['minimap',240,240,240]];
 function sharpen(scale){
   const k=Math.max(1,Math.min(6,scale*(devicePixelRatio||1)));
-  if(Math.abs(k-pixelScale)<0.01&&$('world').width===Math.round(576*k))return;
+  if(Math.abs(k-pixelScale)<0.01&&$('world').width===Math.round(600*k))return;
   pixelScale=k;
   for(const [id,w,h,css] of SHARP){const c=$(id);c.width=Math.round(css*k);c.height=Math.round(css*h/w*k);}
   // Resizing clears the canvases: redraw every panel.
@@ -436,9 +441,11 @@ function render(){
   const {state,map}=current,opened=new Set([...(current.ordinaryDoors??[]),...(current.unlockedDoors??[])]),now=performance.now(),frame=mapAnimationFrame(now);
   const self={...state,sprite:current.spriteOverride||current.guild?.guild?.sprite||playerSprite(current.character,current.appearance)};
   const pose=sampleActor(self,now,animations.get('player')??{walkFrame:0});
-  const cam=camera(map.width,map.height,pose?.x??state.x*32,pose?.y??state.y*32);cam.x=Math.round(cam.x);cam.y=Math.round(cam.y);view=cam;
+  // Zoom (mouse wheel or +/-): fewer tiles, drawn larger; the camera works in the zoomed view.
+  const zoom=ZOOMS[prefs.zoom]??1,size=384/zoom;
+  const cam=viewCamera(map.width,map.height,pose?.x??state.x*32,pose?.y??state.y*32,size);cam.x=Math.round(cam.x);cam.y=Math.round(cam.y);cam.zoom=zoom;view=cam;
   if(PERF&&PERF.frames.length<5000)PERF.frames.push([now,cam.x,cam.y,state.x,state.y]);
-  ctx.save();ctx.translate(-cam.x,-cam.y);
+  ctx.save();ctx.scale(zoom,zoom);ctx.translate(-cam.x,-cam.y);
   syncDoors(opened);drawBlocks(map,cam,'below',frame,opened);
   for(const item of current.groundItems??[])drawObject(ctx,sheets.objects,catalog.get(item.objectId)?.sprite,item.x*32,item.y*32);
   drawDisplays(map,cam);
@@ -486,6 +493,7 @@ function render(){
   // modOdyssey.bas DrawNextFrame: weather then the light map shade the finished
   // frame (names and float text included); chat text is drawn after, unshaded.
   if(prefs.lighting){
+    ctx.save();ctx.scale(zoom,zoom);
     const zone=current.zone??{flags:0,flags2:0};
     weather.draw(ctx,{flags:zone.flags,flags2:zone.flags2},now);
     // modLighting.bas UpdateLights: (XO+16, YO), the tile's top edge. Sprites are drawn
@@ -493,23 +501,37 @@ function render(){
     const lights=[];if(me)lights.push({x:me.x+16-cam.x,y:me.y+16-cam.y});
     for(const p of current.players??[]){const b=drawn.get(p.id);if(b&&p.status!==9&&p.status!==25)lights.push({x:b.x+16-cam.x,y:b.y+16-cam.y});}
     lighting.draw(ctx,map,current.outdoorLight??0,lights,cam,zone.flags);
+    ctx.restore();
   }
   // Getting around: the waypoint compass, the corner minimap, and the world map window when open.
   const target=routeTarget(questRoute?.path,map.id);
-  if(target)drawCompass(ctx,{cam,state:current.state,target,steps:questRoute.path.length});
+  if(target)drawCompass(ctx,{cam,state:current.state,target,steps:questRoute.path.length,zoom});
   if(now-minimapDrawn>100){minimapDrawn=now;drawSideMinimap(map);}
   if(openWindow==='worldmap'&&now-worldMapDrawn>200){worldMapDrawn=now;drawWorld();}
 }
 /* ------------------------------------------------------------------ getting around */
 // The overview of the current map (one pixel per tile), built when the browser is idle.
+// The game view's zoom levels (fewer tiles, larger): 12, 10 and 8 tiles across.
+const ZOOMS=[1,1.2,1.5];
+function viewCamera(width,height,px,py,size){
+  const clamp=(v,n)=>n*32<=size?(n*32-size)/2:Math.max(0,Math.min(n*32-size,v));
+  return {x:clamp(px+16-size/2,width),y:clamp(py+16-size/2,height)};
+}
+let zoomBadgeTimer=null;
+function setZoom(step){
+  const z=Math.max(0,Math.min(ZOOMS.length-1,(prefs.zoom??0)+step));if(z===prefs.zoom)return;
+  prefs.zoom=z;savePrefs();const b=$('zoom-badge');b.textContent=`Zoom ${Math.round(ZOOMS[z]*100)}%`;b.hidden=false;
+  clearTimeout(zoomBadgeTimer);zoomBadgeTimer=setTimeout(()=>{b.hidden=true;},1200);
+}
+canvas.addEventListener('wheel',e=>{e.preventDefault();setZoom(e.deltaY<0?1:-1);},{passive:false});
 let overview={map:null,canvas:null,building:false},tileColors=null,worldMapDrawn=0,worldMapView=null,minimapDrawn=0;
 // The minimap panel (its own canvas beside the view): 52×52 tiles around you.
 const minimapCtx=$('minimap').getContext('2d');
 function drawSideMinimap(map){
-  prepare(minimapCtx,236,236);minimapCtx.fillStyle='#05060a';minimapCtx.fillRect(0,0,236,236);
+  prepare(minimapCtx,240,240);minimapCtx.fillStyle='#05060a';minimapCtx.fillRect(0,0,240,240);
   const image=prefs.minimap?overviewFor(map):null;
-  if(image)drawMinimap(minimapCtx,image,{map,state:current.state,players:current.players,monsters:current.combat?.monsters,npcs:current.npcs,route:questRoute?.path,at:{x:0,y:0},size:236,tiles:52});
-  else{minimapCtx.fillStyle='#4d546b';minimapCtx.font='11px Verdana, sans-serif';minimapCtx.textAlign='center';minimapCtx.fillText(prefs.minimap?'Drawing the map…':'Minimap off (Options)',118,118);}
+  if(image)drawMinimap(minimapCtx,image,{map,state:current.state,players:current.players,monsters:current.combat?.monsters,npcs:current.npcs,route:questRoute?.path,at:{x:0,y:0},size:240,tiles:36});
+  else{minimapCtx.fillStyle='#4d546b';minimapCtx.font='11px Verdana, sans-serif';minimapCtx.textAlign='center';minimapCtx.fillText(prefs.minimap?'Drawing the map…':'Minimap off (Options)',120,120);}
   const s=current.state,zone=current.zone?.name;
   $('minimap-caption').textContent=`${zone&&zone!==map.name?`${zone} · `:''}(${s.x}, ${s.y})`;
 }
@@ -532,7 +554,7 @@ $('worldmap-canvas').addEventListener('click',e=>{
 function questDistance(){
   const el=$('quest-distance');if(!el)return;
   const steps=questRoute?.path?.length??0,target=current&&routeTarget(questRoute?.path,current.state.mapId);
-  el.hidden=!(quests.waypoint&&steps);$('topbar-waypoint').hidden=el.hidden;if(el.hidden)return;
+  const on=!!(quests.waypoint&&steps);$('topbar-waypoint').hidden=!on;el.hidden=!on||sidePanel!=='quests';if(!on)return;
   const way=target?heading(target.x-current.state.x,target.y-current.state.y):'';
   el.textContent=`${questName(quests.waypoint)}: ${steps} step${steps===1?'':'s'} away${way&&way!=='here'?`, ${way}`:''}`;
   $('topbar-waypoint').textContent=`◆ ${el.textContent}`;
@@ -610,13 +632,16 @@ function renderCard(){
   const gold=(current.inventory?.items??[]).filter(i=>!i.equipped&&catalog.get(i.objectId)?.type===6).reduce((n,i)=>n+(i.value??0),0);
   const guild=current.guild?.guild?.name;
   $('hud-facts').replaceChildren(...[h('span',{},'Gold ',h('b',{},gold.toLocaleString())),h('span',{},'Position ',h('b',{},`${current.state.x}, ${current.state.y}`)),guild?h('span',{},'Guild ',h('b',{},guild)):null].filter(Boolean));
+  const st=c?.stats;
+  $('hud-combat').replaceChildren(...(st?[h('span',{},'Damage ',h('b',{},String(st.physicalAttack??0))),h('span',{},'Defense ',h('b',{},String(st.totalDefense??0))),h('span',{},'Magic defense ',h('b',{},String(st.magicDefense??0)))]:[]));
 }
-// The hotbar: F1–F10 and what each is bound to (select a spell or skill, then press the key);
-// a click uses it.
+// The hotbar: ten slots (keys 1-0 unless changed) and what each is bound to (select a spell or
+// skill, then press the slot's key); a click uses it.
+const slotKey=n=>keyName(prefs.keys[`slot${n}`]);
 function renderHotbar(){
   const nameOf=id=>{const skill=/^skill:(\d+)$/.exec(String(id));if(skill)return current.skills?.find(k=>k.id===Number(skill[1]))?.name??'Skill';return current.spells?.spells?.find(x=>x.id===id)?.name??'Spell';};
   $('hotbar').replaceChildren(...Array.from({length:10},(_,i)=>{
-    const key=`F${i+1}`,id=prefs.hotkeys[key],bound=id!==undefined;
+    const key=slotKey(i+1),id=prefs.hotkeys[i+1],bound=id!==undefined;
     return h('button',{type:'button',class:`hotkey${bound?'':' empty'}`,title:bound?`${key}: ${nameOf(id)}`:`${key}: select a spell or skill, then press ${key} to bind it`,
       onclick:()=>{canvas.focus();if(bound)cast(id);}},h('kbd',{},key),h('span',{class:'name'},bound?nameOf(id):'—'));
   }));
@@ -730,13 +755,13 @@ function renderSpells(){
   if(sidePanel==='quests')return renderQuests();
   $('spell-list-title').textContent=sidePanel==='skills'?'Skills':'Magic';
   const spells=view?.spells??[];
-  const key=Object.fromEntries(Object.entries(prefs.hotkeys).map(([k,v])=>[v,k]));
+  const key=Object.fromEntries(Object.entries(prefs.hotkeys).map(([k,v])=>[v,slotKey(k)]));
   if(sidePanel==='skills'){list.replaceChildren(...(current?.skills??[]).map(s=>levelRow({id:`skill:${s.id}`,label:`${s.name} - Level ${s.level}`,level:s.level,experience:s.experience,next:s.next,title:s.description,
-    info:`Level ${s.level}\n${s.description}\nSelect it, then press F1–F10 to hotkey this skill.`,use:()=>useSkill(s.id)},key)));return;}
+    info:`Level ${s.level}\n${s.description}\nSelect it, then press a hotbar key to put this skill on the hotbar.`,use:()=>useSkill(s.id)},key)));return;}
   // DrawMagicList: "Name - Level: <magic level>"; the info line shows the required level.
   list.replaceChildren(...(spells.length?spells.map(s=>levelRow({id:s.id,label:`${s.name} - Level: ${s.magicLevel??0}`,level:s.magicLevel??0,experience:s.experience??0,next:s.next??0,
     unsupported:!s.supported,title:`${s.description}${s.supported?'':' (this spell has no effect, as in the original)'}`,
-    info:`Level ${s.level}\n${s.description}${s.supported?'':'\nThis ability is not available in the web port yet.'}\nSelect it, then press F1–F10 to hotkey this spell.`,use:()=>cast(s.id)},key))
+    info:`Level ${s.level}\n${s.description}${s.supported?'':'\nThis spell has no effect (it had no script in the original either).'}\nSelect it, then press a hotbar key to put this spell on the hotbar.`,use:()=>cast(s.id)},key))
     :[h('li',{class:'unsupported'},current?.character?'No abilities yet.':'Choose a class first.')]));
 }
 // DrawSkillsList / DrawMagicList row: the label over the experience bar (stats
@@ -839,6 +864,7 @@ function refresh(){
   if(changed('card',[current.identity?.name,current.character,current.inventory,current.state.x,current.state.y,current.guild?.guild?.name]))renderCard();
   if(changed('hotbar',[prefs.hotkeys,current.spells,current.skills]))renderHotbar();
   $('spell-list').hidden=sidePanel==='inventory';$('inventory').hidden=sidePanel!=='inventory';
+  document.querySelector('.side-panel').classList.toggle('lists',sidePanel!=='inventory');
   if(sidePanel!=='inventory'&&changed('spells',[sidePanel,current.spells,current.skills,selectedSpell,prefs.hotkeys]))renderSpells();
   if(openWindow&&changed('window',[openWindow,busy,selectedSlot,guildList,prefs,openWindow==='players'?[current.players,current.inspection]:null,volatileFree()]))renderWindow();
   $('death-banner').hidden=!(current.state.hp<=0||current.death);
@@ -1175,14 +1201,17 @@ document.addEventListener('keydown',e=>{
     if(m?.text){if(m.send)submitChat(m.text);else{$('chat-input').value=m.text;$('chat-input').focus();}}
     return;
   }
-  if(fkey){
+  // Hotbar slots: with a spell or skill selected in its panel, the slot's key puts it there;
+  // otherwise the key uses what the slot holds.
+  if(['+','=','-','_'].includes(e.key)&&!e.ctrlKey&&!e.metaKey){e.preventDefault();setZoom(['+','='].includes(e.key)?1:-1);return;}
+  const slot=SLOTS.find(n=>!e.ctrlKey&&!e.altKey&&!e.metaKey&&prefs.keys[`slot${n}`]===e.key.toLowerCase());
+  if(slot){
     e.preventDefault();
-    // Select an entry, then F-key binds it; its own key then uses it.
-    if(sidePanel!=='inventory'&&sidePanel!=='quests'&&selectedSpell!==null&&prefs.hotkeys[e.key]!==selectedSpell){
+    if((sidePanel==='magic'||sidePanel==='skills')&&selectedSpell!==null&&prefs.hotkeys[slot]!==selectedSpell){
       for(const [k,v] of Object.entries(prefs.hotkeys))if(v===selectedSpell)delete prefs.hotkeys[k];
-      prefs.hotkeys[e.key]=selectedSpell;savePrefs();renderSpells();renderHotbar();announce(`Bound to ${e.key}.`);return;
+      prefs.hotkeys[slot]=selectedSpell;savePrefs();renderSpells();renderHotbar();announce(`Put on hotbar slot ${slot} (${slotKey(slot)}).`);return;
     }
-    if(prefs.hotkeys[e.key]!==undefined)cast(prefs.hotkeys[e.key]);
+    if(prefs.hotkeys[slot]!==undefined)cast(prefs.hotkeys[slot]);
   }
 });
 document.addEventListener('keyup',e=>{if(e.key==='Control')ctrlHeld=false;});
@@ -1223,7 +1252,7 @@ canvas.addEventListener('click',e=>{
   if(!current)return;
   // Screen pixel -> world tile through the camera (the view scrolls with the player).
   const r=canvas.getBoundingClientRect(),vx=(e.clientX-r.left)/r.width*384,vy=(e.clientY-r.top)/r.height*384;
-  const x=Math.floor((vx+view.x)/32),y=Math.floor((vy+view.y)/32);
+  const x=Math.floor((vx/(view.zoom??1)+view.x)/32),y=Math.floor((vy/(view.zoom??1)+view.y)/32);
   // frmMain picViewport_MouseDown: a left click only looks ("You see a <monster>!"); Ctrl attacks.
   if(x===current.state.x&&y===current.state.y&&current.groundItems?.some(i=>i.x===x&&i.y===y)){pickup();return;}
   // The original's left click: "You see …" for the tile (and MAPCLICK scripts),

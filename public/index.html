@@ -40,26 +40,29 @@
       <!-- Top bar: where you are, the waypoint, and the screen buttons. -->
       <header class="topbar">
         <div id="location" class="location" title="Current map">[—]</div>
-        <div id="topbar-waypoint" class="topbar-waypoint" hidden></div>
-        <div class="topbar-buttons">
-          <button id="open-map" type="button" class="topbar-button" title="World map (M)">Map</button>
-          <button id="fullscreen" type="button" class="topbar-button" title="Toggle full screen" aria-label="Toggle full screen">⛶</button>
-          <button id="account-logout" type="button" class="topbar-button" title="Log out" aria-label="Log out">⏻</button>
+        <div class="topbar-right">
+          <div id="topbar-waypoint" class="topbar-waypoint" hidden></div>
+          <div class="topbar-buttons">
+            <button id="open-map" type="button" class="topbar-button" title="World map (M)">Map</button>
+            <button id="fullscreen" type="button" class="topbar-button" title="Toggle full screen" aria-label="Toggle full screen">⛶</button>
+            <button id="account-logout" type="button" class="topbar-button" title="Log out" aria-label="Log out">⏻</button>
+          </div>
         </div>
       </header>
 
-      <!-- The game view: 12×12 tiles at 1.5× (nothing is drawn over it but the waypoint arrow). -->
+      <!-- The game view: 12×12 tiles (fewer when zoomed in); only the waypoint arrow is drawn over it. -->
       <div class="view-frame">
         <canvas id="world" class="viewport" width="384" height="384" tabindex="0" aria-label="Game world"></canvas>
         <div id="viewport-banner" class="viewport-banner" hidden></div>
+        <div id="zoom-badge" class="zoom-badge" hidden></div>
       </div>
 
-      <!-- Hotbar: F1–F10 (bind a spell or skill: select it, then press the key). -->
-      <div id="hotbar" class="hotbar" aria-label="Hotkeys F1–F10"></div>
+      <!-- Hotbar: keys 1–0 by default (bind a spell or skill: select it, then press the key). -->
+      <div id="hotbar" class="hotbar" aria-label="Hotbar"></div>
 
       <!-- Minimap panel -->
       <section class="panel minimap-panel" aria-label="Minimap">
-        <canvas id="minimap" class="minimap" width="236" height="236" aria-label="Minimap. Click for the world map."></canvas>
+        <canvas id="minimap" class="minimap" width="240" height="240" aria-label="Minimap. Click for the world map."></canvas>
         <p id="minimap-caption" class="minimap-caption"></p>
       </section>
 
@@ -69,6 +72,7 @@
         <div class="vitals"><div class="vital-labels" aria-hidden="true"><span>HP</span><span>EN</span><span>MP</span><span>XP</span></div>
         <canvas id="stats" class="stats" width="150" height="45" aria-label="Health, energy, mana and experience"></canvas></div>
         <div id="hud-facts" class="hud-facts"></div>
+        <div id="hud-combat" class="hud-facts"></div>
         <nav class="menu" aria-label="Game menu">
           <button class="menu-button" data-menu="stats"><span class="light" data-light="stats"></span>Stats</button>
           <button class="menu-button" data-menu="trade"><span class="light" data-light="trade"></span>Trade</button>
@@ -93,8 +97,8 @@
           <canvas id="inventory" class="inventory" width="181" height="181" tabindex="0" aria-label="Inventory. Click to select, double-click to use or equip, right-click to drop."></canvas>
           <div id="spell-list" class="spell-list" hidden>
             <div class="spell-list-title" id="spell-list-title">Magic</div>
-            <ol id="spell-items" tabindex="0" aria-label="Spells and skills. Double-click to cast; press F1–F10 to bind a hotkey."></ol>
-            <p class="spell-hint" id="spell-hint">Double-click to use · select, then F1–F10 to bind</p>
+            <ol id="spell-items" tabindex="0" aria-label="Spells and skills. Double-click to cast; select one and press a hotbar key to bind it."></ol>
+            <p class="spell-hint" id="spell-hint">Double-click to use · select, then press a hotbar key (1–0) to bind</p>
             <p class="quest-distance" id="quest-distance" hidden></p><div class="quest-actions" id="quest-actions" hidden><button id="quest-waypoint" type="button" disabled>Set waypoint</button><a id="quest-guide" class="quest-guide" href="/quests/" target="_blank" rel="noopener" hidden>Guide</a></div>
           </div>
         </div>

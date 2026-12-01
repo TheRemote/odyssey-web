@@ -7,34 +7,36 @@
 // through) give their colour and how much of the tile they cover.
 export class TileColors {
   constructor(tiles,overlays){this.tiles=tiles;this.overlays=overlays;this.cache=new Map();
-    this.canvas=document.createElement('canvas');this.canvas.width=this.canvas.height=8;this.ctx=this.canvas.getContext('2d',{willReadFrequently:true});}
-  sample(sheet,v,overlay){
+    this.canvas=document.createElement('canvas');this.canvas.width=this.canvas.height=4;this.ctx=this.canvas.getContext('2d',{willReadFrequently:true});}
+  // A tile picture shrunk to 4×4 pixels (RGBA; black is see-through on the overlay layers).
+  block(sheet,v,overlay){
     const key=`${overlay?'o':'g'}${v}`;if(this.cache.has(key))return this.cache.get(key);
     let out=null;
     try{
-      const x=this.ctx;x.clearRect(0,0,8,8);
-      x.drawImage(sheet,((v-1)%7)*32,Math.floor((v-1)/7)*32,32,32,0,0,8,8);
-      const d=x.getImageData(0,0,8,8).data;let r=0,g=0,b=0,a=0;
-      for(let i=0;i<d.length;i+=4){const w=d[i+3]/255;r+=d[i]*w;g+=d[i+1]*w;b+=d[i+2]*w;a+=w;}
-      out=a>0?{r:r/a,g:g/a,b:b/a,cover:a/64}:{r:0,g:0,b:0,cover:0};
-    }catch{out={r:0,g:0,b:0,cover:0};}
+      const x=this.ctx;x.clearRect(0,0,4,4);x.imageSmoothingEnabled=true;x.imageSmoothingQuality='high';
+      x.drawImage(sheet,((v-1)%7)*32,Math.floor((v-1)/7)*32,32,32,0,0,4,4);
+      out=x.getImageData(0,0,4,4).data.slice();
+    }catch{out=null;}
     this.cache.set(key,out);return out;
   }
-  ground(v){return v>0?this.sample(this.tiles,v,false):null;}
-  overlay(v){return v>0?this.sample(this.overlays,v,true):null;}
+  ground(v){return v>0?this.block(this.tiles,v,false):null;}
+  overlay(v){return v>0?this.block(this.overlays,v,true):null;}
 }
 
-// One pixel per tile: the ground colour, the layers over it mixed in by how much they cover,
-// walls darker.
+// The map in small: each tile is its art shrunk to ppt×ppt pixels (4, or 2 for very large
+// maps), the layers over the ground mixed in by how much they cover. canvas.ppt says the size.
 export function buildOverview(map,colors){
-  const c=document.createElement('canvas');c.width=map.width;c.height=map.height;
-  const x=c.getContext('2d'),img=x.createImageData(map.width,map.height),d=img.data;
+  const ppt=map.width*map.height>200000?2:4,W=map.width*ppt,H=map.height*ppt;
+  const c=document.createElement('canvas');c.width=W;c.height=H;c.ppt=ppt;
+  const x=c.getContext('2d'),img=x.createImageData(W,H),d=img.data,step=4/ppt;
   for(const t of map.tiles){
     if(!t)continue;
-    const g=colors.ground(t.ground);let r=g?.r??0,gr=g?.g??0,b=g?.b??0;
-    for(const v of [t.ground2,t.bg1,t.bg2,t.fg1,t.fg2]){const o=colors.overlay(v);if(!o||!o.cover)continue;const k=Math.min(1,o.cover*0.9);r+=(o.r-r)*k;gr+=(o.g-gr)*k;b+=(o.b-b)*k;}
-    if(t.att===1||t.att2===1){r*=0.6;gr*=0.6;b*=0.6;}
-    const i=(t.y*map.width+t.x)*4;d[i]=r;d[i+1]=gr;d[i+2]=b;d[i+3]=255;
+    const g=colors.ground(t.ground),layers=[t.ground2,t.bg1,t.bg2,t.fg1,t.fg2].map(v=>colors.overlay(v)).filter(Boolean);
+    for(let py=0;py<ppt;py++)for(let px=0;px<ppt;px++){
+      const si=((py*step)*4+px*step)*4;let r=g?.[si]??0,gr=g?.[si+1]??0,b=g?.[si+2]??0;
+      for(const o of layers){const a=o[si+3]/255;if(!a)continue;r+=(o[si]-r)*a;gr+=(o[si+1]-gr)*a;b+=(o[si+2]-b)*a;}
+      const i=((t.y*ppt+py)*W+t.x*ppt+px)*4;d[i]=r;d[i+1]=gr;d[i+2]=b;d[i+3]=255;
+    }
   }
   x.putImageData(img,0,0);return c;
 }
@@ -70,7 +72,8 @@ export function drawMinimap(x,overview,{map,state,players,monsters,npcs,route,at
   const half=tiles/2,sx=Math.max(0,Math.min(map.width-tiles,state.x-half)),sy=Math.max(0,Math.min(map.height-tiles,state.y-half));
   const scale=size/tiles,px=(tx)=>at.x+(tx-sx)*scale+scale/2,py=(ty)=>at.y+(ty-sy)*scale+scale/2;
   x.save();x.globalAlpha=0.85;x.fillStyle='#000';x.fillRect(at.x-2,at.y-2,size+4,size+4);x.globalAlpha=0.9;
-  x.imageSmoothingEnabled=false;x.drawImage(overview,sx,sy,Math.min(tiles,map.width),Math.min(tiles,map.height),at.x,at.y,Math.min(tiles,map.width)*scale,Math.min(tiles,map.height)*scale);
+  const k=overview.ppt??1;
+  x.imageSmoothingEnabled=false;x.drawImage(overview,sx*k,sy*k,Math.min(tiles,map.width)*k,Math.min(tiles,map.height)*k,at.x,at.y,Math.min(tiles,map.width)*scale,Math.min(tiles,map.height)*scale);
   x.globalAlpha=1;x.beginPath();x.rect(at.x,at.y,size,size);x.clip();
   for(const [m,tx,ty] of route??[])if(m===map.id){x.fillStyle=MARK.route;x.fillRect(px(tx)-0.5,py(ty)-0.5,1.5,1.5);}
   for(const n of npcs??[])dot(x,px(n.x),py(n.y),1.5,MARK.npc);
@@ -88,7 +91,7 @@ export function drawWorldMap(canvas,overview,{map,state,players,monsters,npcs,ro
   x.fillStyle='#05060a';x.fillRect(0,0,W,H);
   if(!overview)return null;
   const scale=Math.min(W/map.width,H/map.height),ox=(W-map.width*scale)/2,oy=(H-map.height*scale)/2;
-  x.imageSmoothingEnabled=scale<1;x.drawImage(overview,ox,oy,map.width*scale,map.height*scale);
+  x.imageSmoothingEnabled=scale<(overview.ppt??1);x.drawImage(overview,0,0,overview.width,overview.height,ox,oy,map.width*scale,map.height*scale);
   const px=tx=>ox+(tx+0.5)*scale,py=ty=>oy+(ty+0.5)*scale,r=Math.max(1.5,scale*0.6);
   x.fillStyle=MARK.route;for(const [m,tx,ty] of route??[])if(m===map.id)x.fillRect(px(tx)-r/2,py(ty)-r/2,r,r);
   for(const n of npcs??[])dot(x,px(n.x),py(n.y),r,MARK.npc);
@@ -109,14 +112,14 @@ export function routeTarget(route,mapId){
 }
 // An arrow at the edge of the view toward a target off screen, with the steps left; a ring
 // over it when it is on screen.
-export function drawCompass(x,{cam,state,target,steps}){
+export function drawCompass(x,{cam,state,target,steps,zoom=1}){
   if(!target)return;
-  const cx=(target.x*32+16)-cam.x,cy=(target.y*32+16)-cam.y,label=`${steps} step${steps===1?'':'s'}`;
+  const cx=((target.x*32+16)-cam.x)*zoom,cy=((target.y*32+16)-cam.y)*zoom,label=`${steps} step${steps===1?'':'s'}`;
   x.save();x.font='bold 11px Verdana, sans-serif';x.textAlign='center';x.textBaseline='middle';
   if(cx>=0&&cx<=384&&cy>=0&&cy<=384){
     x.strokeStyle='#000';x.lineWidth=5;x.beginPath();x.arc(cx,cy,13,0,Math.PI*2);x.stroke();x.strokeStyle=MARK.route;x.lineWidth=2.5;x.stroke();
   }else{
-    const sx=state.x*32+16-cam.x,sy=state.y*32+16-cam.y,a=Math.atan2(cy-sy,cx-sx);
+    const sx=(state.x*32+16-cam.x)*zoom,sy=(state.y*32+16-cam.y)*zoom,a=Math.atan2(cy-sy,cx-sx);
     // The point on the view's edge (inset) along that direction.
     const inset=22,hx=192-inset,hy=192-inset,t=Math.min(hx/Math.abs(Math.cos(a)||1e-9),hy/Math.abs(Math.sin(a)||1e-9));
     const ex=192+Math.cos(a)*t,ey=192+Math.sin(a)*t;
