@@ -365,7 +365,7 @@ function drawTile(tile,layer,opened,target=ctx,ox=0,oy=0){
   const sx=((v-1)%7)*32,sy=Math.floor((v-1)/7)*32;if(sy+32>sheets.tiles.naturalHeight)return false;
   // Into a block image (1:1) straight from the sheet; onto the scaled view, from its own frame.
   const sheet=layer==='ground'?sheets.tiles:sheets.overlays;
-  if(target===ctx)target.drawImage(sheetFrame(sheet,sx,sy),tile.x*32-ox,tile.y*32-oy,32,32);else target.drawImage(sheet,sx,sy,32,32,tile.x*32-ox,tile.y*32-oy,32,32);return true;
+  if(target===ctx)blit(sheetFrame(sheet,sx,sy),tile.x*32-ox,tile.y*32-oy);else target.drawImage(sheet,sx,sy,32,32,tile.x*32-ox,tile.y*32-oy,32,32);return true;
 }
 // Tile layers are drawn once per 12x12 block into a cached image: 'below' (ground,
 // ground 2, background) under the actors and 'above' (foreground) over them, so a
@@ -378,17 +378,17 @@ function blockImage(map,bx,by,kind,frame,opened,build=true){
   if(tileCache.map!==map){tileCache.map=map;tileCache.images.clear();tileCache.animated.clear();}
   const block=`${bx},${by}`;
   if(!tileCache.animated.has(block)){let a=false;for(let i=0;i<144&&!a;i++){const t=tileAt(map,bx*12+i%12,by*12+Math.floor(i/12));a=!!t&&(t.bg2>0||t.fg2>0);}tileCache.animated.set(block,a);}
-  const key=`${block}:${kind}:${tileCache.animated.get(block)?frame:0}`;
+  const size=prefs.fx?.smooth?Math.round(BLOCK*devScale()):0,key=`${block}:${kind}:${tileCache.animated.get(block)?frame:0}:${size}`;
   if(tileCache.images.has(key)){const hit=tileCache.images.get(key);tileCache.images.delete(key);tileCache.images.set(key,hit);return hit;}
   if(!build)return undefined;
   if(PERF)PERF.built++;
   const canvas=document.createElement('canvas');canvas.width=canvas.height=BLOCK;
-  const c=canvas.getContext('2d');c.imageSmoothingEnabled=false;let drawn=false;
+  const c=canvas.getContext('2d',{willReadFrequently:!!prefs.fx?.smooth});c.imageSmoothingEnabled=false;let drawn=false;
   for(let i=0;i<144;i++){
     const t=tileAt(map,bx*12+i%12,by*12+Math.floor(i/12));if(!t)continue;const layers=tileAnimationLayers(t,frame);
     for(const layer of kind==='below'?['ground','ground2',layers.background]:[layers.foreground])drawn=drawTile(t,layer,opened,c,bx*BLOCK,by*BLOCK)||drawn;
   }
-  const image=drawn?(prefs.fx?.smooth?scale2x(canvas):canvas):null;tileCache.images.set(key,image);
+  const image=drawn?(prefs.fx?.smooth?shrinkTo(scale2x(canvas),size):canvas):null;tileCache.images.set(key,image);
   while(tileCache.images.size>(prefs.fx?.smooth?40:96))tileCache.images.delete(tileCache.images.keys().next().value);
   return image;
 }
@@ -435,7 +435,7 @@ function drawBlocks(map,cam,kind,frame,opened){
 // leave hairline seams where they meet. Snapped, neighbours share their edge exactly.
 function drawSnapped(image,x,y,w,h){
   const t=ctx.getTransform(),x0=Math.round(t.a*x+t.e),y0=Math.round(t.d*y+t.f),x1=Math.round(t.a*(x+w)+t.e),y1=Math.round(t.d*(y+h)+t.f);
-  ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.imageSmoothingEnabled=image.width>x1-x0;ctx.imageSmoothingQuality='high';ctx.drawImage(image,x0,y0,x1-x0,y1-y0);ctx.restore();
+  ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.imageSmoothingEnabled=image.width>x1-x0+1;ctx.imageSmoothingQuality='low';ctx.drawImage(image,x0,y0,x1-x0,y1-y0);ctx.restore();
 }
 function drawBlockTiles(map,bx,by,kind,frame,opened){
   for(let i=0;i<144;i++){const t=tileAt(map,bx*12+i%12,by*12+Math.floor(i/12));if(!t)continue;const layers=tileAnimationLayers(t,frame);
@@ -502,15 +502,22 @@ function drawBody(tx,ty){blit(sheetFrame(sheets.overlays,0,89*32),tx*32,ty*32);}
 // straight from the sheet can show a sliver of its neighbour at its edge (the scaler reads one
 // texel past the frame); on its own it has nothing next to it to read.
 const frameCache=new Map();
-// A Scale2x frame (64 px) is drawn smaller, smoothed: nearest-neighbour shrinking would pick a
-// different set of its pixels from frame to frame.
-const blit=(frame,x,y)=>{if(frame.width>32){const was=ctx.imageSmoothingEnabled;ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.drawImage(frame,x,y,32,32);ctx.imageSmoothingEnabled=was;}else ctx.drawImage(frame,x,y,32,32);};
+// With smooth pixel art a frame is made once at the size it is shown (Scale2x, then shrunk with
+// a good filter to 32 x the world's device scale): drawn every frame as a plain copy, no filtering.
+const blit=(frame,x,y)=>ctx.drawImage(frame,x,y,32,32);
+// The world's device pixels per tile pixel (backing store, zoom), for frames and blocks made to size.
+let worldScale=1;const devScale=()=>worldScale;
+// Shrink a canvas to size x size with a good filter (done once, when the image is made).
+function shrinkTo(src,size){
+  if(size>=src.width)return src;const c=document.createElement('canvas');c.width=c.height=size;const x=c.getContext('2d');
+  x.imageSmoothingEnabled=true;x.imageSmoothingQuality='high';x.drawImage(src,0,0,size,size);return c;
+}
 let lastFrame=null; // the frame drawActor drew last (combat effects)
 // With smooth pixel art on (fx.mjs Scale2x) the frame is 64×64: callers draw it 32×32 (blit).
 function sheetFrame(sheet,sx,sy){
   let bySheet=frameCache.get(sheet);if(!bySheet)frameCache.set(sheet,bySheet=new Map());
-  const smooth=!!prefs.fx?.smooth,key=(sy*65536+sx)*2+(smooth?1:0);let c=bySheet.get(key);
-  if(!c){c=document.createElement('canvas');c.width=c.height=32;const x=c.getContext('2d');x.drawImage(sheet,sx,sy,32,32,0,0,32,32);if(smooth)c=scale2x(c);bySheet.set(key,c);
+  const smooth=!!prefs.fx?.smooth,size=smooth?Math.round(32*devScale()):32,key=`${sx},${sy},${smooth?size:0}`;let c=bySheet.get(key);
+  if(!c){c=document.createElement('canvas');c.width=c.height=32;const x=c.getContext('2d',{willReadFrequently:smooth});x.drawImage(sheet,sx,sy,32,32,0,0,32,32);if(smooth)c=shrinkTo(scale2x(c),size);bySheet.set(key,c);
     if(bySheet.size>4000)bySheet.delete(bySheet.keys().next().value);}
   return c;
 }
@@ -573,7 +580,7 @@ function render(){
   const cam=viewCamera(map.width,map.height,pose?.x??state.x*32,pose?.y??state.y*32,size);cam.x=Math.round(cam.x);cam.y=Math.round(cam.y);cam.zoom=zoom;view=cam;
   if(PERF&&PERF.frames.length<5000)PERF.frames.push([now,cam.x,cam.y,state.x,state.y]);
   transition.note(map.id,state.x,state.y,now);footsteps(state,current.players,map.id);combatFx.update(current.combat?.monsters,state,map.id,now);
-  ctx.save();ctx.scale(zoom,zoom);ctx.translate(-cam.x,-cam.y);
+  ctx.save();ctx.scale(zoom,zoom);ctx.translate(-cam.x,-cam.y);worldScale=Math.abs(ctx.getTransform().a)||1;
   syncDoors(opened);drawBlocks(map,cam,'below',frame,opened);
   if(prefs.fx.water)drawWaterTiles(map,cam,now);
   if(prefs.fx.steps)stepMarks.draw(ctx,now);
@@ -839,7 +846,7 @@ function animate(now){
   if(ctrlHeld)attackFacing();
   // Every display frame: the view scrolls with the player, so a capped rate shows as judder.
   if(current){const t0=PERF?performance.now():0,built=PERF?.built??0;render();
-    if(PERF){const ms=performance.now()-t0;if(ms>16&&PERF.slow.length<200)PERF.slow.push({at:Math.round(t0),ms:Math.round(ms),blocksBuilt:PERF.built-built,lit:lighting.key});}}
+    if(PERF){const ms=performance.now()-t0;PERF.sum=(PERF.sum??0)+ms;PERF.n=(PERF.n??0)+1;if(ms>16&&PERF.slow.length<200)PERF.slow.push({at:Math.round(t0),ms:Math.round(ms),blocksBuilt:PERF.built-built,lit:lighting.key});}}
   frames++;
   if(now-frameWindow>=1000){frameRate=frames;frames=0;frameWindow=now;}
   requestAnimationFrame(animate);

@@ -34,9 +34,9 @@ export function drawGlows(ctx,sources,now){
     const seed=hash(`${s.tx},${s.ty}`)%1000;
     // Waves at unrelated speeds (an irregular flicker, not a pulse) and now and then a gutter,
     // where the flame dips for a moment; the glow's size breathes with it.
-    const gutter=Math.max(0,Math.sin(now/530+seed*0.7)*Math.sin(now/1370+seed*1.9)-0.55)*1.4;
-    const flicker=0.8+0.12*Math.sin(now/310+seed)+0.08*Math.sin(now/173+seed*2.3)+0.06*Math.sin(now/71+seed*4.1)-gutter,lit=Math.max(0.2,flicker);
-    const r=Math.max(24,s.radius*0.7)*(0.93+0.05*Math.sin(now/410+seed*1.7)+0.03*Math.sin(now/127+seed*3.1)-gutter*0.15);
+    const gutter=Math.max(0,Math.sin(now/530+seed*0.7)*Math.sin(now/1370+seed*1.9)-0.55)*0.95;
+    const flicker=0.82+0.1*Math.sin(now/310+seed)+0.065*Math.sin(now/173+seed*2.3)+0.045*Math.sin(now/71+seed*4.1)-gutter,lit=Math.max(0.4,flicker);
+    const r=Math.max(24,s.radius*0.7)*(0.93+0.05*Math.sin(now/410+seed*1.7)+0.03*Math.sin(now/127+seed*3.1)-gutter*0.12);
     const g=ctx.createRadialGradient(s.x,s.y,0,s.x,s.y,r);
     if(s.color==='none')continue;
     const [c0,c1]=GLOW_RGB[s.color]??GLOW_RGB.warm;
@@ -320,33 +320,53 @@ export function drawLevelFlash(ctx,since,w=384,h=384){
 
 // Ambient life outdoors: butterflies over grass by day, fireflies at night (drawn after the
 // light map, so they glow in the dark). Kept near the camera; a few at a time.
+// A soft firefly glow drawn once: a bright core and a faint halo (fireflies are drawn from it,
+// scaled, instead of a new gradient each frame).
+let fireflyImage=null;
+function fireflyGlow(){
+  if(fireflyImage||typeof document==='undefined')return fireflyImage;
+  const c=document.createElement('canvas');c.width=c.height=32;const x=c.getContext('2d'),g=x.createRadialGradient(16,16,0,16,16,16);
+  g.addColorStop(0,'rgba(240,255,170,1)');g.addColorStop(0.12,'rgba(220,255,130,0.95)');g.addColorStop(0.3,'rgba(200,255,110,0.35)');g.addColorStop(1,'rgba(200,255,110,0)');
+  x.fillStyle=g;x.fillRect(0,0,32,32);return fireflyImage=c;
+}
 export class AmbientLife {
   constructor(){this.items=[];this.at=0;}
   update(now,{day,outdoors,cam,isGrass}){
     const dt=Math.min(100,now-(this.at||now));this.at=now;
-    // How many: varies by place (a 12x12 block) and by the time (every 5 minutes); some places
-    // have none, some a few, some a swarm (fireflies up to ~25).
+    // How many: varies by place (a 12x12 block) and by the time (every 5 minutes): often none or
+    // a few, now and then more, a swarm only rarely. Counted for the view; they live in a ring a
+    // little wider than the view (M px each side), so the ones ahead are there before you arrive.
     const bx=Math.floor((cam.x+192)/384),by=Math.floor((cam.y+192)/384),slot=Math.floor(Date.now()/300000);
     let h=Math.imul(bx*73856093^by*19349663^slot*83492791,0x9e3779b1)>>>0;h=(h^(h>>>15))>>>0;const r=(h%1000)/1000;
-    const want=!outdoors?0:day?(r<0.3?0:Math.round(2+r*6)):(r<0.25?0:r<0.6?Math.round(3+r*8):Math.round(10+r*15)),kind=day?'butterfly':'firefly';
-    this.items=this.items.filter(b=>b.kind===kind&&b.x>cam.x-64&&b.x<cam.x+448&&b.y>cam.y-64&&b.y<cam.y+448&&now-b.born<b.life);
-    for(let tries=0;this.items.length<want&&tries<20;tries++){
-      const x=cam.x+Math.random()*384,y=cam.y+Math.random()*384;if(!isGrass(Math.floor(x/32),Math.floor(y/32)))continue;
-      this.items.push({kind,x,y,born:now,life:8000+Math.random()*10000,seed:Math.random()*1000,size:0.55+Math.random()*0.9,color:['#ffd34d','#ffffff','#8ad8ff','#ff9ad5'][Math.floor(Math.random()*4)]});
+    const inView=!outdoors?0:day?(r<0.35?0:Math.round(1+r*5)):(r<0.3?0:r<0.8?Math.round(2+(r-0.3)*8):r<0.95?Math.round(6+(r-0.8)*27):Math.round(12+(r-0.95)*120));
+    const M=160,area=((384+2*M)/384)**2,want=Math.round(inView*area),kind=day?'butterfly':'firefly';
+    const x0=cam.x-M,y0=cam.y-M,x1=cam.x+384+M,y1=cam.y+384+M;
+    this.items=this.items.filter(b=>b.kind===kind&&b.x>x0-32&&b.x<x1+32&&b.y>y0-32&&b.y<y1+32&&now-b.born<b.life);
+    // The first fill (a new place or nightfall) may be anywhere; after that, new ones start off
+    // screen and drift in, never popping up in view.
+    const first=this.items.length===0;
+    for(let tries=0;this.items.length<want&&tries<30;tries++){
+      const x=x0+Math.random()*(x1-x0),y=y0+Math.random()*(y1-y0);
+      if(!first&&x>cam.x-16&&x<cam.x+400&&y>cam.y-16&&y<cam.y+400)continue;
+      if(!isGrass(Math.floor(x/32),Math.floor(y/32)))continue;
+      // Sizes: most small, some bigger (a skewed spread, 0.5-2).
+      const u=Math.random();
+      this.items.push({kind,x,y,born:first?now-Math.random()*4000:now,life:9000+Math.random()*12000,seed:Math.random()*1000,size:0.5+u*u*1.5,color:['#ffd34d','#ffffff','#8ad8ff','#ff9ad5'][Math.floor(Math.random()*4)]});
     }
     for(const b of this.items){const s=b.seed;
       if(b.kind==='butterfly'){b.x+=Math.sin(now/900+s)*dt*0.03;b.y+=Math.cos(now/1300+s*1.7)*dt*0.02;}
       else{b.x+=Math.sin(now/1700+s)*dt*0.012;b.y+=Math.cos(now/2100+s*1.3)*dt*0.01;}}
+    this.cam=cam;
   }
   draw(ctx,now,night){
-    ctx.save();
+    ctx.save();const cam=this.cam,img=night?fireflyGlow():null;
     for(const b of this.items){
+      if(cam&&(b.x<cam.x-24||b.x>cam.x+408||b.y<cam.y-24||b.y>cam.y+408))continue;
       const age=now-b.born,fade=Math.min(1,age/800,(b.life-age)/800);if(fade<=0)continue;
-      if(b.kind==='butterfly'&&!night){const flap=Math.abs(Math.sin(now/90+b.seed))*2+0.5;ctx.globalAlpha=0.9*fade;ctx.fillStyle=b.color;
-        ctx.fillRect(b.x-flap,b.y,flap,2);ctx.fillRect(b.x+1,b.y,flap,2);ctx.fillStyle='#222';ctx.fillRect(b.x,b.y,1,2);}
-      else if(b.kind==='firefly'&&night){const pulse=0.4+0.6*Math.max(0,Math.sin(now/600+b.seed*3));ctx.globalCompositeOperation='lighter';
-        const R=6*(b.size??1),g=ctx.createRadialGradient(b.x,b.y,0,b.x,b.y,R);g.addColorStop(0,`rgba(210,255,120,${0.8*pulse*fade})`);g.addColorStop(1,'rgba(210,255,120,0)');
-        ctx.fillStyle=g;ctx.fillRect(b.x-R,b.y-R,R*2,R*2);ctx.globalCompositeOperation='source-over';}
+      if(b.kind==='butterfly'&&!night){const k=b.size??1,flap=(Math.abs(Math.sin(now/90+b.seed))*2+0.5)*k,hgt=Math.max(1,Math.round(2*k));ctx.globalAlpha=0.9*fade;ctx.fillStyle=b.color;
+        ctx.fillRect(b.x-flap,b.y,flap,hgt);ctx.fillRect(b.x+1,b.y,flap,hgt);ctx.fillStyle='#222';ctx.fillRect(b.x,b.y,1,hgt);}
+      else if(b.kind==='firefly'&&night&&img){const pulse=0.25+0.75*Math.max(0,Math.sin(now/600+b.seed*3));ctx.globalCompositeOperation='lighter';
+        const R=7*(b.size??1);ctx.globalAlpha=Math.min(1,0.9*pulse*fade);ctx.drawImage(img,b.x-R,b.y-R,R*2,R*2);ctx.globalCompositeOperation='source-over';}
     }
     ctx.restore();
   }
