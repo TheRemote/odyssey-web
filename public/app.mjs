@@ -51,7 +51,7 @@ const prefs=loadPrefs();
 const barAnim=new BarAnim(),life=new AmbientLife(),stepMarks=new StepMarks(),edgeSweep=new EdgeSweep(),indoorFade=new SkyFade();let levelUpAt=-1e9;
 const leaves=new FallingLeaves(),splashes=new RainSplashes();
 // A slain monster's dissolve throws a few sparks (fx.mjs CombatFx.onDeath).
-queueMicrotask(()=>{combatFx.onDeath=(x,y)=>{if(prefs.fx.particles)particles.emit(x,y,{color:'255,225,160',count:14,spread:18,rise:0.03,life:700});};});let deviceScale=1,hoverTile=null,seeThrough=0,wet=0,wetAt=0,hazeCanvas=null,seeCanvas=null;
+queueMicrotask(()=>{combatFx.onDeath=(x,y)=>{if(prefs.fx.particles)particles.emit(x,y,{color:'255,225,160',count:14,spread:18,rise:0.03,life:700});};});let minimapAt=0,minimapKey='',deviceScale=1,hoverAt=null,hoverTile=null,seeThrough=0,wet=0,wetAt=0,hazeCanvas=null,seeCanvas=null;
 const skyFade=new SkyFade(),lighting=new Lighting(),weather=new Weather(),ambient=new AmbientWeather(),combatFx=new CombatFx(),particles=new Particles(),transition=new Transition();// ?weather=rain|snow|fog|sand shows that weather (for checking how it looks).
 const FORCED_WEATHER=(w=>['rain','storm','snow','fog','sand'].includes(w)?w:null)(new URLSearchParams(location.search).get('weather'));
 const music=new MapMusic();
@@ -670,6 +670,8 @@ function render(){
   // Zoom (mouse wheel or +/-): fewer tiles, drawn larger; the camera works in the zoomed view.
   const zoom=ZOOMS[prefs.zoom]??1,size=384/zoom;
   const cam=viewCamera(map.width,map.height,pose?.x??state.x*32,pose?.y??state.y*32,size);deviceScale=canvas.width/384*zoom;cam.x=Math.round(cam.x*deviceScale)/deviceScale;cam.y=Math.round(cam.y*deviceScale)/deviceScale;cam.zoom=zoom;view=cam;
+  // The tile under the mouse, from where it rests on the view (it changes as the view scrolls).
+  hoverTile=hoverAt?{x:Math.floor((hoverAt.fx*size+cam.x)/32),y:Math.floor((hoverAt.fy*size+cam.y)/32)}:null;
   if(PERF&&PERF.frames.length<5000)PERF.frames.push([now,cam.x,cam.y,state.x,state.y]);
   transition.note(map.id,state.x,state.y,now);footsteps(state,current.players,map.id);combatFx.update(current.combat?.monsters,state,map.id,now);
   if(prefs.fx.combat){combatFx.notePlayer('player',state.hp,state.maxHp,now);for(const p of current.players??[])if(Number.isFinite(p.hp))combatFx.notePlayer(`player:${p.id}`,p.hp,p.maxHp,now);
@@ -779,7 +781,9 @@ function render(){
   // Getting around: the waypoint compass, the corner minimap, and the world map window when open.
   const target=routeTarget(questRoute?.path,map.id);
   if(target)drawCompass(ctx,{cam,state:current.state,target,steps:questRoute.path.length,zoom});
-  drawSideMinimap(map,pose?{x:pose.x/32,y:pose.y/32}:null);
+  // The minimap: every frame while you move (it scrolls with you), else ten times a second
+  // (monsters and others moving on it) - it costs as much as a third of a frame's work.
+  {const key=`${map.id},${pose?.x},${pose?.y},${prefs.minimapZoom}`;if(key!==minimapKey||now-minimapAt>100){minimapKey=key;minimapAt=now;drawSideMinimap(map,pose?{x:pose.x/32,y:pose.y/32}:null);}}
   animateStats(now);
   if(openWindow==='worldmap'&&now-worldMapDrawn>200){worldMapDrawn=now;drawWorld();}
 }
@@ -1966,7 +1970,7 @@ const monTip=document.createElement('div');monTip.className='item-tooltip monste
 canvas.addEventListener('mousemove',e=>{
   if(!current||!view){monTip.hidden=true;return;}
   const r=canvas.getBoundingClientRect(),z=view.zoom??1,x=Math.floor(((e.clientX-r.left)/r.width*384/z+view.x)/32),y=Math.floor(((e.clientY-r.top)/r.height*384/z+view.y)/32);
-  hoverTile={x,y};
+  hoverAt={fx:(e.clientX-r.left)/r.width,fy:(e.clientY-r.top)/r.height};
   const m=current.combat?.monsters?.find(m=>m.x===x&&m.y===y);
   if(!m){
     // Hovering another player: their card (playerCard), like a monster's.
@@ -1982,7 +1986,7 @@ canvas.addEventListener('mousemove',e=>{
   monTip.hidden=false;canvas.style.cursor='crosshair';
   const t=monTip.getBoundingClientRect();monTip.style.left=`${Math.min(e.clientX+16,innerWidth-t.width-8)}px`;monTip.style.top=`${Math.min(e.clientY+16,innerHeight-t.height-8)}px`;
 });
-canvas.addEventListener('mouseleave',()=>{monTip.hidden=true;hoveredPlayer=null;hoverTile=null;});
+canvas.addEventListener('mouseleave',()=>{monTip.hidden=true;hoveredPlayer=null;hoverAt=null;hoverTile=null;});
 // The player card (server /api/player-card: what the inspect window shows, without CLICKPLAYER),
 // fetched once per player every 10 s while hovered; click still opens the inspect window.
 const playerCards=new Map();let hoveredPlayer=null;

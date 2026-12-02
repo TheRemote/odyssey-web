@@ -34,14 +34,14 @@ export function drawGlows(ctx,sources,now){
   ctx.save();ctx.globalCompositeOperation='lighter';
   for(const s of sources){
     if(s.dark<40)continue;const strength=0.45+0.55*clamp((s.dark-40)/120,0,1);
-    const seed=hash(`${s.tx},${s.ty}`)%1000;
+    if(s.color==='none')continue;
+    const seed=hash32(s.tx,s.ty,0,0)%1000;
     // Waves at unrelated speeds (an irregular flicker, not a pulse) and now and then a gutter,
     // where the flame dips for a moment; the glow's size breathes with it.
     const gutter=Math.max(0,Math.sin(now/530+seed*0.7)*Math.sin(now/1370+seed*1.9)-0.55)*0.95;
     const flicker=0.82+0.1*Math.sin(now/310+seed)+0.065*Math.sin(now/173+seed*2.3)+0.045*Math.sin(now/71+seed*4.1)-gutter,lit=Math.max(0.4,flicker);
     const r=Math.max(24,s.radius*0.7)*(0.93+0.05*Math.sin(now/410+seed*1.7)+0.03*Math.sin(now/127+seed*3.1)-gutter*0.12);
     const g=ctx.createRadialGradient(s.x,s.y,0,s.x,s.y,r);
-    if(s.color==='none')continue;
     const [c0,c1]=GLOW_RGB[s.color]??GLOW_RGB.warm;
     g.addColorStop(0,`rgba(${c0},${(0.5*strength*lit).toFixed(3)})`);g.addColorStop(0.4,`rgba(${c1},${(0.22*strength*(0.6+0.4*lit)).toFixed(3)})`);g.addColorStop(1,`rgba(${c1},0)`);
     ctx.fillStyle=g;ctx.fillRect(s.x-r,s.y-r,r*2,r*2);
@@ -155,13 +155,18 @@ export class CombatFx {
   flashOver(ctx,id,frame,x,y,now){if((this.flash.get(id)??0)>now){ctx.save();ctx.globalAlpha=0.75*((this.flash.get(id)-now)/140);ctx.drawImage(whiteFrame(frame),x,y,32,32);ctx.restore();}}
   // Called once a frame with the monsters in view and your own state.
   update(monsters,state,mapId,now){
-    if(mapId!==this.mapId){this.mapId=mapId;this.hp.clear();this.flash.clear();this.last.clear();this.fades=[];this.selfHp=null;}
+    if(mapId!==this.mapId){this.mapId=mapId;this.hp.clear();this.flash.clear();this.last.clear();this.fades=[];this.selfHp=null;this.knockAt.clear();const me=this.php.get('player');this.php.clear();if(me!==undefined)this.php.set('player',me);}
     const present=new Set();
     for(const m of monsters??[]){present.add(m.instanceId);const before=this.hp.get(m.instanceId);
       if(before!==undefined&&m.hp<before){this.flash.set(m.instanceId,now+140);this.knockAt.set(m.instanceId,now);if(m.maxHp>0&&before-m.hp>=m.maxHp*0.25)this.shake(now,1.5);}this.hp.set(m.instanceId,m.hp);}
     for(const [id,last] of this.last)if(!present.has(id)){if(last.hurt){this.fades.push({...last,start:now});this.onDeath?.(last.x+16,last.y+16);}this.last.delete(id);this.hp.delete(id);}
     if(state&&this.selfHp!==null&&state.maxHp>0&&this.selfHp-state.hp>=Math.max(3,state.maxHp*0.12))this.hurtAt=now;
     this.selfHp=state?.hp??null;
+    // Monsters gone from the map (killed, despawned) are forgotten: these maps would otherwise
+    // grow with every monster seen in a long session.
+    for(const id of this.hp.keys())if(!present.has(id))this.hp.delete(id);
+    for(const [id,until] of this.flash)if(until<now&&!(typeof id==='string'))this.flash.delete(id);
+    for(const [id,at] of this.knockAt)if(now-at>=180)this.knockAt.delete(id);
   }
   // After drawing a monster: remember its frame (for the death fade) and flash it if just hit.
   drawn(ctx,id,frame,x,y,hurt,now){
@@ -294,21 +299,6 @@ export class Transition {
 
 
 /* ------------------------------------------------------------------ batch 2 */
-// Walls (attribute 1) cast a soft shadow onto open ground to their south (a few pixels).
-// tileAt(x, y) → tile; drawn over the ground layers, under the figures.
-export function drawWallShadows(ctx,tileAt,x0,y0,x1,y1){
-  ctx.save();
-  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
-    const t=tileAt(x,y);if(!t||t.att!==1)continue;const below=tileAt(x,y+1);if(!below||below.att===1)continue;
-    const g=ctx.createLinearGradient(0,(y+1)*32,0,(y+1)*32+12);g.addColorStop(0,'rgba(0,0,0,0.30)');g.addColorStop(1,'rgba(0,0,0,0)');
-    ctx.fillStyle=g;ctx.fillRect(x*32,(y+1)*32,32,12);
-  }
-  ctx.restore();
-}
-// Blue (magic) flames glow cool; the rest warm.
-const BLUE_FIRES=new Set([209,210,870,871]);
-export const glowColorOf=layers=>layers.some(v=>BLUE_FIRES.has(v))?'blue':'warm';
-
 // The stat bars ease toward their values; a pale trail shows what was just lost.
 export class BarAnim {
   constructor(){this.v=new Map();this.trail=new Map();this.at=0;}
