@@ -42,6 +42,9 @@ export function renderStats(root,{current,config}){
 }
 
 // How many of an object the player carries (money and ammunition by amount).
+// The money object (World.ObjMoney, Gold Coins): set from the catalog. Object type 6 is any
+// stackable good (gems, ore, stings…), not only money.
+export let MONEY=6;export function setMoney(id){if(Number.isInteger(id)&&id>0)MONEY=id;}
 function carried(current,catalog,id){
   const stack=[6,11].includes(catalog.get(id)?.type);
   return (current?.inventory?.items??[]).filter(i=>i.objectId===id&&!i.equipped).reduce((n,i)=>n+(stack?(i.value??i.quantity??0):1),0);
@@ -57,11 +60,11 @@ export function renderTrade(root,{current,catalog,objects,act,busy,sources}){
       icon(objects,give?.sprite),
       h('div',{class:'grow'},h('div',{},`${offer.giveQuantity>1?offer.giveQuantity+' × ':''}${offer.giveName}`),h('div',{class:'price'},`for ${offer.takeQuantity>1?offer.takeQuantity+' × ':''}${offer.takeName}`),
         // A swap: what you carry of the object it wants, and where to get more.
-        ...(()=>{const pay=catalog.get(offer.takeObjectId),gold=pay?.type===6,have=carried(current,catalog,offer.takeObjectId),enough=have>=offer.takeQuantity;
+        ...(()=>{const pay=catalog.get(offer.takeObjectId),gold=offer.takeObjectId===MONEY,have=carried(current,catalog,offer.takeObjectId),enough=have>=offer.takeQuantity;
           if(gold)return [];
           const where=!enough?sources?.(offer.takeObjectId):null;
           return [h('div',{class:enough?'have ok':'have short'},`You have ${have}`),where?.sources?.length?h('div',{class:'where'},`Find it: ${where.sources.slice(0,2).map(x=>x.text).join('; ')}`):null];})()),
-      h('button',{type:'button',disabled:busy||!offer.supported||required>level,onclick:()=>act('/api/trade',{offerIndex:offer.index}),dataset:{tradeOffer:offer.index}},catalog.get(offer.takeObjectId)?.type===6?'Buy':'Trade'),
+      h('button',{type:'button',disabled:busy||!offer.supported||required>level,onclick:()=>act('/api/trade',{offerIndex:offer.index}),dataset:{tradeOffer:offer.index}},offer.takeObjectId===MONEY?'Buy':'Trade'),
       reason?h('div',{class:'why'},reason):null);
   });
   // The NPC's name, greeting and Talk button are in the window's NPC bar (app.mjs renderNpcBar).
@@ -114,7 +117,7 @@ export function renderBank(root,{current,catalog,objects,act,busy}){
   // Search, sort and favourites (bankView: kept by the browser, prefs.bankPins: starred objects
   // shown first). Drag a stored item onto another to swap their places (the vault keeps its order).
   const view=bankView,pins=new Set(prefs?.bankPins??[]),q=view.search.trim().toLowerCase();
-  const worth=item=>{const o=catalog.get(item.objectId);return [6,11].includes(o?.type)?(o.type===6?item.quantity:0):sellPrice(item,o);};
+  const worth=item=>{const o=catalog.get(item.objectId);return item.objectId===MONEY?item.quantity:[6,11].includes(o?.type)?(o.sellPrice>0?o.sellPrice*item.quantity:0):sellPrice(item,o);};
   const order={slot:(a,b)=>a.slot-b.slot,name:(a,b)=>(catalog.get(a.objectId)?.name??'').localeCompare(catalog.get(b.objectId)?.name??''),value:(a,b)=>worth(b)-worth(a)}[view.sort]??((a,b)=>a.slot-b.slot);
   const items=[...(bank.items??[])].filter(i=>!q||(catalog.get(i.objectId)?.name??'').toLowerCase().includes(q))
     .sort((a,b)=>(pins.has(b.objectId)-pins.has(a.objectId))||order(a,b));
@@ -131,12 +134,12 @@ export function renderBank(root,{current,catalog,objects,act,busy}){
     return row;
   });
   // Deposit all of one kind: a button per kind of thing in the bag (not gold, not worn).
-  const kinds=new Map();for(const i of current.inventory?.items??[]){const o=catalog.get(i.objectId);if(i.equipped||!o||o.type===6)continue;(kinds.get(i.objectId)??kinds.set(i.objectId,[]).get(i.objectId)).push(i);}
+  const kinds=new Map();for(const i of current.inventory?.items??[]){const o=catalog.get(i.objectId);if(i.equipped||!o||i.objectId===MONEY)continue;(kinds.get(i.objectId)??kinds.set(i.objectId,[]).get(i.objectId)).push(i);}
   const deposits=[...kinds].map(([id,list])=>{const o=catalog.get(id),stack=[11].includes(o.type);
     return h('button',{type:'button',disabled:busy,title:`Deposit every ${o.name} you carry`,onclick:async()=>{for(const i of list)await act('/api/bank',{action:'depositItem',slot:i.slot,...(stack?{amount:i.value}:{})});}},
       icon(objects,o.sprite),`${o.name}${list.length>1?` × ${list.length}`:''}`);});
   // "All" buttons: every coin you carry, or the whole balance.
-  const carried=(current.inventory?.items??[]).find(i=>!i.equipped&&catalog.get(i.objectId)?.type===6)?.value??0;
+  const carried=(current.inventory?.items??[]).filter(i=>!i.equipped&&i.objectId===MONEY).reduce((n,i)=>n+(i.value??0),0);
   root.replaceChildren(
     h('h3',{},bank.npc?.name??'Bank'),
     h('p',{},'Gold in the bank: ',h('span',{class:'gold'},bank.balance.toLocaleString())),
@@ -157,7 +160,7 @@ export function renderBank(root,{current,catalog,objects,act,busy}){
 // The guild vault (server.mjs guildVaultAction): shared by the guild, at any bank.
 function guildVault(vault,{current,catalog,objects,act,busy}){
   if(!vault)return [];
-  const kinds=new Map();for(const i of current.inventory?.items??[]){const o=catalog.get(i.objectId);if(i.equipped||!o||o.type===6)continue;(kinds.get(i.objectId)??kinds.set(i.objectId,[]).get(i.objectId)).push(i);}
+  const kinds=new Map();for(const i of current.inventory?.items??[]){const o=catalog.get(i.objectId);if(i.equipped||!o||i.objectId===MONEY)continue;(kinds.get(i.objectId)??kinds.set(i.objectId,[]).get(i.objectId)).push(i);}
   const give=[...kinds].map(([id,list])=>{const o=catalog.get(id),stack=o.type===11;const i=list[0];
     return h('button',{type:'button',disabled:busy,title:`Put one ${o.name} in the guild vault`,onclick:()=>act('/api/bank',{action:'guildDeposit',slot:i.slot,...(stack?{amount:i.value}:{})})},icon(objects,o.sprite),o.name);});
   const rows=[...vault.items].sort((a,b)=>a.slot-b.slot).map(item=>{const o=catalog.get(item.objectId),stack=[6,11].includes(o?.type);

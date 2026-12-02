@@ -15,7 +15,7 @@ import {Lighting,Weather} from './lighting.mjs';
 import {tileAt,edgeAt,npcNear} from './world-map.mjs';
 import {TileColors,buildOverview,drawMinimap,drawWorldMap,drawCompass,routeTarget,heading} from './navigation.mjs';
 import {MapMusic} from './music.mjs';
-import {h,goalBar,renderStats,renderTrade,renderSell,renderBank,renderRepair,renderInspect,renderGuilds,bankOptions} from './windows.mjs';
+import {h,goalBar,MONEY,setMoney,renderStats,renderTrade,renderSell,renderBank,renderRepair,renderInspect,renderGuilds,bankOptions} from './windows.mjs';
 
 const $=id=>document.getElementById(id);
 const DIRS=['up','down','left','right'];
@@ -817,7 +817,7 @@ function renderCard(){
   const c=current.character,level=current.inventory?.level??c?.level??1;
   $('hud-name').textContent=current.identity?.name||'—';
   $('hud-level').textContent=[c?.className,`Level ${level}`].filter(Boolean).join(' · ');
-  const gold=(current.inventory?.items??[]).filter(i=>!i.equipped&&catalog.get(i.objectId)?.type===6).reduce((n,i)=>n+(i.value??0),0);
+  const gold=(current.inventory?.items??[]).filter(i=>!i.equipped&&i.objectId===MONEY).reduce((n,i)=>n+(i.value??0),0);
   const guild=current.guild?.guild?.name;
   const st=c?.stats;
   // Three lines beside the equipment: where you are; gold and damage; defense and magic defense.
@@ -843,7 +843,7 @@ function renderHotbar(){
 // card with the NPC's name and a button for each service; clicking the NPC opens it too.
 function renderServices(){
   const shop=current?.shop,npc=shop?.npc,flags=npc?.flags??0,services=[
-    ['trade',shop?.offers?.length&&!shop.offers.some(o=>[o.giveObjectId,o.takeObjectId].some(id=>catalog.get(id)?.type===6))?'Trade':'Shop',!!shop?.offers?.length],['sell','Sell',!!(flags&4)],['bank','Bank',!!current?.bank],['repair','Repair',!!current?.repair]].filter(([,,on])=>on);
+    ['trade',shop?.offers?.length&&!shop.offers.some(o=>[o.giveObjectId,o.takeObjectId].includes(MONEY))?'Trade':'Shop',!!shop?.offers?.length],['sell','Sell',!!(flags&4)],['bank','Bank',!!current?.bank],['repair','Repair',!!current?.repair]].filter(([,,on])=>on);
   const who=npc?.name??nearNpc()?.name??'',row=$('hud-services');
   row.classList.toggle('none',!services.length);
   row.replaceChildren(...(services.length?[h('span',{class:'services-who'},who||'Here'),...services.map(([w,label])=>h('button',{type:'button',class:'service',onclick:()=>openWindow===w?closeWindow():showWindow(w)},label))]
@@ -1097,7 +1097,7 @@ function combatLine(text){chat(text,7,{kind:'combat'});}
 function sessionTrack(previous,data){
   const c=data.character,pc=previous?.character,lv=data.inventory?.level,plv=previous?.inventory?.level;
   if(c&&pc){if(lv>plv)session0.xp+=Math.max(0,nextLevelXp(plv)-pc.experience)+c.experience;else if(c.experience>pc.experience)session0.xp+=c.experience-pc.experience;}
-  const gold=(data.inventory?.items??[]).filter(i=>catalog.get(i.objectId)?.type===6).reduce((n,i)=>n+(i.value??0),0);
+  const gold=(data.inventory?.items??[]).filter(i=>i.objectId===MONEY).reduce((n,i)=>n+(i.value??0),0);
   if(session0.gold===null)session0.gold=gold;session0.goldNow=gold;
   if(previous&&previous.state.hp>data.state.hp)session0.taken+=previous.state.hp-data.state.hp;
   // Your own blows (the attack's result): hit, miss or kill.
@@ -1918,7 +1918,7 @@ async function loadStatic(){
   $('loading').hidden=false;$('loading-text').textContent='Loading original artwork…';
   const [art,objects,config,maps,health]=await Promise.all([loadArtwork(),api('/api/catalog'),api('/api/character-config'),api('/api/maps'),api('/api/health')]);
   DEV=!!health.devTools;
-  sheets=art;catalog=new Map(objects.objects.map(o=>[o.id,o]));characterConfig=config;mapIndex=maps;
+  sheets=art;catalog=new Map(objects.objects.map(o=>[o.id,o]));setMoney(objects.moneyObjectId);characterConfig=config;mapIndex=maps;
   $('loading').hidden=true;
 }
 async function start(){

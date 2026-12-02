@@ -487,7 +487,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
       const npcMaps=new Map();for(const [mid,m] of maps)for(const n of m.npcs??[])if(!npcMaps.has(n.npc))npcMaps.set(n.npc,m.name);
       for(const d of npcCatalog.npcs)for(const o of d.offers??[])if(o.giveObjectId>0){const pay=inventoryEngine.objects.get(o.takeObjectId);
         const gives=inventoryEngine.objects.get(o.giveObjectId);
-        add(o.giveObjectId,'npc',`${gives?.type===6?'paid by':pay?.type===6?'sold by':'traded by'} ${d.name}${npcMaps.get(d.id)?` (${npcMaps.get(d.id)})`:''}${gives?.type===6?' for items':''}`);}
+        add(o.giveObjectId,'npc',`${o.giveObjectId===bankEngine.money?'paid by':o.takeObjectId===bankEngine.money?'sold by':'traded by'} ${d.name}${npcMaps.get(d.id)?` (${npcMaps.get(d.id)})`:''}${o.giveObjectId===bankEngine.money?' for items':''}`);}
       for(const [name,row] of scriptRuntime.rows){const src=row.source??'';const objs=objectsIn(src);if(!objs.length)continue;
         const m=/^(?:MAP|MAPCLICK)(\d+)_/i.exec(name),where=m?maps.get(Number(m[1]))?.name:null;
         const text=/FISH/i.test(name)?'caught fishing (rarely)':/MINE|ORE/i.test(name)?'found mining':where?`given in ${where}`:null;
@@ -1155,7 +1155,8 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
       // A GET names its session in the X-Session-Id header, not the address, so session tokens
       // stay out of proxy access logs (the ?sessionId= form still works for older pages).
       const sessionParam=()=>typeof req.headers['x-session-id']==='string'&&req.headers['x-session-id']?req.headers['x-session-id']:url.searchParams.get('sessionId');
-      if (req.method==='GET' && url.pathname==='/api/catalog') return json(200,catalog);
+      // moneyObjectId: World.ObjMoney (Gold Coins); other type-6 objects are stackable goods, not money.
+      if (req.method==='GET' && url.pathname==='/api/catalog') return json(200,{...catalog,moneyObjectId:bankEngine.money});
       if (req.method==='GET' && url.pathname==='/api/maps') return json(200,index);
       if (req.method==='GET' && url.pathname==='/api/guilds') return json(200,{guilds:guildService.list()});
       if (req.method==='GET' && url.pathname==='/api/guild-ranking') {
@@ -1252,7 +1253,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
         const session=getSession(sessionParam()),map=maps.get(session.state.mapId);
         const servicesOf=n=>{const d=npcCatalog.npcs.find(x=>x.id===n.npc);if(!d)return null;
           // shop: sells (or buys) for gold; trade: only swaps one item for another (quest trades).
-          const offers=(d.offers??[]).filter(o=>o.giveObjectId>0),gold=o=>inventoryEngine.objects.get(o.takeObjectId)?.type===6||inventoryEngine.objects.get(o.giveObjectId)?.type===6;
+          const offers=(d.offers??[]).filter(o=>o.giveObjectId>0),gold=o=>o.takeObjectId===bankEngine.money||o.giveObjectId===bankEngine.money;
           const services=[offers.some(gold)&&'shop',offers.length&&!offers.some(gold)&&'trade',d.flags&4&&'sell',d.flags&1&&'bank',d.flags&2&&'repair'].filter(Boolean);
           return {x:n.x,y:n.y,name:d.name,services};};
         const npcs=(map?.npcs??[]).map(servicesOf).filter(Boolean);
