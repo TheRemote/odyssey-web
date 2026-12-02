@@ -1,7 +1,7 @@
 // Graphical enhancements (public/fx.mjs): the parts that decide what to draw.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {skyTint,zoneWeather,CombatFx,Transition,FX_DEFAULTS,FX_LABELS} from '../../public/fx.mjs';
+import {skyTint,zoneWeather,CombatFx,Transition,FX_DEFAULTS,FX_LABELS,AmbientWeather} from '../../public/fx.mjs';
 
 test('the sky: amber at dawn, rosy at dusk, blue at night, clear at noon',()=>{
   assert.match(skyTint(6.5),/^rgba\(255,160,70,/);assert.match(skyTint(18.5),/^rgba\(255,95,90,/);
@@ -30,4 +30,14 @@ test('a warp or a new map starts a fade; walking does not',()=>{
 
 test('every effect has an option, and the memory-hungry smoothing starts off',()=>{
   assert.deepEqual(FX_LABELS.map(([k])=>k).sort(),Object.keys(FX_DEFAULTS).sort());assert.equal(FX_DEFAULTS.smooth,false);
+});
+
+test('weather fades in over about 3 s and away over about 5 s when you leave it',()=>{
+  const w=new AmbientWeather(),ctx={save(){},restore(){},fillRect(){},createRadialGradient:()=>({addColorStop(){}}),beginPath(){},moveTo(){},lineTo(){},stroke(){}};
+  let t=1000;w.draw(ctx,'fog',t);for(let i=0;i<40;i++){t+=100;w.draw(ctx,'fog',t);}
+  assert.equal(w.layers.get('fog').level,1);
+  for(let i=0;i<25;i++){t+=100;w.draw(ctx,null,t);}
+  const mid=w.layers.get('fog')?.level;assert.ok(mid>0.4&&mid<0.6,`half gone after 2.5 s: ${mid}`);
+  for(let i=0;i<30;i++){t+=100;w.draw(ctx,null,t);}
+  assert.equal(w.layers.has('fog'),false,'gone after 5 s');
 });

@@ -62,24 +62,33 @@ export function zoneWeather(zoneName,world){
   if(/swamp|marsh|bog|haunted|grave|cemetery|crypt/.test(name))return world==='clear'?'mist':world;
   return world==='clear'?null:world;
 }
+// Each kind of weather has its own level, easing toward 1 while it is the weather here and back
+// to 0 when it is not (in over about 3 s, out over about 5 s): leaving a foggy place, the fog
+// thins away slowly, and one weather cross-fades into the next.
 export class AmbientWeather {
-  constructor(){this.kind=null;this.parts=[];this.at=0;}
+  constructor(){this.layers=new Map();this.at=0;}
   draw(ctx,kind,now,w=384,h=384){
-    if(kind!==this.kind){this.kind=kind;this.parts=[];this.fadeIn=now;}
-    if(!kind)return;
-    let fade=clamp((now-this.fadeIn)/2500,0,1);const dt=Math.min(100,now-(this.at||now));this.at=now;
+    const dt=Math.min(100,now-(this.at||now));this.at=now;
+    if(kind&&!this.layers.has(kind))this.layers.set(kind,{level:0,parts:[]});
+    for(const [k,layer] of this.layers){
+      layer.level=k===kind?Math.min(1,layer.level+dt/3000):Math.max(0,layer.level-dt/5000);
+      if(layer.level<=0&&k!==kind){this.layers.delete(k);continue;}
+      this.drawLayer(ctx,k,layer,layer.level*layer.level*(3-2*layer.level),dt,now,w,h); // eased
+    }
+  }
+  drawLayer(ctx,kind,layer,fade,dt,now,w,h){
     if(kind==='mist'){kind='fog';fade*=0.5;} // a light mist: half a fog
     ctx.save();
     if(kind==='fog'){
       for(let i=0;i<3;i++){const x=((now/(60+i*25))%(w*2))-w,y=h*(0.2+i*0.3);
-        const g=ctx.createRadialGradient(x+w/2,y,10,x+w/2,y,w*0.7);g.addColorStop(0,`rgba(200,205,215,${0.16*fade})`);g.addColorStop(1,'rgba(200,205,215,0)');ctx.fillStyle=g;ctx.fillRect(0,0,w,h);}
-      ctx.fillStyle=`rgba(190,195,205,${0.10*fade})`;ctx.fillRect(0,0,w,h);
+        const g=ctx.createRadialGradient(x+w/2,y,10,x+w/2,y,w*0.7);g.addColorStop(0,`rgba(200,205,215,${0.22*fade})`);g.addColorStop(1,'rgba(200,205,215,0)');ctx.fillStyle=g;ctx.fillRect(0,0,w,h);}
+      ctx.fillStyle=`rgba(190,195,205,${0.14*fade})`;ctx.fillRect(0,0,w,h);
     }else{
       const storm=kind==='storm';if(storm)kind='rain';
-      const want=storm?300:kind==='rain'?160:kind==='snow'?110:140;
-      while(this.parts.length<want)this.parts.push({x:Math.random()*w,y:Math.random()*h,s:0.6+Math.random()*0.8});
+      const parts=layer.parts,want=storm?300:kind==='rain'?160:kind==='snow'?110:140;
+      while(parts.length<want)parts.push({x:Math.random()*w,y:Math.random()*h,s:0.6+Math.random()*0.8});
       if(kind==='sand'){ctx.fillStyle=`rgba(200,170,110,${0.16*fade})`;ctx.fillRect(0,0,w,h);}
-      for(const p of this.parts){
+      for(const p of parts){
         if(kind==='rain'){p.y+=dt*0.55*p.s;p.x-=dt*0.08*p.s;}else if(kind==='snow'){p.y+=dt*0.04*p.s;p.x+=Math.sin(now/700+p.s*9)*0.3;}else{p.x+=dt*0.45*p.s;p.y+=Math.sin(now/300+p.s*7)*0.4;}
         if(p.y>h)p.y-=h;if(p.y<0)p.y+=h;if(p.x>w)p.x-=w;if(p.x<0)p.x+=w;
         if(kind==='rain'){ctx.strokeStyle=`rgba(170,190,255,${0.45*fade})`;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(p.x-2,p.y+9*p.s);ctx.stroke();}
