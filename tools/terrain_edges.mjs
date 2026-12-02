@@ -7,6 +7,8 @@
 //          corner pieces 563 (north-west), 562 (north-east), 556 (south-west), 555 (south-east).
 //   rock:  floor or water (--base) beside rock (--land): the map makers' rock edges (crest,
 //          overhang, sides, corners), on the floor/water tile.
+//   kerb:  lava beside stone floor gets the map makers' low stone kerb on that side: north 271,
+//          east 243, south 502, west 244 (background 1; a second side in foreground 1).
 //   crest: water with rock (--land) just south gets the mountain crest the map makers use on
 //          every rock edge (1:84,113): background 1 711, foreground 1 710/711/712.
 //   lava:  the lava tile gets the dark dirt bank on the side facing the land - north 1080,
@@ -27,11 +29,11 @@ const saveFile=flag('--save'),mapId=Number(flag('--map')),kind=flag('--kind'),ap
 const land=new Set((flag('--land')??'').split(',').filter(Boolean).map(Number));
 const rect=flag('--rect')?.split(',').map(Number)??null;
 const baseArg=(flag('--base')??'').split(',').filter(Boolean).map(Number);
-if(!saveFile||!Number.isInteger(mapId)||!['water','lava','crest','rock'].includes(kind)||!land.size||[...land].some(v=>!Number.isInteger(v))||(rect&&(rect.length!==4||rect.some(v=>!Number.isInteger(v))))){
-  console.error('Usage: node tools/terrain_edges.mjs --save <sessions.json> --map M --kind water|lava|crest|rock --land g1,g2 [--base g1,g2] [--rect x1,y1,x2,y2] [--apply]');process.exit(2);}
+if(!saveFile||!Number.isInteger(mapId)||!['water','lava','crest','rock','kerb'].includes(kind)||!land.size||[...land].some(v=>!Number.isInteger(v))||(rect&&(rect.length!==4||rect.some(v=>!Number.isInteger(v))))){
+  console.error('Usage: node tools/terrain_edges.mjs --save <sessions.json> --map M --kind water|lava|crest|rock|kerb --land g1,g2 [--base g1,g2] [--rect x1,y1,x2,y2] [--apply]');process.exit(2);}
 
-const BASE=baseArg.length?new Set(baseArg):kind==='lava'?new Set([182,1173]):new Set([10]);
-const SIDE=kind==='water'?{N:3,S:17,E:11,W:9}:{N:1080,E:1072,S:1066,W:1074};
+const BASE=baseArg.length?new Set(baseArg):['lava','kerb'].includes(kind)?new Set([182,1173]):new Set([10]);
+const SIDE=kind==='water'?{N:3,S:17,E:11,W:9}:kind==='kerb'?{N:271,E:243,S:502,W:244}:{N:1080,E:1072,S:1066,W:1074};
 const CORNER2=kind==='water'?{NW:2,NE:4,SW:16,SE:18}:null;               // two sides, one piece
 // Inner corners (land only at a diagonal, where a bank turns): the map makers' corner pieces for
 // water - north-west 563, north-east 562, south-west 556, south-east 555. (For lava the diagonal
@@ -133,6 +135,7 @@ if(kind!=='crest'&&kind!=='rock')for(const [k,t] of T){
   }
   if(!want.length)continue;
   if(kind==='water'){const g=landBeside(x,y,want[0]);if(g===null)continue;set(x,y,0,g);set(x,y,1,want[0]);pieces--;}
+  else if(kind==='kerb')want.forEach((v,i)=>set(x,y,i?4:2,v));
   else want.forEach((v,i)=>set(x,y,1+i,v));tiles++;
 }
 console.log(`map ${mapId} (${r.name}): ${kind} against ground ${[...land].join('/')}${rect?` in ${rect.join(',')}`:''}: ${tiles} tile(s), ${pieces} piece(s), ${grounded} bank(s) given ground beneath, ${undone} shore piece(s) taken off, ${reverted} wrong bank(s) undone, ${reconciled} bank(s) given the right corner; ${changed.size} chunk(s) changed.`);
