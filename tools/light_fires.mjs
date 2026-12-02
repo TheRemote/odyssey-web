@@ -14,7 +14,9 @@ if(!saveFile){console.error('Usage: node tools/light_fires.mjs --save <sessions.
 
 // Fire graphics (either animation frame): floor and wall torches, campfires, braziers, candles,
 // fireplaces, flames and the blue magic flames/orbs (all seen with lights on the maps).
-const FIRES=new Set([256,257,112,119,136,137,138,139,197,204,209,210,1225,1226,153,894,893,152,1175,1176,1230,1231,300,123,627,620,716,709,202,203,870,871,1087,135,134]);
+const FIRES=new Set([256,257,112,119,136,137,138,139,197,204,209,210,1225,1226,153,894,893,152,1175,1176,1230,1231,300,123,627,620,716,709,202,203,870,871,1087,135,134,
+  // Found by their flame colours, never lit anywhere: flame walls, campfires, wall lanterns, a candle altar, lava.
+  333,334,963,964,1272,1273,1274,1275,1276,1227,1173]);
 const LAYERS=[2,3,4,5]; // background 1/2, foreground 1/2 (packed tile indexes)
 const fireOf=t=>LAYERS.map(i=>t[i]).find(v=>FIRES.has(v))??0;
 
@@ -40,7 +42,9 @@ for(const r of records){
     // Its own tile if plain or a wall; else plain floor beside it (below first, as wall torches).
     let at=null,wall=0;
     if(t[6]===0||t[6]===1){at=k;wall=t[6]===1?1:0;}
-    else for(const [dx,dy] of [[0,1],[1,0],[-1,0],[0,-1]]){const u=T.get(`${x+dx},${y+dy}`);if(u&&u[6]===0&&u[11]===0){at=`${x+dx},${y+dy}`;break;}}
+    else for(const [dx,dy] of [[0,1],[1,0],[-1,0],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1],[0,2],[2,0],[-2,0],[0,-2]]){const u=T.get(`${x+dx},${y+dy}`);if(u&&u[6]===0&&u[11]===0){at=`${x+dx},${y+dy}`;break;}}
+    // No floor near (a fire on a warp among walls): a wall beside it carries the light, still a wall.
+    if(!at)for(const [dx,dy] of [[0,1],[1,0],[-1,0],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]]){const u=T.get(`${x+dx},${y+dy}`);if(u&&u[6]===1){at=`${x+dx},${y+dy}`;wall=1;break;}}
     if(!at){skipped++;console.log(`map ${r.id} (${r.name}): fire ${f} at (${x}, ${y}) has no plain tile for a light; left`);continue;}
     const u=T.get(at);u[6]=19;u[7]=strength;u[8]=dark;u[9]=wall;u[10]=0;
     changed.set(`${C.get(at).x},${C.get(at).y}`,C.get(at));n++;
