@@ -53,13 +53,13 @@ export function drawTint(ctx,hour,w,h){const c=skyTint(hour);if(!c)return;ctx.sa
 /* ------------------------------------------------------------------ 3. weather */
 // The world's weather (the world clock's: clear, rain, storm or fog) as a zone shows it: icy
 // places get snow for rain, deserts a sandstorm for a storm (and stay clear in rain), swamps and
-// graveyards are foggy when it is clear. Zones with the original rain/snow flags keep theirs.
+// graveyards have a light mist when it is clear. Zones with the original rain/snow flags keep theirs.
 export function zoneWeather(zoneName,world){
   const name=String(zoneName??'').toLowerCase();
   if(!['rain','storm','fog'].includes(world))world='clear';
   if(/ice|snow|frost|winter|frozen|glacier|tundra|north pole/.test(name))return world==='clear'?null:world==='fog'?'fog':'snow';
   if(/desert|sand|dune|pyramid|oasis|wastes/.test(name))return world==='storm'?'sand':null;
-  if(/swamp|marsh|bog|haunted|grave|cemetery|crypt/.test(name))return world==='clear'?'fog':world;
+  if(/swamp|marsh|bog|haunted|grave|cemetery|crypt/.test(name))return world==='clear'?'mist':world;
   return world==='clear'?null:world;
 }
 export class AmbientWeather {
@@ -67,7 +67,8 @@ export class AmbientWeather {
   draw(ctx,kind,now,w=384,h=384){
     if(kind!==this.kind){this.kind=kind;this.parts=[];this.fadeIn=now;}
     if(!kind)return;
-    const fade=clamp((now-this.fadeIn)/2500,0,1),dt=Math.min(100,now-(this.at||now));this.at=now;
+    let fade=clamp((now-this.fadeIn)/2500,0,1);const dt=Math.min(100,now-(this.at||now));this.at=now;
+    if(kind==='mist'){kind='fog';fade*=0.5;} // a light mist: half a fog
     ctx.save();
     if(kind==='fog'){
       for(let i=0;i<3;i++){const x=((now/(60+i*25))%(w*2))-w,y=h*(0.2+i*0.3);

@@ -392,6 +392,11 @@ let buildsLeft=0,idleQueued=false;
 const water=new WaterShimmer((c,t)=>{
   for(const [v,sheet] of [[t.ground,sheets.tiles],[t.ground2,sheets.overlays],[t.bg1,sheets.overlays]]){if(!(v>0))continue;const sx=((v-1)%7)*32,sy=Math.floor((v-1)/7)*32;if(sy+32<=sheet.height)c.drawImage(sheet,sx,sy,32,32,0,0,32,32);}
 });
+// The world clock's weather as this zone shows it (fx.mjs), outdoors only.
+function drawAmbient(now,size){
+  const zone=current.zone??{flags:0,flags2:0},outdoors=!(zone.flags&2)&&!(zone.flags&4),ownWeather=(zone.flags2&3)!==0;
+  ambient.draw(ctx,prefs.fx.weather&&outdoors&&!ownWeather?FORCED_WEATHER??zoneWeather(zone.name,current.clock?.weather):null,now,size,size);
+}
 function drawWaterTiles(map,cam,now){
   const tiles=[];
   for(let ty=Math.floor(cam.y/32);ty<=Math.floor((cam.y+383)/32);ty++)for(let tx=Math.floor(cam.x/32);tx<=Math.floor((cam.x+383)/32);tx++){const t=tileAt(map,tx,ty);if(t)tiles.push(t);}
@@ -605,6 +610,7 @@ function render(){
     ctx.save();ctx.scale(zoom,zoom);
     const zone=current.zone??{flags:0,flags2:0};
     weather.draw(ctx,{flags:zone.flags,flags2:zone.flags2},now);
+    drawAmbient(now,384/zoom); // under the light map, as the original's weather: darker at night
     // modLighting.bas UpdateLights: (XO+16, YO), the tile's top edge. Sprites are drawn
     // 16 px above the tile (Draw CXO, CYO-16), so that is the middle of the sprite.
     const lights=[];if(me)lights.push({x:me.x+16-cam.x,y:me.y+16-cam.y});
@@ -615,7 +621,7 @@ function render(){
   }
   // Screen overlays (fx.mjs): ambient weather and the sky outdoors, a red edge when hurt, warp fades.
   {const zone=current.zone??{flags:0,flags2:0},outdoors=!(zone.flags&2)&&!(zone.flags&4),ownWeather=(zone.flags2&3)!==0;
-    if(prefs.fx.weather&&outdoors&&!ownWeather)ambient.draw(ctx,FORCED_WEATHER??zoneWeather(zone.name,current.clock?.weather),now);else ambient.draw(ctx,null,now);
+    if(!prefs.lighting)drawAmbient(now,384);
     if(prefs.fx.tint&&outdoors&&current.clock)drawTint(ctx,current.clock.hour,384,384);
     if(prefs.fx.combat)combatFx.drawHurt(ctx,now);
     if(prefs.fx.transitions)transition.draw(ctx,now);}

@@ -12,7 +12,7 @@ test('the world\'s weather as each zone shows it',()=>{
   assert.equal(zoneWeather('South of Crendale','rain'),'rain');assert.equal(zoneWeather('City of Crendale','clear'),null);
   assert.equal(zoneWeather('Frozen Wastes','rain'),'snow');assert.equal(zoneWeather('Frozen Wastes','clear'),null);
   assert.equal(zoneWeather('Desert of Ash','rain'),null);assert.equal(zoneWeather('Desert of Ash','storm'),'sand');
-  assert.equal(zoneWeather('Haunted Clearing','clear'),'fog');assert.equal(zoneWeather('Anywhere',undefined),null);
+  assert.equal(zoneWeather('Haunted Clearing','clear'),'mist');assert.equal(zoneWeather('Undead Graveyard','fog'),'fog');assert.equal(zoneWeather('Anywhere',undefined),null);
 });
 
 test('combat effects: a monster that lost health flashes; one gone while hurt fades; a heavy hit reddens the edge',()=>{
