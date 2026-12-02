@@ -156,6 +156,9 @@ export class CombatFx {
 }
 
 /* ------------------------------------------------------------------ 7. water */
+// A well-mixed 32-bit hash of four integers (positions, glint number, cycle).
+const hash32=(a,b,c,d)=>{let h=Math.imul(a|0,0x27d4eb2d)^Math.imul(b|0,0x165667b1)^Math.imul(c|0,0x9e3779b1)^Math.imul(d|0,0x85ebca77);
+  h^=h>>>15;h=Math.imul(h,0x2c1b3c6d);h^=h>>>12;h=Math.imul(h,0x297a2d39);h^=h>>>15;return h>>>0;};
 // The shimmer follows the water's own pixels: each tile's lower layers (ground, ground 2,
 // background) are drawn once into a mask of their water-coloured pixels, so shore and edge
 // tiles shimmer only where they show water. drawLayers(ctx2d, tile) draws those layers at 0,0.
@@ -181,12 +184,15 @@ export class WaterShimmer {
       // Glints: short streaks of different lengths at their own places in the tile, drifting
       // slowly sideways and fading in and out at their own pace (cut to the water's pixels).
       for(let k=0;k<3;k++){
-        const seed=((t.x*73856093)^(t.y*19349663)^(k*83492791))>>>0,r=n=>((seed>>>n)&255)/255;
-        const period=2600+r(0)*2400,life=((now+r(8)*period)%period)/period,fade=Math.sin(life*Math.PI);
+        // Each glint has its own period and phase; every time it comes back (a new cycle) it
+        // picks a new place, length and drift, so tiles never repeat the same pattern.
+        const base=hash32(t.x,t.y,k,0),period=2200+(base%2800),phase=(base>>>12)%period;
+        const cycle=Math.floor((now+phase)/period),life=((now+phase)%period)/period,fade=Math.sin(life*Math.PI);
         if(fade<0.05)continue;
-        const len=4+Math.floor(r(16)*10),gy=2+Math.floor(r(24)*28),gx=Math.floor((r(4)*32+life*6+Math.sin(now/700+k)*1.5+64)%(32-len));
+        const h=hash32(t.x,t.y,k,cycle+1),len=3+(h%11),gy=1+((h>>>5)%30),dir=(h>>>10)&1?1:-1;
+        const gx=Math.max(0,Math.min(32-len,((h>>>12)%(33-len))+Math.round(dir*life*5)));
         ctx.globalAlpha=0.10*fade;ctx.drawImage(m,gx,gy,len,1,t.x*32+gx,t.y*32+gy,len,1);
-        if(len>8){ctx.globalAlpha=0.05*fade;ctx.drawImage(m,gx+2,gy+1,len-4,1,t.x*32+gx+2,t.y*32+gy+1,len-4,1);}
+        if(len>7&&((h>>>20)&1)&&gy<31){ctx.globalAlpha=0.05*fade;ctx.drawImage(m,gx+2,gy+1,len-4,1,t.x*32+gx+2,t.y*32+gy+1,len-4,1);}
       }
     }
     ctx.restore();
