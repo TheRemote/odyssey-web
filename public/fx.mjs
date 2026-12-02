@@ -28,8 +28,8 @@ export function drawGlows(ctx,sources,now){
     if(s.dark<40)continue;const strength=0.45+0.55*clamp((s.dark-40)/120,0,1);
     const seed=hash(`${s.tx},${s.ty}`)%1000;
     // Small waves at unrelated speeds: an irregular flicker, not a pulse; the size barely moves.
-    const flicker=0.94+0.03*Math.sin(now/310+seed)+0.02*Math.sin(now/173+seed*2.3)+0.012*Math.sin(now/71+seed*4.1);
-    const r=Math.max(24,s.radius*0.7)*(0.985+0.015*Math.sin(now/410+seed*1.7));
+    const flicker=0.88+0.06*Math.sin(now/310+seed)+0.04*Math.sin(now/173+seed*2.3)+0.025*Math.sin(now/71+seed*4.1);
+    const r=Math.max(24,s.radius*0.7)*(0.97+0.02*Math.sin(now/410+seed*1.7)+0.01*Math.sin(now/127+seed*3.1));
     const g=ctx.createRadialGradient(s.x,s.y,0,s.x,s.y,r);
     g.addColorStop(0,`rgba(255,170,80,${(0.5*strength*flicker).toFixed(3)})`);g.addColorStop(0.4,`rgba(255,120,40,${(0.22*strength).toFixed(3)})`);g.addColorStop(1,'rgba(255,90,20,0)');
     ctx.fillStyle=g;ctx.fillRect(s.x-r,s.y-r,r*2,r*2);
