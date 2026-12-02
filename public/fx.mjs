@@ -163,6 +163,12 @@ export class CombatFx {
 }
 
 /* ------------------------------------------------------------------ 7. water */
+// Water and dust by tile (map makers' tiles, not colours): water is ground 10 and the shore set
+// (water with beach); dust is sand ground and the dirt path pieces.
+const SHORE_PIECES=new Set([1,2,3,4,5,9,10,11,12,16,17,18,19,555,556,562,563]);
+export const isWaterTile=t=>t.ground===10||SHORE_PIECES.has(t.ground2)||SHORE_PIECES.has(t.bg1);
+const SAND=new Set([30,75,1395,1396,1397,1401,1402,1404]),PATHS=new Set([64,65,66,67,68,69,70,71,72,73,74]);
+export const dustTile=t=>SAND.has(t.ground)||SAND.has(t.ground2)||PATHS.has(t.ground2)||PATHS.has(t.bg1);
 // A well-mixed 32-bit hash of four integers (positions, glint number, cycle).
 const hash32=(a,b,c,d)=>{let h=Math.imul(a|0,0x27d4eb2d)^Math.imul(b|0,0x165667b1)^Math.imul(c|0,0x9e3779b1)^Math.imul(d|0,0x85ebca77);
   h^=h>>>15;h=Math.imul(h,0x2c1b3c6d);h^=h>>>12;h=Math.imul(h,0x297a2d39);h^=h>>>15;return h>>>0;};
@@ -173,6 +179,9 @@ export class WaterShimmer {
   constructor(drawLayers){this.drawLayers=drawLayers;this.masks=new Map();this.scratch=null;}
   mask(t){
     const key=`${t.ground},${t.ground2},${t.bg1}`;if(this.masks.has(key))return this.masks.get(key);
+    // Only real water: plain water (ground 10) and the shore pieces (where fishing spots are);
+    // blue floors and stones elsewhere are not water, whatever their colour.
+    if(!isWaterTile(t)){this.masks.set(key,null);return null;}
     if(this.budget!==undefined&&this.budget<=0)return undefined;if(this.budget!==undefined)this.budget--;
     if(!this.scratch){this.scratch=document.createElement('canvas');this.scratch.width=this.scratch.height=32;}
     const x=this.scratch.getContext('2d',{willReadFrequently:true});x.clearRect(0,0,32,32);this.drawLayers(x,t);

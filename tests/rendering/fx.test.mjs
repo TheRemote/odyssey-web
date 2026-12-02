@@ -51,3 +51,11 @@ test('the sky colour eases out over about 3 s on going into a dark place, and ba
   for(let i=0;i<20;i++){t+=100;f.step(false,t);}assert.equal(f.step(false,t),0);
   for(let i=0;i<40;i++){t+=100;f.step(true,t);}assert.equal(f.step(true,t),1);
 });
+
+test('water is the map makers\' water (ground 10, shore pieces), dust is sand and dirt paths, by tile',async()=>{
+  const {isWaterTile,dustTile}=await import('../../public/fx.mjs');
+  assert.ok(isWaterTile({ground:10,ground2:0,bg1:0}));assert.ok(isWaterTile({ground:30,ground2:0,bg1:11}),'shore piece');
+  assert.ok(!isWaterTile({ground:45,ground2:0,bg1:0}),'blue floor is not water');assert.ok(!isWaterTile({ground:590,ground2:69,bg1:0}),'path with blue flowers');
+  assert.ok(dustTile({ground:30,ground2:0,bg1:0}));assert.ok(dustTile({ground:590,ground2:0,bg1:69}),'a dirt path piece');
+  assert.ok(!dustTile({ground:718,ground2:0,bg1:0}),'rock');assert.ok(!dustTile({ground:553,ground2:0,bg1:0}),'wood floor');
+});

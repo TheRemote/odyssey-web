@@ -11,7 +11,7 @@ import {MapChatHistory,formatMapChat,CHANNEL_COLORS,TellHistory,formatTell} from
 import {validatePasswordChange} from './password-change.mjs';
 import {drawStats,drawInventory,slotAt,itemAtSlot,describeItem,drawObject,rarity,RARITY,compareItem,equipmentRow,durabilityPercent,nextLevelXp} from './hud.mjs';
 import {VisualEffects} from './visual-effects.mjs';
-import {BarAnim,drawLevelFlash,AmbientLife,StepMarks,groundKind,EdgeSweep,FX_DEFAULTS,FX_LABELS,drawGlows,drawTint,SkyFade,zoneWeather,overrideOf,AmbientWeather,drawShadow,CombatFx,WaterShimmer,Particles,drawDropGlow,Transition,scale2x} from './fx.mjs';
+import {dustTile,BarAnim,drawLevelFlash,AmbientLife,StepMarks,groundKind,EdgeSweep,FX_DEFAULTS,FX_LABELS,drawGlows,drawTint,SkyFade,zoneWeather,overrideOf,AmbientWeather,drawShadow,CombatFx,WaterShimmer,Particles,drawDropGlow,Transition,scale2x} from './fx.mjs';
 import {Lighting,Weather} from './lighting.mjs';
 import {tileAt,edgeAt,npcNear} from './world-map.mjs';
 import {TileColors,buildOverview,drawMinimap,drawWorldMap,drawCompass,routeTarget,heading} from './navigation.mjs';
@@ -176,13 +176,15 @@ function playSound(n,at=null){
 // Footsteps (DirectXClient modOdyssey.bas: sound 4 once a tile while walking): yours from the
 // middle, other players' from where they are (a web-port addition).
 const stepAt=new Map();
-// Where a step lands: a ripple on water underfoot (the shimmer's mask), dust on dirt and sand as drawn.
+// Where a step lands: a ripple on water underfoot (the shimmer's mask), dust on sand and dirt paths.
+const SANDY=t=>[30,75,1395,1396,1397,1401,1402,1404].includes(t.ground);
 function stepMark(x,y){
   if(!prefs.fx?.steps||!current)return;const t=tileAt(current.map,x,y);if(!t)return;
   // The step is marked where it pushed off: the tile left, at the feet (figures stand 16 px up).
   const now=performance.now(),px=x*32+16,py=y*32+14;
   if(water.wetAt(t,16,14)){stepMarks.add('ripple',px,py,now);return;}
-  if(groundKind(water.feetColour(t))==='dust')stepMarks.add('dust',px,py,now);
+  // Sand anywhere on it; a path piece only where its middle is path (not grass beside a corner).
+  if(dustTile(t)&&(SANDY(t)||groundKind(water.feetColour(t))==='dust'))stepMarks.add('dust',px,py,now);
 }
 function footsteps(state,players,mapId){
   if(!prefs.footsteps)return;
