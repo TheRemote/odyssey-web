@@ -32,13 +32,15 @@ export function drawGlows(ctx,sources,now){
   for(const s of sources){
     if(s.dark<40)continue;const strength=0.45+0.55*clamp((s.dark-40)/120,0,1);
     const seed=hash(`${s.tx},${s.ty}`)%1000;
-    // Small waves at unrelated speeds: an irregular flicker, not a pulse; the size barely moves.
-    const flicker=0.88+0.06*Math.sin(now/310+seed)+0.04*Math.sin(now/173+seed*2.3)+0.025*Math.sin(now/71+seed*4.1);
-    const r=Math.max(24,s.radius*0.7)*(0.97+0.02*Math.sin(now/410+seed*1.7)+0.01*Math.sin(now/127+seed*3.1));
+    // Waves at unrelated speeds (an irregular flicker, not a pulse) and now and then a gutter,
+    // where the flame dips for a moment; the glow's size breathes with it.
+    const gutter=Math.max(0,Math.sin(now/530+seed*0.7)*Math.sin(now/1370+seed*1.9)-0.55)*1.4;
+    const flicker=0.8+0.12*Math.sin(now/310+seed)+0.08*Math.sin(now/173+seed*2.3)+0.06*Math.sin(now/71+seed*4.1)-gutter,lit=Math.max(0.2,flicker);
+    const r=Math.max(24,s.radius*0.7)*(0.93+0.05*Math.sin(now/410+seed*1.7)+0.03*Math.sin(now/127+seed*3.1)-gutter*0.15);
     const g=ctx.createRadialGradient(s.x,s.y,0,s.x,s.y,r);
     if(s.color==='none')continue;
     const [c0,c1]=GLOW_RGB[s.color]??GLOW_RGB.warm;
-    g.addColorStop(0,`rgba(${c0},${(0.5*strength*flicker).toFixed(3)})`);g.addColorStop(0.4,`rgba(${c1},${(0.22*strength).toFixed(3)})`);g.addColorStop(1,`rgba(${c1},0)`);
+    g.addColorStop(0,`rgba(${c0},${(0.5*strength*lit).toFixed(3)})`);g.addColorStop(0.4,`rgba(${c1},${(0.22*strength*(0.6+0.4*lit)).toFixed(3)})`);g.addColorStop(1,`rgba(${c1},0)`);
     ctx.fillStyle=g;ctx.fillRect(s.x-r,s.y-r,r*2,r*2);
   }
   ctx.restore();
@@ -165,8 +167,9 @@ export class CombatFx {
 /* ------------------------------------------------------------------ 7. water */
 // Water and dust by tile (map makers' tiles, not colours): water is ground 10 and the shore set
 // (water with beach); dust is sand ground and the dirt path pieces.
-const SHORE_PIECES=new Set([1,2,3,4,5,9,10,11,12,16,17,18,19,555,556,562,563]);
-export const isWaterTile=t=>t.ground===10||SHORE_PIECES.has(t.ground2)||SHORE_PIECES.has(t.bg1);
+// Water tiles in the sheet: 1-21 and 28 (river bends, banks and joins), 554-567 (more shores).
+const SHORE_PIECES=new Set([...Array.from({length:21},(_,i)=>i+1),28,...Array.from({length:14},(_,i)=>i+554)]);
+export const isWaterTile=t=>SHORE_PIECES.has(t.ground)||SHORE_PIECES.has(t.ground2)||SHORE_PIECES.has(t.bg1);
 const SAND=new Set([30,75,1395,1396,1397,1401,1402,1404]),PATHS=new Set([64,65,66,67,68,69,70,71,72,73,74]);
 export const dustTile=t=>SAND.has(t.ground)||SAND.has(t.ground2)||PATHS.has(t.ground2)||PATHS.has(t.bg1);
 // A well-mixed 32-bit hash of four integers (positions, glint number, cycle).
@@ -329,7 +332,7 @@ export class AmbientLife {
     this.items=this.items.filter(b=>b.kind===kind&&b.x>cam.x-64&&b.x<cam.x+448&&b.y>cam.y-64&&b.y<cam.y+448&&now-b.born<b.life);
     for(let tries=0;this.items.length<want&&tries<20;tries++){
       const x=cam.x+Math.random()*384,y=cam.y+Math.random()*384;if(!isGrass(Math.floor(x/32),Math.floor(y/32)))continue;
-      this.items.push({kind,x,y,born:now,life:8000+Math.random()*10000,seed:Math.random()*1000,color:['#ffd34d','#ffffff','#8ad8ff','#ff9ad5'][Math.floor(Math.random()*4)]});
+      this.items.push({kind,x,y,born:now,life:8000+Math.random()*10000,seed:Math.random()*1000,size:0.55+Math.random()*0.9,color:['#ffd34d','#ffffff','#8ad8ff','#ff9ad5'][Math.floor(Math.random()*4)]});
     }
     for(const b of this.items){const s=b.seed;
       if(b.kind==='butterfly'){b.x+=Math.sin(now/900+s)*dt*0.03;b.y+=Math.cos(now/1300+s*1.7)*dt*0.02;}
@@ -342,8 +345,8 @@ export class AmbientLife {
       if(b.kind==='butterfly'&&!night){const flap=Math.abs(Math.sin(now/90+b.seed))*2+0.5;ctx.globalAlpha=0.9*fade;ctx.fillStyle=b.color;
         ctx.fillRect(b.x-flap,b.y,flap,2);ctx.fillRect(b.x+1,b.y,flap,2);ctx.fillStyle='#222';ctx.fillRect(b.x,b.y,1,2);}
       else if(b.kind==='firefly'&&night){const pulse=0.4+0.6*Math.max(0,Math.sin(now/600+b.seed*3));ctx.globalCompositeOperation='lighter';
-        const g=ctx.createRadialGradient(b.x,b.y,0,b.x,b.y,6);g.addColorStop(0,`rgba(210,255,120,${0.8*pulse*fade})`);g.addColorStop(1,'rgba(210,255,120,0)');
-        ctx.fillStyle=g;ctx.fillRect(b.x-6,b.y-6,12,12);ctx.globalCompositeOperation='source-over';}
+        const R=6*(b.size??1),g=ctx.createRadialGradient(b.x,b.y,0,b.x,b.y,R);g.addColorStop(0,`rgba(210,255,120,${0.8*pulse*fade})`);g.addColorStop(1,'rgba(210,255,120,0)');
+        ctx.fillStyle=g;ctx.fillRect(b.x-R,b.y-R,R*2,R*2);ctx.globalCompositeOperation='source-over';}
     }
     ctx.restore();
   }
@@ -352,13 +355,13 @@ export class AmbientLife {
 // Footsteps leave a puff of dust on dirt and sand, and a ripple on water-coloured ground.
 export class StepMarks {
   constructor(){this.items=[];}
-  add(kind,x,y,now){if(this.items.length<60)this.items.push({kind,x,y,born:now,seed:Math.random()});}
+  add(kind,x,y,now){if(this.items.length<60)this.items.push({kind,x,y,born:now,seed:Math.random(),size:0.65+Math.random()*0.75,puffs:3+Math.floor(Math.random()*3)});}
   draw(ctx,now){
     this.items=this.items.filter(m=>now-m.born<(m.kind==='ripple'?700:450));
     ctx.save();
     for(const m of this.items){const t=(now-m.born)/(m.kind==='ripple'?700:450);
       if(m.kind==='ripple'){ctx.strokeStyle=`rgba(220,240,255,${0.45*(1-t)})`;ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(m.x,m.y,3+t*9,1.5+t*4,0,0,Math.PI*2);ctx.stroke();}
-      else{ctx.fillStyle=`rgba(200,175,130,${0.55*(1-t)})`;for(let i=0;i<4;i++){const a=m.seed*6+i*1.6;ctx.beginPath();ctx.arc(m.x+Math.cos(a)*(3+t*8),m.y-t*4+Math.sin(a)*2,2+t*2.5,0,Math.PI*2);ctx.fill();}}
+      else{ctx.fillStyle=`rgba(200,175,130,${0.55*(1-t)})`;const k=m.size??1;for(let i=0;i<(m.puffs??4);i++){const a=m.seed*6+i*1.6,q=0.75+0.5*((m.seed*7+i*0.37)%1);ctx.beginPath();ctx.arc(m.x+Math.cos(a)*(3+t*8)*k,m.y-t*4*k+Math.sin(a)*2,(2+t*2.5)*k*q,0,Math.PI*2);ctx.fill();}}
     }
     ctx.restore();
   }
