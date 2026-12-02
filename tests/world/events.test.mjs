@@ -2,7 +2,7 @@
 // Carnage at nightfall and ToF Run at dawn.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {eventBoard,runSchedule,minutesUntil,crossed,champIn,CARNAGE_WAIT} from '../../game/world/events.mjs';
+import {eventBoard,eventSummary,runSchedule,minutesUntil,crossed,champIn,carnageGame,CARNAGE_ORDER,CARNAGE_WAIT} from '../../game/world/events.mjs';
 
 test('the clock: minutes until an hour (2 real minutes a world hour) and passing an hour',()=>{
   assert.equal(minutesUntil(17,18),2);assert.equal(minutesUntil(20,18),44);assert.equal(minutesUntil(18,18),48,'just passed: the next one');
@@ -26,13 +26,13 @@ test('the board: open events first, then the soonest; boss timers from the world
 
 test('the schedule: Carnage opens at nightfall and starts 3 minutes later with two fighters',()=>{
   const flags={82:0,85:1},ran=[],said=[];let waiting=2;
-  const ctx=(hour,before,now)=>({flags,hour,before,now,run:n=>{ran.push(n);if(n==='CARNHOST')flags[82]=flags[82]?0:1;if(n==='CARNAGE')flags[82]=0;},waiting:()=>waiting,announce:t=>said.push(t)});
+  const ctx=(hour,before,now)=>({flags,hour,before,now,run:n=>{ran.push(n);if(n==='CARNHOST')flags[82]=flags[82]?0:1;else flags[82]=0;},waiting:()=>waiting,announce:t=>said.push(t)});
   const state={};
   runSchedule(state,ctx(15.5,15,0));assert.match(said[0]??'',/Carnage opens at nightfall, in about 5 minutes/);
   runSchedule(state,ctx(15.9,15.5,30000));assert.equal(said.length,1,'warned once');
-  runSchedule(state,ctx(18.1,17.6,1e6));assert.deepEqual(ran,['CARNHOST']);assert.equal(flags[82],1);
+  runSchedule(state,ctx(18.1,17.6,1e6));assert.deepEqual(ran,['CARNHOST']);assert.equal(flags[82],1);assert.match(said.at(-1),/Tonight's Carnage is /);
   runSchedule(state,ctx(18.6,18.1,1e6+60000));assert.deepEqual(ran,['CARNHOST'],'still waiting');
-  runSchedule(state,ctx(19.6,19.1,1e6+CARNAGE_WAIT));assert.deepEqual(ran,['CARNHOST','CARNAGE']);
+  runSchedule(state,ctx(19.6,19.1,1e6+CARNAGE_WAIT));assert.deepEqual(ran,['CARNHOST',state.game.script.toUpperCase()],'tonight\'s game starts');
   // Next night, one fighter: called off (the waiting room closes again).
   waiting=1;ran.length=0;said.length=0;
   runSchedule(state,ctx(18.2,17.7,5e6));runSchedule(state,ctx(19.7,19.2,5e6+CARNAGE_WAIT));
@@ -43,4 +43,11 @@ test('the schedule: ToF Run opens at dawn only when closed',()=>{
   const flags={82:1,85:0},ran=[];const c=(hour,before)=>({flags,hour,before,now:0,run:n=>ran.push(n),waiting:()=>0,announce:()=>{}});
   runSchedule({},c(6.3,5.8));assert.deepEqual(ran,['TOFHOST']);
   flags[85]=40;runSchedule({},c(6.3,5.8));assert.deepEqual(ran,['TOFHOST'],'already open');
+});
+
+test('Carnage rotates its games night by night, capture the flag among them; the badge lists every open event',()=>{
+  const kinds=new Set(),scripts=new Set();for(let d=0;d<60;d++){const g=carnageGame(d);kinds.add(g.kind);scripts.add(g.script);}
+  assert.deepEqual([...kinds].sort(),['ctf','dodgeball','ffa','team']);assert.ok(scripts.has('teamfortress')&&scripts.size>8);
+  assert.equal(carnageGame(5).kind,CARNAGE_ORDER[5]);
+  const s=eventSummary(eventBoard({82:1,85:30,89:20},{hour:12}));assert.equal(s.open,true);assert.equal(s.alsoOpen.length,2);
 });

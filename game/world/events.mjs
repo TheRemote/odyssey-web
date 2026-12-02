@@ -9,12 +9,28 @@
 //   85        ToF Run open                                80   Tournament Arena open
 //   82        Carnage waiting room open (1)               122  Odyssey Lottery open
 // The schedule: Carnage opens its waiting room at nightfall (18:00) and starts 3 minutes later
-// when two or more fighters wait (otherwise it is called off); ToF Run opens at dawn (06:00)
+// when two or more fighters wait (otherwise it is called off), a different game each night
+// (CARNAGE_ORDER); ToF Run opens at dawn (06:00)
 // when it is closed. A warning goes out about 5 minutes before Carnage opens.
 
 export const DAY_MINUTES=48; // real minutes in a world day (server.mjs world clock)
 const PER_HOUR=DAY_MINUTES/24;
 export const NIGHTFALL=18,DAWN=6,CARNAGE_WAIT=3*60000,WAITING_ROOM=68;
+// The Carnage games that start from the waiting room (map 68) and make their own teams: a
+// different kind each night in turn (free for all, team carnage, capture the flag, dodgeball),
+// on one of that kind's arenas.
+export const CARNAGE_KINDS=Object.freeze({
+  ffa:{name:'Free For All Carnage',scripts:['carnage','original','original2','ruins','underworld','volcano','chess','pacman','farm','halloween','end','SOC']},
+  team:{name:'Random Team Carnage',scripts:['city','swamp','winter','space','cavern','fortress']},
+  ctf:{name:'Capture the Flag',scripts:['teamfortress']},
+  dodgeball:{name:'Dodgeball',scripts:['dodgeball']}});
+export const CARNAGE_ORDER=['ffa','team','ctf','ffa','dodgeball','team'];
+// Tonight's game: the kind by the world day's number, the arena by a hash of it.
+export function carnageGame(day){
+  const kind=CARNAGE_ORDER[((day%CARNAGE_ORDER.length)+CARNAGE_ORDER.length)%CARNAGE_ORDER.length],k=CARNAGE_KINDS[kind];
+  let h=Math.imul((day|0)^0x5bd1e995,2654435761)>>>0;h=(h^(h>>>13))>>>0;
+  return {kind,name:k.name,script:k.scripts[h%k.scripts.length]};
+}
 
 // Real minutes until the world clock next reads `target` hours.
 export const minutesUntil=(hour,target)=>{const d=((target-hour)%24+24)%24;return Math.round((d||24)*PER_HOUR);};
@@ -30,12 +46,13 @@ export function champIn(minuteCount,hourCount){
 }
 
 // The board: [{id, name, open, minutes, text}], open events first.
-export function eventBoard(flags={},{hour=12,guildName=()=>''}={}){
+export function eventBoard(flags={},{hour=12,guildName=()=>'',game:game0=null}={}){
   const f=i=>flags[i]|0,out=[];
   const add=(id,name,open,minutes,text)=>out.push({id,name,open,minutes,text});
   const mins=n=>`${n} minute${n===1?'':'s'}`;
-  if(f(82)===1)add('carnage','Carnage',true,null,'The waiting room is open: type /carn to join. No items or experience are lost.');
-  else add('carnage','Carnage',false,minutesUntil(hour,NIGHTFALL),`Opens at nightfall, in about ${mins(minutesUntil(hour,NIGHTFALL))}.`);
+  const game=game0??null,tonight=game?` Tonight: ${game.name}.`:'';
+  if(f(82)===1)add('carnage','Carnage',true,null,`The waiting room is open: type /carn to join. No items or experience are lost.${tonight}`);
+  else add('carnage','Carnage',false,minutesUntil(hour,NIGHTFALL),`Opens at nightfall, in about ${mins(minutesUntil(hour,NIGHTFALL))}.${tonight}`);
   if(f(85)>0)add('tof','ToF Run',true,f(85),`Open for ${mins(f(85))} more: type /tof to join.`);
   else add('tof','ToF Run',false,minutesUntil(hour,DAWN),`Opens at dawn, in about ${mins(minutesUntil(hour,DAWN))}.`);
   if(f(89)>10)add('champ','Solo the Champ',true,f(89)-10,`Open for ${mins(f(89)-10)} more: type /champ to join.`);
@@ -59,11 +76,19 @@ export function runSchedule(state,ctx){
   const until=minutesUntil(hour,NIGHTFALL);
   if(f(82)===0&&until<=6&&until>4&&state.warned!==Math.floor(now/(DAY_MINUTES*60000))){
     state.warned=Math.floor(now/(DAY_MINUTES*60000));announce(`Carnage opens at nightfall, in about ${until} minutes. No items or experience are lost.`);}
-  if(crossed(before,hour,NIGHTFALL)&&f(82)===0){run('CARNHOST');state.carnageAt=now+CARNAGE_WAIT;}
+  if(crossed(before,hour,NIGHTFALL)&&f(82)===0){
+    state.game=carnageGame(Math.floor(now/(DAY_MINUTES*60000)));run('CARNHOST');state.carnageAt=now+CARNAGE_WAIT;
+    announce(`Tonight's Carnage is ${state.game.name}. It starts in 3 minutes: type /carn to join.`);}
   if(state.carnageAt&&now>=state.carnageAt){
     state.carnageAt=null;
-    if(f(82)===1){if(waiting()>=2)run('CARNAGE');else{run('CARNHOST');announce('Carnage was called off: fewer than two fighters came. It opens again at the next nightfall.');}}
+    if(f(82)===1){if(waiting()>=2)run((state.game??carnageGame(Math.floor(now/(DAY_MINUTES*60000)))).script.toUpperCase());else{run('CARNHOST');announce('Carnage was called off: fewer than two fighters came. It opens again at the next nightfall.');}}
   }
   if(crossed(before,hour,DAWN)&&f(85)===0)run('TOFHOST');
   return state;
+}
+
+// The badge's summary: the first event, and the names of every other open one.
+export function eventSummary(board){
+  if(!board.length)return null;const open=board.filter(e=>e.open);
+  return {...board[0],alsoOpen:open.filter(e=>e!==board[0]).map(e=>e.name)};
 }

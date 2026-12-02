@@ -1189,7 +1189,9 @@ function respawnText(m){
 // World events (game/world/events.mjs): the next one beside the clock, all of them in a window.
 function renderNextEvent(){
   const e=current?.nextEvent,el=$('next-event');el.hidden=!e;if(!e)return;
-  el.textContent=e.open?`⚔ ${e.name}: open`:`⚔ ${e.name} in ${e.minutes}m`;el.classList.toggle('open',!!e.open);el.title=`${e.name}: ${e.text} (click for all world events)`;
+  const others=e.alsoOpen??[],names=[e.name,...others];
+  el.textContent=e.open?(names.length>1?`⚔ ${names.slice(0,2).join(', ')}${names.length>2?` +${names.length-2}`:''} open`:`⚔ ${e.name}: open`):`⚔ ${e.name} in ${e.minutes}m`;
+  el.classList.toggle('open',!!e.open);el.title=`${e.name}: ${e.text}${others.length?` Also open: ${others.join(', ')}.`:''} (click for all world events)`;
 }
 let worldEventList=null;
 async function openEvents(){worldEventList=null;showWindow('events');try{worldEventList=await api('/api/world-events');}catch(error){worldEventList={error:error.message};}if(openWindow==='events')renderWindow();}

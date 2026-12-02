@@ -1,6 +1,6 @@
 import {countKill as guildKill,weekly as guildWeekly,guildRanking} from './game/guilds/goals.mjs';
 import {Bounties,validBounties} from './game/players/bounties.mjs';
-import {eventBoard,runSchedule,WAITING_ROOM} from './game/world/events.mjs';
+import {eventBoard,eventSummary,runSchedule,WAITING_ROOM,carnageGame} from './game/world/events.mjs';
 import http from 'node:http';
 import { randomUUID,createHash } from 'node:crypto';
 import {LiveServer} from './game/live/live-server.mjs';
@@ -711,7 +711,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
   const eventSchedule={carnageAt:null,warned:null};let eventHour=null,boardCache=null;
   function worldEvents(){
     const now=Date.now();if(boardCache&&now-boardCache.at<1000)return boardCache.board;
-    const board=eventBoard(combatEngine.scriptFlags??{},{hour:hourAt(),guildName:id=>combatEngine.shared.guilds.get(id)?.name??''});
+    const board=eventBoard(combatEngine.scriptFlags??{},{hour:hourAt(),guildName:id=>combatEngine.shared.guilds.get(id)?.name??'',game:eventSchedule.game??carnageGame(Math.floor(now/(48*60000)))});
     boardCache={at:now,board};return board;
   }
   function runMinuteTimer(){
@@ -1087,7 +1087,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
     const open=combatEngine.shared.doors.listOpen(session.state.mapId);
     const ordinaryDoors=open.filter(d=>d.type==='ordinary').map(d=>d.key),unlockedDoors=open.filter(d=>d.type==='key').map(d=>d.key);
     const worldState=combatEngine.shared.world.getState(session.state.mapId);
-    return {identity:{...identity.describe(session),status:session.status??0},...({account:session.accountUsername?{username:sharedAccounts.getByUsername(session.accountUsername)?.username}:null,ok:true,event:'state',inspection:null,tells:[],mapChat:[],floatTexts:[],visualEffects:[],monsterAttacks:[],actorEvent:null,moveStep:null}),sessionId,...({revision:Math.max(revision,liveRuntime?.revision??0),worldEpoch,self:liveRuntime?.slot(session),players:liveRuntime?.peers(session)??[],projectiles:liveRuntime?.effects(session,projectiles)??[],mapRef:{id:map.id,version:versionOf(map.id)},worldState,guild:guildService.describe(session),outdoorLight:combatEngine.outdoorLight??0,clock:worldClock(),nextEvent:worldEvents()[0]??null,spriteOverride:session.spriteOverride||0}),state:session.state,ordinaryDoors,projectileEffect:projectiles.describe(session),repair:repairs.describe(session,place),unlockedDoors,spells:spells.describe(session),skills:skillsEngine.describe(session),access:session.access??0,death:session.death?{...session.death,seconds:Math.max(0,Math.ceil((session.death.respawnAt-Date.now())/1000))}:null,inventory,groundItems:ground,shop:shops.describe(place),bank:(b=>b&&guildVaultView(session,b))(bankEngine.describe(session,place)),
+    return {identity:{...identity.describe(session),status:session.status??0},...({account:session.accountUsername?{username:sharedAccounts.getByUsername(session.accountUsername)?.username}:null,ok:true,event:'state',inspection:null,tells:[],mapChat:[],floatTexts:[],visualEffects:[],monsterAttacks:[],actorEvent:null,moveStep:null}),sessionId,...({revision:Math.max(revision,liveRuntime?.revision??0),worldEpoch,self:liveRuntime?.slot(session),players:liveRuntime?.peers(session)??[],projectiles:liveRuntime?.effects(session,projectiles)??[],mapRef:{id:map.id,version:versionOf(map.id)},worldState,guild:guildService.describe(session),outdoorLight:combatEngine.outdoorLight??0,clock:worldClock(),nextEvent:eventSummary(worldEvents()),spriteOverride:session.spriteOverride||0}),state:session.state,ordinaryDoors,projectileEffect:projectiles.describe(session),repair:repairs.describe(session,place),unlockedDoors,spells:spells.describe(session),skills:skillsEngine.describe(session),access:session.access??0,death:session.death?{...session.death,seconds:Math.max(0,Math.ceil((session.death.respawnAt-Date.now())/1000))}:null,inventory,groundItems:ground,shop:shops.describe(place),bank:(b=>b&&guildVaultView(session,b))(bankEngine.describe(session,place)),
       zone:{name:zone.name,music:zone.music,flags:zone.flags,flags2:zone.flags2},party:parties.describe(session),questState:{version:questsVersion,completed:session.quests?.completed.length??0,waypoint:session.quests?.waypoint??0},npcs:(map.npcs??[]).filter(n=>inSight(x,y,n.x,n.y)).map(n=>{const def=npcCatalog.npcs.find(d=>d.id===n.npc);return {id:n.id,npc:n.npc,name:npcName(n.npc),x:n.x,y:n.y,radius:n.radius,greeting:def?.greeting??'',talk:(def?.sayings??[]).filter(t=>typeof t==='string'&&t.trim()).length};}),character:charactersEngine.describe(session),appearance:appearance.describe(session),combat,persistence:saveFile?'local':'memory',message:'',...extra};
   }
   function advanceSession(session,tick=Date.now(),frameCombat=null){
