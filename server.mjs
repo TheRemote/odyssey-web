@@ -1241,6 +1241,18 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
       }
       // The monster book: the monsters this character has killed, with where they live, how
       // dangerous they are now, and (after 10 kills) what they drop.
+      // The player card shown on hovering a player (a web-port addition): what the inspect window
+      // shows, without running CLICKPLAYER; only for a player on your map in sight, not hidden staff.
+      if (req.method==='GET' && url.pathname==='/api/player-card') {
+        const session=getSession(sessionParam()),slot=Number(url.searchParams.get('id'));
+        if(!Number.isInteger(slot)||slot<1||slot>80)throw new HttpError(400,'Invalid player.');
+        const t=liveRuntime?.players()[slot],me=session.state;
+        if(!t||t.status===25||t.state?.mapId!==me.mapId||!inSight(me.x,me.y,t.state.x,t.state.y))throw new HttpError(404,'Not in sight.');
+        const guild=guildService.lookup(t),cls=t.character?charactersEngine.classes.get(t.character.classId):null;
+        const equipment=(t.inventory?.items??[]).filter(i=>i.equipped).sort((a,b)=>a.slot-b.slot).map(i=>({objectId:i.objectId,name:i.displayName??null}));
+        return json(200,{id:slot,name:t.name,level:t.inventory?.level??0,className:cls?.name??'',guild:guild?.guild.name??'',rank:guild?guildService.rankName(guild.rank):'',
+          description:String(t.description??'').slice(0,140),equipment,party:!!parties.of(session)&&parties.of(session)===parties.of(t),dead:(t.state?.hp??1)<=0||!!t.death});
+      }
       if (req.method==='GET' && url.pathname==='/api/bounties') {const session=getSession(sessionParam());return json(200,bounties.describe(session));}
       if (req.method==='GET' && url.pathname==='/api/world-events') {getSession(sessionParam());return json(200,{events:worldEvents(),clock:worldClock()});}
       if (req.method==='GET' && url.pathname==='/api/bestiary') {

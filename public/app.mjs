@@ -1786,7 +1786,12 @@ canvas.addEventListener('mousemove',e=>{
   if(!current||!view){monTip.hidden=true;return;}
   const r=canvas.getBoundingClientRect(),z=view.zoom??1,x=Math.floor(((e.clientX-r.left)/r.width*384/z+view.x)/32),y=Math.floor(((e.clientY-r.top)/r.height*384/z+view.y)/32);
   const m=current.combat?.monsters?.find(m=>m.x===x&&m.y===y);
-  if(!m){monTip.hidden=true;canvas.style.cursor='';return;}
+  if(!m){
+    // Hovering another player: their card (playerCard), like a monster's.
+    const p=(current.players??[]).find(p=>p.x===x&&p.y===y&&p.status!==25&&p.id!==current.self);
+    if(p){showPlayerCard(p,e);canvas.style.cursor='pointer';return;}
+    monTip.hidden=true;canvas.style.cursor='';hoveredPlayer=null;return;}
+  hoveredPlayer=null;
   // Where you stand is a "Can't attack monsters" zone (flag bit 5): no fighting here.
   const safe=!!((current.zone?.flags??0)&32);
   const [word,color]=safe?['Cannot be attacked here','#9a9a9a']:DANGER[m.danger??2],pct=m.maxHp>0?Math.max(0,Math.min(1,m.hp/m.maxHp)):0;
@@ -1795,7 +1800,31 @@ canvas.addEventListener('mousemove',e=>{
   monTip.hidden=false;canvas.style.cursor='crosshair';
   const t=monTip.getBoundingClientRect();monTip.style.left=`${Math.min(e.clientX+16,innerWidth-t.width-8)}px`;monTip.style.top=`${Math.min(e.clientY+16,innerHeight-t.height-8)}px`;
 });
-canvas.addEventListener('mouseleave',()=>{monTip.hidden=true;});
+canvas.addEventListener('mouseleave',()=>{monTip.hidden=true;hoveredPlayer=null;});
+// The player card (server /api/player-card: what the inspect window shows, without CLICKPLAYER),
+// fetched once per player every 10 s while hovered; click still opens the inspect window.
+const playerCards=new Map();let hoveredPlayer=null;
+function showPlayerCard(p,e){
+  hoveredPlayer=p.id;const cached=playerCards.get(p.id),now=performance.now();
+  if(!cached||now-cached.at>10000){playerCards.set(p.id,{at:now,data:cached?.data??null});
+    api(`/api/player-card?id=${p.id}`).then(d=>{playerCards.set(p.id,{at:performance.now(),data:d});if(hoveredPlayer===p.id&&!monTip.hidden)renderPlayerCard(p,d);}).catch(()=>{});}
+  renderPlayerCard(p,playerCards.get(p.id)?.data);
+  monTip.hidden=false;const t=monTip.getBoundingClientRect();monTip.style.left=`${Math.min(e.clientX+16,innerWidth-t.width-8)}px`;monTip.style.top=`${Math.min(e.clientY+16,innerHeight-t.height-8)}px`;
+}
+function renderPlayerCard(p,d){
+  const color=nameColor(p,mapAnimationFrame(performance.now())),parts=[h('b',{style:`color:${color}`},p.name)];
+  if(d){const facts=[d.level?`Level ${d.level} ${d.className}`.trim():d.className,d.guild?`${d.guild}${d.rank?` (${d.rank})`:''}`:null].filter(Boolean);if(facts.length)parts.push(h('div',{class:'danger'},facts.join(' · ')));}
+  if(p.maxHp>0&&Number.isFinite(p.hp)){const bar=h('i');bar.style.width=`${Math.round(Math.max(0,Math.min(1,p.hp/p.maxHp))*100)}%`;parts.push(h('div',{class:'mon-hp'},bar),h('small',{},`${Math.max(0,p.hp)} / ${p.maxHp} HP`));}
+  if(p.dead||d?.dead)parts.push(h('div',{class:'fine'},'Fallen'));
+  if(d?.equipment?.length){
+    parts.push(h('div',{class:'card-gear'},...d.equipment.map(it=>{const o=catalog.get(it.objectId),cv=h('canvas',{width:32,height:32,class:'card-icon',title:it.name||o?.name||''});
+      if(o&&sheets){const c=cv.getContext('2d');c.imageSmoothingEnabled=false;c.drawImage(sheets.objects,0,(o.sprite-1)*32,32,32,0,0,32,32);}
+      return h('span',{class:'card-item'},cv,h('small',{},it.name||o?.name||'?'));})));
+  }else if(d)parts.push(h('div',{class:'fine'},'Wears nothing'));
+  if(d?.description)parts.push(h('div',{class:'card-desc'},`“${d.description}”`));
+  parts.push(h('small',{class:'fine'},d?.party?'In your party · click to inspect':'Click to inspect'));
+  monTip.replaceChildren(...parts);
+}
 // The equipped items in the character card: their pictures and how worn they are, always in
 // view. Click: details in the item box (Items); double-click: take it off.
 const EQUIP_NAMES=['Weapon','Shield','Armour','Helmet','Ring'];

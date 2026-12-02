@@ -90,3 +90,17 @@ test('an area left empty resets out of sight; one a player can see keeps its mon
   const after=ce.shared.maps[watched[0]];
   assert.equal(after.resetAt,0,'reset done');assert.ok(!after.monsters.some(m=>before.includes(m.instanceId)),'its old monsters are gone');
 });
+
+test('the player card: what they wear and their guild, only for players in sight, never hidden staff',async t=>{
+  const api=await start(t);const a=await player(t,api,'Card Viewer'),b=await player(t,api,'Card Shown');
+  const slot=p=>api.internals.liveRuntime.slot(p.session);
+  api.internals.commit(b.id,()=>{Object.assign(b.session.state,{...a.session.state,x:a.session.state.x+2});
+    b.session.inventory.items=[{slot:21,objectId:1,quantity:1,value:5,equipped:true,durability:5}];b.session.description='A quiet sort.';return {ok:true};});
+  let r=await get(api,a,`/api/player-card?id=${slot(b)}`);assert.equal(r.status,200,JSON.stringify(r.data));
+  assert.equal(r.data.name,'Card Shown');assert.deepEqual(r.data.equipment.map(e=>e.objectId),[1]);assert.equal(r.data.description,'A quiet sort.');
+  api.internals.commit(b.id,()=>{b.session.status=25;return {ok:true};});
+  assert.equal((await get(api,a,`/api/player-card?id=${slot(b)}`)).status,404,'hidden staff');
+  api.internals.commit(b.id,()=>{b.session.status=0;b.session.state.x+=40;return {ok:true};});
+  assert.equal((await get(api,a,`/api/player-card?id=${slot(b)}`)).status,404,'out of sight');
+  assert.equal((await get(api,a,'/api/player-card?id=0')).status,400);
+});

@@ -419,3 +419,7 @@ legend{color:var(--accent);padding:0 4px}
 .bounty .grow{flex:1;display:grid;gap:2px}.bounty.claimed{opacity:.6}
 .update-banner{position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:1000;background:#2a2140;border:1px solid #8a6cff;color:#fff;padding:6px 12px;font-size:13px;box-shadow:0 2px 10px #000}
 .update-banner[hidden]{display:none}
+.card-gear{display:grid;grid-template-columns:1fr 1fr;gap:2px 8px;margin:4px 0}
+.card-item{display:flex;align-items:center;gap:4px;font-size:11px;white-space:nowrap}
+.card-icon{width:20px;height:20px;image-rendering:pixelated}
+.card-desc{font-style:italic;color:#cfc8e6;font-size:11px;max-width:240px;margin-top:2px}

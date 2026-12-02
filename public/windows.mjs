@@ -14,6 +14,8 @@ export function h(tag,props={},...children){
   for(const [k,v] of Object.entries(props??{})){
     if(v==null||v===false)continue;
     if(k==='class')el.className=v;
+    // Styles through the element's style object: the page's policy refuses style attributes.
+    else if(k==='style'&&typeof v==='string')el.style.cssText=v;
     else if(k.startsWith('on'))el.addEventListener(k.slice(2),v);
     else if(k==='dataset')Object.assign(el.dataset,v);
     else if(k in el&&typeof v!=='string')el[k]=v;

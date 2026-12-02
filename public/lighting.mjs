@@ -11,6 +11,8 @@ const bit=(v,b)=>(v&(1<<b))!==0;
 // The original darkened a whole map; on a scrolling map each tile takes the darkness
 // of its own zone (an indoor or always-dark zone is dark from outside it too), and a
 // light adds the darkness level where it stands.
+// Ground tiles that give off light (strength in AttData(0) terms): bright lava, ember ground.
+export const GLOWING_GROUND=new Map([[182,70],[1173,70],[1167,35]]);
 export class Lighting {
   constructor(){this.map=new Uint8ClampedArray(LW*LH);this.canvas=null;this.image=null;this.key=null;this.shown=false;}
   // modLighting UpdateLights: indoor/always-dark zones ignore the outdoor level.
@@ -84,6 +86,10 @@ export class Lighting {
       if(visible&&darknessAt(tx,ty)>0)anyDark=true;
       const t=tileAt(map,tx,ty);if(!t)continue;
       if(t.att===19)sources.push(t);
+      // Glowing ground (a web-port addition): lava lights its surroundings without a light
+      // attribute, so damage, wall and warp attributes on lava stay as they are. One light every
+      // other tile across a field keeps it cheap.
+      else{const glow=GLOWING_GROUND.get(t.ground);if(glow&&((tx&1)===0&&(ty&1)===0))sources.push({x:tx,y:ty,attData:[glow,0,0,0],glowing:true});}
       if(t.att===20||t.att===22||t.att2===22){opts[(ty-ty0)*cols+tx-tx0]=1;if(visible)special.push(t);}
     }
     // Where the light sources are on screen, and how dark it is there (fx.mjs glows).
