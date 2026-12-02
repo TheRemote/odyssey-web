@@ -28,8 +28,10 @@ export class FloatTexts {
     for(const e of this.sample(now,{numbers})) {
       const large=big&&e.big,bounce=large?Math.max(0,1-e.age/180)*6:0;
       ctx.font=large?'bold 17px sans-serif':'bold 12px sans-serif';
-      ctx.fillStyle='#000000';ctx.fillText(e.text,e.x+1,e.y+1-bounce,96);
-      ctx.fillStyle=e.color;ctx.fillText(e.text,e.x,e.y-bounce,96);
+      // An outline rather than a drop shadow, and a slight sway as it rises.
+      const sway=Math.sin(e.age/140)*2;
+      ctx.lineWidth=3;ctx.lineJoin='round';ctx.strokeStyle='rgba(0,0,0,0.85)';ctx.strokeText(e.text,e.x+sway,e.y-bounce,96);
+      ctx.fillStyle=e.color;ctx.fillText(e.text,e.x+sway,e.y-bounce,96);
     }
     ctx.restore();
   }

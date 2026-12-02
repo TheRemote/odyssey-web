@@ -46,12 +46,14 @@ export function champIn(minuteCount,hourCount){
 }
 
 // The board: [{id, name, open, minutes, text}], open events first.
-export function eventBoard(flags={},{hour=12,guildName=()=>'',game:game0=null}={}){
+// carnageIn: ms until the open waiting room's game starts (the schedule's), or null.
+export function eventBoard(flags={},{hour=12,guildName=()=>'',game:game0=null,carnageIn=null}={}){
   const f=i=>flags[i]|0,out=[];
   const add=(id,name,open,minutes,text)=>out.push({id,name,open,minutes,text});
   const mins=n=>`${n} minute${n===1?'':'s'}`;
   const game=game0??null,tonight=game?` Tonight: ${game.name}.`:'';
-  if(f(82)===1)add('carnage','Carnage',true,null,`The waiting room is open: type /carn to join. No items or experience are lost.${tonight}`);
+  if(f(82)===1){const m=carnageIn===null?null:Math.max(1,Math.ceil(carnageIn/60000));
+    add('carnage','Carnage',true,m,`The waiting room is open: type /carn to join. No items or experience are lost.${tonight}${m?` Starts in about ${mins(m)}; it needs at least two fighters, or it is called off.`:''}`);}
   else add('carnage','Carnage',false,minutesUntil(hour,NIGHTFALL),`Opens at nightfall, in about ${mins(minutesUntil(hour,NIGHTFALL))}.${tonight}`);
   if(f(85)>0)add('tof','ToF Run',true,f(85),`Open for ${mins(f(85))} more: type /tof to join.`);
   else add('tof','ToF Run',false,minutesUntil(hour,DAWN),`Opens at dawn, in about ${mins(minutesUntil(hour,DAWN))}.`);

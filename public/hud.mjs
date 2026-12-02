@@ -15,7 +15,9 @@ function drawArt(ctx,image,w,h){
   ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.drawImage(image,0,0,w,h);ctx.imageSmoothingEnabled=smooth;
 }
 // w: the drawing width (the original's bars are 150 wide; the card stretches them to its column).
-export function drawStats(ctx,bars,state,character,inventoryLevel,w=150){
+// anim: {hp:{shown,trail},…} from fx.mjs BarAnim (the bars ease and leave a trail); pulse:
+// 0-1 red over the health bar when low.
+export function drawStats(ctx,bars,state,character,inventoryLevel,w=150,anim=null,pulse=0){
   ctx.clearRect(0,0,w,45);
   drawArt(ctx,bars,w,45);
   ctx.font='bold 9px Verdana,Tahoma,sans-serif';ctx.textAlign='center';ctx.textBaseline='top';
@@ -26,12 +28,16 @@ export function drawStats(ctx,bars,state,character,inventoryLevel,w=150){
     [state?.mana,state?.maxMana,24],
     [character?.experience,character?nextLevelXp(level):0,36],
   ];
-  for(const [value,max,top] of rows){
+  const keys=['hp','energy','mana','xp'];
+  rows.forEach(([value,max,top],i)=>{
     const v=Math.max(0,Number(value)||0),m=Math.max(0,Number(max)||0),p=m>0?Math.min(1,v/m):0;
+    const a=anim?.[keys[i]],shown=a?a.shown:p,trail=a?a.trail:shown;
     // stats.rsc bars are 10 rows tall (0–9, 12–21, 24–33, 36–45); blank the whole bar height.
-    ctx.fillStyle='#000';ctx.fillRect(Math.floor(w*p),top,w-Math.floor(w*p),10);
+    ctx.fillStyle='#000';ctx.fillRect(Math.floor(w*shown),top,w-Math.floor(w*shown),10);
+    if(trail>shown){ctx.fillStyle='rgba(255,255,255,0.45)';ctx.fillRect(Math.floor(w*shown),top,Math.ceil(w*(trail-shown)),10);}
+    if(i===0&&pulse>0){ctx.fillStyle=`rgba(255,40,40,${(0.35*pulse).toFixed(3)})`;ctx.fillRect(0,top,w,10);}
     if(m>0)text3d(ctx,`${Math.floor(p*100)}% ${v}/${m}`,w/2,top);
-  }
+  });
 }
 export function slotOrigin(slot){
   // Slots 1–20 bag (5×4), 21–25 equipment row (Y+2 offset, as in RealDrawEquippedObject).

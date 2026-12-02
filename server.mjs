@@ -711,7 +711,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
   const eventSchedule={carnageAt:null,warned:null};let eventHour=null,boardCache=null;
   function worldEvents(){
     const now=Date.now();if(boardCache&&now-boardCache.at<1000)return boardCache.board;
-    const board=eventBoard(combatEngine.scriptFlags??{},{hour:hourAt(),guildName:id=>combatEngine.shared.guilds.get(id)?.name??'',game:eventSchedule.game??carnageGame(Math.floor(now/(48*60000)))});
+    const board=eventBoard(combatEngine.scriptFlags??{},{hour:hourAt(),guildName:id=>combatEngine.shared.guilds.get(id)?.name??'',game:eventSchedule.game??carnageGame(Math.floor(now/(48*60000))),carnageIn:eventSchedule.carnageAt?eventSchedule.carnageAt-now:null});
     boardCache={at:now,board};return board;
   }
   function runMinuteTimer(){

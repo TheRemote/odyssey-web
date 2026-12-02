@@ -11,7 +11,7 @@ import {MapChatHistory,formatMapChat,CHANNEL_COLORS,TellHistory,formatTell} from
 import {validatePasswordChange} from './password-change.mjs';
 import {drawStats,drawInventory,slotAt,itemAtSlot,describeItem,drawObject,rarity,RARITY,compareItem,equipmentRow,durabilityPercent,nextLevelXp} from './hud.mjs';
 import {VisualEffects} from './visual-effects.mjs';
-import {FX_DEFAULTS,FX_LABELS,drawGlows,drawTint,SkyFade,zoneWeather,overrideOf,AmbientWeather,drawShadow,CombatFx,WaterShimmer,Particles,drawDropGlow,Transition,scale2x} from './fx.mjs';
+import {drawWallShadows,BarAnim,drawLevelFlash,AmbientLife,StepMarks,groundKind,EdgeSweep,FX_DEFAULTS,FX_LABELS,drawGlows,drawTint,SkyFade,zoneWeather,overrideOf,AmbientWeather,drawShadow,CombatFx,WaterShimmer,Particles,drawDropGlow,Transition,scale2x} from './fx.mjs';
 import {Lighting,Weather} from './lighting.mjs';
 import {tileAt,edgeAt,npcNear} from './world-map.mjs';
 import {TileColors,buildOverview,drawMinimap,drawWorldMap,drawCompass,routeTarget,heading} from './navigation.mjs';
@@ -48,6 +48,7 @@ const KEY_DEFAULTS=Object.freeze({up:'w',down:'s',left:'a',right:'d',pickup:'g',
 const KEY_LABELS={up:'Move up',down:'Move down',left:'Move left',right:'Move right',pickup:'Pick up',reply:'Reply to last tell',tell:'Tell',broadcast:'Broadcast',map:'World map',minimap:'Minimap zoom',
   ...Object.fromEntries(SLOTS.map(n=>[`slot${n}`,`Hotbar ${n}`]))};
 const prefs=loadPrefs();
+const barAnim=new BarAnim(),life=new AmbientLife(),stepMarks=new StepMarks(),edgeSweep=new EdgeSweep(),indoorFade=new SkyFade();let levelUpAt=-1e9;
 const skyFade=new SkyFade(),lighting=new Lighting(),weather=new Weather(),ambient=new AmbientWeather(),combatFx=new CombatFx(),particles=new Particles(),transition=new Transition();// ?weather=rain|snow|fog|sand shows that weather (for checking how it looks).
 const FORCED_WEATHER=(w=>['rain','storm','snow','fog','sand'].includes(w)?w:null)(new URLSearchParams(location.search).get('weather'));
 const music=new MapMusic();
@@ -104,7 +105,7 @@ async function syncLoad(){
       renderOptions?.();renderLegend?.();$('chat-log').classList.toggle('times',!!prefs.chatTimes);retimeChat?.();setMinimapZoom?.(prefs.minimapZoom??1);
     }
   }catch{}
-  syncState.loaded=true;queueSync();
+  syncState.loaded=true;queueSync();maybeWelcome();
 }
 const saveSession=id=>storage(()=>localStorage.setItem(SESSION_KEY,id));
 const readSession=()=>storage(()=>localStorage.getItem(SESSION_KEY));
@@ -175,12 +176,22 @@ function playSound(n,at=null){
 // Footsteps (DirectXClient modOdyssey.bas: sound 4 once a tile while walking): yours from the
 // middle, other players' from where they are (a web-port addition).
 const stepAt=new Map();
+// Where a step lands: a ripple on water-coloured ground (the shimmer's mask), dust on dirt and sand.
+const groundRgb=new Map();
+function stepMark(x,y){
+  if(!prefs.fx?.steps||!current)return;const t=tileAt(current.map,x,y);if(!t)return;
+  const now=performance.now(),px=x*32+16,py=y*32+28;
+  if(water.mask(t)){stepMarks.add('ripple',px,py,now);return;}
+  if(!groundRgb.has(t.ground)){tileColors??=new TileColors(sheets.tiles,sheets.overlays);const d=tileColors.ground(t.ground);let r=0,g=0,b=0,n=0;
+    if(d)for(let i=0;i<d.length;i+=4){if(d[i+3]<128)continue;r+=d[i];g+=d[i+1];b+=d[i+2];n++;}groundRgb.set(t.ground,n?[r/n,g/n,b/n]:null);}
+  if(groundKind(groundRgb.get(t.ground))==='dust')stepMarks.add('dust',px,py,now);
+}
 function footsteps(state,players,mapId){
   if(!prefs.footsteps)return;
   const moved=(id,x,y,m)=>{const last=stepAt.get(id);stepAt.set(id,{x,y,m});return last&&last.m===m&&Math.max(Math.abs(last.x-x),Math.abs(last.y-y))===1;};
-  if(moved('self',state.x,state.y,mapId)&&state.hp>0)playSound(4);
+  if(moved('self',state.x,state.y,mapId)&&state.hp>0){playSound(4);stepMark(state.x,state.y);}
   for(const p of players??[]){if(p.dead||p.status===25)continue;const dx=p.x-state.x,dy=p.y-state.y;
-    if(moved(p.id,p.x,p.y,mapId)&&Math.hypot(dx,dy)<14)playSound(4,{dx,dy});}
+    if(moved(p.id,p.x,p.y,mapId)&&Math.hypot(dx,dy)<14){playSound(4,{dx,dy});stepMark(p.x,p.y);}}
 }
 
 /* ------------------------------------------------------------------ scaling */
@@ -319,12 +330,15 @@ function accept(data){
   if(previous&&previous.state.hp>0&&state.hp<=0)playSound(8);
   // modProcess.bas packet 51 (you killed the monster) plays sound 9 with the new experience.
   if(previous?.character&&data.character&&(data.character.experience>previous.character.experience||data.character.level>previous.character.level))playSound(9);
+  if((previous?.inventory?.level&&data.inventory?.level>previous.inventory.level)||(previous?.character&&data.character&&data.character.level>previous.character.level)){levelUpAt=performance.now();for(let i=0;i<24;i++)particles.emit(state.x*32+16,state.y*32,{color:'255,215,90',spread:30,rise:0.05,life:1100});}
   if(previous?.character&&data.character&&data.character.level>previous.character.level)chat(`Level Up!  You are now Level ${data.character.level}!`,12); // modProcess.bas packet 59
   // modOdyssey.bas Transition: walking off a map's edge plays 1, a warp plays 6. On the
   // stitched world maps a warp tile can land on the same map, so the move's own result
   // decides ('warp' or 'exit'); other map changes (script and staff warps) play 6.
   if(previous&&data.event==='warp')playSound(6);
-  else if(previousMap!==undefined&&previousMap!==state.mapId)playSound(data.event==='exit'?1:6);
+  else if(previousMap!==undefined&&previousMap!==state.mapId){playSound(data.event==='exit'?1:6);
+    // Walking off a map's edge: a sweep from that side instead of the fade (fx.mjs EdgeSweep).
+    if(data.event==='exit'){edgeSweep.begin(state.direction??0,performance.now());transition.key=state.mapId;transition.pos={x:state.x,y:state.y};}}
   receiveChat(data);
   sessionId=data.sessionId;saveSession(sessionId);
   current=data;
@@ -420,7 +434,7 @@ function drawBlocks(map,cam,kind,frame,opened){
 // leave hairline seams where they meet. Snapped, neighbours share their edge exactly.
 function drawSnapped(image,x,y,w,h){
   const t=ctx.getTransform(),x0=Math.round(t.a*x+t.e),y0=Math.round(t.d*y+t.f),x1=Math.round(t.a*(x+w)+t.e),y1=Math.round(t.d*(y+h)+t.f);
-  ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.imageSmoothingEnabled=false;ctx.drawImage(image,x0,y0,x1-x0,y1-y0);ctx.restore();
+  ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.imageSmoothingEnabled=image.width>x1-x0;ctx.imageSmoothingQuality='high';ctx.drawImage(image,x0,y0,x1-x0,y1-y0);ctx.restore();
 }
 function drawBlockTiles(map,bx,by,kind,frame,opened){
   for(let i=0;i<144;i++){const t=tileAt(map,bx*12+i%12,by*12+Math.floor(i/12));if(!t)continue;const layers=tileAnimationLayers(t,frame);
@@ -487,7 +501,9 @@ function drawBody(tx,ty){blit(sheetFrame(sheets.overlays,0,89*32),tx*32,ty*32);}
 // straight from the sheet can show a sliver of its neighbour at its edge (the scaler reads one
 // texel past the frame); on its own it has nothing next to it to read.
 const frameCache=new Map();
-const blit=(frame,x,y)=>ctx.drawImage(frame,x,y,32,32);
+// A Scale2x frame (64 px) is drawn smaller, smoothed: nearest-neighbour shrinking would pick a
+// different set of its pixels from frame to frame.
+const blit=(frame,x,y)=>{if(frame.width>32){const was=ctx.imageSmoothingEnabled;ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.drawImage(frame,x,y,32,32);ctx.imageSmoothingEnabled=was;}else ctx.drawImage(frame,x,y,32,32);};
 let lastFrame=null; // the frame drawActor drew last (combat effects)
 // With smooth pixel art on (fx.mjs Scale2x) the frame is 64×64: callers draw it 32×32 (blit).
 function sheetFrame(sheet,sx,sy){
@@ -532,9 +548,15 @@ function ownNameColor(status,guilded,frame){
   if(guilded)return status>1?statusColor(status):QB[11];
   return statusColor(status);
 }
-function label(text,x,y,color){
-  ctx.font='bold 10px Verdana,Tahoma,sans-serif';ctx.textAlign='center';ctx.textBaseline='bottom';
-  ctx.fillStyle='#000';ctx.fillText(text,x+1,y+1);ctx.fillStyle=color;ctx.fillText(text,x,y);
+// Names: outlined text; alpha fades names far from you; mark: a small sign before the name
+// ('guild' a diamond in the name's colour, 'staff' a star).
+function label(text,x,y,color,alpha=1,mark=null){
+  ctx.save();ctx.globalAlpha=alpha;ctx.font='bold 10px Verdana,Tahoma,sans-serif';ctx.textAlign='center';ctx.textBaseline='bottom';
+  const w=ctx.measureText(text).width,mx=x-w/2-6;
+  ctx.lineWidth=3;ctx.lineJoin='round';ctx.strokeStyle='rgba(0,0,0,0.8)';ctx.strokeText(text,x,y);ctx.fillStyle=color;ctx.fillText(text,x,y);
+  if(mark==='guild'){ctx.fillStyle=color;ctx.strokeStyle='#000';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(mx,y-9);ctx.lineTo(mx+3,y-6);ctx.lineTo(mx,y-3);ctx.lineTo(mx-3,y-6);ctx.closePath();ctx.fill();ctx.stroke();}
+  else if(mark==='staff'){ctx.font='bold 9px sans-serif';ctx.lineWidth=2;ctx.strokeText('★',mx,y-1);ctx.fillStyle='#ffd34d';ctx.fillText('★',mx,y-1);}
+  ctx.restore();
 }
 // World maps scroll (docs/world-merge.md): the camera centres the player's sprite and
 // stops at the map's edges; only the tiles in view are drawn.
@@ -553,6 +575,8 @@ function render(){
   ctx.save();ctx.scale(zoom,zoom);ctx.translate(-cam.x,-cam.y);
   syncDoors(opened);drawBlocks(map,cam,'below',frame,opened);
   if(prefs.fx.water)drawWaterTiles(map,cam,now);
+  if(prefs.fx.shadows)drawWallShadows(ctx,(x,y)=>tileAt(map,x,y),Math.floor(cam.x/32),Math.floor(cam.y/32)-1,Math.floor((cam.x+383)/32),Math.floor((cam.y+383)/32));
+  if(prefs.fx.steps)stepMarks.draw(ctx,now);
   if(prefs.fx.particles)for(const item of current.groundItems??[]){const o=catalog.get(item.objectId),r=rarity(item,o);if(r&&r!=='common')drawDropGlow(ctx,item.x*32,item.y*32,RARITY[r],now);}
   for(const item of current.groundItems??[]){const sp=catalog.get(item.objectId)?.sprite;if(sp>0&&sp*32<=sheets.objects.height)blit(sheetFrame(sheets.objects,0,(sp-1)*32),item.x*32,item.y*32);}
   drawDisplays(map,cam);
@@ -573,7 +597,7 @@ function render(){
   for(const p of current.players??[]){
     if(p.status===25)continue; // modOdyssey.bas: hidden staff are not drawn; 9 has no name
     if(p.dead){drawBody(p.x,p.y);continue;}
-    const b=drawActor(p,`player:${p.id}`);if(b)drawn.set(p.id,b);if(b&&p.name&&p.status!==9)names.push([p.name,b,nameColor(p,frame)]);
+    const b=drawActor(p,`player:${p.id}`);if(b)drawn.set(p.id,b);if(b&&p.name&&p.status!==9){const far=Math.max(Math.abs(p.x-state.x),Math.abs(p.y-state.y));names.push([p.name,b,nameColor(p,frame),Math.max(0.45,Math.min(1,1.3-far*0.08)),(p.access??0)>0?'staff':p.guild>0?'guild':null]);}
     // An injured guildmate/ally (or anyone guilded, for staff): 2×26 bar at (XO+3, YO-16).
     if(b&&!p.dead&&p.hp>0&&p.maxHp>0&&p.hp<p.maxHp){
       ctx.drawImage(sheets.hpbar,0,4,2,26,b.x+3,b.y,2,26);
@@ -602,7 +626,7 @@ function render(){
   // An NPC's name sits over its figure (a Display sprite tile); one with no figure (a voice, or
   // a boss whose body is a live monster) has no name floating over empty floor.
   if(prefs.names)for(const n of current.npcs??[]){const d=displayOf(tileAt(map,n.x,n.y));if(d?.kind==='sprite')label(n.name,n.x*32+16,n.y*32+2-d.lift,'#ffff80');}
-  if(prefs.names)for(const [n,b,c] of names)label(n,b.x+16,b.y+2,c);
+  if(prefs.names)for(const [n,b,c,a,mk] of names)label(n,b.x+16,b.y+2,c,a??1,mk??null);
   if(DEV&&$('overlay').checked)for(let ty=Math.floor(cam.y/32);ty<=Math.floor((cam.y+383)/32);ty++)for(let tx=Math.floor(cam.x/32);tx<=Math.floor((cam.x+383)/32);tx++){const t=tileAt(map,tx,ty);if(!t)continue;if(!t.att&&!t.att2)continue;ctx.fillStyle='rgba(224,140,89,.3)';ctx.fillRect(t.x*32,t.y*32,32,32);ctx.fillStyle='#fff';ctx.font='9px monospace';ctx.textAlign='left';ctx.textBaseline='top';ctx.fillText(`${t.att}/${t.att2}`,t.x*32+2,t.y*32+2);}
   floatTexts.draw(ctx,now,{numbers:prefs.damageNumbers,big:prefs.fx.combat});
   ctx.restore();
@@ -625,12 +649,19 @@ function render(){
   {const zone=current.zone??{flags:0,flags2:0},outdoors=!(zone.flags&2)&&!(zone.flags&4),ownWeather=(zone.flags2&3)!==0;
     if(!prefs.lighting)drawAmbient(now,384);
     {const sky=skyFade.step(outdoors,now);if(prefs.fx.tint&&current.clock)drawTint(ctx,current.clock.hour,384,384,sky);}
+    {const night=current.clock?!current.clock.day:false,indoors=!!(zone.flags&2)&&!(zone.flags&4);
+      if(prefs.fx.life){life.update(now,{day:!night,outdoors,cam,isGrass:(x,y)=>{const t=tileAt(map,x,y);return !!t&&t.ground>=568&&t.ground<=595;}});
+        ctx.save();ctx.scale(zoom,zoom);ctx.translate(-cam.x,-cam.y);life.draw(ctx,now,night);ctx.restore();}
+      // Indoors at night: the warm glow of lamps and hearths through the building.
+      const warm=indoorFade.step(indoors&&night,now);if(prefs.fx.tint&&warm>0.01){ctx.save();ctx.fillStyle=`rgba(255,170,90,${(0.07*warm).toFixed(3)})`;ctx.fillRect(0,0,384,384);ctx.restore();}}
+    drawLevelFlash(ctx,now-levelUpAt);
     if(prefs.fx.combat)combatFx.drawHurt(ctx,now);
-    if(prefs.fx.transitions)transition.draw(ctx,now);}
+    if(prefs.fx.transitions){transition.draw(ctx,now);edgeSweep.draw(ctx,now);}}
   // Getting around: the waypoint compass, the corner minimap, and the world map window when open.
   const target=routeTarget(questRoute?.path,map.id);
   if(target)drawCompass(ctx,{cam,state:current.state,target,steps:questRoute.path.length,zoom});
   drawSideMinimap(map,pose?{x:pose.x/32,y:pose.y/32}:null);
+  animateStats(now);
   if(openWindow==='worldmap'&&now-worldMapDrawn>200){worldMapDrawn=now;drawWorld();}
 }
 /* ------------------------------------------------------------------ getting around */
@@ -817,9 +848,20 @@ requestAnimationFrame(animate);
 
 /* ------------------------------------------------------------------ rendering: HUD + windows */
 function selectedItem(){return current?itemAtSlot(selectedSlot,current.inventory,catalog):null;}
+// The stat bars ease toward their values (a pale trail shows what was lost) and the health bar
+// pulses red below 25%: redrawn each frame while anything moves.
+let barShown=null,barPulse=0;
+function statTargets(){const s=current.state,c=current.character,lv=current.inventory?.level??1,f=(v,m)=>m>0?Math.max(0,Math.min(1,(v??0)/m)):0;
+  return {hp:f(s.hp,s.maxHp),energy:f(s.energy,s.maxEnergy),mana:f(s.mana,s.maxMana),xp:c?f(c.experience,nextLevelXp(lv)):0};}
+function animateStats(now){
+  if(!current||!sheets)return;const r=barAnim.step(statTargets(),now);barShown=r.bars;
+  const low=current.state.maxHp>0&&current.state.hp>0&&current.state.hp/current.state.maxHp<0.25;barPulse=low?0.5+0.5*Math.sin(now/180):0;
+  if(r.moving||low||animateStats.was){prepare(statsCtx,175,45);drawStats(statsCtx,sheets.stats,current.state,current.character,current.inventory?.level,175,barShown,barPulse);}
+  animateStats.was=r.moving||low;
+}
 function renderHud(){
   if(!current||!sheets)return;
-  prepare(statsCtx,175,45);drawStats(statsCtx,sheets.stats,current.state,current.character,current.inventory?.level,175);
+  prepare(statsCtx,175,45);drawStats(statsCtx,sheets.stats,current.state,current.character,current.inventory?.level,175,barShown,barPulse);
   prepare(invCtx,181,145);drawInventory(invCtx,{background:sheets.inventory,objects:sheets.objects},current.inventory,catalog,selectedSlot||null);
   renderDetails();
 }
@@ -867,6 +909,21 @@ function helpPanel(){
     h('b',{},'Mouse'),h('dl',{},
       ...row(['Map'],'Click a place to walk there'),...row(['Player'],'Click to inspect'),
       ...row(['Item'],'Double-click to use, drag to move, right-click to drop')));
+}
+// A first-time welcome (once per character, kept with the synced settings): how to play, with
+// the keys as bound, over the game view until dismissed.
+function maybeWelcome(){
+  if(prefs.welcomed||$('welcome')||$('game-screen').hidden||!current)return;
+  const box=h('div',{id:'welcome',class:'welcome',role:'dialog','aria-label':'Welcome'},
+    h('h2',{},'Welcome to Odyssey Classic!'),
+    h('p',{},'Explore, fight monsters, finish quests and team up with others. A few things to get you started:'),
+    helpPanel(),
+    h('ul',{},h('li',{},'Click an NPC (a name over a figure) to talk, trade or bank.'),
+      h('li',{},'Open Quests to pick a quest: a waypoint line leads you there.'),
+      h('li',{},'The badge beside the clock shows world events like Carnage.'),
+      h('li',{},'Type /help in chat for every command.')),
+    h('button',{type:'button',class:'primary',onclick:()=>{prefs.welcomed=true;savePrefs();box.remove();$('world')?.focus();}},'Got it, let\'s play'));
+  $('game-screen').append(box);
 }
 function setLight(name,state){const el=document.querySelector(`[data-light="${name}"]`);if(el)el.dataset.state=state;}
 // The character card: name, class and level, carried gold, position and guild.
@@ -1190,7 +1247,7 @@ function respawnText(m){
 function renderNextEvent(){
   const e=current?.nextEvent,el=$('next-event');el.hidden=!e;if(!e)return;
   const others=e.alsoOpen??[],names=[e.name,...others];
-  el.textContent=e.open?(names.length>1?`⚔ ${names.slice(0,2).join(', ')}${names.length>2?` +${names.length-2}`:''} open`:`⚔ ${e.name}: open`):`⚔ ${e.name} in ${e.minutes}m`;
+  el.textContent=e.open?(names.length>1?`⚔ ${names.slice(0,2).join(', ')}${names.length>2?` +${names.length-2}`:''} open`:`⚔ ${e.name}: open${e.minutes?` (${e.minutes}m)`:''}`):`⚔ ${e.name} in ${e.minutes}m`;
   el.classList.toggle('open',!!e.open);el.title=`${e.name}: ${e.text}${others.length?` Also open: ${others.join(', ')}.`:''} (click for all world events)`;
 }
 let worldEventList=null;
@@ -1973,6 +2030,7 @@ $('overlay').addEventListener('change',render);
 
 /* ------------------------------------------------------------------ session lifecycle */
 function showLogin(message='',error=false){
+  $('welcome')?.remove(); // only over the game
   $('game-screen').hidden=true;$('login-screen').hidden=false;
   $('account-status').textContent=message;$('account-status').classList.toggle('error',error);
   setTimeout(()=>$('account-username').focus(),0);

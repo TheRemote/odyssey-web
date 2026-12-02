@@ -423,3 +423,7 @@ legend{color:var(--accent);padding:0 4px}
 .card-item{display:flex;align-items:center;gap:4px;font-size:11px;white-space:nowrap}
 .card-icon{width:20px;height:20px;image-rendering:pixelated}
 .card-desc{font-style:italic;color:#cfc8e6;font-size:11px;max-width:240px;margin-top:2px}
+.welcome{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:900;width:min(460px,92vw);max-height:86vh;overflow:auto;background:#191530;border:1px solid #8a6cff;
+  box-shadow:0 10px 40px #000c;padding:16px 20px;color:#e9e4ff;font-size:13px;border-radius:6px}
+.welcome h2{margin:0 0 6px;color:#ffd34d;font-size:18px}.welcome ul{margin:8px 0 12px;padding-left:18px}.welcome li{margin:3px 0}
+.welcome button{width:100%;padding:8px;font-size:14px}

@@ -10,10 +10,10 @@
 //   smooth      Scale2x edge smoothing of the pixel art (off by default: more memory)
 // Nothing here changes the game; it only draws on top of (or under) what the original draws.
 
-export const FX_DEFAULTS=Object.freeze({lights:true,tint:true,weather:true,shadows:true,combat:true,water:true,particles:true,transitions:true,smooth:false});
+export const FX_DEFAULTS=Object.freeze({lights:true,tint:true,weather:true,shadows:true,combat:true,water:true,particles:true,transitions:true,life:true,steps:true,smooth:false});
 export const FX_LABELS=[['lights','Glowing, flickering light sources'],['tint','Dawn, dusk and night colours'],['weather','Weather (rain, storms, snow, fog, sand)'],
-  ['shadows','Shadows under figures'],['combat','Combat effects (hit flash, big hits, fades)'],['water','Shimmering water'],['particles','Spell sparks and glowing drops'],
-  ['transitions','Fade on warps'],['smooth','Smooth pixel art (Scale2x; uses more memory)']];
+  ['shadows','Shadows under figures and walls'],['combat','Combat effects (hit flash, big hits, fades)'],['water','Shimmering water'],['particles','Spell sparks and glowing drops'],
+  ['transitions','Fade on warps, sweep on map edges'],['life','Butterflies and fireflies'],['steps','Footstep dust and ripples'],['smooth','Smooth pixel art (Scale2x; uses more memory)']];
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const hash=text=>{let h=2166136261;for(const ch of String(text)){h^=ch.charCodeAt(0);h=Math.imul(h,16777619);}return h>>>0;};
@@ -31,7 +31,8 @@ export function drawGlows(ctx,sources,now){
     const flicker=0.88+0.06*Math.sin(now/310+seed)+0.04*Math.sin(now/173+seed*2.3)+0.025*Math.sin(now/71+seed*4.1);
     const r=Math.max(24,s.radius*0.7)*(0.97+0.02*Math.sin(now/410+seed*1.7)+0.01*Math.sin(now/127+seed*3.1));
     const g=ctx.createRadialGradient(s.x,s.y,0,s.x,s.y,r);
-    g.addColorStop(0,`rgba(255,170,80,${(0.5*strength*flicker).toFixed(3)})`);g.addColorStop(0.4,`rgba(255,120,40,${(0.22*strength).toFixed(3)})`);g.addColorStop(1,'rgba(255,90,20,0)');
+    const [c0,c1]=s.color==='blue'?['130,180,255','90,130,255']:['255,170,80','255,120,40'];
+    g.addColorStop(0,`rgba(${c0},${(0.5*strength*flicker).toFixed(3)})`);g.addColorStop(0.4,`rgba(${c1},${(0.22*strength).toFixed(3)})`);g.addColorStop(1,`rgba(${c1},0)`);
     ctx.fillStyle=g;ctx.fillRect(s.x-r,s.y-r,r*2,r*2);
   }
   ctx.restore();
@@ -166,7 +167,7 @@ export class WaterShimmer {
   constructor(drawLayers){this.drawLayers=drawLayers;this.masks=new Map();this.scratch=null;}
   mask(t){
     const key=`${t.ground},${t.ground2},${t.bg1}`;if(this.masks.has(key))return this.masks.get(key);
-    if(this.budget<=0)return undefined;this.budget--;
+    if(this.budget!==undefined&&this.budget<=0)return undefined;if(this.budget!==undefined)this.budget--;
     if(!this.scratch){this.scratch=document.createElement('canvas');this.scratch.width=this.scratch.height=32;}
     const x=this.scratch.getContext('2d',{willReadFrequently:true});x.clearRect(0,0,32,32);this.drawLayers(x,t);
     const d=x.getImageData(0,0,32,32),p=d.data;let n=0;
@@ -245,4 +246,106 @@ export function scale2x(source){
     const i=(y*2)*W+x*2;o[i]=e0;o[i+1]=e1;o[i+W]=e2;o[i+W+1]=e3;
   }
   ox.putImageData(img,0,0);return out;
+}
+
+/* ------------------------------------------------------------------ batch 2 */
+// Walls (attribute 1) cast a soft shadow onto open ground to their south (a few pixels).
+// tileAt(x, y) → tile; drawn over the ground layers, under the figures.
+export function drawWallShadows(ctx,tileAt,x0,y0,x1,y1){
+  ctx.save();
+  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
+    const t=tileAt(x,y);if(!t||t.att!==1)continue;const below=tileAt(x,y+1);if(!below||below.att===1)continue;
+    const g=ctx.createLinearGradient(0,(y+1)*32,0,(y+1)*32+12);g.addColorStop(0,'rgba(0,0,0,0.30)');g.addColorStop(1,'rgba(0,0,0,0)');
+    ctx.fillStyle=g;ctx.fillRect(x*32,(y+1)*32,32,12);
+  }
+  ctx.restore();
+}
+// Blue (magic) flames glow cool; the rest warm.
+const BLUE_FIRES=new Set([209,210,870,871]);
+export const glowColorOf=layers=>layers.some(v=>BLUE_FIRES.has(v))?'blue':'warm';
+
+// The stat bars ease toward their values; a pale trail shows what was just lost.
+export class BarAnim {
+  constructor(){this.v=new Map();this.trail=new Map();this.at=0;}
+  // targets: {key: fraction 0-1}; returns {key: {shown, trail}} and whether it is still moving.
+  step(targets,now){
+    const dt=Math.min(100,now-(this.at||now));this.at=now;let moving=false;const out={};
+    for(const [k,target] of Object.entries(targets)){
+      let v=this.v.get(k)??target,tr=this.trail.get(k)??target;
+      v=v<target?Math.min(target,v+dt/400):Math.max(target,v-dt/150); // rises over ~0.4 s, falls quickly
+      tr=tr>v?Math.max(v,tr-dt/900):v;                                 // the trail drains after
+      this.v.set(k,v);this.trail.set(k,tr);out[k]={shown:v,trail:tr};if(Math.abs(v-target)>0.001||tr-v>0.001)moving=true;
+    }
+    return {bars:out,moving};
+  }
+}
+
+// Level up: a golden flash over the view.
+export function drawLevelFlash(ctx,since,w=384,h=384){
+  const t=1-since/900;if(t<=0)return;
+  const g=ctx.createRadialGradient(w/2,h/2,10,w/2,h/2,w*0.7);g.addColorStop(0,`rgba(255,225,120,${0.35*t})`);g.addColorStop(1,`rgba(255,200,60,${0.12*t})`);
+  ctx.save();ctx.fillStyle=g;ctx.fillRect(0,0,w,h);ctx.restore();
+}
+
+// Ambient life outdoors: butterflies over grass by day, fireflies at night (drawn after the
+// light map, so they glow in the dark). Kept near the camera; a few at a time.
+export class AmbientLife {
+  constructor(){this.items=[];this.at=0;}
+  update(now,{day,outdoors,cam,isGrass}){
+    const dt=Math.min(100,now-(this.at||now));this.at=now;
+    const want=!outdoors?0:day?5:12,kind=day?'butterfly':'firefly';
+    this.items=this.items.filter(b=>b.kind===kind&&b.x>cam.x-64&&b.x<cam.x+448&&b.y>cam.y-64&&b.y<cam.y+448&&now-b.born<b.life);
+    for(let tries=0;this.items.length<want&&tries<20;tries++){
+      const x=cam.x+Math.random()*384,y=cam.y+Math.random()*384;if(!isGrass(Math.floor(x/32),Math.floor(y/32)))continue;
+      this.items.push({kind,x,y,born:now,life:8000+Math.random()*10000,seed:Math.random()*1000,color:['#ffd34d','#ffffff','#8ad8ff','#ff9ad5'][Math.floor(Math.random()*4)]});
+    }
+    for(const b of this.items){const s=b.seed;
+      if(b.kind==='butterfly'){b.x+=Math.sin(now/900+s)*dt*0.03;b.y+=Math.cos(now/1300+s*1.7)*dt*0.02;}
+      else{b.x+=Math.sin(now/1700+s)*dt*0.012;b.y+=Math.cos(now/2100+s*1.3)*dt*0.01;}}
+  }
+  draw(ctx,now,night){
+    ctx.save();
+    for(const b of this.items){
+      const age=now-b.born,fade=Math.min(1,age/800,(b.life-age)/800);if(fade<=0)continue;
+      if(b.kind==='butterfly'&&!night){const flap=Math.abs(Math.sin(now/90+b.seed))*2+0.5;ctx.globalAlpha=0.9*fade;ctx.fillStyle=b.color;
+        ctx.fillRect(b.x-flap,b.y,flap,2);ctx.fillRect(b.x+1,b.y,flap,2);ctx.fillStyle='#222';ctx.fillRect(b.x,b.y,1,2);}
+      else if(b.kind==='firefly'&&night){const pulse=0.4+0.6*Math.max(0,Math.sin(now/600+b.seed*3));ctx.globalCompositeOperation='lighter';
+        const g=ctx.createRadialGradient(b.x,b.y,0,b.x,b.y,6);g.addColorStop(0,`rgba(210,255,120,${0.8*pulse*fade})`);g.addColorStop(1,'rgba(210,255,120,0)');
+        ctx.fillStyle=g;ctx.fillRect(b.x-6,b.y-6,12,12);ctx.globalCompositeOperation='source-over';}
+    }
+    ctx.restore();
+  }
+}
+
+// Footsteps leave a puff of dust on dirt and sand, and a ripple on water-coloured ground.
+export class StepMarks {
+  constructor(){this.items=[];}
+  add(kind,x,y,now){if(this.items.length<60)this.items.push({kind,x,y,born:now,seed:Math.random()});}
+  draw(ctx,now){
+    this.items=this.items.filter(m=>now-m.born<(m.kind==='ripple'?700:450));
+    ctx.save();
+    for(const m of this.items){const t=(now-m.born)/(m.kind==='ripple'?700:450);
+      if(m.kind==='ripple'){ctx.strokeStyle=`rgba(220,240,255,${0.45*(1-t)})`;ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(m.x,m.y,3+t*9,1.5+t*4,0,0,Math.PI*2);ctx.stroke();}
+      else{ctx.fillStyle=`rgba(190,165,120,${0.4*(1-t)})`;for(let i=0;i<3;i++){const a=m.seed*6+i*2.1;ctx.beginPath();ctx.arc(m.x+Math.cos(a)*(2+t*6),m.y-t*3+Math.sin(a)*2,1.5+t*2,0,Math.PI*2);ctx.fill();}}
+    }
+    ctx.restore();
+  }
+}
+// What a ground tile is underfoot, from its average colour: 'dust' (dirt, sand), else null.
+export function groundKind(rgb){if(!rgb)return null;const [r,g,b]=rgb;return r>=g&&g>=b&&r-b>30&&r>70?'dust':null;}
+
+// Crossing a map edge: a short sweep from the side you walked out of, instead of a fade.
+export class EdgeSweep {
+  constructor(){this.start=-1e9;this.dir=0;}
+  begin(dir,now){this.start=now;this.dir=dir;}
+  draw(ctx,now,w=384,h=384){
+    const t=(now-this.start)/350;if(t<0||t>=1)return;
+    // dir: 0 up, 1 down, 2 left, 3 right (you moved that way: the new map slides in from it)
+    const horiz=this.dir>=2,sign=this.dir===1||this.dir===3?1:-1,edge=(1-t)*(horiz?w:h);
+    ctx.save();
+    const g=horiz?ctx.createLinearGradient(sign>0?w-edge:edge,0,sign>0?w-edge+60:edge-60,0):ctx.createLinearGradient(0,sign>0?h-edge:edge,0,sign>0?h-edge+60:edge-60);
+    g.addColorStop(0,`rgba(0,0,0,${0.6*(1-t)})`);g.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=g;
+    if(horiz)ctx.fillRect(sign>0?w-edge:0,0,edge,h);else ctx.fillRect(0,sign>0?h-edge:0,w,edge);
+    ctx.restore();
+  }
 }
