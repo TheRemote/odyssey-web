@@ -183,6 +183,15 @@ export class WaterShimmer {
       m.water=new Uint8Array(1024);for(let i=0;i<1024;i++)m.water[i]=p[i*4+3]?1:0;}
     this.masks.set(key,m);if(this.masks.size>3000)this.masks.delete(this.masks.keys().next().value);return m;
   }
+  // The average colour of a tile as drawn (its lower layers together), its middle: footstep dust
+  // on a path drawn over grass, too. Cached by the layers.
+  feetColour(t){
+    const key=`${t.ground},${t.ground2},${t.bg1}`;this.colours??=new Map();if(this.colours.has(key))return this.colours.get(key);
+    if(!this.scratch){this.scratch=document.createElement('canvas');this.scratch.width=this.scratch.height=32;}
+    const x=this.scratch.getContext('2d',{willReadFrequently:true});x.clearRect(0,0,32,32);this.drawLayers(x,t);
+    const p=x.getImageData(8,10,16,14).data;let r=0,g=0,b=0,n=0;for(let i=0;i<p.length;i+=4){if(p[i+3]<128)continue;r+=p[i];g+=p[i+1];b+=p[i+2];n++;}
+    const c=n?[r/n,g/n,b/n]:null;this.colours.set(key,c);if(this.colours.size>3000)this.colours.delete(this.colours.keys().next().value);return c;
+  }
   // Is the spot (px, py) inside a tile (0-31) water? (Footstep ripples.)
   wetAt(t,px,py){const m=this.mask(t);if(!m?.water)return false;let n=0;for(let dy=-2;dy<=2;dy++)for(let dx=-3;dx<=3;dx++){const x=Math.max(0,Math.min(31,px+dx)),y=Math.max(0,Math.min(31,py+dy));n+=m.water[y*32+x];}return n>=18;}
   // tiles: those in view. Masks are made at most 24 a frame (new ground is ready in a moment).
@@ -340,13 +349,13 @@ export class StepMarks {
     ctx.save();
     for(const m of this.items){const t=(now-m.born)/(m.kind==='ripple'?700:450);
       if(m.kind==='ripple'){ctx.strokeStyle=`rgba(220,240,255,${0.45*(1-t)})`;ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(m.x,m.y,3+t*9,1.5+t*4,0,0,Math.PI*2);ctx.stroke();}
-      else{ctx.fillStyle=`rgba(190,165,120,${0.4*(1-t)})`;for(let i=0;i<3;i++){const a=m.seed*6+i*2.1;ctx.beginPath();ctx.arc(m.x+Math.cos(a)*(2+t*6),m.y-t*3+Math.sin(a)*2,1.5+t*2,0,Math.PI*2);ctx.fill();}}
+      else{ctx.fillStyle=`rgba(200,175,130,${0.55*(1-t)})`;for(let i=0;i<4;i++){const a=m.seed*6+i*1.6;ctx.beginPath();ctx.arc(m.x+Math.cos(a)*(3+t*8),m.y-t*4+Math.sin(a)*2,2+t*2.5,0,Math.PI*2);ctx.fill();}}
     }
     ctx.restore();
   }
 }
 // What a ground tile is underfoot, from its average colour: 'dust' (dirt, sand), else null.
-export function groundKind(rgb){if(!rgb)return null;const [r,g,b]=rgb;return r>=g&&g>=b&&r-b>30&&r>70?'dust':null;}
+export function groundKind(rgb){if(!rgb)return null;const [r,g,b]=rgb;return r>=g&&g>=b&&r-b>=18&&r>=45?'dust':null;}
 
 // Crossing a map edge: a short sweep from the side you walked out of, instead of a fade.
 export class EdgeSweep {

@@ -176,15 +176,12 @@ function playSound(n,at=null){
 // Footsteps (DirectXClient modOdyssey.bas: sound 4 once a tile while walking): yours from the
 // middle, other players' from where they are (a web-port addition).
 const stepAt=new Map();
-// Where a step lands: a ripple on water-coloured ground (the shimmer's mask), dust on dirt and sand.
-const groundRgb=new Map();
+// Where a step lands: a ripple on water underfoot (the shimmer's mask), dust on dirt and sand as drawn.
 function stepMark(x,y){
   if(!prefs.fx?.steps||!current)return;const t=tileAt(current.map,x,y);if(!t)return;
   const now=performance.now(),px=x*32+16,py=y*32+28;
   if(water.wetAt(t,16,27)){stepMarks.add('ripple',px,py,now);return;}
-  if(!groundRgb.has(t.ground)){tileColors??=new TileColors(sheets.tiles,sheets.overlays);const d=tileColors.ground(t.ground);let r=0,g=0,b=0,n=0;
-    if(d)for(let i=0;i<d.length;i+=4){if(d[i+3]<128)continue;r+=d[i];g+=d[i+1];b+=d[i+2];n++;}groundRgb.set(t.ground,n?[r/n,g/n,b/n]:null);}
-  if(groundKind(groundRgb.get(t.ground))==='dust')stepMarks.add('dust',px,py,now);
+  if(groundKind(water.feetColour(t))==='dust')stepMarks.add('dust',px,py,now);
 }
 function footsteps(state,players,mapId){
   if(!prefs.footsteps)return;
