@@ -1,7 +1,7 @@
 // Graphical enhancements (web-port additions, each switchable in Options → Graphics):
 //   lights      warm, flickering glows around light-source tiles (attribute 19) after dark
 //   tint        the sky's colour through the day: amber dawn, rosy dusk, blue night (outdoors)
-//   weather     the world clock's weather outdoors (rain, storms, fog), shown as each zone has it
+//   weather     the world clock's weather outdoors (rain, storms, fog), or a zone's own override
 //   shadows     a soft shadow under every figure
 //   combat      hit flashes, a red edge when badly hurt, big hits drawn larger, death fades
 //   water       a moving shimmer on water tiles
@@ -51,16 +51,20 @@ export function skyTint(hour){
 export function drawTint(ctx,hour,w,h){const c=skyTint(hour);if(!c)return;ctx.save();ctx.fillStyle=c;ctx.fillRect(0,0,w,h);ctx.restore();}
 
 /* ------------------------------------------------------------------ 3. weather */
-// The world's weather (the world clock's: clear, rain, storm or fog) as a zone shows it: icy
-// places get snow for rain, deserts a sandstorm for a storm (and stay clear in rain), swamps and
-// graveyards have a light mist when it is clear. Zones with the original rain/snow flags keep theirs.
-export function zoneWeather(zoneName,world){
-  const name=String(zoneName??'').toLowerCase();
+// A zone's weather: the world clock's (clear, rain, storm or fog) unless the zone overrides it.
+// The override is a zone setting (Flags2 bits 3-6, a number; the inspector's "Weather override"):
+export const WEATHER_OVERRIDES=['Follow the world','Always clear','Rain','Storm','Fog','Mist','Snow','Sandstorm',
+  'Snowy climate (snow when the world rains)','Desert climate (sand when the world storms)','Misty climate (mist when the world is clear)'];
+export const overrideOf=flags2=>((flags2??0)>>3)&15;
+export function zoneWeather(flags2,world){
   if(!['rain','storm','fog'].includes(world))world='clear';
-  if(/ice|snow|frost|winter|frozen|glacier|tundra|north pole/.test(name))return world==='clear'?null:world==='fog'?'fog':'snow';
-  if(/desert|sand|dune|pyramid|oasis|wastes/.test(name))return world==='storm'?'sand':null;
-  if(/swamp|marsh|bog|haunted|grave|cemetery|crypt/.test(name))return world==='clear'?'mist':world;
-  return world==='clear'?null:world;
+  switch(overrideOf(flags2)){
+    case 1:return null;case 2:return 'rain';case 3:return 'storm';case 4:return 'fog';case 5:return 'mist';case 6:return 'snow';case 7:return 'sand';
+    case 8:return world==='clear'?null:world==='fog'?'fog':'snow';
+    case 9:return world==='storm'?'sand':null;
+    case 10:return world==='clear'?'mist':world;
+    default:return world==='clear'?null:world;
+  }
 }
 // Each kind of weather has its own level, easing toward 1 while it is the weather here and back
 // to 0 when it is not (in over about 3 s, out over about 5 s): leaving a foggy place, the fog

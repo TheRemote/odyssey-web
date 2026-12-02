@@ -11,7 +11,7 @@ import {MapChatHistory,formatMapChat,CHANNEL_COLORS,TellHistory,formatTell} from
 import {validatePasswordChange} from './password-change.mjs';
 import {drawStats,drawInventory,slotAt,itemAtSlot,describeItem,drawObject,rarity,RARITY,compareItem,equipmentRow,durabilityPercent,nextLevelXp} from './hud.mjs';
 import {VisualEffects} from './visual-effects.mjs';
-import {FX_DEFAULTS,FX_LABELS,drawGlows,drawTint,zoneWeather,AmbientWeather,drawShadow,CombatFx,WaterShimmer,Particles,drawDropGlow,Transition,scale2x} from './fx.mjs';
+import {FX_DEFAULTS,FX_LABELS,drawGlows,drawTint,zoneWeather,overrideOf,AmbientWeather,drawShadow,CombatFx,WaterShimmer,Particles,drawDropGlow,Transition,scale2x} from './fx.mjs';
 import {Lighting,Weather} from './lighting.mjs';
 import {tileAt,edgeAt,npcNear} from './world-map.mjs';
 import {TileColors,buildOverview,drawMinimap,drawWorldMap,drawCompass,routeTarget,heading} from './navigation.mjs';
@@ -394,8 +394,10 @@ const water=new WaterShimmer((c,t)=>{
 });
 // The world clock's weather as this zone shows it (fx.mjs), outdoors only.
 function drawAmbient(now,size){
-  const zone=current.zone??{flags:0,flags2:0},outdoors=!(zone.flags&2)&&!(zone.flags&4),ownWeather=(zone.flags2&3)!==0;
-  ambient.draw(ctx,prefs.fx.weather&&outdoors&&!ownWeather?FORCED_WEATHER??zoneWeather(zone.name,current.clock?.weather):null,now,size,size);
+  // A zone's weather override (Flags2 bits 3-6) wins; else the original rain/snow flags keep
+  // theirs (lighting.mjs Weather); else the world clock's weather.
+  const zone=current.zone??{flags:0,flags2:0},outdoors=!(zone.flags&2)&&!(zone.flags&4),override=overrideOf(zone.flags2)>0,ownWeather=(zone.flags2&3)!==0;
+  ambient.draw(ctx,prefs.fx.weather&&outdoors&&(override||!ownWeather)?FORCED_WEATHER??zoneWeather(zone.flags2,current.clock?.weather):null,now,size,size);
 }
 function drawWaterTiles(map,cam,now){
   const tiles=[];

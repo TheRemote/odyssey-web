@@ -1,18 +1,21 @@
 // Graphical enhancements (public/fx.mjs): the parts that decide what to draw.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {skyTint,zoneWeather,CombatFx,Transition,FX_DEFAULTS,FX_LABELS,AmbientWeather} from '../../public/fx.mjs';
+import {skyTint,zoneWeather,overrideOf,WEATHER_OVERRIDES,CombatFx,Transition,FX_DEFAULTS,FX_LABELS,AmbientWeather} from '../../public/fx.mjs';
 
 test('the sky: amber at dawn, rosy at dusk, blue at night, clear at noon',()=>{
   assert.match(skyTint(6.5),/^rgba\(255,160,70,/);assert.match(skyTint(18.5),/^rgba\(255,95,90,/);
   assert.match(skyTint(23),/^rgba\(30,55,140,/);assert.match(skyTint(2),/^rgba\(30,55,140,/);assert.equal(skyTint(12),null);
 });
 
-test('the world\'s weather as each zone shows it',()=>{
-  assert.equal(zoneWeather('South of Crendale','rain'),'rain');assert.equal(zoneWeather('City of Crendale','clear'),null);
-  assert.equal(zoneWeather('Frozen Wastes','rain'),'snow');assert.equal(zoneWeather('Frozen Wastes','clear'),null);
-  assert.equal(zoneWeather('Desert of Ash','rain'),null);assert.equal(zoneWeather('Desert of Ash','storm'),'sand');
-  assert.equal(zoneWeather('Haunted Clearing','clear'),'mist');assert.equal(zoneWeather('Undead Graveyard','fog'),'fog');assert.equal(zoneWeather('Anywhere',undefined),null);
+test('a zone follows the world\'s weather unless its override says otherwise',()=>{
+  const o=n=>n<<3;
+  assert.equal(zoneWeather(0,'rain'),'rain');assert.equal(zoneWeather(0,'clear'),null);assert.equal(zoneWeather(0,'fog'),'fog');
+  assert.equal(zoneWeather(o(1),'storm'),null,'always clear');assert.equal(zoneWeather(o(4),'clear'),'fog');assert.equal(zoneWeather(o(6),'clear'),'snow');
+  assert.equal(zoneWeather(o(8),'rain'),'snow');assert.equal(zoneWeather(o(8),'clear'),null);
+  assert.equal(zoneWeather(o(9),'storm'),'sand');assert.equal(zoneWeather(o(9),'rain'),null);
+  assert.equal(zoneWeather(o(10),'clear'),'mist');assert.equal(zoneWeather(o(10)|1,'rain'),'rain','the original rain bit does not change the override');
+  assert.equal(overrideOf(o(5)|4|1),5);assert.equal(WEATHER_OVERRIDES.length,11);
 });
 
 test('combat effects: a monster that lost health flashes; one gone while hurt fades; a heavy hit reddens the edge',()=>{

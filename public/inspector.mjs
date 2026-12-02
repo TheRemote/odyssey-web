@@ -2,6 +2,7 @@
 // client's frmMapProperties/frmMapAtt map editor and frmObject, frmMonster,
 // frmNPC, frmMagic, frmPrefix/frmSuffix and frmHall forms.
 import {randomizeTiles} from './randomize-tiles.mjs';
+import {WEATHER_OVERRIDES,overrideOf} from './fx.mjs';
 const $=id=>document.getElementById(id);
 const SESSION_KEY='odyssey.exploration.sessionId';
 let sessionId=null,content=null,sheets=null,tab='maps',selected=null,draft=null,filter='';
@@ -57,7 +58,7 @@ const NPC_FLAGS=['Banker','Can repair','Can sell to'];
 const CLASSES=['Knight','Mage','Rogue','Cleric'];
 const MOD_TYPES={8:'Max HP',9:'Max energy',10:'Max mana',11:'Damage',12:'Defense',13:'Magic defense'};
 const MAP_FLAGS=['Friendly','Indoors','Always dark','Monsters start on map','Double monsters',"Can't attack monsters",'Anyone can fight (PK)','Arena'];
-const MAP_FLAGS2=['Raining','Snowing',"Don't reset",'Flag 3','Flag 4','Flag 5','Flag 6','Flag 7'];
+const MAP_FLAGS2=['Raining (original)','Snowing (original)',"Don't reset",'Weather override','Weather override','Weather override','Weather override','Flag 7'];
 const ATT_NAMES={0:'None',1:'Wall',2:'Warp',3:'Key door',4:'Door',5:'Keep',6:'No attack',7:'Object',8:'Touch plate',9:'Damage',10:'No monster',11:'Script',12:'Click',13:'Fish',14:'Ore',15:'Wall (arrows pass)',16:'Tree',17:'Directional wall',18:'Display sprite',19:'Light',20:'Light dampening',21:'Display object',22:'Outdoor light',23:'Quest'};
 
 /* ---------------------------------------------------------------- generic helpers */
@@ -794,7 +795,10 @@ function zoneForm(z){
     inheritable(z,'name','Name',()=>h('input',{maxlength:60,value:z.name,onchange:e=>{snapshotMeta();z.name=e.target.value;draw();}})),
     inheritable(z,'music','Music',()=>numField(z,'music','Music (mus<N>.mid, 0 = none)',{max:255})),
     inheritable(z,'flags','Flags',()=>bitBoxes(z,'flags',MAP_FLAGS)),
-    inheritable(z,'flags2','Weather',()=>bitBoxes(z,'flags2',MAP_FLAGS2,0b11)),
+    inheritable(z,'flags2','Weather',()=>h('div',{},bitBoxes(z,'flags2',MAP_FLAGS2,0b11),
+      // Weather override (fx.mjs: Flags2 bits 3-6). "Follow the world" uses the world clock's weather.
+      h('label',{class:'field'},'Weather override',h('select',{onchange:e=>{snapshotMeta();z.flags2=((z.flags2??0)&~(15<<3))|(Number(e.target.value)<<3);draw();}},
+        WEATHER_OVERRIDES.map((t,i)=>h('option',{value:i,selected:overrideOf(z.flags2)===i},t)))))),
     h('div',{class:'field wide'},h('label',{},h('input',{type:'checkbox',checked:!!z.boot,onchange:e=>{snapshotMeta();z.boot=e.target.checked?{map:draft.id,x:Math.floor((z.x1+z.x2)/2),y:Math.floor((z.y1+z.y2)/2)}:null;renderSide();}}),'Boot location (where players are sent when booted or respawned here)'),
       z.boot?h('div',{class:'form'},numField(z.boot,'map','Map',{min:1,max:3000}),numField(z.boot,'x','X'),numField(z.boot,'y','Y')):null)];
 }
