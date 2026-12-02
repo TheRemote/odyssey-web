@@ -11,7 +11,7 @@ import {MapChatHistory,formatMapChat,CHANNEL_COLORS,TellHistory,formatTell} from
 import {validatePasswordChange} from './password-change.mjs';
 import {drawStats,drawInventory,slotAt,itemAtSlot,describeItem,drawObject,rarity,RARITY,compareItem,equipmentRow,durabilityPercent,nextLevelXp} from './hud.mjs';
 import {VisualEffects} from './visual-effects.mjs';
-import {FX_DEFAULTS,FX_LABELS,drawGlows,drawTint,zoneWeather,overrideOf,AmbientWeather,drawShadow,CombatFx,WaterShimmer,Particles,drawDropGlow,Transition,scale2x} from './fx.mjs';
+import {FX_DEFAULTS,FX_LABELS,drawGlows,drawTint,SkyFade,zoneWeather,overrideOf,AmbientWeather,drawShadow,CombatFx,WaterShimmer,Particles,drawDropGlow,Transition,scale2x} from './fx.mjs';
 import {Lighting,Weather} from './lighting.mjs';
 import {tileAt,edgeAt,npcNear} from './world-map.mjs';
 import {TileColors,buildOverview,drawMinimap,drawWorldMap,drawCompass,routeTarget,heading} from './navigation.mjs';
@@ -48,7 +48,7 @@ const KEY_DEFAULTS=Object.freeze({up:'w',down:'s',left:'a',right:'d',pickup:'g',
 const KEY_LABELS={up:'Move up',down:'Move down',left:'Move left',right:'Move right',pickup:'Pick up',reply:'Reply to last tell',tell:'Tell',broadcast:'Broadcast',map:'World map',minimap:'Minimap zoom',
   ...Object.fromEntries(SLOTS.map(n=>[`slot${n}`,`Hotbar ${n}`]))};
 const prefs=loadPrefs();
-const lighting=new Lighting(),weather=new Weather(),ambient=new AmbientWeather(),combatFx=new CombatFx(),particles=new Particles(),transition=new Transition();// ?weather=rain|snow|fog|sand shows that weather (for checking how it looks).
+const skyFade=new SkyFade(),lighting=new Lighting(),weather=new Weather(),ambient=new AmbientWeather(),combatFx=new CombatFx(),particles=new Particles(),transition=new Transition();// ?weather=rain|snow|fog|sand shows that weather (for checking how it looks).
 const FORCED_WEATHER=(w=>['rain','storm','snow','fog','sand'].includes(w)?w:null)(new URLSearchParams(location.search).get('weather'));
 const music=new MapMusic();
 // ShowMap -> PlayMidi(Map.MIDI): music changes only when the number changes; 0 stops.
@@ -624,7 +624,7 @@ function render(){
   // Screen overlays (fx.mjs): ambient weather and the sky outdoors, a red edge when hurt, warp fades.
   {const zone=current.zone??{flags:0,flags2:0},outdoors=!(zone.flags&2)&&!(zone.flags&4),ownWeather=(zone.flags2&3)!==0;
     if(!prefs.lighting)drawAmbient(now,384);
-    if(prefs.fx.tint&&outdoors&&current.clock)drawTint(ctx,current.clock.hour,384,384);
+    {const sky=skyFade.step(outdoors,now);if(prefs.fx.tint&&current.clock)drawTint(ctx,current.clock.hour,384,384,sky);}
     if(prefs.fx.combat)combatFx.drawHurt(ctx,now);
     if(prefs.fx.transitions)transition.draw(ctx,now);}
   // Getting around: the waypoint compass, the corner minimap, and the world map window when open.

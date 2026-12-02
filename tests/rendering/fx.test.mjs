@@ -1,7 +1,7 @@
 // Graphical enhancements (public/fx.mjs): the parts that decide what to draw.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {skyTint,zoneWeather,overrideOf,WEATHER_OVERRIDES,CombatFx,Transition,FX_DEFAULTS,FX_LABELS,AmbientWeather} from '../../public/fx.mjs';
+import {skyTint,SkyFade,zoneWeather,overrideOf,WEATHER_OVERRIDES,CombatFx,Transition,FX_DEFAULTS,FX_LABELS,AmbientWeather} from '../../public/fx.mjs';
 
 test('the sky: amber at dawn, rosy at dusk, blue at night, clear at noon',()=>{
   assert.match(skyTint(6.5),/^rgba\(255,160,70,/);assert.match(skyTint(18.5),/^rgba\(255,95,90,/);
@@ -43,4 +43,11 @@ test('weather fades in over about 3 s and away over about 5 s when you leave it'
   const mid=w.layers.get('fog')?.level;assert.ok(mid>0.4&&mid<0.6,`half gone after 2.5 s: ${mid}`);
   for(let i=0;i<30;i++){t+=100;w.draw(ctx,null,t);}
   assert.equal(w.layers.has('fog'),false,'gone after 5 s');
+});
+
+test('the sky colour eases out over about 3 s on going into a dark place, and back in',()=>{
+  const f=new SkyFade();let t=0;assert.equal(f.step(true,t),1);
+  for(let i=0;i<15;i++){t+=100;f.step(false,t);}const half=f.step(false,t);assert.ok(half>0.3&&half<0.7,String(half));
+  for(let i=0;i<20;i++){t+=100;f.step(false,t);}assert.equal(f.step(false,t),0);
+  for(let i=0;i<40;i++){t+=100;f.step(true,t);}assert.equal(f.step(true,t),1);
 });

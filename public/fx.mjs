@@ -48,7 +48,17 @@ export function skyTint(hour){
   if(night>0.01)return `rgba(30,55,140,${(0.16*clamp(night,0,1)).toFixed(3)})`;
   return null;
 }
-export function drawTint(ctx,hour,w,h){const c=skyTint(hour);if(!c)return;ctx.save();ctx.fillStyle=c;ctx.fillRect(0,0,w,h);ctx.restore();}
+// amount: 0-1, how much of the sky shows here (eased by SkyFade as you go in and out of doors).
+export function drawTint(ctx,hour,w,h,amount=1){const c=skyTint(hour);if(!c||!(amount>0))return;ctx.save();ctx.globalAlpha=amount;ctx.fillStyle=c;ctx.fillRect(0,0,w,h);ctx.restore();}
+// Eases the sky's share toward 1 outdoors and 0 indoors or in always-dark places (about 3 s),
+// so walking into a dark zone the dusk colour fades rather than vanishing.
+export class SkyFade {
+  constructor(){this.level=null;this.at=0;}
+  step(outdoors,now){const dt=Math.min(100,now-(this.at||now));this.at=now;
+    if(this.level===null)this.level=outdoors?1:0;
+    this.level=outdoors?Math.min(1,this.level+dt/3000):Math.max(0,this.level-dt/3000);
+    return this.level*this.level*(3-2*this.level);}
+}
 
 /* ------------------------------------------------------------------ 3. weather */
 // A zone's weather: the world clock's (clear, rain, storm or fog) unless the zone overrides it.
