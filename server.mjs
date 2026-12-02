@@ -2102,11 +2102,13 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
         // wrote them to its socket) so the pace doesn't depend on the round trip. Each is a
         // step from wherever the player is when it arrives: two the network swaps still end
         // where the client put the player.
-        // Pace: each accepted step moves the earliest-next-step clock on by 40 ms (staff) or
-        // 90 ms (walking); a step is refused only while that clock is more than three steps
-        // ahead. The average speed is the same as a fixed wait, but steps the network delivers
-        // bunched together aren't refused (a refused step snaps the client back a tile).
-        const now=Date.now(),interval=free?40:90;
+        // Pace: each accepted step moves the earliest-next-step clock on by the time a step takes
+        // (a walking step is 416 ms, a running one 208 ms - animation.mjs; 40 ms for staff),
+        // a little less for timer jitter; a step is refused only while that clock is more than
+        // three steps ahead. The average speed is held to the game's, but steps the network
+        // delivers bunched together aren't refused (a refused step snaps the client back a tile).
+        // (It was 90 ms for everyone: a modified client could walk four times as fast.)
+        const now=Date.now(),interval=free?40:playerMovementStep(session.state,data.running)===4?195:395;
         if(!session.lastMove)session.moveClock=0; // lastMove 0: no wait owed (login, tests)
         const clock=Math.max(session.moveClock??0,now);
         if(clock-now>interval*3) return reply({ok:false,event:'cooldown',message:''});

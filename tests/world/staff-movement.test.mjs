@@ -68,3 +68,18 @@ test('moves stream: several sent at once all apply, the pace still holds',async 
   await settle(300);
   assert.equal((await api.post('/api/move',{sessionId:staff.id,direction:'right',free:true})).data.event,'move','once time has passed, moving again is fine');
 });
+
+test('players are held to the game step time: a client sending steps faster than a walk is refused',async t=>{
+  const api=await start(t);
+  const pc=await player(t,api,'Hasty');
+  // A long open row to walk along.
+  const map=api.internals.maps.get(1);let spot=null;
+  for(const t2 of map.tiles){let ok=true;for(let i=0;i<=8&&ok;i++){const u=tileAt(map,t2.x+i,t2.y);ok=!!u&&u.att===0&&!u.att2;}if(ok){spot={x:t2.x,y:t2.y};break;}}
+  assert.ok(spot,'open ground');
+  api.internals.commit(pc.id,()=>{Object.assign(pc.session.state,{mapId:1,...spot,direction:3});return {ok:true};});pc.session.lastMove=0;
+  // Eight steps 120 ms apart (a walk is 416 ms a step): a few go on the allowance for steps the
+  // network bunches, then the client is held to a walk's pace. (At the old 90 ms all eight went.)
+  const events=[];for(let i=0;i<8;i++){events.push((await api.post('/api/move',{sessionId:pc.id,direction:'right'})).data.event);await new Promise(r=>setTimeout(r,120));}
+  const moved=pc.session.state.x-spot.x;
+  assert.ok(moved>=3&&moved<=6,`moved ${moved} tiles`);assert.ok(events.includes('cooldown'),'later steps refused');
+});
