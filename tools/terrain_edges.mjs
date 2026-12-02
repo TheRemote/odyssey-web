@@ -5,6 +5,8 @@
 //          south 17, east 11, west 9; land on two sides 2 (north+west), 4 (north+east),
 //          16 (south+west), 18 (south+east); where a bank turns (land only at a diagonal) the
 //          corner pieces 563 (north-west), 562 (north-east), 556 (south-west), 555 (south-east).
+//   rock:  floor or water (--base) beside rock (--land): the map makers' rock edges (crest,
+//          overhang, sides, corners), on the floor/water tile.
 //   crest: water with rock (--land) just south gets the mountain crest the map makers use on
 //          every rock edge (1:84,113): background 1 711, foreground 1 710/711/712.
 //   lava:  the lava tile gets the dark dirt bank on the side facing the land - north 1080,
@@ -24,10 +26,11 @@ const args=process.argv.slice(2),flag=n=>{const i=args.indexOf(n);return i>=0?ar
 const saveFile=flag('--save'),mapId=Number(flag('--map')),kind=flag('--kind'),apply=args.includes('--apply');
 const land=new Set((flag('--land')??'').split(',').filter(Boolean).map(Number));
 const rect=flag('--rect')?.split(',').map(Number)??null;
-if(!saveFile||!Number.isInteger(mapId)||!['water','lava','crest'].includes(kind)||!land.size||[...land].some(v=>!Number.isInteger(v))||(rect&&(rect.length!==4||rect.some(v=>!Number.isInteger(v))))){
-  console.error('Usage: node tools/terrain_edges.mjs --save <sessions.json> --map M --kind water|lava|crest --land g1,g2 [--rect x1,y1,x2,y2] [--apply]');process.exit(2);}
+const baseArg=(flag('--base')??'').split(',').filter(Boolean).map(Number);
+if(!saveFile||!Number.isInteger(mapId)||!['water','lava','crest','rock'].includes(kind)||!land.size||[...land].some(v=>!Number.isInteger(v))||(rect&&(rect.length!==4||rect.some(v=>!Number.isInteger(v))))){
+  console.error('Usage: node tools/terrain_edges.mjs --save <sessions.json> --map M --kind water|lava|crest|rock --land g1,g2 [--base g1,g2] [--rect x1,y1,x2,y2] [--apply]');process.exit(2);}
 
-const BASE=kind==='lava'?new Set([182,1173]):new Set([10]);
+const BASE=baseArg.length?new Set(baseArg):kind==='lava'?new Set([182,1173]):new Set([10]);
 const SIDE=kind==='water'?{N:3,S:17,E:11,W:9}:{N:1080,E:1072,S:1066,W:1074};
 const CORNER2=kind==='water'?{NW:2,NE:4,SW:16,SE:18}:null;               // two sides, one piece
 // Inner corners (land only at a diagonal, where a bank turns): the map makers' corner pieces for
@@ -91,7 +94,27 @@ if(kind==='water')for(const [k,t] of T){const [x,y]=k.split(',').map(Number);
   if(!inRect(x,y)||!land.has(t[0])||![0,1].includes(t[6])||t[11])continue;
   const L=WATER_PIECES.has(t[1])&&!WET.has(t[2])?1:WATER_PIECES.has(t[2])&&!WET.has(t[1])?2:0;if(!L)continue;
   const q=wantAt(x,y);if(q!==null&&q!==t[L]){set(x,y,L,q);reconciled++;}}
-if(kind!=='crest')for(const [k,t] of T){
+// Rock edges (the map makers' own, on the floor or water tile beside the rock; learnt from how
+// they edge rock everywhere): rock south 711 crest (foreground; 710/712 along the row), north the
+// overhang 732 (background), east 740, west 741 (foreground); two sides: east+south 710,
+// south+west 712, north+east 732+740, north+west 732+744; only a diagonal: north-east 743,
+// north-west 751 (background), south-east 740, south-west 741 (foreground).
+if(kind==='rock'){
+  const CREST=[711,711,712,710];
+  for(const [k,t] of T){const [x,y]=k.split(',').map(Number);
+    if(!inRect(x,y)||!BASE.has(t[0])||t[2]||t[3]||t[4]||t[5]||![0,1].includes(t[6])||t[11])continue;
+    const r=(dx,dy)=>isLand(x+dx,y+dy),N=r(0,-1),E=r(1,0),S=r(0,1),Wd=r(-1,0),key=[N&&'N',E&&'E',S&&'S',Wd&&'W'].filter(Boolean).join('');
+    let bg=0,fg=0;
+    switch(key){
+      case 'S':fg=CREST[((x*7)^(y*13))%CREST.length];break;case 'N':bg=732;break;case 'E':fg=740;break;case 'W':fg=741;break;
+      case 'ES':fg=710;break;case 'SW':fg=712;break;case 'NE':bg=732;fg=740;break;case 'NW':bg=732;fg=744;break;
+      case '':{const d=[['NE',1,-1],['NW',-1,-1],['SE',1,1],['SW',-1,1]].filter(([,dx,dy])=>r(dx,dy));
+        if(d.length===1)({NE:()=>{bg=743;},NW:()=>{bg=751;},SE:()=>{fg=740;},SW:()=>{fg=741;}})[d[0][0]]();break;}
+    }
+    if(!bg&&!fg)continue;if(bg)set(x,y,2,bg);if(fg)set(x,y,4,fg);tiles++;
+  }
+}
+if(kind!=='crest'&&kind!=='rock')for(const [k,t] of T){
   const [x,y]=k.split(',').map(Number);
   // a plain water/lava tile (no attribute other than a wall or none; none in the second slot) with
   // both overlay layers free
