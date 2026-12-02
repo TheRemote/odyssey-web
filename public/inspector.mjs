@@ -1,6 +1,7 @@
 // Odyssey Inspector: staff editors for the live world, modelled on the original
 // client's frmMapProperties/frmMapAtt map editor and frmObject, frmMonster,
 // frmNPC, frmMagic, frmPrefix/frmSuffix and frmHall forms.
+import {randomizeTiles} from './randomize-tiles.mjs';
 const $=id=>document.getElementById(id);
 const SESSION_KEY='odyssey.exploration.sessionId';
 let sessionId=null,content=null,sheets=null,tab='maps',selected=null,draft=null,filter='';
@@ -629,22 +630,12 @@ function fillTiles(x0,y0){
     for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,ny=y+dy;if(nx>=bx&&nx<bx+12&&ny>=by&&ny<by+12)stack.push([nx,ny]);}}
   draw();
 }
-// frmMain lblEditMode Case 10 (Trees) and 11 (Grass): the original re-rolled the trees
-// and grass of the 12x12 map being edited; here, of the block last clicked.
-const TREES=[[63,56],[504,497],[693,686],[1505,1498],[1499,1492],[63,56],[659,652],[673,666],[691,684],[1302,1295],[692,685]];
-const TRUNKS=new Set([63,504,693,1505,1499,1302,1501,692,691,673,659]),TOPS=new Set([56,497,686,1498,1492]);
 function randomizeBlock(kind){
   const [bx,by]=ed.block??[Math.floor((ed.scroller.scrollLeft+ed.scroller.clientWidth/2)/TS()/12),Math.floor((ed.scroller.scrollTop+ed.scroller.clientHeight/2)/TS()/12)];
   if(!ed.chunks.has(key(bx,by))){toast('That block is empty.',true);return;}
   const entry=beginUndo();let n=0;
   const set=(x,y,slot,v)=>{const t=packedAt(x,y);if(!t||t[slot]===v)return;const k=key(Math.floor(x/12),Math.floor(y/12));rememberChunk(entry,k);t[slot]=v;markChunk(k);n++;};
-  for(let a=0;a<12;a++)for(let b=0;b<12;b++){
-    const x=bx*12+a,y=by*12+b,t=packedAt(x,y);
-    if(kind==='trees'){
-      if(TRUNKS.has(t[2])){const [trunk,top]=TREES[Math.floor(Math.random()*11)];set(x,y,2,trunk);if(b>0)set(x,y-1,4,top);}
-      if(b===11&&TOPS.has(t[4]))set(x,y,4,Math.random()<.5?56:497);
-    }else if(t[0]===33||(t[0]>567&&t[0]<596))set(x,y,0,Math.floor(Math.random()*5)!==4?568+Math.floor(Math.random()*18):586+Math.floor(Math.random()*10));
-  }
+  randomizeTiles(kind,bx,by,packedAt,set);
   if(!n)ed.undo.pop();
   toast(n?`${kind==='trees'?'Trees':'Grass'} randomized in block ${bx},${by} (${n} tiles). Save to keep it.`:`No ${kind} to randomize in block ${bx},${by}.`);draw();
 }
