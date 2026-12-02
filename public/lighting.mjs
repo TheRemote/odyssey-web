@@ -13,6 +13,7 @@ const bit=(v,b)=>(v&(1<<b))!==0;
 // light adds the darkness level where it stands.
 // Ground tiles that give off light (strength in AttData(0) terms): bright lava, ember ground.
 export const GLOWING_GROUND=new Map([[182,70],[1173,70],[1167,35]]);
+import {glowOf} from './fx.mjs';
 export class Lighting {
   constructor(){this.map=new Uint8ClampedArray(LW*LH);this.canvas=null;this.image=null;this.key=null;this.shown=false;}
   // modLighting UpdateLights: indoor/always-dark zones ignore the outdoor level.
@@ -93,7 +94,7 @@ export class Lighting {
       if(t.att===20||t.att===22||t.att2===22){opts[(ty-ty0)*cols+tx-tx0]=1;if(visible)special.push(t);}
     }
     // Where the light sources are on screen, and how dark it is there (fx.mjs glows).
-    this.glowSources=sources.map(t=>{const u=t.glowing?null:tileAt(map,t.x,t.y);return {x:t.x*32+16-cam.x,y:t.y*32+16-cam.y,radius:t.attData[0]||64,tx:t.x,ty:t.y,dark:darknessAt(t.x,t.y),color:u&&[u.bg1,u.bg2,u.fg1,u.fg2].some(v=>[209,210,870,871].includes(v))?'blue':'warm'};});
+    this.glowSources=sources.map(t=>{const u=t.glowing?null:tileAt(map,t.x,t.y);return {x:t.x*32+16-cam.x,y:t.y*32+16-cam.y,radius:t.attData[0]||64,tx:t.x,ty:t.y,dark:darknessAt(t.x,t.y),color:glowOf(t.glowing?0:(t.attData[3]??0),u&&[u.bg1,u.bg2,u.fg1,u.fg2].some(v=>[209,210,870,871].includes(v))?'blue':'warm')};});
     if(!anyDark&&!special.length)return;
     const m=this.map;
     // Light-map cells covering a tile (screen pixels -> cells).

@@ -12,7 +12,7 @@
 
 export const FX_DEFAULTS=Object.freeze({lights:true,tint:true,weather:true,shadows:true,combat:true,water:true,particles:true,transitions:true,life:true,steps:true,smooth:false});
 export const FX_LABELS=[['lights','Glowing, flickering light sources'],['tint','Dawn, dusk and night colours'],['weather','Weather (rain, storms, snow, fog, sand)'],
-  ['shadows','Shadows under figures and walls'],['combat','Combat effects (hit flash, big hits, fades)'],['water','Shimmering water'],['particles','Spell sparks and glowing drops'],
+  ['shadows','Shadows under figures'],['combat','Combat effects (hit flash, big hits, fades)'],['water','Shimmering water'],['particles','Spell sparks and glowing drops'],
   ['transitions','Fade on warps, sweep on map edges'],['life','Butterflies and fireflies'],['steps','Footstep dust and ripples'],['smooth','Smooth pixel art (Scale2x; uses more memory)']];
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -20,6 +20,11 @@ const hash=text=>{let h=2166136261;for(const ch of String(text)){h^=ch.charCodeA
 
 /* ------------------------------------------------------------------ 1. light sources */
 // sources: [{x, y, radius, dark}] in screen pixels (Lighting.draw's glowSources).
+// A light's glow colour: its AttData(3) (the inspector's 'Glow colour'), 0 = by its graphic
+// (blue magic flames cool, the rest warm). [inner, outer] RGB.
+export const LIGHT_COLOURS=['Automatic','Warm (fire)','Blue','Green','Red','White','Violet','No glow'];
+const GLOW_RGB={warm:['255,170,80','255,120,40'],blue:['130,180,255','90,130,255'],green:['150,255,140','80,200,90'],red:['255,110,90','220,50,40'],white:['255,250,235','220,220,210'],violet:['210,150,255','150,90,230']};
+export const glowOf=(code,auto)=>[null,'warm','blue','green','red','white','violet','none'][code]??auto;
 // Each source carries `dark`, the darkness of its own tile (0 day – 255).
 export function drawGlows(ctx,sources,now){
   if(!sources?.length)return;
@@ -31,7 +36,8 @@ export function drawGlows(ctx,sources,now){
     const flicker=0.88+0.06*Math.sin(now/310+seed)+0.04*Math.sin(now/173+seed*2.3)+0.025*Math.sin(now/71+seed*4.1);
     const r=Math.max(24,s.radius*0.7)*(0.97+0.02*Math.sin(now/410+seed*1.7)+0.01*Math.sin(now/127+seed*3.1));
     const g=ctx.createRadialGradient(s.x,s.y,0,s.x,s.y,r);
-    const [c0,c1]=s.color==='blue'?['130,180,255','90,130,255']:['255,170,80','255,120,40'];
+    if(s.color==='none')continue;
+    const [c0,c1]=GLOW_RGB[s.color]??GLOW_RGB.warm;
     g.addColorStop(0,`rgba(${c0},${(0.5*strength*flicker).toFixed(3)})`);g.addColorStop(0.4,`rgba(${c1},${(0.22*strength).toFixed(3)})`);g.addColorStop(1,`rgba(${c1},0)`);
     ctx.fillStyle=g;ctx.fillRect(s.x-r,s.y-r,r*2,r*2);
   }
@@ -172,9 +178,13 @@ export class WaterShimmer {
     const x=this.scratch.getContext('2d',{willReadFrequently:true});x.clearRect(0,0,32,32);this.drawLayers(x,t);
     const d=x.getImageData(0,0,32,32),p=d.data;let n=0;
     for(let i=0;i<p.length;i+=4){const water=p[i+3]>200&&p[i+2]>p[i]+28&&p[i+2]>=p[i+1]-6;if(water){p[i]=205;p[i+1]=230;p[i+2]=255;p[i+3]=255;n++;}else p[i+3]=0;}
-    let m=null;if(n>=20){m=document.createElement('canvas');m.width=m.height=32;m.getContext('2d').putImageData(d,0,0);}
+    // At least 120 of 1024 pixels: real water, not a few blue flowers or gems in a tile's art.
+    let m=null;if(n>=120){m=document.createElement('canvas');m.width=m.height=32;m.getContext('2d').putImageData(d,0,0);
+      m.water=new Uint8Array(1024);for(let i=0;i<1024;i++)m.water[i]=p[i*4+3]?1:0;}
     this.masks.set(key,m);if(this.masks.size>3000)this.masks.delete(this.masks.keys().next().value);return m;
   }
+  // Is the spot (px, py) inside a tile (0-31) water? (Footstep ripples.)
+  wetAt(t,px,py){const m=this.mask(t);if(!m?.water)return false;let n=0;for(let dy=-2;dy<=2;dy++)for(let dx=-3;dx<=3;dx++){const x=Math.max(0,Math.min(31,px+dx)),y=Math.max(0,Math.min(31,py+dy));n+=m.water[y*32+x];}return n>=18;}
   // tiles: those in view. Masks are made at most 24 a frame (new ground is ready in a moment).
   draw(ctx,tiles,now){
     this.budget=24;ctx.save();
@@ -293,7 +303,11 @@ export class AmbientLife {
   constructor(){this.items=[];this.at=0;}
   update(now,{day,outdoors,cam,isGrass}){
     const dt=Math.min(100,now-(this.at||now));this.at=now;
-    const want=!outdoors?0:day?5:12,kind=day?'butterfly':'firefly';
+    // How many: varies by place (a 12x12 block) and by the time (every 5 minutes); some places
+    // have none, some a few, some a swarm (fireflies up to ~25).
+    const bx=Math.floor((cam.x+192)/384),by=Math.floor((cam.y+192)/384),slot=Math.floor(Date.now()/300000);
+    let h=Math.imul(bx*73856093^by*19349663^slot*83492791,0x9e3779b1)>>>0;h=(h^(h>>>15))>>>0;const r=(h%1000)/1000;
+    const want=!outdoors?0:day?(r<0.3?0:Math.round(2+r*6)):(r<0.25?0:r<0.6?Math.round(3+r*8):Math.round(10+r*15)),kind=day?'butterfly':'firefly';
     this.items=this.items.filter(b=>b.kind===kind&&b.x>cam.x-64&&b.x<cam.x+448&&b.y>cam.y-64&&b.y<cam.y+448&&now-b.born<b.life);
     for(let tries=0;this.items.length<want&&tries<20;tries++){
       const x=cam.x+Math.random()*384,y=cam.y+Math.random()*384;if(!isGrass(Math.floor(x/32),Math.floor(y/32)))continue;

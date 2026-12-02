@@ -51,3 +51,9 @@ test('Carnage rotates its games night by night, capture the flag among them; the
   assert.equal(carnageGame(5).kind,CARNAGE_ORDER[5]);
   const s=eventSummary(eventBoard({82:1,85:30,89:20},{hour:12}));assert.equal(s.open,true);assert.equal(s.alsoOpen.length,2);
 });
+
+test('a waiting room found open with no start time (after a restart) starts or closes three minutes later',()=>{
+  const flags={82:1,85:1},ran=[],state={};const c=(now)=>({flags,hour:12,before:11.9,now,run:n=>{ran.push(n);flags[82]=n==='CARNHOST'?(flags[82]?0:1):0;},waiting:()=>0,announce:()=>{}});
+  runSchedule(state,c(0));assert.equal(state.carnageAt,CARNAGE_WAIT);assert.deepEqual(ran,[]);
+  runSchedule(state,c(CARNAGE_WAIT));assert.deepEqual(ran,['CARNHOST'],'nobody came: closed');assert.equal(flags[82],0);
+});

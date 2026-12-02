@@ -78,6 +78,9 @@ export function runSchedule(state,ctx){
   const until=minutesUntil(hour,NIGHTFALL);
   if(f(82)===0&&until<=6&&until>4&&state.warned!==Math.floor(now/(DAY_MINUTES*60000))){
     state.warned=Math.floor(now/(DAY_MINUTES*60000));announce(`Carnage opens at nightfall, in about ${until} minutes. No items or experience are lost.`);}
+  // A waiting room open with no start time (a restart while it was open, or a staff /carn host):
+  // it gets the usual three minutes, rather than staying open and announcing itself forever.
+  if(f(82)===1&&!state.carnageAt){state.carnageAt=now+CARNAGE_WAIT;state.game??=carnageGame(Math.floor(now/(DAY_MINUTES*60000)));}
   if(crossed(before,hour,NIGHTFALL)&&f(82)===0){
     state.game=carnageGame(Math.floor(now/(DAY_MINUTES*60000)));run('CARNHOST');state.carnageAt=now+CARNAGE_WAIT;
     announce(`Tonight's Carnage is ${state.game.name}. It starts in 3 minutes: type /carn to join.`);}

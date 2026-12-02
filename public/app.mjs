@@ -11,7 +11,7 @@ import {MapChatHistory,formatMapChat,CHANNEL_COLORS,TellHistory,formatTell} from
 import {validatePasswordChange} from './password-change.mjs';
 import {drawStats,drawInventory,slotAt,itemAtSlot,describeItem,drawObject,rarity,RARITY,compareItem,equipmentRow,durabilityPercent,nextLevelXp} from './hud.mjs';
 import {VisualEffects} from './visual-effects.mjs';
-import {drawWallShadows,BarAnim,drawLevelFlash,AmbientLife,StepMarks,groundKind,EdgeSweep,FX_DEFAULTS,FX_LABELS,drawGlows,drawTint,SkyFade,zoneWeather,overrideOf,AmbientWeather,drawShadow,CombatFx,WaterShimmer,Particles,drawDropGlow,Transition,scale2x} from './fx.mjs';
+import {BarAnim,drawLevelFlash,AmbientLife,StepMarks,groundKind,EdgeSweep,FX_DEFAULTS,FX_LABELS,drawGlows,drawTint,SkyFade,zoneWeather,overrideOf,AmbientWeather,drawShadow,CombatFx,WaterShimmer,Particles,drawDropGlow,Transition,scale2x} from './fx.mjs';
 import {Lighting,Weather} from './lighting.mjs';
 import {tileAt,edgeAt,npcNear} from './world-map.mjs';
 import {TileColors,buildOverview,drawMinimap,drawWorldMap,drawCompass,routeTarget,heading} from './navigation.mjs';
@@ -181,7 +181,7 @@ const groundRgb=new Map();
 function stepMark(x,y){
   if(!prefs.fx?.steps||!current)return;const t=tileAt(current.map,x,y);if(!t)return;
   const now=performance.now(),px=x*32+16,py=y*32+28;
-  if(water.mask(t)){stepMarks.add('ripple',px,py,now);return;}
+  if(water.wetAt(t,16,27)){stepMarks.add('ripple',px,py,now);return;}
   if(!groundRgb.has(t.ground)){tileColors??=new TileColors(sheets.tiles,sheets.overlays);const d=tileColors.ground(t.ground);let r=0,g=0,b=0,n=0;
     if(d)for(let i=0;i<d.length;i+=4){if(d[i+3]<128)continue;r+=d[i];g+=d[i+1];b+=d[i+2];n++;}groundRgb.set(t.ground,n?[r/n,g/n,b/n]:null);}
   if(groundKind(groundRgb.get(t.ground))==='dust')stepMarks.add('dust',px,py,now);
@@ -575,7 +575,6 @@ function render(){
   ctx.save();ctx.scale(zoom,zoom);ctx.translate(-cam.x,-cam.y);
   syncDoors(opened);drawBlocks(map,cam,'below',frame,opened);
   if(prefs.fx.water)drawWaterTiles(map,cam,now);
-  if(prefs.fx.shadows)drawWallShadows(ctx,(x,y)=>tileAt(map,x,y),Math.floor(cam.x/32),Math.floor(cam.y/32)-1,Math.floor((cam.x+383)/32),Math.floor((cam.y+383)/32));
   if(prefs.fx.steps)stepMarks.draw(ctx,now);
   if(prefs.fx.particles)for(const item of current.groundItems??[]){const o=catalog.get(item.objectId),r=rarity(item,o);if(r&&r!=='common')drawDropGlow(ctx,item.x*32,item.y*32,RARITY[r],now);}
   for(const item of current.groundItems??[]){const sp=catalog.get(item.objectId)?.sprite;if(sp>0&&sp*32<=sheets.objects.height)blit(sheetFrame(sheets.objects,0,(sp-1)*32),item.x*32,item.y*32);}
@@ -2009,6 +2008,7 @@ $('description-form').addEventListener('submit',e=>{
 for(const [key,text] of FX_LABELS){const box=h('input',{type:'checkbox',id:`opt-fx-${key}`});
   box.checked=!!prefs.fx[key];box.addEventListener('change',()=>{prefs.fx[key]=box.checked;savePrefs();if(key==='smooth'){frameCache.clear();tileCache.images.clear();}});
   $('opt-graphics').append(h('label',{class:'check'},box,' '+text));}
+$('opt-graphics').append(h('button',{type:'button',onclick:()=>{prefs.fx={...FX_DEFAULTS};savePrefs();frameCache.clear();tileCache.images.clear();renderOptions?.();}},'Reset graphics to defaults'));
 for(const [id,key] of [['opt-broadcasts','broadcasts'],['opt-names','names'],['opt-lighting','lighting'],['opt-footsteps','footsteps']])$(id).addEventListener('change',e=>{prefs[key]=e.target.checked;savePrefs();});
 // Volume sliders apply while dragging; releasing the sound slider plays a sample at the new level.
 for(const [id,key] of [['opt-sound-volume','soundVolume'],['opt-music-volume','musicVolume']]){

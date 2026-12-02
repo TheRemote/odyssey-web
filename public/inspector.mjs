@@ -2,7 +2,7 @@
 // client's frmMapProperties/frmMapAtt map editor and frmObject, frmMonster,
 // frmNPC, frmMagic, frmPrefix/frmSuffix and frmHall forms.
 import {randomizeTiles} from './randomize-tiles.mjs';
-import {WEATHER_OVERRIDES,overrideOf} from './fx.mjs';
+import {WEATHER_OVERRIDES,overrideOf,LIGHT_COLOURS} from './fx.mjs';
 const $=id=>document.getElementById(id);
 const SESSION_KEY='odyssey.exploration.sessionId';
 let sessionId=null,content=null,sheets=null,tab='maps',selected=null,draft=null,filter='';
@@ -750,7 +750,10 @@ function attFields(){
     case 8:return [field('Opens X',d[0],65535,v=>set(0,v,65535)),field('Opens Y',d[1],65535,v=>set(1,v,65535)),field('Hall (0 = anyone)',d[2],255,v=>set(2,v))];
     case 9:return [field('Damage',d[0],255,v=>set(0,v))];
     case 17:return [h('div',{class:'checks'},[0,1,2,3,4,5,6,7].map(b=>bit(`Direction bit ${b}`,0,b)),bit('Keep',1,0),bit('No monster',2,0))];
-    case 19:return [field('Radius',d[0],255,v=>set(0,v)),field('Intensity',d[1],255,v=>set(1,v)),h('div',{class:'checks'},bit('Blocks movement',2,0))];
+    // Glow colour (AttData 4, a web-port addition: the coloured glow over the light; 0 = by the graphic).
+    case 19:return [field('Radius',d[0],255,v=>set(0,v)),field('Intensity',d[1],255,v=>set(1,v)),h('div',{class:'checks'},bit('Blocks movement',2,0)),
+      h('label',{class:'field'},'Glow colour',h('select',{onchange:e=>set(3,Number(e.target.value))},
+        LIGHT_COLOURS.map((t,i)=>h('option',{value:i,selected:(d[3]??0)===i},t))))];
     case 20:return [h('div',{class:'checks'},[0,1,2,3].map(b=>bit(`Direction ${b}`,0,b)),bit('Wall',3,0),bit('Outdoor',3,1),bit('Indoor',3,2)),field('X',d[1],255,v=>set(1,v)),field('Y',d[2],255,v=>set(2,v))];
     default:return ed.att===0?[]:[h('div',{class:'checks'},[0,1,2,3].map(i=>field(`Data ${i+1}`,d[i],255,v=>set(i,v))))];
   }
