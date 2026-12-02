@@ -109,16 +109,21 @@ function dot(x,cx,cy,r,color){x.fillStyle='#000';x.fillRect(cx-r-1,cy-r-1,r*2+2,
 // centre: the player's drawn position in tiles (fractional while walking), so the minimap glides.
 export function drawMinimap(x,overview,{map,state,centre,players,monsters,npcs,route,party=new Set(),landmarks=null,explored=null,at={x:384-100,y:4},size=96,tiles=48}){
   if(!overview)return;
+  // A very small map (its longer side under 60% of the tiles shown) is drawn closer so it fills
+  // about 85% of the minimap; the player's zoom setting is untouched, so a big map is as set.
+  const longest=Math.max(map.width,map.height);if(longest<tiles*0.6)tiles=Math.max(8,longest/0.85);
   const c=centre??state,half=tiles/2;
-  const sx=Math.max(0,Math.min(map.width-tiles,c.x+0.5-half)),sy=Math.max(0,Math.min(map.height-tiles,c.y+0.5-half));
+  // A map narrower (or shorter) than the minimap is centred in it, not drawn in its corner.
+  const axis=(len,v)=>len<=tiles?(len-tiles)/2:Math.max(0,Math.min(len-tiles,v+0.5-half));
+  const sx=axis(map.width,c.x),sy=axis(map.height,c.y);
   const scale=size/tiles,px=(tx)=>at.x+(tx-sx)*scale+scale/2,py=(ty)=>at.y+(ty-sy)*scale+scale/2;
   x.save();x.fillStyle='#000';x.fillRect(at.x,at.y,size,size);
   x.beginPath();x.rect(at.x,at.y,size,size);x.clip();
   // From the whole tile before the view's edge, offset by the fraction: smooth, never blurred.
-  const k=overview.ppt??1,tx0=Math.floor(sx),ty0=Math.floor(sy),w=Math.min(tiles+2,map.width-tx0),hgt=Math.min(tiles+2,map.height-ty0);
+  const k=overview.ppt??1,tx0=Math.max(0,Math.floor(sx)),ty0=Math.max(0,Math.floor(sy)),w=Math.min(Math.ceil(tiles)+2,map.width-tx0),hgt=Math.min(Math.ceil(tiles)+2,map.height-ty0);
   // Shrunk: smoothed (no shimmer); enlarged: crisp pixels.
   x.imageSmoothingEnabled=scale<k;x.imageSmoothingQuality='high';x.drawImage(overview,tx0*k,ty0*k,w*k,hgt*k,at.x+(tx0-sx)*scale,at.y+(ty0-sy)*scale,w*scale,hgt*scale);
-  drawFog(x,map,explored,Math.floor(sx/12),Math.floor(sy/12),Math.floor((sx+tiles)/12),Math.floor((sy+tiles)/12),(bx,by)=>[at.x+(bx*12-sx)*scale,at.y+(by*12-sy)*scale,12*scale,12*scale]);
+  drawFog(x,map,explored,Math.max(0,Math.floor(sx/12)),Math.max(0,Math.floor(sy/12)),Math.floor((sx+tiles)/12),Math.floor((sy+tiles)/12),(bx,by)=>[at.x+(bx*12-sx)*scale,at.y+(by*12-sy)*scale,12*scale,12*scale]);
   for(const [m,tx,ty] of route??[])if(m===map.id){x.fillStyle=MARK.route;x.fillRect(px(tx)-0.5,py(ty)-0.5,1.5,1.5);}
   for(const n of npcs??[])dot(x,px(n.x),py(n.y),1.5,MARK.npc);
   drawLandmarks(x,landmarks,px,py,9);
