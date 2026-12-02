@@ -11,6 +11,7 @@ import {MapChatHistory,formatMapChat,CHANNEL_COLORS,TellHistory,formatTell} from
 import {validatePasswordChange} from './password-change.mjs';
 import {drawStats,drawInventory,slotAt,itemAtSlot,describeItem,drawObject,rarity,RARITY,compareItem,equipmentRow,durabilityPercent,nextLevelXp} from './hud.mjs';
 import {VisualEffects} from './visual-effects.mjs';
+import {FX_DEFAULTS,FX_LABELS,drawGlows,drawTint,ambientWeather,AmbientWeather,drawShadow,CombatFx,waterTest,drawWater,Particles,drawDropGlow,Transition,scale2x} from './fx.mjs';
 import {Lighting,Weather} from './lighting.mjs';
 import {tileAt,edgeAt,npcNear} from './world-map.mjs';
 import {TileColors,buildOverview,drawMinimap,drawWorldMap,drawCompass,routeTarget,heading} from './navigation.mjs';
@@ -47,7 +48,9 @@ const KEY_DEFAULTS=Object.freeze({up:'w',down:'s',left:'a',right:'d',pickup:'g',
 const KEY_LABELS={up:'Move up',down:'Move down',left:'Move left',right:'Move right',pickup:'Pick up',reply:'Reply to last tell',tell:'Tell',broadcast:'Broadcast',map:'World map',minimap:'Minimap zoom',
   ...Object.fromEntries(SLOTS.map(n=>[`slot${n}`,`Hotbar ${n}`]))};
 const prefs=loadPrefs();
-const lighting=new Lighting(),weather=new Weather();
+const lighting=new Lighting(),weather=new Weather(),ambient=new AmbientWeather(),combatFx=new CombatFx(),particles=new Particles(),transition=new Transition();let isWater=null;
+// ?weather=rain|snow|fog|sand shows that weather (for checking how it looks).
+const FORCED_WEATHER=(w=>['rain','snow','fog','sand'].includes(w)?w:null)(new URLSearchParams(location.search).get('weather'));
 const music=new MapMusic();
 // ShowMap -> PlayMidi(Map.MIDI): music changes only when the number changes; 0 stops.
 // World merge: the music is the zone's (docs/world-merge.md).
@@ -64,7 +67,7 @@ const movement=bindMovementInput(document,window,(direction,options)=>{walk=null
 function storage(fn,fallback=null){try{return fn();}catch{return fallback;}}
 function loadPrefs(){
   const saved=storage(()=>JSON.parse(localStorage.getItem(PREFS_KEY)||'{}'),{})??{};
-  const p={broadcasts:true,names:true,lighting:true,damageNumbers:true,chatTimes:true,chat24h:false,chatSeconds:false,minimapZoom:1,zoom:0,hotkeys:{},...saved};delete p.macros; // macros were removed
+  const p={fx:{...FX_DEFAULTS,...(saved?.fx??{})},broadcasts:true,names:true,lighting:true,damageNumbers:true,chatTimes:true,chat24h:false,chatSeconds:false,minimapZoom:1,zoom:0,hotkeys:{},...saved};delete p.macros; // macros were removed
   // Hotbar bindings were F1-F10 before; they are slots 1-10 now.
   p.hotkeys=Object.fromEntries(Object.entries(p.hotkeys??{}).map(([k,v])=>[/^F(\d+)$/.exec(k)?.[1]??k,v]).filter(([k])=>/^([1-9]|10)$/.test(k)));
   p.keys={...KEY_DEFAULTS,...Object.fromEntries(Object.entries(saved.keys??{}).filter(([a,k])=>Object.hasOwn(KEY_DEFAULTS,a)&&typeof k==='string'&&k.length>=1&&k.length<=12))};
@@ -94,7 +97,7 @@ async function syncLoad(){
   try{
     const r=await api('/api/prefs');const local=Number(storage(()=>localStorage.getItem(`${SYNC_AT}.${name}`))??0)||0;
     if(r?.data&&r.at>local){const b=JSON.parse(r.data);
-      if(b.prefs&&typeof b.prefs==='object'){Object.assign(prefs,b.prefs);storage(()=>localStorage.setItem(PREFS_KEY,JSON.stringify(prefs)));}
+      if(b.prefs&&typeof b.prefs==='object'){Object.assign(prefs,b.prefs);prefs.fx={...FX_DEFAULTS,...(b.prefs.fx??{})};frameCache.clear();tileCache.images.clear();storage(()=>localStorage.setItem(PREFS_KEY,JSON.stringify(prefs)));}
       if(b.explored)storage(()=>localStorage.setItem(`odyssey.explored.${name}`,JSON.stringify(b.explored)));
       if(b.start)storage(()=>localStorage.setItem(`odyssey.start.${name}`,JSON.stringify(b.start)));
       storage(()=>localStorage.setItem(`${SYNC_AT}.${name}`,String(r.at)));
@@ -331,7 +334,7 @@ function drawTile(tile,layer,opened,target=ctx,ox=0,oy=0){
   const sx=((v-1)%7)*32,sy=Math.floor((v-1)/7)*32;if(sy+32>sheets.tiles.naturalHeight)return false;
   // Into a block image (1:1) straight from the sheet; onto the scaled view, from its own frame.
   const sheet=layer==='ground'?sheets.tiles:sheets.overlays;
-  if(target===ctx)target.drawImage(sheetFrame(sheet,sx,sy),tile.x*32-ox,tile.y*32-oy);else target.drawImage(sheet,sx,sy,32,32,tile.x*32-ox,tile.y*32-oy,32,32);return true;
+  if(target===ctx)target.drawImage(sheetFrame(sheet,sx,sy),tile.x*32-ox,tile.y*32-oy,32,32);else target.drawImage(sheet,sx,sy,32,32,tile.x*32-ox,tile.y*32-oy,32,32);return true;
 }
 // Tile layers are drawn once per 12x12 block into a cached image: 'below' (ground,
 // ground 2, background) under the actors and 'above' (foreground) over them, so a
@@ -354,8 +357,8 @@ function blockImage(map,bx,by,kind,frame,opened,build=true){
     const t=tileAt(map,bx*12+i%12,by*12+Math.floor(i/12));if(!t)continue;const layers=tileAnimationLayers(t,frame);
     for(const layer of kind==='below'?['ground','ground2',layers.background]:[layers.foreground])drawn=drawTile(t,layer,opened,c,bx*BLOCK,by*BLOCK)||drawn;
   }
-  const image=drawn?canvas:null;tileCache.images.set(key,image);
-  while(tileCache.images.size>96)tileCache.images.delete(tileCache.images.keys().next().value);
+  const image=drawn?(prefs.fx?.smooth?scale2x(canvas):canvas):null;tileCache.images.set(key,image);
+  while(tileCache.images.size>(prefs.fx?.smooth?40:96))tileCache.images.delete(tileCache.images.keys().next().value);
   return image;
 }
 // Doors that opened or closed since the last frame: forget their blocks' images.
@@ -369,6 +372,13 @@ function syncDoors(opened){
 // this frame. Blocks just outside the view are built in idle time, before scrolling
 // reaches them.
 let buildsLeft=0,idleQueued=false;
+// Water tiles in view (by the ground tile's colour) shimmer (fx.mjs drawWater).
+function drawWaterTiles(map,cam,now){
+  if(!isWater){if(!sheets)return;tileColors??=new TileColors(sheets.tiles,sheets.overlays);isWater=waterTest(tileColors);}
+  const tiles=[];
+  for(let ty=Math.floor(cam.y/32);ty<=Math.floor((cam.y+383)/32);ty++)for(let tx=Math.floor(cam.x/32);tx<=Math.floor((cam.x+383)/32);tx++){const t=tileAt(map,tx,ty);if(t&&isWater(t.ground)&&!t.ground2&&!t.bg1)tiles.push(t);}
+  if(tiles.length)drawWater(ctx,tiles,now);
+}
 function drawBlocks(map,cam,kind,frame,opened){
   if(kind==='below')buildsLeft=2;
   for(let by=Math.floor(cam.y/BLOCK);by<=Math.floor((cam.y+383)/BLOCK);by++)for(let bx=Math.floor(cam.x/BLOCK);bx<=Math.floor((cam.x+383)/BLOCK);bx++){
@@ -439,22 +449,26 @@ function drawDisplays(map,cam){
   // Sprites stand 16 px above their tile, so one more row below the view is checked.
   for(let ty=Math.floor(cam.y/32);ty<=Math.floor((cam.y+383)/32)+1;ty++)for(let tx=Math.floor(cam.x/32);tx<=Math.floor((cam.x+383)/32);tx++){
     const d=displayOf(tileAt(map,tx,ty));if(!d)continue;
-    if(d.kind==='object'){const sp=catalog.get(d.object)?.sprite;if(sp>0&&sp*32<=sheets.objects.height)ctx.drawImage(sheetFrame(sheets.objects,0,(sp-1)*32),tx*32,ty*32);}
-    else if(d.sprite>=1&&d.sprite*32<=sheets.sprites.height)ctx.drawImage(sheetFrame(sheets.sprites,(d.direction*3+d.frame)*32,(d.sprite-1)*32),tx*32,ty*32-d.lift);
+    if(d.kind==='object'){const sp=catalog.get(d.object)?.sprite;if(sp>0&&sp*32<=sheets.objects.height)blit(sheetFrame(sheets.objects,0,(sp-1)*32),tx*32,ty*32);}
+    else if(d.sprite>=1&&d.sprite*32<=sheets.sprites.height){if(prefs.fx.shadows)drawShadow(ctx,tx*32,ty*32-d.lift);}
+    if(d.kind!=='object'&&d.sprite>=1&&d.sprite*32<=sheets.sprites.height)blit(sheetFrame(sheets.sprites,(d.direction*3+d.frame)*32,(d.sprite-1)*32),tx*32,ty*32-d.lift);
   }
 }
 // modOdyssey.bas DrawNextFrame: a dead player is drawn as a body, tile 623 of the tile
 // sheet (column 0, row 89) on the player's own tile (no 16 px lift), with no name or
 // health bar, instead of the character sprite.
-function drawBody(tx,ty){ctx.drawImage(sheetFrame(sheets.overlays,0,89*32),tx*32,ty*32);}
+function drawBody(tx,ty){blit(sheetFrame(sheets.overlays,0,89*32),tx*32,ty*32);}
 // One 32x32 frame of a sheet as its own small canvas (cached): drawn scaled, a frame cut
 // straight from the sheet can show a sliver of its neighbour at its edge (the scaler reads one
 // texel past the frame); on its own it has nothing next to it to read.
 const frameCache=new Map();
+const blit=(frame,x,y)=>ctx.drawImage(frame,x,y,32,32);
+let lastFrame=null; // the frame drawActor drew last (combat effects)
+// With smooth pixel art on (fx.mjs Scale2x) the frame is 64×64: callers draw it 32×32 (blit).
 function sheetFrame(sheet,sx,sy){
   let bySheet=frameCache.get(sheet);if(!bySheet)frameCache.set(sheet,bySheet=new Map());
-  const key=sy*65536+sx;let c=bySheet.get(key);
-  if(!c){c=document.createElement('canvas');c.width=c.height=32;const x=c.getContext('2d');x.drawImage(sheet,sx,sy,32,32,0,0,32,32);bySheet.set(key,c);
+  const smooth=!!prefs.fx?.smooth,key=(sy*65536+sx)*2+(smooth?1:0);let c=bySheet.get(key);
+  if(!c){c=document.createElement('canvas');c.width=c.height=32;const x=c.getContext('2d');x.drawImage(sheet,sx,sy,32,32,0,0,32,32);if(smooth)c=scale2x(c);bySheet.set(key,c);
     if(bySheet.size>4000)bySheet.delete(bySheet.keys().next().value);}
   return c;
 }
@@ -463,7 +477,7 @@ function drawActor(actor,id){
   if(!frame)return null;
   if(!frame.active){p.walkFrame=frame.walkFrame;p.motion=null;}
   const a=frame.source,b=frame.destination;
-  if(a.y+32<=sheets.sprites.height)ctx.drawImage(sheetFrame(sheets.sprites,a.x,a.y),b.x,b.y);
+  if(a.y+32<=sheets.sprites.height){if(prefs.fx.shadows)drawShadow(ctx,b.x,b.y);lastFrame=sheetFrame(sheets.sprites,a.x,a.y);blit(lastFrame,b.x,b.y);}
   return b;
 }
 // DirectXClient UpdatePlayerColor: guild relations decide the name colour.
@@ -510,13 +524,17 @@ function render(){
   const zoom=ZOOMS[prefs.zoom]??1,size=384/zoom;
   const cam=viewCamera(map.width,map.height,pose?.x??state.x*32,pose?.y??state.y*32,size);cam.x=Math.round(cam.x);cam.y=Math.round(cam.y);cam.zoom=zoom;view=cam;
   if(PERF&&PERF.frames.length<5000)PERF.frames.push([now,cam.x,cam.y,state.x,state.y]);
+  transition.note(map.id,state.x,state.y,now);combatFx.update(current.combat?.monsters,state,map.id,now);
   ctx.save();ctx.scale(zoom,zoom);ctx.translate(-cam.x,-cam.y);
   syncDoors(opened);drawBlocks(map,cam,'below',frame,opened);
-  for(const item of current.groundItems??[]){const sp=catalog.get(item.objectId)?.sprite;if(sp>0&&sp*32<=sheets.objects.height)ctx.drawImage(sheetFrame(sheets.objects,0,(sp-1)*32),item.x*32,item.y*32);}
+  if(prefs.fx.water)drawWaterTiles(map,cam,now);
+  if(prefs.fx.particles)for(const item of current.groundItems??[]){const o=catalog.get(item.objectId),r=rarity(item,o);if(r&&r!=='common')drawDropGlow(ctx,item.x*32,item.y*32,RARITY[r],now);}
+  for(const item of current.groundItems??[]){const sp=catalog.get(item.objectId)?.sprite;if(sp>0&&sp*32<=sheets.objects.height)blit(sheetFrame(sheets.objects,0,(sp-1)*32),item.x*32,item.y*32);}
   drawDisplays(map,cam);
   drawRoute(now);
   for(const m of current.combat?.monsters??[]){
     const b=drawActor(m,m.instanceId);
+    if(b&&prefs.fx.combat&&lastFrame)combatFx.drawn(ctx,m.instanceId,lastFrame,b.x,b.y,m.hp<m.maxHp||attackedMonsters.has(m.instanceId),now);
     // modOdyssey.bas: 26×2 hpbar.rsc bar at (XO+3, YO-20) once you have attacked
     // the monster (packet 44 sets HPBar), always for staff; only while it is hurt.
     if(b&&m.maxHp>0&&m.hp<m.maxHp&&(attackedMonsters.has(m.instanceId)||(current.access??0)>0)){
@@ -524,6 +542,7 @@ function render(){
       const w=Math.round(26*Math.min(1,Math.max(0,m.hp)/m.maxHp));if(w>0)ctx.drawImage(sheets.hpbar,0,2,w,2,x,y,w,2);
     }
   }
+  if(prefs.fx.combat)combatFx.drawFades(ctx,now);
   const names=[];
   const drawn=new Map();
   for(const p of current.players??[]){
@@ -545,6 +564,11 @@ function render(){
     if(kind==='player'){if(id===current.self)return {x:state.x*32,y:state.y*32};const p=current.players?.find(p=>p.id===id);return p?{x:p.x*32,y:p.y*32}:null;}
     const m=current.combat?.monsters?.find(m=>m.index===id);return m?{x:m.x*32,y:m.y*32}:null;
   },playSound);
+  if(prefs.fx.particles){
+    for(const e of [...(current.projectiles??[]),...(current.projectileEffect?[current.projectileEffect]:[])]){const s=sampleEffect(e,Date.now());if(s)particles.emit(s.destination.x+s.destination.width/2,s.destination.y+s.destination.height/2,{count:2,life:450});}
+    for(const e of visualEffects.items??[])if(Math.random()<0.35)particles.emit(e.x+16,e.y+16,{color:'150,200,255',spread:22,rise:0.03,life:700});
+    particles.draw(ctx,now);
+  }
   drawBlocks(map,cam,'above',frame,opened);
   // NPCs have no sprite: their name marks the tile to click (world merge).
   // NPCs have no sprite (player sprites, and so their names, sit 16 px above the tile).
@@ -555,7 +579,7 @@ function render(){
   if(prefs.names)for(const n of current.npcs??[]){const d=displayOf(tileAt(map,n.x,n.y));if(d?.kind==='sprite')label(n.name,n.x*32+16,n.y*32+2-d.lift,'#ffff80');}
   if(prefs.names)for(const [n,b,c] of names)label(n,b.x+16,b.y+2,c);
   if(DEV&&$('overlay').checked)for(let ty=Math.floor(cam.y/32);ty<=Math.floor((cam.y+383)/32);ty++)for(let tx=Math.floor(cam.x/32);tx<=Math.floor((cam.x+383)/32);tx++){const t=tileAt(map,tx,ty);if(!t)continue;if(!t.att&&!t.att2)continue;ctx.fillStyle='rgba(224,140,89,.3)';ctx.fillRect(t.x*32,t.y*32,32,32);ctx.fillStyle='#fff';ctx.font='9px monospace';ctx.textAlign='left';ctx.textBaseline='top';ctx.fillText(`${t.att}/${t.att2}`,t.x*32+2,t.y*32+2);}
-  floatTexts.draw(ctx,now,{numbers:prefs.damageNumbers});
+  floatTexts.draw(ctx,now,{numbers:prefs.damageNumbers,big:prefs.fx.combat});
   ctx.restore();
   // modOdyssey.bas DrawNextFrame: weather then the light map shade the finished
   // frame (names and float text included); chat text is drawn after, unshaded.
@@ -568,8 +592,15 @@ function render(){
     const lights=[];if(me)lights.push({x:me.x+16-cam.x,y:me.y+16-cam.y});
     for(const p of current.players??[]){const b=drawn.get(p.id);if(b&&p.status!==9&&p.status!==25)lights.push({x:b.x+16-cam.x,y:b.y+16-cam.y});}
     lighting.draw(ctx,map,current.outdoorLight??0,lights,cam,zone.flags);
+    if(prefs.fx.lights)drawGlows(ctx,lighting.glowSources,now);
     ctx.restore();
   }
+  // Screen overlays (fx.mjs): ambient weather and the sky outdoors, a red edge when hurt, warp fades.
+  {const zone=current.zone??{flags:0,flags2:0},outdoors=!(zone.flags&2)&&!(zone.flags&4),zoneWeather=(zone.flags2&3)!==0;
+    if(prefs.fx.weather&&outdoors&&!zoneWeather)ambient.draw(ctx,FORCED_WEATHER??ambientWeather(zone.name,Date.now()),now);else ambient.draw(ctx,null,now);
+    if(prefs.fx.tint&&outdoors&&current.clock)drawTint(ctx,current.clock.hour,384,384);
+    if(prefs.fx.combat)combatFx.drawHurt(ctx,now);
+    if(prefs.fx.transitions)transition.draw(ctx,now);}
   // Getting around: the waypoint compass, the corner minimap, and the world map window when open.
   const target=routeTarget(questRoute?.path,map.id);
   if(target)drawCompass(ctx,{cam,state:current.state,target,steps:questRoute.path.length,zoom});
@@ -1219,7 +1250,7 @@ function renderOptions(){
   for(const u of document.querySelectorAll('.account-username'))u.value=current?.account?.username??'';
   $('opt-broadcasts').checked=prefs.broadcasts;$('opt-names').checked=prefs.names;
   for(const [id,key] of [['opt-sound-volume','soundVolume'],['opt-music-volume','musicVolume']]){$(id).value=String(prefs[key]);$(`${id}-value`).textContent=`${prefs[key]}%`;}
-  $('dev-tools').hidden=!DEV;$('opt-lighting').checked=prefs.lighting;
+  $('dev-tools').hidden=!DEV;$('opt-lighting').checked=prefs.lighting;for(const [key] of FX_LABELS){const b=$(`opt-fx-${key}`);if(b)b.checked=!!prefs.fx[key];}
   $('opt-damage-numbers').checked=prefs.damageNumbers;$('opt-chat-times').checked=!!prefs.chatTimes;$('opt-chat-24h').checked=!!prefs.chat24h;$('opt-chat-seconds').checked=!!prefs.chatSeconds;
   renderKeys();
 }
@@ -1859,6 +1890,10 @@ $('description-form').addEventListener('submit',e=>{
   if(!v||/[^\x20-\x7e]/.test(v)){announce('Descriptions are 1–255 plain ASCII characters.',true);return;}
   command('/api/description',{description:v},'Your description has been changed.');
 });
+// Graphics (fx.mjs): one box per effect, kept with the other settings.
+for(const [key,text] of FX_LABELS){const box=h('input',{type:'checkbox',id:`opt-fx-${key}`});
+  box.checked=!!prefs.fx[key];box.addEventListener('change',()=>{prefs.fx[key]=box.checked;savePrefs();if(key==='smooth'){frameCache.clear();tileCache.images.clear();}});
+  $('opt-graphics').append(h('label',{class:'check'},box,' '+text));}
 for(const [id,key] of [['opt-broadcasts','broadcasts'],['opt-names','names'],['opt-lighting','lighting']])$(id).addEventListener('change',e=>{prefs[key]=e.target.checked;savePrefs();});
 // Volume sliders apply while dragging; releasing the sound slider plays a sample at the new level.
 for(const [id,key] of [['opt-sound-volume','soundVolume'],['opt-music-volume','musicVolume']]){

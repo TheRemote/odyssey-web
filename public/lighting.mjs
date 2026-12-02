@@ -86,6 +86,8 @@ export class Lighting {
       if(t.att===19)sources.push(t);
       if(t.att===20||t.att===22||t.att2===22){opts[(ty-ty0)*cols+tx-tx0]=1;if(visible)special.push(t);}
     }
+    // Where the light sources are on screen, and how dark it is there (fx.mjs glows).
+    this.glowSources=sources.map(t=>({x:t.x*32+16-cam.x,y:t.y*32+16-cam.y,radius:t.attData[0]||64,tx:t.x,ty:t.y,dark:darknessAt(t.x,t.y)}));
     if(!anyDark&&!special.length)return;
     const m=this.map;
     // Light-map cells covering a tile (screen pixels -> cells).

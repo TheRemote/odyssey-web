@@ -1,0 +1,195 @@
+// Graphical enhancements (web-port additions, each switchable in Options → Graphics):
+//   lights      warm, flickering glows around light-source tiles (attribute 19) after dark
+//   tint        the sky's colour through the day: amber dawn, rosy dusk, blue night (outdoors)
+//   weather     ambient rain, snow, fog and sandstorms outdoors, the same for everyone at a time
+//   shadows     a soft shadow under every figure
+//   combat      hit flashes, a red edge when badly hurt, big hits drawn larger, death fades
+//   water       a moving shimmer on water tiles
+//   particles   sparks from spells and projectiles; a glow under magic, rare and special drops
+//   transitions a short fade on warps and map changes
+//   smooth      Scale2x edge smoothing of the pixel art (off by default: more memory)
+// Nothing here changes the game; it only draws on top of (or under) what the original draws.
+
+export const FX_DEFAULTS=Object.freeze({lights:true,tint:true,weather:true,shadows:true,combat:true,water:true,particles:true,transitions:true,smooth:false});
+export const FX_LABELS=[['lights','Glowing, flickering light sources'],['tint','Dawn, dusk and night colours'],['weather','Weather (rain, snow, fog, sand)'],
+  ['shadows','Shadows under figures'],['combat','Combat effects (hit flash, big hits, fades)'],['water','Shimmering water'],['particles','Spell sparks and glowing drops'],
+  ['transitions','Fade on warps'],['smooth','Smooth pixel art (Scale2x; uses more memory)']];
+
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const hash=text=>{let h=2166136261;for(const ch of String(text)){h^=ch.charCodeAt(0);h=Math.imul(h,16777619);}return h>>>0;};
+
+/* ------------------------------------------------------------------ 1. light sources */
+// sources: [{x, y, radius, dark}] in screen pixels (Lighting.draw's glowSources).
+// Each source carries `dark`, the darkness of its own tile (0 day – 255).
+export function drawGlows(ctx,sources,now){
+  if(!sources?.length)return;
+  ctx.save();ctx.globalCompositeOperation='lighter';
+  for(const s of sources){
+    if(s.dark<40)continue;const strength=0.45+0.55*clamp((s.dark-40)/120,0,1);
+    const seed=hash(`${s.tx},${s.ty}`)%1000;
+    const flicker=0.85+0.1*Math.sin(now/90+seed)+0.05*Math.sin(now/37+seed*3);
+    const r=Math.max(24,s.radius*0.7)*flicker;
+    const g=ctx.createRadialGradient(s.x,s.y,0,s.x,s.y,r);
+    g.addColorStop(0,`rgba(255,170,80,${(0.5*strength*flicker).toFixed(3)})`);g.addColorStop(0.4,`rgba(255,120,40,${(0.22*strength).toFixed(3)})`);g.addColorStop(1,'rgba(255,90,20,0)');
+    ctx.fillStyle=g;ctx.fillRect(s.x-r,s.y-r,r*2,r*2);
+  }
+  ctx.restore();
+}
+
+/* ------------------------------------------------------------------ 2. sky tint */
+// hour: 0–24 (world clock). Returns an rgba colour or null.
+export function skyTint(hour){
+  const bump=(h,c,w)=>Math.max(0,1-Math.abs(h-c)/w);
+  const dawn=bump(hour,6.5,1.6),dusk=bump(hour,18.5,1.6);
+  const night=hour>=20||hour<5?1:hour>=19?hour-19:hour<6?6-hour:0;
+  if(dawn>0.01)return `rgba(255,160,70,${(0.13*dawn).toFixed(3)})`;
+  if(dusk>0.01)return `rgba(255,95,90,${(0.14*dusk).toFixed(3)})`;
+  if(night>0.01)return `rgba(30,55,140,${(0.16*clamp(night,0,1)).toFixed(3)})`;
+  return null;
+}
+export function drawTint(ctx,hour,w,h){const c=skyTint(hour);if(!c)return;ctx.save();ctx.fillStyle=c;ctx.fillRect(0,0,w,h);ctx.restore();}
+
+/* ------------------------------------------------------------------ 3. ambient weather */
+// The weather for a zone at a time: the same for every player (the zone's name and a 12-minute
+// window). Zones with the original rain/snow flags keep theirs (lighting.mjs Weather).
+export function ambientWeather(zoneName,now=Date.now()){
+  const name=String(zoneName??'').toLowerCase(),roll=hash(`${name}|${Math.floor(now/(12*60000))}`)%100;
+  if(/ice|snow|frost|winter|frozen|glacier|tundra|north pole/.test(name))return roll<55?'snow':roll<65?'fog':null;
+  if(/desert|sand|dune|pyramid|oasis|wastes/.test(name))return roll<35?'sand':null;
+  if(/swamp|marsh|bog|haunted|grave|cemetery|crypt/.test(name))return roll<45?'fog':roll<60?'rain':null;
+  return roll<14?'rain':roll<22?'fog':null;
+}
+export class AmbientWeather {
+  constructor(){this.kind=null;this.parts=[];this.at=0;}
+  draw(ctx,kind,now,w=384,h=384){
+    if(kind!==this.kind){this.kind=kind;this.parts=[];this.fadeIn=now;}
+    if(!kind)return;
+    const fade=clamp((now-this.fadeIn)/2500,0,1),dt=Math.min(100,now-(this.at||now));this.at=now;
+    ctx.save();
+    if(kind==='fog'){
+      for(let i=0;i<3;i++){const x=((now/(60+i*25))%(w*2))-w,y=h*(0.2+i*0.3);
+        const g=ctx.createRadialGradient(x+w/2,y,10,x+w/2,y,w*0.7);g.addColorStop(0,`rgba(200,205,215,${0.16*fade})`);g.addColorStop(1,'rgba(200,205,215,0)');ctx.fillStyle=g;ctx.fillRect(0,0,w,h);}
+      ctx.fillStyle=`rgba(190,195,205,${0.10*fade})`;ctx.fillRect(0,0,w,h);
+    }else{
+      const want=kind==='rain'?160:kind==='snow'?110:140;
+      while(this.parts.length<want)this.parts.push({x:Math.random()*w,y:Math.random()*h,s:0.6+Math.random()*0.8});
+      if(kind==='sand'){ctx.fillStyle=`rgba(200,170,110,${0.16*fade})`;ctx.fillRect(0,0,w,h);}
+      for(const p of this.parts){
+        if(kind==='rain'){p.y+=dt*0.55*p.s;p.x-=dt*0.08*p.s;}else if(kind==='snow'){p.y+=dt*0.04*p.s;p.x+=Math.sin(now/700+p.s*9)*0.3;}else{p.x+=dt*0.45*p.s;p.y+=Math.sin(now/300+p.s*7)*0.4;}
+        if(p.y>h)p.y-=h;if(p.y<0)p.y+=h;if(p.x>w)p.x-=w;if(p.x<0)p.x+=w;
+        if(kind==='rain'){ctx.strokeStyle=`rgba(170,190,255,${0.45*fade})`;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(p.x-2,p.y+9*p.s);ctx.stroke();}
+        else if(kind==='snow'){ctx.fillStyle=`rgba(255,255,255,${0.8*fade})`;ctx.fillRect(p.x,p.y,1+p.s*1.5,1+p.s*1.5);}
+        else{ctx.fillStyle=`rgba(225,195,130,${0.55*fade})`;ctx.fillRect(p.x,p.y,2,1);}
+      }
+      if(kind==='rain'){ctx.fillStyle=`rgba(40,50,80,${0.10*fade})`;ctx.fillRect(0,0,w,h);}
+    }
+    ctx.restore();
+  }
+}
+
+/* ------------------------------------------------------------------ 5. shadows */
+// x, y: the sprite's top-left (drawn 16 px above its tile); the shadow sits at its feet.
+export function drawShadow(ctx,x,y){ctx.save();ctx.fillStyle='rgba(0,0,0,0.28)';ctx.beginPath();ctx.ellipse(x+16,y+29,10,4,0,0,Math.PI*2);ctx.fill();ctx.restore();}
+
+/* ------------------------------------------------------------------ 6. combat */
+const whites=new WeakMap();
+// A white silhouette of a sprite frame (a hit flash).
+export function whiteFrame(frame){
+  let c=whites.get(frame);if(c)return c;
+  c=document.createElement('canvas');c.width=frame.width;c.height=frame.height;const x=c.getContext('2d');
+  x.drawImage(frame,0,0);x.globalCompositeOperation='source-atop';x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);whites.set(frame,c);return c;
+}
+export class CombatFx {
+  constructor(){this.hp=new Map();this.flash=new Map();this.last=new Map();this.fades=[];this.hurtAt=0;this.selfHp=null;this.mapId=null;}
+  // Called once a frame with the monsters in view and your own state.
+  update(monsters,state,mapId,now){
+    if(mapId!==this.mapId){this.mapId=mapId;this.hp.clear();this.flash.clear();this.last.clear();this.fades=[];this.selfHp=null;}
+    const present=new Set();
+    for(const m of monsters??[]){present.add(m.instanceId);const before=this.hp.get(m.instanceId);if(before!==undefined&&m.hp<before)this.flash.set(m.instanceId,now+140);this.hp.set(m.instanceId,m.hp);}
+    for(const [id,last] of this.last)if(!present.has(id)){if(last.hurt)this.fades.push({...last,start:now});this.last.delete(id);this.hp.delete(id);}
+    if(state&&this.selfHp!==null&&state.maxHp>0&&this.selfHp-state.hp>=Math.max(3,state.maxHp*0.12))this.hurtAt=now;
+    this.selfHp=state?.hp??null;
+  }
+  // After drawing a monster: remember its frame (for the death fade) and flash it if just hit.
+  drawn(ctx,id,frame,x,y,hurt,now){
+    this.last.set(id,{frame,x,y,hurt});
+    if((this.flash.get(id)??0)>now){ctx.save();ctx.globalAlpha=0.75*((this.flash.get(id)-now)/140);ctx.drawImage(whiteFrame(frame),x,y,32,32);ctx.restore();}
+  }
+  drawFades(ctx,now){
+    this.fades=this.fades.filter(f=>now-f.start<500);
+    for(const f of this.fades){const t=(now-f.start)/500;ctx.save();ctx.globalAlpha=1-t;ctx.drawImage(f.frame,f.x,f.y-t*8,32,32);ctx.restore();}
+  }
+  // A red edge on the view after a heavy hit.
+  drawHurt(ctx,now,w=384,h=384){
+    const t=1-(now-this.hurtAt)/450;if(t<=0)return;
+    const g=ctx.createRadialGradient(w/2,h/2,w*0.3,w/2,h/2,w*0.75);g.addColorStop(0,'rgba(200,0,0,0)');g.addColorStop(1,`rgba(200,0,0,${0.45*t})`);
+    ctx.save();ctx.fillStyle=g;ctx.fillRect(0,0,w,h);ctx.restore();
+  }
+}
+
+/* ------------------------------------------------------------------ 7. water */
+// isWater(groundTile) decides from the tile's colour (see waterTest); tiles: [{x,y,ground}] in view.
+export function waterTest(colors){
+  const cache=new Map();
+  return v=>{if(!(v>0))return false;if(cache.has(v))return cache.get(v);let r=0,g=0,b=0,n=0;const d=colors.ground(v);
+    if(d)for(let i=0;i<d.length;i+=4){if(d[i+3]<128)continue;r+=d[i];g+=d[i+1];b+=d[i+2];n++;}
+    const w=n>0&&(b/n)>(r/n)+30&&(b/n)>(g/n)-5;cache.set(v,w);return w;};
+}
+export function drawWater(ctx,tiles,now){
+  ctx.save();
+  for(const t of tiles){
+    const phase=now/650+(t.x*0.9+t.y*0.6);
+    ctx.fillStyle=`rgba(190,225,255,${(0.05+0.045*Math.sin(phase)).toFixed(3)})`;ctx.fillRect(t.x*32,t.y*32,32,32);
+    const band=((now/40+t.x*13+t.y*7)%48)-8;
+    if(band>=0&&band<32){ctx.fillStyle='rgba(255,255,255,0.10)';ctx.fillRect(t.x*32,t.y*32+band,32,2);}
+  }
+  ctx.restore();
+}
+
+/* ------------------------------------------------------------------ 8. particles and drop glows */
+export class Particles {
+  constructor(){this.items=[];this.at=0;}
+  emit(x,y,{color='255,170,60',count=1,spread=6,rise=0.02,life=600}={}){
+    for(let i=0;i<count&&this.items.length<400;i++)this.items.push({x:x+(Math.random()-0.5)*spread,y:y+(Math.random()-0.5)*spread,vx:(Math.random()-0.5)*0.03,vy:-rise-Math.random()*0.02,born:performance.now(),life,color});
+  }
+  draw(ctx,now){
+    const dt=Math.min(100,now-(this.at||now));this.at=now;
+    this.items=this.items.filter(p=>now-p.born<p.life);
+    ctx.save();ctx.globalCompositeOperation='lighter';
+    for(const p of this.items){p.x+=p.vx*dt;p.y+=p.vy*dt;const a=1-(now-p.born)/p.life;ctx.fillStyle=`rgba(${p.color},${(0.8*a).toFixed(3)})`;ctx.fillRect(p.x,p.y,2,2);}
+    ctx.restore();
+  }
+}
+// A soft pulsing glow under a dropped item of a rarity colour (hud.mjs RARITY).
+export function drawDropGlow(ctx,x,y,color,now){
+  const r=13+2*Math.sin(now/300+x*0.1),g=ctx.createRadialGradient(x+16,y+16,2,x+16,y+16,r);
+  g.addColorStop(0,color+'aa');g.addColorStop(1,color+'00');ctx.save();ctx.fillStyle=g;ctx.fillRect(x+16-r,y+16-r,r*2,r*2);ctx.restore();
+}
+
+/* ------------------------------------------------------------------ 9. transitions */
+export class Transition {
+  constructor(){this.start=-1e9;this.key=null;this.pos=null;}
+  // A new map, or a jump of more than three tiles (a warp), starts a fade from black.
+  note(mapKey,x,y,now){
+    const jumped=this.pos&&(Math.abs(this.pos.x-x)>3||Math.abs(this.pos.y-y)>3);
+    if((this.key!==null&&mapKey!==this.key)||jumped)this.start=now;
+    this.key=mapKey;this.pos={x,y};
+  }
+  draw(ctx,now,w=384,h=384){const t=1-(now-this.start)/320;if(t<=0)return;ctx.save();ctx.fillStyle=`rgba(0,0,0,${t.toFixed(3)})`;ctx.fillRect(0,0,w,h);ctx.restore();}
+}
+
+/* ------------------------------------------------------------------ 10. Scale2x */
+// The Scale2x (AdvMAME2x) pixel-art doubling: edges between flat colours come out smoothed
+// instead of stair-stepped. Returns a canvas twice the size of `source`.
+export function scale2x(source){
+  const w=source.width,h=source.height,src=source.getContext?source:(()=>{const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(source,0,0);return c;})();
+  const inp=new Uint32Array(src.getContext('2d').getImageData(0,0,w,h).data.buffer);
+  const out=document.createElement('canvas');out.width=w*2;out.height=h*2;const ox=out.getContext('2d'),img=ox.createImageData(w*2,h*2),o=new Uint32Array(img.data.buffer),W=w*2;
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    const P=inp[y*w+x],A=y>0?inp[(y-1)*w+x]:P,B=x<w-1?inp[y*w+x+1]:P,C=x>0?inp[y*w+x-1]:P,D=y<h-1?inp[(y+1)*w+x]:P;
+    let e0=P,e1=P,e2=P,e3=P;
+    if(C===A&&C!==D&&A!==B)e0=A;if(A===B&&A!==C&&B!==D)e1=B;if(D===C&&D!==B&&C!==A)e2=C;if(B===D&&B!==A&&D!==C)e3=D;
+    const i=(y*2)*W+x*2;o[i]=e0;o[i+1]=e1;o[i+W]=e2;o[i+W+1]=e3;
+  }
+  ox.putImageData(img,0,0);return out;
+}

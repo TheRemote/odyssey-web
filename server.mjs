@@ -52,6 +52,7 @@ const PUBLIC = new Map([
   ['/windows.mjs',['public/windows.mjs','text/javascript; charset=utf-8']],
   ['/world-map.mjs',['public/world-map.mjs','text/javascript; charset=utf-8']],
   ['/navigation.mjs',['public/navigation.mjs','text/javascript; charset=utf-8']],
+  ['/fx.mjs',['public/fx.mjs','text/javascript; charset=utf-8']],
   ['/randomize-tiles.mjs',['public/randomize-tiles.mjs','text/javascript; charset=utf-8']],
   ['/viewport.mjs',['public/viewport.mjs','text/javascript; charset=utf-8']],
   ['/character.mjs',['public/character.mjs','text/javascript; charset=utf-8']],

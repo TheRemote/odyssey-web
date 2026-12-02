@@ -12,18 +12,24 @@ export class FloatTexts {
       // Damage numbers (packets 44/111) may be one digit; script float text needs two characters.
       const number=e?.kind==='number'&&typeof e.text==='string'&&/^\d{1,3}$/.test(e.text);
       if(e?.mapId!==mapId||![e.x,e.y].every(v=>Number.isInteger(v)&&v>=0&&v<=65535)||!Number.isInteger(e.color)||!colors[e.color]||typeof e.text!=='string'||(!number&&e.text.length<=1)||e.text.length>4096||/[^\x00-\x7f]/.test(e.text))continue;
-      this.items.push({...e,at:now});
+      // A big hit (a web-port effect): a damage number well over the recent ones is drawn larger.
+      let big=false;if(number){const v=Number(e.text);this.recent=(this.recent??[]).slice(-11);const avg=this.recent.length?this.recent.reduce((a,b)=>a+b,0)/this.recent.length:0;
+        big=this.recent.length>=4&&v>=Math.max(8,avg*1.6);this.recent.push(v);}
+      this.items.push({...e,at:now,big});
     }
   }
   sample(now,{numbers=true}={}) {
-    return this.items.filter(e=>now>=e.at&&now-e.at<38*26&&(numbers||e.kind!=='number')).map(e=>({text:e.text,color:colors[e.color],x:e.x*32+16,y:e.y*32-32-Math.floor((now-e.at)/26)}));
+    return this.items.filter(e=>now>=e.at&&now-e.at<38*26&&(numbers||e.kind!=='number')).map(e=>({text:e.text,color:colors[e.color],big:e.big,age:now-e.at,x:e.x*32+16,y:e.y*32-32-Math.floor((now-e.at)/26)}));
   }
   // numbers: false hides damage and experience numbers (Options), keeping script texts and "Miss!".
-  draw(ctx,now,{numbers=true}={}) {
-    ctx.save();ctx.font='bold 12px sans-serif';ctx.textAlign='center';ctx.textBaseline='top';
+  // big: big hits drawn larger with a bounce (Options → Graphics, combat effects).
+  draw(ctx,now,{numbers=true,big=false}={}) {
+    ctx.save();ctx.textAlign='center';ctx.textBaseline='top';
     for(const e of this.sample(now,{numbers})) {
-      ctx.fillStyle='#000000';ctx.fillText(e.text,e.x+1,e.y+1,96);
-      ctx.fillStyle=e.color;ctx.fillText(e.text,e.x,e.y,96);
+      const large=big&&e.big,bounce=large?Math.max(0,1-e.age/180)*6:0;
+      ctx.font=large?'bold 17px sans-serif':'bold 12px sans-serif';
+      ctx.fillStyle='#000000';ctx.fillText(e.text,e.x+1,e.y+1-bounce,96);
+      ctx.fillStyle=e.color;ctx.fillText(e.text,e.x,e.y-bounce,96);
     }
     ctx.restore();
   }
