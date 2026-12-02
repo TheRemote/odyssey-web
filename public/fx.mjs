@@ -11,13 +11,12 @@
 //   hover       an outline on what the mouse is over (monsters, people, NPCs, doors, items)
 //   reflect     figures beside water reflected in it
 //   vignette    darker screen edges at night, in caves and when nearly dead
-//   smooth      Scale2x edge smoothing of the pixel art (off by default: more memory)
 // Nothing here changes the game; it only draws on top of (or under) what the original draws.
 
-export const FX_DEFAULTS=Object.freeze({lights:true,tint:true,weather:true,shadows:true,combat:true,water:true,particles:true,transitions:true,life:true,steps:true,fade:true,hover:true,reflect:true,vignette:true,smooth:false});
+export const FX_DEFAULTS=Object.freeze({lights:true,tint:true,weather:true,shadows:true,combat:true,water:true,particles:true,transitions:true,life:true,steps:true,fade:true,hover:true,reflect:true,vignette:true});
 export const FX_LABELS=[['lights','Glowing, flickering lights; spells light the dark'],['tint','Dawn, dusk and night colours'],['weather','Weather (rain and splashes, storms, snow, fog, sand)'],
   ['shadows','Shadows under figures'],['combat','Combat effects (hit flash and flinch, big-hit shake, death dissolve)'],['water','Shimmering water'],['particles','Spell sparks, fire embers, lava haze and glowing drops'],
-  ['transitions','Fade on warps, sweep on map edges'],['life','Butterflies, fireflies and falling leaves'],['fade','See through tree tops and roofs near you'],['hover','Highlight what is under the mouse'],['reflect','Reflections in water'],['vignette','Darker screen edges at night and in caves'],['steps','Footstep dust and ripples'],['smooth','Smooth pixel art (Scale2x; uses more memory)']];
+  ['transitions','Fade on warps, sweep on map edges'],['life','Butterflies, fireflies and falling leaves'],['fade','See through tree tops and roofs near you'],['hover','Highlight what is under the mouse'],['reflect','Reflections in water'],['vignette','Darker screen edges at night and in caves'],['steps','Footstep dust and ripples']];
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const hash=text=>{let h=2166136261;for(const ch of String(text)){h^=ch.charCodeAt(0);h=Math.imul(h,16777619);}return h>>>0;};
@@ -293,21 +292,6 @@ export class Transition {
   draw(ctx,now,w=384,h=384){const t=1-(now-this.start)/320;if(t<=0)return;ctx.save();ctx.fillStyle=`rgba(0,0,0,${t.toFixed(3)})`;ctx.fillRect(0,0,w,h);ctx.restore();}
 }
 
-/* ------------------------------------------------------------------ 10. Scale2x */
-// The Scale2x (AdvMAME2x) pixel-art doubling: edges between flat colours come out smoothed
-// instead of stair-stepped. Returns a canvas twice the size of `source`.
-export function scale2x(source){
-  const w=source.width,h=source.height,src=source.getContext?source:(()=>{const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(source,0,0);return c;})();
-  const inp=new Uint32Array(src.getContext('2d').getImageData(0,0,w,h).data.buffer);
-  const out=document.createElement('canvas');out.width=w*2;out.height=h*2;const ox=out.getContext('2d'),img=ox.createImageData(w*2,h*2),o=new Uint32Array(img.data.buffer),W=w*2;
-  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-    const P=inp[y*w+x],A=y>0?inp[(y-1)*w+x]:P,B=x<w-1?inp[y*w+x+1]:P,C=x>0?inp[y*w+x-1]:P,D=y<h-1?inp[(y+1)*w+x]:P;
-    let e0=P,e1=P,e2=P,e3=P;
-    if(C===A&&C!==D&&A!==B)e0=A;if(A===B&&A!==C&&B!==D)e1=B;if(D===C&&D!==B&&C!==A)e2=C;if(B===D&&B!==A&&D!==C)e3=D;
-    const i=(y*2)*W+x*2;o[i]=e0;o[i+1]=e1;o[i+W]=e2;o[i+W+1]=e3;
-  }
-  ox.putImageData(img,0,0);return out;
-}
 
 /* ------------------------------------------------------------------ batch 2 */
 // Walls (attribute 1) cast a soft shadow onto open ground to their south (a few pixels).

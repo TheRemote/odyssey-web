@@ -31,8 +31,8 @@ test('a warp or a new map starts a fade; walking does not',()=>{
   t.note(1,40,10,200);assert.equal(t.start,200);t.note(2,40,10,300);assert.equal(t.start,300);
 });
 
-test('every effect has an option, and the memory-hungry smoothing starts off',()=>{
-  assert.deepEqual(FX_LABELS.map(([k])=>k).sort(),Object.keys(FX_DEFAULTS).sort());assert.equal(FX_DEFAULTS.smooth,false);
+test('every effect has an option, all on by default, and Scale2x smoothing is gone',()=>{
+  assert.deepEqual(FX_LABELS.map(([k])=>k).sort(),Object.keys(FX_DEFAULTS).sort());assert.ok(Object.values(FX_DEFAULTS).every(Boolean));assert.equal('smooth' in FX_DEFAULTS,false);
 });
 
 test('weather fades in over about 3 s and away over about 5 s when you leave it',()=>{

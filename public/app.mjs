@@ -11,7 +11,7 @@ import {MapChatHistory,formatMapChat,CHANNEL_COLORS,TellHistory,formatTell} from
 import {validatePasswordChange} from './password-change.mjs';
 import {drawStats,drawInventory,slotAt,itemAtSlot,describeItem,drawObject,rarity,RARITY,compareItem,equipmentRow,durabilityPercent,nextLevelXp} from './hud.mjs';
 import {VisualEffects} from './visual-effects.mjs';
-import {drawOutline,drawTileHighlight,FallingLeaves,RainSplashes,drawWetSheen,drawVignette,drawReflection,drawHeatHaze,isWaterTile,dustTile,BarAnim,drawLevelFlash,AmbientLife,StepMarks,groundKind,EdgeSweep,FX_DEFAULTS,FX_LABELS,drawGlows,drawTint,SkyFade,zoneWeather,overrideOf,AmbientWeather,drawShadow,CombatFx,WaterShimmer,Particles,drawDropGlow,Transition,scale2x} from './fx.mjs';
+import {drawOutline,drawTileHighlight,FallingLeaves,RainSplashes,drawWetSheen,drawVignette,drawReflection,drawHeatHaze,isWaterTile,dustTile,BarAnim,drawLevelFlash,AmbientLife,StepMarks,groundKind,EdgeSweep,FX_DEFAULTS,FX_LABELS,drawGlows,drawTint,SkyFade,zoneWeather,overrideOf,AmbientWeather,drawShadow,CombatFx,WaterShimmer,Particles,drawDropGlow,Transition} from './fx.mjs';
 import {Lighting,Weather,GLOWING_GROUND} from './lighting.mjs';
 import {tileAt,edgeAt,npcNear} from './world-map.mjs';
 import {TileColors,buildOverview,drawMinimap,drawWorldMap,drawCompass,routeTarget,heading} from './navigation.mjs';
@@ -68,9 +68,14 @@ const movement=bindMovementInput(document,window,(direction,options)=>{walk=null
 
 /* ------------------------------------------------------------------ utils */
 function storage(fn,fallback=null){try{return fn();}catch{return fallback;}}
+// Graphics settings saved before fxVersion() are replaced by the defaults (everything on) once;
+// after that a saved choice is kept, and options added later start on.
+// (Functions, not constants: loadPrefs runs before this line is reached.)
+function fxFrom(saved){return (saved?.fxVersion??0)>=fxVersion()?{...FX_DEFAULTS,...(saved?.fx??{})}:{...FX_DEFAULTS};}
+function fxVersion(){return 2;}
 function loadPrefs(){
   const saved=storage(()=>JSON.parse(localStorage.getItem(PREFS_KEY)||'{}'),{})??{};
-  const p={fx:{...FX_DEFAULTS,...(saved?.fx??{})},footsteps:true,broadcasts:true,names:true,lighting:true,damageNumbers:true,chatTimes:true,chat24h:false,chatSeconds:false,minimapZoom:1,zoom:0,hotkeys:{},...saved};delete p.macros; // macros were removed
+  const p={fx:{...FX_DEFAULTS,...(saved?.fx??{})},footsteps:true,broadcasts:true,names:true,lighting:true,damageNumbers:true,chatTimes:true,chat24h:false,chatSeconds:false,minimapZoom:1,zoom:0,hotkeys:{},...saved,fx:fxFrom(saved)};p.fxVersion=fxVersion();delete p.macros; // macros were removed
   // Hotbar bindings were F1-F10 before; they are slots 1-10 now.
   p.hotkeys=Object.fromEntries(Object.entries(p.hotkeys??{}).map(([k,v])=>[/^F(\d+)$/.exec(k)?.[1]??k,v]).filter(([k])=>/^([1-9]|10)$/.test(k)));
   p.keys={...KEY_DEFAULTS,...Object.fromEntries(Object.entries(saved.keys??{}).filter(([a,k])=>Object.hasOwn(KEY_DEFAULTS,a)&&typeof k==='string'&&k.length>=1&&k.length<=12))};
@@ -92,7 +97,8 @@ function syncBlob(){
 }
 function queueSync(){
   if(!syncState.loaded||!sessionId)return;clearTimeout(syncState.timer);
-  syncState.timer=setTimeout(()=>{const data=JSON.stringify(syncBlob());if(data.length>200000)return;
+  // Too big with the explored map (a well-travelled character): the settings go without it.
+  syncState.timer=setTimeout(()=>{let blob=syncBlob(),data=JSON.stringify(blob);if(data.length>200000){blob={...blob,explored:null};data=JSON.stringify(blob);}if(data.length>200000)return;
     api('/api/prefs',{sessionId,data}).then(()=>storage(()=>localStorage.setItem(`${SYNC_AT}.${current?.identity?.name}`,String(Date.now())))).catch(()=>{});},3000);
 }
 async function syncLoad(){
@@ -100,7 +106,7 @@ async function syncLoad(){
   try{
     const r=await api('/api/prefs');const local=Number(storage(()=>localStorage.getItem(`${SYNC_AT}.${name}`))??0)||0;
     if(r?.data&&r.at>local){const b=JSON.parse(r.data);
-      if(b.prefs&&typeof b.prefs==='object'){Object.assign(prefs,b.prefs);prefs.fx={...FX_DEFAULTS,...(b.prefs.fx??{})};frameCache.clear();tileCache.images.clear();storage(()=>localStorage.setItem(PREFS_KEY,JSON.stringify(prefs)));}
+      if(b.prefs&&typeof b.prefs==='object'){Object.assign(prefs,b.prefs);prefs.fx=fxFrom(b.prefs);prefs.fxVersion=fxVersion();frameCache.clear();tileCache.images.clear();storage(()=>localStorage.setItem(PREFS_KEY,JSON.stringify(prefs)));}
       if(b.explored)storage(()=>localStorage.setItem(`odyssey.explored.${name}`,JSON.stringify(b.explored)));
       if(b.start)storage(()=>localStorage.setItem(`odyssey.start.${name}`,JSON.stringify(b.start)));
       storage(()=>localStorage.setItem(`${SYNC_AT}.${name}`,String(r.at)));
@@ -381,18 +387,18 @@ function blockImage(map,bx,by,kind,frame,opened,build=true){
   if(tileCache.map!==map){tileCache.map=map;tileCache.images.clear();tileCache.animated.clear();}
   const block=`${bx},${by}`;
   if(!tileCache.animated.has(block)){let a=false;for(let i=0;i<144&&!a;i++){const t=tileAt(map,bx*12+i%12,by*12+Math.floor(i/12));a=!!t&&(t.bg2>0||t.fg2>0);}tileCache.animated.set(block,a);}
-  const size=prefs.fx?.smooth?Math.round(BLOCK*devScale()):0,key=`${block}:${kind}:${tileCache.animated.get(block)?frame:0}:${size}`;
+  const key=`${block}:${kind}:${tileCache.animated.get(block)?frame:0}`;
   if(tileCache.images.has(key)){const hit=tileCache.images.get(key);tileCache.images.delete(key);tileCache.images.set(key,hit);return hit;}
   if(!build)return undefined;
   if(PERF)PERF.built++;
   const canvas=document.createElement('canvas');canvas.width=canvas.height=BLOCK;
-  const c=canvas.getContext('2d',{willReadFrequently:!!prefs.fx?.smooth});c.imageSmoothingEnabled=false;let drawn=false;
+  const c=canvas.getContext('2d');c.imageSmoothingEnabled=false;let drawn=false;
   for(let i=0;i<144;i++){
     const t=tileAt(map,bx*12+i%12,by*12+Math.floor(i/12));if(!t)continue;const layers=tileAnimationLayers(t,frame);
     for(const layer of kind==='below'?['ground','ground2',layers.background]:[layers.foreground])drawn=drawTile(t,layer,opened,c,bx*BLOCK,by*BLOCK)||drawn;
   }
-  const image=drawn?(prefs.fx?.smooth?shrinkTo(scale2x(canvas),size):canvas):null;tileCache.images.set(key,image);
-  while(tileCache.images.size>(prefs.fx?.smooth?40:96))tileCache.images.delete(tileCache.images.keys().next().value);
+  const image=drawn?canvas:null;tileCache.images.set(key,image);
+  while(tileCache.images.size>96)tileCache.images.delete(tileCache.images.keys().next().value);
   return image;
 }
 // Doors that opened or closed since the last frame: forget their blocks' images.
@@ -591,22 +597,12 @@ function drawBody(tx,ty){blit(sheetFrame(sheets.overlays,0,89*32),tx*32,ty*32);}
 // straight from the sheet can show a sliver of its neighbour at its edge (the scaler reads one
 // texel past the frame); on its own it has nothing next to it to read.
 const frameCache=new Map();
-// With smooth pixel art a frame is made once at the size it is shown (Scale2x, then shrunk with
-// a good filter to 32 x the world's device scale): drawn every frame as a plain copy, no filtering.
 const blit=(frame,x,y)=>ctx.drawImage(frame,x,y,32,32);
-// The world's device pixels per tile pixel (backing store, zoom), for frames and blocks made to size.
-let worldScale=1;const devScale=()=>worldScale;
-// Shrink a canvas to size x size with a good filter (done once, when the image is made).
-function shrinkTo(src,size){
-  if(size>=src.width)return src;const c=document.createElement('canvas');c.width=c.height=size;const x=c.getContext('2d');
-  x.imageSmoothingEnabled=true;x.imageSmoothingQuality='high';x.drawImage(src,0,0,size,size);return c;
-}
 let lastFrame=null; // the frame drawActor drew last (combat effects)
-// With smooth pixel art on (fx.mjs Scale2x) the frame is 64×64: callers draw it 32×32 (blit).
 function sheetFrame(sheet,sx,sy){
   let bySheet=frameCache.get(sheet);if(!bySheet)frameCache.set(sheet,bySheet=new Map());
-  const smooth=!!prefs.fx?.smooth,size=smooth?Math.round(32*devScale()):32,key=`${sx},${sy},${smooth?size:0}`;let c=bySheet.get(key);
-  if(!c){c=document.createElement('canvas');c.width=c.height=32;const x=c.getContext('2d',{willReadFrequently:smooth});x.drawImage(sheet,sx,sy,32,32,0,0,32,32);if(smooth)c=shrinkTo(scale2x(c),size);bySheet.set(key,c);
+  const key=sy*65536+sx;let c=bySheet.get(key);
+  if(!c){c=document.createElement('canvas');c.width=c.height=32;c.getContext('2d').drawImage(sheet,sx,sy,32,32,0,0,32,32);bySheet.set(key,c);
     if(bySheet.size>4000)bySheet.delete(bySheet.keys().next().value);}
   return c;
 }
@@ -677,7 +673,7 @@ function render(){
   transition.note(map.id,state.x,state.y,now);footsteps(state,current.players,map.id);combatFx.update(current.combat?.monsters,state,map.id,now);
   if(prefs.fx.combat){combatFx.notePlayer('player',state.hp,state.maxHp,now);for(const p of current.players??[])if(Number.isFinite(p.hp))combatFx.notePlayer(`player:${p.id}`,p.hp,p.maxHp,now);
     const sh=combatFx.shakeOffset(now);if(sh){cam.x+=sh.x;cam.y+=sh.y;}}
-  ctx.save();ctx.scale(zoom,zoom);ctx.translate(-cam.x,-cam.y);worldScale=Math.abs(ctx.getTransform().a)||1;
+  ctx.save();ctx.scale(zoom,zoom);ctx.translate(-cam.x,-cam.y);
   syncDoors(opened);drawBlocks(map,cam,'below',frame,opened);
   if(prefs.fx.particles)lavaHaze(map,cam,now);
   if(prefs.fx.water)drawWaterTiles(map,cam,now);
@@ -759,8 +755,10 @@ function render(){
     if(prefs.fx.lights){const dark=(zone.flags&4)?130:(zone.flags&2)?40:(current.outdoorLight??0);
       drawGlows(ctx,[...(lighting.glowSources??[]),...spells.map((l,i)=>({x:l.x,y:l.y,radius:l.radius,dark,tx:i,ty:-1,color:'blue'}))],now);}
     // Embers rising from fires and lava.
-    if(prefs.fx.particles)for(const g of lighting.glowSources??[]){if(g.color==='blue'||g.color==='none'||g.dark<0)continue;if(Math.random()<(g.radius<=70?0.02:0.035))
-      particles.emit(g.x+cam.x+(Math.random()-0.5)*14,g.y+cam.y-6,{color:Math.random()<0.5?'255,170,60':'255,110,40',count:1,spread:4,rise:0.02+Math.random()*0.02,life:900+Math.random()*700});}
+    // Only from fire graphics and lava (a light in a tree or a lamp-less room throws none): a few,
+    // rising a short way and going out.
+    if(prefs.fx.particles)for(const g of lighting.glowSources??[]){if(!g.fire||g.color==='blue'||g.color==='none')continue;if(Math.random()<0.012)
+      particles.emit(g.x+cam.x+(Math.random()-0.5)*10,g.y+cam.y-4,{color:Math.random()<0.5?'255,170,60':'255,120,40',count:1,spread:3,rise:0.008+Math.random()*0.008,life:500+Math.random()*450});}
     ctx.restore();
   }
   // Screen overlays (fx.mjs): ambient weather and the sky outdoors, a red edge when hurt, warp fades.
@@ -2128,9 +2126,9 @@ $('description-form').addEventListener('submit',e=>{
 });
 // Graphics (fx.mjs): one box per effect, kept with the other settings.
 for(const [key,text] of FX_LABELS){const box=h('input',{type:'checkbox',id:`opt-fx-${key}`});
-  box.checked=!!prefs.fx[key];box.addEventListener('change',()=>{prefs.fx[key]=box.checked;savePrefs();if(key==='smooth'){frameCache.clear();tileCache.images.clear();}});
+  box.checked=!!prefs.fx[key];box.addEventListener('change',()=>{prefs.fx[key]=box.checked;savePrefs();});
   $('opt-graphics').append(h('label',{class:'check'},box,' '+text));}
-$('opt-graphics').append(h('button',{type:'button',onclick:()=>{prefs.fx={...FX_DEFAULTS};savePrefs();frameCache.clear();tileCache.images.clear();renderOptions?.();}},'Reset graphics to defaults'));
+$('opt-graphics').append(h('button',{type:'button',onclick:()=>{prefs.fx={...FX_DEFAULTS};prefs.fxVersion=fxVersion();savePrefs();frameCache.clear();tileCache.images.clear();renderOptions?.();}},'Reset graphics to defaults'));
 for(const [id,key] of [['opt-broadcasts','broadcasts'],['opt-names','names'],['opt-lighting','lighting'],['opt-footsteps','footsteps']])$(id).addEventListener('change',e=>{prefs[key]=e.target.checked;savePrefs();});
 // Volume sliders apply while dragging; releasing the sound slider plays a sample at the new level.
 for(const [id,key] of [['opt-sound-volume','soundVolume'],['opt-music-volume','musicVolume']]){
