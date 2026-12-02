@@ -7,13 +7,17 @@
 //   water       a moving shimmer on water tiles
 //   particles   sparks from spells and projectiles; a glow under magic, rare and special drops
 //   transitions a short fade on warps and map changes
+//   fade        tree tops and roofs near you drawn see-through
+//   hover       an outline on what the mouse is over (monsters, people, NPCs, doors, items)
+//   reflect     figures beside water reflected in it
+//   vignette    darker screen edges at night, in caves and when nearly dead
 //   smooth      Scale2x edge smoothing of the pixel art (off by default: more memory)
 // Nothing here changes the game; it only draws on top of (or under) what the original draws.
 
-export const FX_DEFAULTS=Object.freeze({lights:true,tint:true,weather:true,shadows:true,combat:true,water:true,particles:true,transitions:true,life:true,steps:true,smooth:false});
-export const FX_LABELS=[['lights','Glowing, flickering light sources'],['tint','Dawn, dusk and night colours'],['weather','Weather (rain, storms, snow, fog, sand)'],
-  ['shadows','Shadows under figures'],['combat','Combat effects (hit flash, big hits, fades)'],['water','Shimmering water'],['particles','Spell sparks and glowing drops'],
-  ['transitions','Fade on warps, sweep on map edges'],['life','Butterflies and fireflies'],['steps','Footstep dust and ripples'],['smooth','Smooth pixel art (Scale2x; uses more memory)']];
+export const FX_DEFAULTS=Object.freeze({lights:true,tint:true,weather:true,shadows:true,combat:true,water:true,particles:true,transitions:true,life:true,steps:true,fade:true,hover:true,reflect:true,vignette:true,smooth:false});
+export const FX_LABELS=[['lights','Glowing, flickering lights; spells light the dark'],['tint','Dawn, dusk and night colours'],['weather','Weather (rain and splashes, storms, snow, fog, sand)'],
+  ['shadows','Shadows under figures'],['combat','Combat effects (hit flash and flinch, big-hit shake, death dissolve)'],['water','Shimmering water'],['particles','Spell sparks, fire embers, lava haze and glowing drops'],
+  ['transitions','Fade on warps, sweep on map edges'],['life','Butterflies, fireflies and falling leaves'],['fade','See through tree tops and roofs near you'],['hover','Highlight what is under the mouse'],['reflect','Reflections in water'],['vignette','Darker screen edges at night and in caves'],['steps','Footstep dust and ripples'],['smooth','Smooth pixel art (Scale2x; uses more memory)']];
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const hash=text=>{let h=2166136261;for(const ch of String(text)){h^=ch.charCodeAt(0);h=Math.imul(h,16777619);}return h>>>0;};
@@ -99,6 +103,8 @@ export class AmbientWeather {
       this.drawLayer(ctx,k,layer,layer.level*layer.level*(3-2*layer.level),dt,now,w,h); // eased
     }
   }
+  // How much rain is falling (0-1; storms count as rain), for splashes and wet ground.
+  rainLevel(){let v=0;for(const [k,l] of this.layers)if(k==='rain'||k==='storm')v=Math.max(v,l.level);return v;}
   drawLayer(ctx,kind,layer,fade,dt,now,w,h){
     if(kind==='mist'){kind='fog';fade*=0.5;} // a light mist: half a fog
     ctx.save();
@@ -137,13 +143,24 @@ export function whiteFrame(frame){
   x.drawImage(frame,0,0);x.globalCompositeOperation='source-atop';x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);whites.set(frame,c);return c;
 }
 export class CombatFx {
-  constructor(){this.hp=new Map();this.flash=new Map();this.last=new Map();this.fades=[];this.hurtAt=0;this.selfHp=null;this.mapId=null;}
+  constructor(){this.hp=new Map();this.flash=new Map();this.last=new Map();this.fades=[];this.hurtAt=0;this.selfHp=null;this.mapId=null;this.php=new Map();this.knockAt=new Map();this.shakeAt=-1e9;this.shakePower=0;this.onDeath=null;}
+  shake(now,power){if(now-this.shakeAt>250||power>this.shakePower){this.shakeAt=now;this.shakePower=power;}}
+  // A player (or you, id 'player') losing health: a flash and a flinch; a big hit shakes the view.
+  notePlayer(id,hp,maxHp,now){const b=this.php.get(id);if(b!==undefined&&hp<b&&hp>0){this.flash.set(id,now+140);this.knockAt.set(id,now);if(maxHp>0&&b-hp>=maxHp*0.2)this.shake(now,id==='player'?2.5:1.5);}this.php.set(id,hp);}
+  // The flinch: a step of up to 2 px back from the way the figure faces, over 180 ms.
+  knock(id,direction,now){const at=this.knockAt.get(id);if(at===undefined)return null;const t=(now-at)/180;if(t>=1){this.knockAt.delete(id);return null;}
+    const d=Math.round(Math.sin(t*Math.PI)*2);return [[0,d],[0,-d],[d,0],[-d,0]][direction]??[0,0];}
+  // The view's shake after a big hit (whole pixels, dying out over 260 ms).
+  shakeOffset(now){const t=(now-this.shakeAt)/260;if(t>=1||t<0)return null;const p=this.shakePower*(1-t);return {x:Math.round((Math.random()*2-1)*p),y:Math.round((Math.random()*2-1)*p)};}
+  // A flash over a figure just drawn (players; monsters flash in drawn()).
+  flashOver(ctx,id,frame,x,y,now){if((this.flash.get(id)??0)>now){ctx.save();ctx.globalAlpha=0.75*((this.flash.get(id)-now)/140);ctx.drawImage(whiteFrame(frame),x,y,32,32);ctx.restore();}}
   // Called once a frame with the monsters in view and your own state.
   update(monsters,state,mapId,now){
     if(mapId!==this.mapId){this.mapId=mapId;this.hp.clear();this.flash.clear();this.last.clear();this.fades=[];this.selfHp=null;}
     const present=new Set();
-    for(const m of monsters??[]){present.add(m.instanceId);const before=this.hp.get(m.instanceId);if(before!==undefined&&m.hp<before)this.flash.set(m.instanceId,now+140);this.hp.set(m.instanceId,m.hp);}
-    for(const [id,last] of this.last)if(!present.has(id)){if(last.hurt)this.fades.push({...last,start:now});this.last.delete(id);this.hp.delete(id);}
+    for(const m of monsters??[]){present.add(m.instanceId);const before=this.hp.get(m.instanceId);
+      if(before!==undefined&&m.hp<before){this.flash.set(m.instanceId,now+140);this.knockAt.set(m.instanceId,now);if(m.maxHp>0&&before-m.hp>=m.maxHp*0.25)this.shake(now,1.5);}this.hp.set(m.instanceId,m.hp);}
+    for(const [id,last] of this.last)if(!present.has(id)){if(last.hurt){this.fades.push({...last,start:now});this.onDeath?.(last.x+16,last.y+16);}this.last.delete(id);this.hp.delete(id);}
     if(state&&this.selfHp!==null&&state.maxHp>0&&this.selfHp-state.hp>=Math.max(3,state.maxHp*0.12))this.hurtAt=now;
     this.selfHp=state?.hp??null;
   }
@@ -152,9 +169,12 @@ export class CombatFx {
     this.last.set(id,{frame,x,y,hurt});
     if((this.flash.get(id)??0)>now){ctx.save();ctx.globalAlpha=0.75*((this.flash.get(id)-now)/140);ctx.drawImage(whiteFrame(frame),x,y,32,32);ctx.restore();}
   }
+  // A slain monster dissolves: its pixels go out in a scatter (2x2 grains), a bright rim at the
+  // edge of what is left, rising a little as it goes.
   drawFades(ctx,now){
-    this.fades=this.fades.filter(f=>now-f.start<500);
-    for(const f of this.fades){const t=(now-f.start)/500;ctx.save();ctx.globalAlpha=1-t;ctx.drawImage(f.frame,f.x,f.y-t*8,32,32);ctx.restore();}
+    this.fades=this.fades.filter(f=>now-f.start<650);
+    for(const f of this.fades){const t=(now-f.start)/650,img=dissolve(f,t);if(!img)continue;
+      ctx.save();ctx.globalAlpha=Math.min(1,1.3-t);ctx.drawImage(img,f.x,f.y-t*6,32,32);ctx.restore();}
   }
   // A red edge on the view after a heavy hit.
   drawHurt(ctx,now,w=384,h=384){
@@ -162,6 +182,16 @@ export class CombatFx {
     const g=ctx.createRadialGradient(w/2,h/2,w*0.3,w/2,h/2,w*0.75);g.addColorStop(0,'rgba(200,0,0,0)');g.addColorStop(1,`rgba(200,0,0,${0.45*t})`);
     ctx.save();ctx.fillStyle=g;ctx.fillRect(0,0,w,h);ctx.restore();
   }
+}
+
+function dissolve(f,t){
+  if(!f.src){try{const w=f.frame.width,h=f.frame.height,x=f.frame.getContext?.('2d');if(!x)return null;f.src=x.getImageData(0,0,w,h);
+    f.out=document.createElement('canvas');f.out.width=w;f.out.height=h;f.img=f.out.getContext('2d').createImageData(w,h);
+    const g=Math.max(1,Math.round(w/16));f.noise=new Float32Array(w*h);for(let y=0;y<h;y++)for(let x2=0;x2<w;x2++)f.noise[y*w+x2]=(hash32(Math.floor(x2/g),Math.floor(y/g),7,f.x^f.y)%1000)/1000*0.85+(1-y/h)*0.15;}catch{return null;}}
+  const s=f.src.data,o=f.img.data,n=f.noise;
+  for(let i=0;i<n.length;i++){const j=i*4,k=n[i]-t;if(s[j+3]===0||k<0){o[j+3]=0;continue;}
+    if(k<0.07){o[j]=255;o[j+1]=230;o[j+2]=170;o[j+3]=s[j+3];}else{o[j]=s[j];o[j+1]=s[j+1];o[j+2]=s[j+2];o[j+3]=s[j+3];}}
+  f.out.getContext('2d').putImageData(f.img,0,0);return f.out;
 }
 
 /* ------------------------------------------------------------------ 7. water */
@@ -375,12 +405,21 @@ export class AmbientLife {
 // Footsteps leave a puff of dust on dirt and sand, and a ripple on water-coloured ground.
 export class StepMarks {
   constructor(){this.items=[];}
-  add(kind,x,y,now){if(this.items.length<60)this.items.push({kind,x,y,born:now,seed:Math.random(),size:0.65+Math.random()*0.75,puffs:3+Math.floor(Math.random()*3)});}
+  add(kind,x,y,now){if(this.items.length<60)this.items.push({kind,x,y,born:now,seed:Math.random(),size:0.65+Math.random()*0.75,puffs:3+Math.floor(Math.random()*3),rings:2+(Math.random()<0.4?1:0),drops:2+Math.floor(Math.random()*4)});}
   draw(ctx,now){
-    this.items=this.items.filter(m=>now-m.born<(m.kind==='ripple'?700:450));
+    this.items=this.items.filter(m=>now-m.born<(m.kind==='ripple'?900:450));
     ctx.save();
-    for(const m of this.items){const t=(now-m.born)/(m.kind==='ripple'?700:450);
-      if(m.kind==='ripple'){ctx.strokeStyle=`rgba(220,240,255,${0.45*(1-t)})`;ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(m.x,m.y,3+t*9,1.5+t*4,0,0,Math.PI*2);ctx.stroke();}
+    for(const m of this.items){const t=(now-m.born)/(m.kind==='ripple'?900:450);
+      if(m.kind==='ripple'){
+        // Two or three rings, each a little later, wider and fainter than the one before; their
+        // spread and squash vary per step; a few droplets thrown up at the start.
+        const k=m.size??1,rings=m.rings??2;ctx.lineWidth=1;
+        for(let r=0;r<rings;r++){const u=t*1.25-r*0.22;if(u<=0||u>=1)continue;const w=(3+u*10*k)*(1+r*0.15),hh=w*(0.38+((m.seed*7+r*0.3)%1)*0.12);
+          ctx.strokeStyle=`rgba(225,242,255,${(0.5*(1-u)*(1-r*0.25)).toFixed(3)})`;ctx.beginPath();ctx.ellipse(m.x,m.y,w,hh,0,0,Math.PI*2);ctx.stroke();}
+        if(t<0.45){ctx.fillStyle=`rgba(235,248,255,${(0.7*(1-t/0.45)).toFixed(3)})`;
+          for(let i=0;i<(m.drops??3);i++){const a=Math.PI*(1.1+((m.seed*13+i*0.29)%1)*0.8),v=(4+((m.seed*31+i*0.41)%1)*5)*k,p=t/0.45;
+            ctx.fillRect(m.x+Math.cos(a)*v*p,m.y+Math.sin(a)*v*p*0.9-6*p*(1-p)*k*2,1,1);}}
+      }
       else{ctx.fillStyle=`rgba(200,175,130,${0.55*(1-t)})`;const k=m.size??1;for(let i=0;i<(m.puffs??4);i++){const a=m.seed*6+i*1.6,q=0.75+0.5*((m.seed*7+i*0.37)%1);ctx.beginPath();ctx.arc(m.x+Math.cos(a)*(3+t*8)*k,m.y-t*4*k+Math.sin(a)*2,(2+t*2.5)*k*q,0,Math.PI*2);ctx.fill();}}
     }
     ctx.restore();
@@ -403,4 +442,98 @@ export class EdgeSweep {
     if(horiz)ctx.fillRect(sign>0?w-edge:0,0,edge,h);else ctx.fillRect(0,sign>0?h-edge:0,w,edge);
     ctx.restore();
   }
+}
+
+/* ------------------------------------------------------------------ 11. batch 3 */
+// A figure's silhouette in one colour (cached per frame and colour): outlines.
+const tinted=new WeakMap();
+export function tintFrame(frame,color){
+  let m=tinted.get(frame);if(!m)tinted.set(frame,m=new Map());let c=m.get(color);
+  if(!c){c=document.createElement('canvas');c.width=frame.width;c.height=frame.height;const x=c.getContext('2d');x.drawImage(frame,0,0);
+    x.globalCompositeOperation='source-in';x.fillStyle=color;x.fillRect(0,0,c.width,c.height);m.set(color,c);}
+  return c;
+}
+// Hover: an outline around a figure (drawn before it, so only its rim shows), or a soft frame on a tile.
+export function drawOutline(ctx,frame,x,y,color,now){
+  const s=tintFrame(frame,color);ctx.save();ctx.globalAlpha=0.75+0.25*Math.sin(now/220);
+  for(const [dx,dy] of [[-1,0],[1,0],[0,-1],[0,1]])ctx.drawImage(s,x+dx,y+dy,32,32);ctx.restore();
+}
+export function drawTileHighlight(ctx,x,y,now,color='255,240,170'){
+  const a=0.45+0.2*Math.sin(now/220);ctx.save();ctx.strokeStyle=`rgba(${color},${a.toFixed(3)})`;ctx.lineWidth=1;ctx.strokeRect(x+1.5,y+1.5,29,29);
+  ctx.fillStyle=`rgba(${color},${(a*0.16).toFixed(3)})`;ctx.fillRect(x+2,y+2,28,28);ctx.restore();
+}
+
+// Leaves drifting down from the trees in view (attribute 16, a tree), now and then; varied by
+// place and time like the fireflies. World coordinates.
+export class FallingLeaves {
+  constructor(){this.items=[];this.at=0;}
+  update(now,{cam,trees}){
+    const dt=Math.min(100,now-(this.at||now));this.at=now;
+    this.items=this.items.filter(l=>now-l.born<l.life);
+    const slot=Math.floor(Date.now()/240000),bx=Math.floor((cam.x+192)/384),by=Math.floor((cam.y+192)/384);
+    const r=(hash32(bx,by,slot,3)%1000)/1000,rate=r<0.25?0:0.25+r*1.1; // leaves a second, per 10 trees
+    if(trees.length&&this.items.length<24&&Math.random()<rate*trees.length/10*dt/1000){
+      const t=trees[Math.floor(Math.random()*trees.length)],palette=['#6a8f2a','#8aa83a','#c9b23a','#c47a2a','#9b5a26','#4f7a22'];
+      this.items.push({x:t.x*32+4+Math.random()*24,y:t.y*32-14+Math.random()*12,born:now,life:2600+Math.random()*2600,seed:Math.random()*1000,
+        color:palette[Math.floor(Math.random()*palette.length)],size:Math.random()<0.7?2:3,fall:0.012+Math.random()*0.01});
+    }
+    for(const l of this.items){l.y+=l.fall*dt;l.x+=Math.sin((now-l.born)/420+l.seed)*0.02*dt+0.004*dt;}
+  }
+  draw(ctx,now){
+    ctx.save();
+    for(const l of this.items){const age=now-l.born,fade=Math.min(1,age/300,(l.life-age)/500);if(fade<=0)continue;
+      const flip=Math.abs(Math.sin((now-l.born)/260+l.seed));ctx.globalAlpha=0.9*fade;ctx.fillStyle=l.color;
+      ctx.fillRect(Math.round(l.x),Math.round(l.y),Math.max(1,Math.round(l.size*flip)),Math.max(1,l.size-1));}
+    ctx.restore();
+  }
+}
+
+// Rain splashes: small rings and a fleck where drops land, in the view (screen coordinates).
+export class RainSplashes {
+  constructor(){this.items=[];this.at=0;}
+  draw(ctx,now,level,w=384,h=384,dry=()=>false){
+    const dt=Math.min(100,now-(this.at||now));this.at=now;
+    this.items=this.items.filter(s=>now-s.born<320);
+    let n=level*dt*0.06;while(n>0&&this.items.length<70){if(Math.random()<n){const x=Math.random()*w,y=Math.random()*h;if(!dry(x,y))this.items.push({x,y,born:now,r:1.5+Math.random()*2.5});}n-=1;}
+    if(!this.items.length)return;ctx.save();ctx.lineWidth=1;
+    for(const s of this.items){const t=(now-s.born)/320;ctx.strokeStyle=`rgba(200,220,255,${(0.45*(1-t)).toFixed(3)})`;ctx.beginPath();ctx.ellipse(s.x,s.y,s.r*(0.4+t),s.r*(0.4+t)*0.45,0,0,Math.PI*2);ctx.stroke();
+      if(t<0.3){ctx.fillStyle=`rgba(220,235,255,${(0.6*(1-t/0.3)).toFixed(3)})`;ctx.fillRect(s.x-0.5,s.y-2-t*6,1,1);}}
+    ctx.restore();
+  }
+}
+// Wet ground after rain: a little darker and cooler (screen-wide, under the figures' level).
+export function drawWetSheen(ctx,wet,w=384,h=384){if(wet<0.01)return;ctx.save();ctx.fillStyle=`rgba(15,25,45,${(0.13*wet).toFixed(3)})`;ctx.fillRect(0,0,w,h);ctx.restore();}
+
+// Vignette: darker edges; strength 0-1.
+export function drawVignette(ctx,strength,w=384,h=384,color='0,0,0'){
+  if(strength<0.01)return;const g=ctx.createRadialGradient(w/2,h/2,w*0.32,w/2,h/2,w*0.74);
+  g.addColorStop(0,`rgba(${color},0)`);g.addColorStop(1,`rgba(${color},${Math.min(0.85,strength).toFixed(3)})`);ctx.save();ctx.fillStyle=g;ctx.fillRect(0,0,w,h);ctx.restore();
+}
+
+// A figure's reflection in the water below its feet: the frame upside down, rippling, faint,
+// only on the water's own pixels (masks: the water of the tile it stands on and the one below).
+let reflectCanvas=null;
+export function drawReflection(ctx,frame,x,feetY,maskHere,maskBelow,now){
+  if(!maskHere&&!maskBelow)return;
+  if(!reflectCanvas){reflectCanvas=document.createElement('canvas');reflectCanvas.width=reflectCanvas.height=32;}
+  const o=reflectCanvas.getContext('2d'),f=frame.width/32;o.setTransform(1,0,0,1,0,0);o.globalCompositeOperation='source-over';o.globalAlpha=1;o.clearRect(0,0,32,32);
+  // Rows from the feet up, drawn downward, each nudged sideways by a slow wave.
+  for(let r=0;r<32;r+=2){const dx=Math.round(Math.sin(now/260+r*0.45)*1.2);o.drawImage(frame,0,(30-r)*f,32*f,2*f,dx,r,32,2);}
+  o.globalCompositeOperation='destination-in';
+  // feetY is the top of the reflection (the feet line); maskHere is the tile it falls in.
+  const top=((Math.round(feetY)%32)+32)%32; // how far down its tile the feet line is
+  if(maskHere)o.drawImage(maskHere,0,top,32,32-top,0,0,32,32-top);
+  // (tiles: the one holding the feet line, and the one below it)else o.clearRect(0,0,32,32-top);
+  if(top){if(maskBelow)o.drawImage(maskBelow,0,0,32,top,0,32-top,32,top);else o.clearRect(0,32-top,32,top);}
+  ctx.save();ctx.globalAlpha=0.32;ctx.drawImage(reflectCanvas,x,Math.round(feetY));ctx.restore();
+}
+
+// Heat haze over lava: the lava tiles in view redrawn in thin rows nudged by a wave. `source` is
+// a copy of the drawn view (device pixels); rects are the lava tiles in device pixels.
+export function drawHeatHaze(ctx,source,rects,now,scale){
+  if(!rects.length)return;ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.beginPath();for(const [x,y,w,h] of rects)ctx.rect(x,y,w,h);ctx.clip();
+  const ys=Math.min(...rects.map(r=>r[1])),ye=Math.max(...rects.map(r=>r[1]+r[3])),xs=Math.min(...rects.map(r=>r[0])),xe=Math.max(...rects.map(r=>r[0]+r[2]));
+  const step=Math.max(2,Math.round(2*scale));
+  for(let y=ys;y<ye;y+=step){const dx=Math.sin(now/300+y/(9*scale))*0.7*scale;ctx.drawImage(source,xs,y,xe-xs,step,xs+dx,y,xe-xs,step);}
+  ctx.restore();
 }

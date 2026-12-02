@@ -109,7 +109,7 @@ export class Lighting {
     }
     const isSpecial=(tx,ty)=>tx>=tx0&&tx<=tx1&&ty>=ty0&&ty<=ty1&&opts[(ty-ty0)*cols+tx-tx0]===1;
     for(const t of sources)this.addLight(m,map,cam,t.x*32+16-cam.x,t.y*32+16-cam.y,t.attData[0],t.attData[1]||darknessAt(t.x,t.y),ambientAt,outdoorAlpha,isSpecial);
-    for(const l of lights)this.addLight(m,map,cam,Math.round(l.x),Math.round(l.y),PLAYER_RADIUS,darknessAt((Math.round(l.x)+cam.x)>>5,(Math.round(l.y)+cam.y)>>5),ambientAt,outdoorAlpha,isSpecial);
+    for(const l of lights)this.addLight(m,map,cam,Math.round(l.x),Math.round(l.y),l.radius??PLAYER_RADIUS,darknessAt((Math.round(l.x)+cam.x)>>5,(Math.round(l.y)+cam.y)>>5),ambientAt,outdoorAlpha,isSpecial);
     if(!this.canvas){this.canvas=document.createElement('canvas');this.canvas.width=LW;this.canvas.height=LH;this.image=this.canvas.getContext('2d').createImageData(LW,LH);}
     const px=this.image.data;let any=false;
     for(let i=0;i<m.length;i++){const a=255-m[i];px[i*4+3]=a;if(a)any=true;}

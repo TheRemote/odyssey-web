@@ -11,8 +11,8 @@ import {MapChatHistory,formatMapChat,CHANNEL_COLORS,TellHistory,formatTell} from
 import {validatePasswordChange} from './password-change.mjs';
 import {drawStats,drawInventory,slotAt,itemAtSlot,describeItem,drawObject,rarity,RARITY,compareItem,equipmentRow,durabilityPercent,nextLevelXp} from './hud.mjs';
 import {VisualEffects} from './visual-effects.mjs';
-import {dustTile,BarAnim,drawLevelFlash,AmbientLife,StepMarks,groundKind,EdgeSweep,FX_DEFAULTS,FX_LABELS,drawGlows,drawTint,SkyFade,zoneWeather,overrideOf,AmbientWeather,drawShadow,CombatFx,WaterShimmer,Particles,drawDropGlow,Transition,scale2x} from './fx.mjs';
-import {Lighting,Weather} from './lighting.mjs';
+import {drawOutline,drawTileHighlight,FallingLeaves,RainSplashes,drawWetSheen,drawVignette,drawReflection,drawHeatHaze,isWaterTile,dustTile,BarAnim,drawLevelFlash,AmbientLife,StepMarks,groundKind,EdgeSweep,FX_DEFAULTS,FX_LABELS,drawGlows,drawTint,SkyFade,zoneWeather,overrideOf,AmbientWeather,drawShadow,CombatFx,WaterShimmer,Particles,drawDropGlow,Transition,scale2x} from './fx.mjs';
+import {Lighting,Weather,GLOWING_GROUND} from './lighting.mjs';
 import {tileAt,edgeAt,npcNear} from './world-map.mjs';
 import {TileColors,buildOverview,drawMinimap,drawWorldMap,drawCompass,routeTarget,heading} from './navigation.mjs';
 import {MapMusic} from './music.mjs';
@@ -49,6 +49,9 @@ const KEY_LABELS={up:'Move up',down:'Move down',left:'Move left',right:'Move rig
   ...Object.fromEntries(SLOTS.map(n=>[`slot${n}`,`Hotbar ${n}`]))};
 const prefs=loadPrefs();
 const barAnim=new BarAnim(),life=new AmbientLife(),stepMarks=new StepMarks(),edgeSweep=new EdgeSweep(),indoorFade=new SkyFade();let levelUpAt=-1e9;
+const leaves=new FallingLeaves(),splashes=new RainSplashes();
+// A slain monster's dissolve throws a few sparks (fx.mjs CombatFx.onDeath).
+queueMicrotask(()=>{combatFx.onDeath=(x,y)=>{if(prefs.fx.particles)particles.emit(x,y,{color:'255,225,160',count:14,spread:18,rise:0.03,life:700});};});let hoverTile=null,seeThrough=0,wet=0,wetAt=0,hazeCanvas=null,seeCanvas=null;
 const skyFade=new SkyFade(),lighting=new Lighting(),weather=new Weather(),ambient=new AmbientWeather(),combatFx=new CombatFx(),particles=new Particles(),transition=new Transition();// ?weather=rain|snow|fog|sand shows that weather (for checking how it looks).
 const FORCED_WEATHER=(w=>['rain','storm','snow','fog','sand'].includes(w)?w:null)(new URLSearchParams(location.search).get('weather'));
 const music=new MapMusic();
@@ -419,6 +422,92 @@ function drawWaterTiles(map,cam,now){
   for(let ty=Math.floor(cam.y/32);ty<=Math.floor((cam.y+383)/32);ty++)for(let tx=Math.floor(cam.x/32);tx<=Math.floor((cam.x+383)/32);tx++){const t=tileAt(map,tx,ty);if(t)tiles.push(t);}
   water.draw(ctx,tiles,now);
 }
+// The tiles in view (world tile coordinates), for the batch-3 effects.
+function* tilesInView(map,cam){const z=cam.zoom??1;for(let ty=Math.floor(cam.y/32);ty<=Math.floor((cam.y+384/z-1)/32);ty++)for(let tx=Math.floor(cam.x/32);tx<=Math.floor((cam.x+384/z-1)/32);tx++){const t=tileAt(map,tx,ty);if(t)yield t;}}
+// Heat haze over lava (fx.mjs drawHeatHaze): a copy of the frame so far, its lava rows nudged.
+function lavaHaze(map,cam,now){
+  const t=ctx.getTransform(),rects=[];
+  for(const u of tilesInView(map,cam))if(GLOWING_GROUND.has(u.ground)){const x0=Math.round(t.a*u.x*32+t.e),y0=Math.round(t.d*u.y*32+t.f),x1=Math.round(t.a*(u.x*32+32)+t.e),y1=Math.round(t.d*(u.y*32+32)+t.f);rects.push([x0,y0,x1-x0,y1-y0]);}
+  if(!rects.length)return;
+  if(!hazeCanvas)hazeCanvas=document.createElement('canvas');if(hazeCanvas.width!==canvas.width||hazeCanvas.height!==canvas.height){hazeCanvas.width=canvas.width;hazeCanvas.height=canvas.height;}
+  const h=hazeCanvas.getContext('2d');h.clearRect(0,0,hazeCanvas.width,hazeCanvas.height);h.drawImage(canvas,0,0);
+  drawHeatHaze(ctx,hazeCanvas,rects,now,Math.abs(t.a));
+}
+// Rain on the ground: the ground darkens while wet (drying for a minute after), and drops splash.
+function groundWeather(map,cam,now,zoom){
+  const zone=current.zone??{flags:0},outdoors=!(zone.flags&2)&&!(zone.flags&4),dt=Math.min(100,now-(wetAt||now));wetAt=now;
+  const rain=prefs.fx.weather&&outdoors?ambient.rainLevel():0;wet=Math.max(rain*0.9,wet-dt/60000);
+  if(!outdoors||!prefs.fx.weather)return;
+  ctx.save();ctx.translate(cam.x,cam.y);const w=384/zoom;
+  drawWetSheen(ctx,wet,w,w);
+  splashes.draw(ctx,now,rain,w,w,(x,y)=>{const t=tileAt(map,Math.floor((cam.x+x)/32),Math.floor((cam.y+y)/32));return !t||t.att===1||isWaterTile(t);});
+  ctx.restore();
+}
+// Figures beside or in water are reflected in it (fx.mjs drawReflection).
+function drawReflections(map,self,now){
+  const figures=[[self,'player']];
+  for(const p of current.players??[])if(p.status!==25&&!p.dead)figures.push([p,`player:${p.id}`]);
+  for(const m of current.combat?.monsters??[])figures.push([m,m.instanceId]);
+  for(const [actor,id] of figures){
+    if(Math.abs(actor.x-current.state.x)>8||Math.abs(actor.y-current.state.y)>8)continue;
+    const f=sampleActor(actor,now,animations.get(id)??{walkFrame:0});if(!f)continue;const a=f.source,b=f.destination;if(a.y+32>sheets.sprites.height)continue;
+    const feet=b.y+32,tx=Math.floor((b.x+16)/32),ty=Math.floor(feet/32),here=tileAt(map,tx,ty),below=tileAt(map,tx,ty+1);
+    const mh=here&&isWaterTile(here)?water.mask(here):null,mb=below&&isWaterTile(below)?water.mask(below):null;
+    if(mh||mb)drawReflection(ctx,sheetFrame(sheets.sprites,a.x,a.y),b.x,feet,mh||null,mb||null,now);
+  }
+}
+// Under the mouse: a soft frame on things to use (ground items, doors, levers and other click
+// tiles, NPCs); figures get an outline in drawActor.
+function hoverTiles(map,now){
+  const {x,y}=hoverTile,t=tileAt(map,x,y);if(!t)return;
+  const item=(current.groundItems??[]).some(i=>i.x===x&&i.y===y),npc=(current.npcs??[]).some(n=>n.x===x&&n.y===y);
+  if(item||npc||[3,4,12].includes(t.att))drawTileHighlight(ctx,x*32,y*32,now,npc?'255,255,128':'255,240,170');
+}
+// Is anything of the upper layers (tree tops, roofs) over you? Counted by their drawn pixels over
+// the middle of your figure, so a tree top beside or below you does not count.
+const fgOpaque=new Map();let fgScratch=null;
+function fgMask(v){
+  let m=fgOpaque.get(v);if(m)return m;m=new Uint8Array(1024);
+  const sx=((v-1)%7)*32,sy=Math.floor((v-1)/7)*32;
+  if(sy+32<=sheets.overlays.naturalHeight){if(!fgScratch){fgScratch=document.createElement('canvas');fgScratch.width=fgScratch.height=32;}
+    const x=fgScratch.getContext('2d',{willReadFrequently:true});x.clearRect(0,0,32,32);x.drawImage(sheets.overlays,sx,sy,32,32,0,0,32,32);
+    const d=x.getImageData(0,0,32,32).data;for(let i=0;i<1024;i++)m[i]=d[i*4+3]>0&&(d[i*4]|d[i*4+1]|d[i*4+2])>0?1:0;}
+  fgOpaque.set(v,m);return m;
+}
+function canopyOver(map,me){
+  const x0=Math.round(me.x)+8,x1=Math.round(me.x)+24,y0=Math.round(me.y)+2,y1=Math.round(me.y)+30;let n=0;
+  for(let ty=Math.floor(y0/32);ty<=Math.floor((y1-1)/32);ty++)for(let tx=Math.floor(x0/32);tx<=Math.floor((x1-1)/32);tx++){
+    const t=tileAt(map,tx,ty);if(!t)continue;
+    for(const v of [t.fg1,t.fg2]){if(!(v>0))continue;const m=fgMask(v);
+      for(let y=Math.max(y0,ty*32);y<Math.min(y1,ty*32+32);y++)for(let x=Math.max(x0,tx*32);x<Math.min(x1,tx*32+32);x++)n+=m[(y-ty*32)*32+x-tx*32];}
+    if(n>=40)return true;}
+  return false;
+}
+// Trees in view (attribute 16 in either slot): where leaves fall from.
+function treesInView(map,cam){const out=[];for(const t of tilesInView(map,cam))if(t.att===16||t.att2===16)out.push(t);return out;}
+// The upper layers with a soft see-through circle around you: drawn as usual outside it, and
+// inside it from a small copy with the circle cut out (fx 'fade'). Device pixels throughout, so
+// the two parts meet exactly.
+function drawAboveSeeThrough(map,cam,frame,opened,cx,cy,amount){
+  const R=46,t=ctx.getTransform(),dx0=Math.round(t.a*(cx-R)+t.e),dy0=Math.round(t.d*(cy-R)+t.f),dx1=Math.round(t.a*(cx+R)+t.e),dy1=Math.round(t.d*(cy+R)+t.f),W=dx1-dx0,H=dy1-dy0;
+  ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.beginPath();ctx.rect(0,0,canvas.width,canvas.height);ctx.rect(dx0,dy0,W,H);ctx.clip('evenodd');ctx.setTransform(t);
+  drawBlocks(map,cam,'above',frame,opened);ctx.restore();
+  if(!seeCanvas)seeCanvas=document.createElement('canvas');if(seeCanvas.width<W||seeCanvas.height<H){seeCanvas.width=W;seeCanvas.height=H;}
+  const o=seeCanvas.getContext('2d');o.setTransform(1,0,0,1,0,0);o.globalCompositeOperation='source-over';o.clearRect(0,0,seeCanvas.width,seeCanvas.height);
+  let missing=false;
+  for(let by=Math.floor((cy-R)/BLOCK);by<=Math.floor((cy+R)/BLOCK);by++)for(let bx=Math.floor((cx-R)/BLOCK);bx<=Math.floor((cx+R)/BLOCK);bx++){
+    if(bx<0||by<0||bx*12>=map.width||by*12>=map.height)continue;const image=blockImage(map,bx,by,'above',frame,opened,false);
+    if(image===undefined){missing=true;continue;}if(!image)continue;
+    const x0=Math.round(t.a*bx*BLOCK+t.e),y0=Math.round(t.d*by*BLOCK+t.f),x1=Math.round(t.a*(bx+1)*BLOCK+t.e),y1=Math.round(t.d*(by+1)*BLOCK+t.f);
+    o.imageSmoothingEnabled=image.width>x1-x0+1;o.imageSmoothingQuality='low';o.drawImage(image,x0-dx0,y0-dy0,x1-x0,y1-y0);
+  }
+  // A block not built yet: draw that part as usual (no see-through for a frame).
+  if(missing){ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.beginPath();ctx.rect(dx0,dy0,W,H);ctx.clip();ctx.setTransform(t);drawBlocks(map,cam,'above',frame,opened);ctx.restore();return;}
+  o.globalCompositeOperation='destination-out';const g=o.createRadialGradient(W/2,H/2,0,W/2,H/2,W/2);
+  g.addColorStop(0,`rgba(0,0,0,${(0.72*amount).toFixed(3)})`);g.addColorStop(0.55,`rgba(0,0,0,${(0.58*amount).toFixed(3)})`);g.addColorStop(1,'rgba(0,0,0,0)');
+  o.fillStyle=g;o.fillRect(0,0,W,H);
+  ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(seeCanvas,0,0,W,H,dx0,dy0,W,H);ctx.restore();
+}
 function drawBlocks(map,cam,kind,frame,opened){
   if(kind==='below')buildsLeft=2;
   for(let by=Math.floor(cam.y/BLOCK);by<=Math.floor((cam.y+383)/BLOCK);by++)for(let bx=Math.floor(cam.x/BLOCK);bx<=Math.floor((cam.x+383)/BLOCK);bx++){
@@ -525,8 +614,14 @@ function drawActor(actor,id){
   const p=animations.get(id)??{walkFrame:0},frame=sampleActor(actor,performance.now(),p);
   if(!frame)return null;
   if(!frame.active){p.walkFrame=frame.walkFrame;p.motion=null;}
-  const a=frame.source,b=frame.destination;
-  if(a.y+32<=sheets.sprites.height){if(prefs.fx.shadows)drawShadow(ctx,b.x,b.y);lastFrame=sheetFrame(sheets.sprites,a.x,a.y);blit(lastFrame,b.x,b.y);}
+  const a=frame.source,now=performance.now();let b=frame.destination;
+  // A hit makes the figure flinch back from the way it faces (fx.mjs CombatFx.knock).
+  if(prefs.fx.combat){const k=combatFx.knock(id,actor.direction??1,now);if(k)b={...b,x:b.x+k[0],y:b.y+k[1]};}
+  if(a.y+32<=sheets.sprites.height){if(prefs.fx.shadows)drawShadow(ctx,b.x,b.y);lastFrame=sheetFrame(sheets.sprites,a.x,a.y);
+    // Under the mouse: an outline (drawn first, so only its rim shows around the figure).
+    if(prefs.fx.hover&&hoverTile&&id!=='player'&&actor.x===hoverTile.x&&actor.y===hoverTile.y)drawOutline(ctx,lastFrame,b.x,b.y,typeof id==='string'?'#8fd8ff':'#ff7050',now);
+    blit(lastFrame,b.x,b.y);
+    if(prefs.fx.combat&&typeof id==='string')combatFx.flashOver(ctx,id,lastFrame,b.x,b.y,now);}
   return b;
 }
 // DirectXClient UpdatePlayerColor: guild relations decide the name colour.
@@ -580,10 +675,16 @@ function render(){
   const cam=viewCamera(map.width,map.height,pose?.x??state.x*32,pose?.y??state.y*32,size);cam.x=Math.round(cam.x);cam.y=Math.round(cam.y);cam.zoom=zoom;view=cam;
   if(PERF&&PERF.frames.length<5000)PERF.frames.push([now,cam.x,cam.y,state.x,state.y]);
   transition.note(map.id,state.x,state.y,now);footsteps(state,current.players,map.id);combatFx.update(current.combat?.monsters,state,map.id,now);
+  if(prefs.fx.combat){combatFx.notePlayer('player',state.hp,state.maxHp,now);for(const p of current.players??[])if(Number.isFinite(p.hp))combatFx.notePlayer(`player:${p.id}`,p.hp,p.maxHp,now);
+    const sh=combatFx.shakeOffset(now);if(sh){cam.x+=sh.x;cam.y+=sh.y;}}
   ctx.save();ctx.scale(zoom,zoom);ctx.translate(-cam.x,-cam.y);worldScale=Math.abs(ctx.getTransform().a)||1;
   syncDoors(opened);drawBlocks(map,cam,'below',frame,opened);
+  if(prefs.fx.particles)lavaHaze(map,cam,now);
   if(prefs.fx.water)drawWaterTiles(map,cam,now);
+  groundWeather(map,cam,now,zoom);
   if(prefs.fx.steps)stepMarks.draw(ctx,now);
+  if(prefs.fx.reflect)drawReflections(map,self,now);
+  if(prefs.fx.hover&&hoverTile)hoverTiles(map,now);
   if(prefs.fx.particles)for(const item of current.groundItems??[]){const o=catalog.get(item.objectId),r=rarity(item,o);if(r&&r!=='common')drawDropGlow(ctx,item.x*32,item.y*32,RARITY[r],now);}
   for(const item of current.groundItems??[]){const sp=catalog.get(item.objectId)?.sprite;if(sp>0&&sp*32<=sheets.objects.height)blit(sheetFrame(sheets.objects,0,(sp-1)*32),item.x*32,item.y*32);}
   drawDisplays(map,cam);
@@ -625,7 +726,9 @@ function render(){
     for(const e of visualEffects.items??[])if(Math.random()<0.35)particles.emit(e.x+16,e.y+16,{color:'150,200,255',spread:22,rise:0.03,life:700});
     particles.draw(ctx,now);
   }
-  drawBlocks(map,cam,'above',frame,opened);
+  {const covered=me&&prefs.fx.fade&&canopyOver(map,me);seeThrough=Math.max(0,Math.min(1,seeThrough+(covered?1:-1)*0.08));
+    if(me&&seeThrough>0.01)drawAboveSeeThrough(map,cam,frame,opened,me.x+16,me.y+16,seeThrough);else drawBlocks(map,cam,'above',frame,opened);}
+  if(prefs.fx.life){leaves.update(now,{cam,trees:treesInView(map,cam)});leaves.draw(ctx,now);}
   // NPCs have no sprite: their name marks the tile to click (world merge).
   // NPCs have no sprite (player sprites, and so their names, sit 16 px above the tile).
   // An NPC's name sits at the top of its figure: over a display sprite drawn 16 px up, at the
@@ -648,8 +751,16 @@ function render(){
     // 16 px above the tile (Draw CXO, CYO-16), so that is the middle of the sprite.
     const lights=[];if(me)lights.push({x:me.x+16-cam.x,y:me.y+16-cam.y});
     for(const p of current.players??[]){const b=drawn.get(p.id);if(b&&p.status!==9&&p.status!==25)lights.push({x:b.x+16-cam.x,y:b.y+16-cam.y});}
-    lighting.draw(ctx,map,current.outdoorLight??0,lights,cam,zone.flags);
-    if(prefs.fx.lights)drawGlows(ctx,lighting.glowSources,now);
+    // Spells light the dark as they fly and where they burst.
+    const spells=[];
+    if(prefs.fx.lights){for(const e of [...(current.projectiles??[]),...(current.projectileEffect?[current.projectileEffect]:[])]){const s=sampleEffect(e,Date.now());if(s)spells.push({x:s.destination.x+s.destination.width/2-cam.x,y:s.destination.y+s.destination.height/2-cam.y,radius:56});}
+      for(const e of visualEffects.items??[])spells.push({x:e.x+16-cam.x,y:e.y+16-cam.y,radius:64});}
+    lighting.draw(ctx,map,current.outdoorLight??0,[...lights,...spells],cam,zone.flags);
+    if(prefs.fx.lights){const dark=(zone.flags&4)?130:(zone.flags&2)?40:(current.outdoorLight??0);
+      drawGlows(ctx,[...(lighting.glowSources??[]),...spells.map((l,i)=>({x:l.x,y:l.y,radius:l.radius,dark,tx:i,ty:-1,color:'blue'}))],now);}
+    // Embers rising from fires and lava.
+    if(prefs.fx.particles)for(const g of lighting.glowSources??[]){if(g.color==='blue'||g.color==='none'||g.dark<0)continue;if(Math.random()<(g.radius<=70?0.02:0.035))
+      particles.emit(g.x+cam.x+(Math.random()-0.5)*14,g.y+cam.y-6,{color:Math.random()<0.5?'255,170,60':'255,110,40',count:1,spread:4,rise:0.02+Math.random()*0.02,life:900+Math.random()*700});}
     ctx.restore();
   }
   // Screen overlays (fx.mjs): ambient weather and the sky outdoors, a red edge when hurt, warp fades.
@@ -661,6 +772,8 @@ function render(){
         ctx.save();ctx.scale(zoom,zoom);ctx.translate(-cam.x,-cam.y);life.draw(ctx,now,night);ctx.restore();}
       // Indoors at night: the warm glow of lamps and hearths through the building.
       const warm=indoorFade.step(indoors&&night,now);if(prefs.fx.tint&&warm>0.01){ctx.save();ctx.fillStyle=`rgba(255,170,90,${(0.07*warm).toFixed(3)})`;ctx.fillRect(0,0,384,384);ctx.restore();}}
+    if(prefs.fx.vignette){const st=current.state,dark=zone.flags&4?0.5:outdoors?0.38*Math.min(1,(current.outdoorLight??0)/200):0.12;
+      drawVignette(ctx,dark);if(st.maxHp>0&&st.hp>0&&st.hp/st.maxHp<0.3)drawVignette(ctx,(0.2+0.1*Math.sin(now/300))*(1-st.hp/st.maxHp/0.3),384,384,'120,0,0');}
     drawLevelFlash(ctx,now-levelUpAt);
     if(prefs.fx.combat)combatFx.drawHurt(ctx,now);
     if(prefs.fx.transitions){transition.draw(ctx,now);edgeSweep.draw(ctx,now);}}
@@ -696,7 +809,7 @@ function drawSideMinimap(map,centre){
   else{minimapCtx.fillStyle='#4d546b';minimapCtx.font='11px Verdana, sans-serif';minimapCtx.textAlign='center';minimapCtx.fillText('Drawing the map…',120,120);}
   const s=current.state,zone=current.zone?.name;
   // With a waypoint: the quest's next step (its guide's note ahead on the way) instead.
-  const next=nextStep(),cap=$('minimap-caption'),text=next?`Next: ${next}`:`${zone&&zone!==map.name?`${zone} · `:''}(${s.x}, ${s.y})`;
+  const next=nextStep(),cap=$('minimap-caption'),text=next?`Next: ${next}`:(zone||map.name||''); // the position is on the stats panel
   if(cap.textContent!==text){cap.textContent=text;cap.title=next?`${questName(questRoute.quest)} — ${next}`:'';cap.classList.toggle('next-step',!!next);}
 }
 // The map window's legend toggles which kinds of marks are drawn (kept in the options).
@@ -1851,6 +1964,7 @@ const monTip=document.createElement('div');monTip.className='item-tooltip monste
 canvas.addEventListener('mousemove',e=>{
   if(!current||!view){monTip.hidden=true;return;}
   const r=canvas.getBoundingClientRect(),z=view.zoom??1,x=Math.floor(((e.clientX-r.left)/r.width*384/z+view.x)/32),y=Math.floor(((e.clientY-r.top)/r.height*384/z+view.y)/32);
+  hoverTile={x,y};
   const m=current.combat?.monsters?.find(m=>m.x===x&&m.y===y);
   if(!m){
     // Hovering another player: their card (playerCard), like a monster's.
@@ -1866,7 +1980,7 @@ canvas.addEventListener('mousemove',e=>{
   monTip.hidden=false;canvas.style.cursor='crosshair';
   const t=monTip.getBoundingClientRect();monTip.style.left=`${Math.min(e.clientX+16,innerWidth-t.width-8)}px`;monTip.style.top=`${Math.min(e.clientY+16,innerHeight-t.height-8)}px`;
 });
-canvas.addEventListener('mouseleave',()=>{monTip.hidden=true;hoveredPlayer=null;});
+canvas.addEventListener('mouseleave',()=>{monTip.hidden=true;hoveredPlayer=null;hoverTile=null;});
 // The player card (server /api/player-card: what the inspect window shows, without CLICKPLAYER),
 // fetched once per player every 10 s while hovered; click still opens the inspect window.
 const playerCards=new Map();let hoveredPlayer=null;

@@ -93,7 +93,7 @@ legend{color:var(--accent);padding:0 4px}
 /* minimap */
 .minimap-panel{left:618px;top:44px;width:250px;height:270px;padding:4px}
 .minimap{display:block;width:240px;height:240px;background:#05060a;cursor:pointer;image-rendering:pixelated;border:1px solid #10121a}
-.minimap-caption{margin:3px 1px 0;font-size:11px;color:var(--ink-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.minimap-caption{margin:3px 1px 0;text-align:center;font-size:11px;color:var(--ink-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 /* character card */
 .character-panel{left:874px;top:44px;width:398px;height:270px;padding:5px 8px;display:flex;flex-direction:column;gap:4px}
