@@ -96,7 +96,9 @@ const wantAt=(x,y)=>{const N=isLand(x,y-1),S=isLand(x,y+1),E=isLand(x+1,y),W=isL
 // land around it - a straight bank where it should turn a corner - gets the matching piece
 // (the map makers' own banks too, where they missed a corner).
 let reconciled=0;
-if(kind==='water')for(const [k,t] of T){const [x,y]=k.split(',').map(Number);
+// (opt-in, --reconcile: it judges land only from --land, so a bank facing a road or a wall not
+// listed would be 'corrected' wrongly)
+if(kind==='water'&&args.includes('--reconcile'))for(const [k,t] of T){const [x,y]=k.split(',').map(Number);
   if(!inRect(x,y)||!land.has(t[0])||![0,1].includes(t[6])||t[11])continue;
   const L=WATER_PIECES.has(t[1])&&!WET.has(t[2])?1:WATER_PIECES.has(t[2])&&!WET.has(t[1])?2:0;if(!L)continue;
   const q=wantAt(x,y);if(q!==null&&q!==t[L]){set(x,y,L,q);reconciled++;}}
