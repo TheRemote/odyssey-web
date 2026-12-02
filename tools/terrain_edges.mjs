@@ -13,6 +13,9 @@
 //          the map makers' own: north 40, east 32, south 26, west 34 (two sides: both, in ground 2
 //          and background 1); grass only at a diagonal: north-east 39, north-west 41,
 //          south-east 25, south-west 27.
+//   sand:  a grass tile (--base) beside sand (--land) gets the map makers' sand edge in its
+//          background: north 37, east 29, south 23, west 31; two sides 371 (NE), 370 (NW),
+//          377 (SW), 378 (SE); only a diagonal 36 (NE), 22 (SE), 38 (NW), 24 (SW).
 //   crest: water with rock (--land) just south gets the mountain crest the map makers use on
 //          every rock edge (1:84,113): background 1 711, foreground 1 710/711/712.
 //   lava:  the lava tile gets the dark dirt bank on the side facing the land - north 1080,
@@ -34,16 +37,16 @@ const saveFile=flag('--save'),mapId=Number(flag('--map')),kind=flag('--kind'),ap
 const land=new Set((flag('--land')??'').split(',').filter(Boolean).map(Number));
 const rect=flag('--rect')?.split(',').map(Number)??null;
 const baseArg=(flag('--base')??'').split(',').filter(Boolean).map(Number);
-if(!saveFile||!Number.isInteger(mapId)||!['water','lava','crest','rock','kerb','grass'].includes(kind)||!land.size||[...land].some(v=>!Number.isInteger(v))||(rect&&(rect.length!==4||rect.some(v=>!Number.isInteger(v))))){
-  console.error('Usage: node tools/terrain_edges.mjs --save <sessions.json> --map M --kind water|lava|crest|rock|kerb|grass --land g1,g2 [--base g1,g2] [--rect x1,y1,x2,y2] [--apply]');process.exit(2);}
+if(!saveFile||!Number.isInteger(mapId)||!['water','lava','crest','rock','kerb','grass','sand'].includes(kind)||!land.size||[...land].some(v=>!Number.isInteger(v))||(rect&&(rect.length!==4||rect.some(v=>!Number.isInteger(v))))){
+  console.error('Usage: node tools/terrain_edges.mjs --save <sessions.json> --map M --kind water|lava|crest|rock|kerb|grass|sand --land g1,g2 [--base g1,g2] [--rect x1,y1,x2,y2] [--apply]');process.exit(2);}
 
 const BASE=baseArg.length?new Set(baseArg):['lava','kerb'].includes(kind)?new Set([182,1173]):new Set([10]);
-const SIDE=kind==='grass'?{N:40,E:32,S:26,W:34}:kind==='water'?{N:3,S:17,E:11,W:9}:kind==='kerb'?{N:271,E:243,S:502,W:244}:{N:1080,E:1072,S:1066,W:1074};
-const CORNER2=kind==='water'?{NW:2,NE:4,SW:16,SE:18}:null;               // two sides, one piece
+const SIDE=kind==='sand'?{N:37,E:29,S:23,W:31}:kind==='grass'?{N:40,E:32,S:26,W:34}:kind==='water'?{N:3,S:17,E:11,W:9}:kind==='kerb'?{N:271,E:243,S:502,W:244}:{N:1080,E:1072,S:1066,W:1074};
+const CORNER2=kind==='water'?{NW:2,NE:4,SW:16,SE:18}:kind==='sand'?{NE:371,NW:370,SW:377,SE:378}:null;               // two sides, one piece
 // Inner corners (land only at a diagonal, where a bank turns): the map makers' corner pieces for
 // water - north-west 563, north-east 562, south-west 556, south-east 555. (For lava the diagonal
 // pieces left speckles: sides only.)
-const INNER=kind==='water'?{NW:563,NE:562,SW:556,SE:555}:kind==='grass'?{NE:39,NW:41,SE:25,SW:27}:null;
+const INNER=kind==='sand'?{NE:36,SE:22,NW:38,SW:24}:kind==='water'?{NW:563,NE:562,SW:556,SE:555}:kind==='grass'?{NE:39,NW:41,SE:25,SW:27}:null;
 
 const server=await createServer({joinGame:false,exposeInternals:true,saveFile});
 const r=server.internals.packMap(mapId);if(!r){console.error(`map ${mapId}: not found`);process.exit(1);}
@@ -143,6 +146,7 @@ if(kind!=='crest'&&kind!=='rock')for(const [k,t] of T){
   if(!want.length)continue;
   if(kind==='water'){const g=landBeside(x,y,want[0]);if(g===null)continue;set(x,y,0,g);set(x,y,1,want[0]);pieces--;}
   else if(kind==='kerb')want.forEach((v,i)=>set(x,y,i?4:2,v));
+  else if(kind==='sand')set(x,y,2,want[0]);
   else want.forEach((v,i)=>set(x,y,1+i,v));tiles++;
 }
 console.log(`map ${mapId} (${r.name}): ${kind} against ground ${[...land].join('/')}${rect?` in ${rect.join(',')}`:''}: ${tiles} tile(s), ${pieces} piece(s), ${grounded} bank(s) given ground beneath, ${undone} shore piece(s) taken off, ${reverted} wrong bank(s) undone, ${reconciled} bank(s) given the right corner; ${changed.size} chunk(s) changed.`);
