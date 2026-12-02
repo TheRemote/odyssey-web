@@ -18,6 +18,7 @@
 //   lava:  the lava tile gets the dark dirt bank on the side facing the land - north 1080,
 //          east 1072, south 1066, west 1074 (two sides: both, in its two overlay layers).
 //          (The inner corner pieces 1079/1081 left dark speckles in the lava: not used.)
+// (The Outdoor marker, attribute 22 in the second slot, is only a lighting flag: allowed.)
 // Only overlays are added (ground and attributes stay, so nothing changes in play), only on water
 // or lava tiles with a free overlay layer (planks, fishing spot pieces and earlier edges keep
 // theirs), and only against the land grounds given (--land), inside --rect if given.
@@ -79,7 +80,7 @@ if(kind==='water')for(const [k,t] of T){const [x,y]=k.split(',').map(Number);
 if(kind==='crest'){
   const TOPS=[711,711,712,710];
   for(const [k,t] of T){const [x,y]=k.split(',').map(Number);
-    if(!inRect(x,y)||!BASE.has(t[0])||![0,1].includes(t[6])||t[11]||!isLand(x,y+1))continue;
+    if(!inRect(x,y)||!BASE.has(t[0])||![0,1].includes(t[6])||(t[11]&&t[11]!==22)||!isLand(x,y+1))continue;
     if(WATER_PIECES.has(t[1])&&!t[2]){set(x,y,1,0);undone++;pieces--;}
     if(t[1]||t[2]||t[4])continue;
     set(x,y,2,711);set(x,y,4,TOPS[((x*7)^(y*13))%TOPS.length]);tiles++;
@@ -99,7 +100,7 @@ let reconciled=0;
 // (opt-in, --reconcile: it judges land only from --land, so a bank facing a road or a wall not
 // listed would be 'corrected' wrongly)
 if(kind==='water'&&args.includes('--reconcile'))for(const [k,t] of T){const [x,y]=k.split(',').map(Number);
-  if(!inRect(x,y)||!land.has(t[0])||![0,1].includes(t[6])||t[11])continue;
+  if(!inRect(x,y)||!land.has(t[0])||![0,1].includes(t[6])||(t[11]&&t[11]!==22))continue;
   const L=WATER_PIECES.has(t[1])&&!WET.has(t[2])?1:WATER_PIECES.has(t[2])&&!WET.has(t[1])?2:0;if(!L)continue;
   const q=wantAt(x,y);if(q!==null&&q!==t[L]){set(x,y,L,q);reconciled++;}}
 // Rock edges (the map makers' own, on the floor or water tile beside the rock; learnt from how
@@ -110,7 +111,7 @@ if(kind==='water'&&args.includes('--reconcile'))for(const [k,t] of T){const [x,y
 if(kind==='rock'){
   const CREST=[711,711,712,710];
   for(const [k,t] of T){const [x,y]=k.split(',').map(Number);
-    if(!inRect(x,y)||!BASE.has(t[0])||t[2]||t[3]||t[4]||t[5]||![0,1].includes(t[6])||t[11])continue;
+    if(!inRect(x,y)||!BASE.has(t[0])||t[2]||t[3]||t[4]||t[5]||![0,1].includes(t[6])||(t[11]&&t[11]!==22))continue;
     const r=(dx,dy)=>isLand(x+dx,y+dy),N=r(0,-1),E=r(1,0),S=r(0,1),Wd=r(-1,0),key=[N&&'N',E&&'E',S&&'S',Wd&&'W'].filter(Boolean).join('');
     let bg=0,fg=0;
     switch(key){
@@ -126,7 +127,7 @@ if(kind!=='crest'&&kind!=='rock')for(const [k,t] of T){
   const [x,y]=k.split(',').map(Number);
   // a plain water/lava tile (no attribute other than a wall or none; none in the second slot) with
   // both overlay layers free
-  if(!inRect(x,y)||!BASE.has(t[0])||t[1]||t[2]||![0,1].includes(t[6])||t[11])continue;
+  if(!inRect(x,y)||!BASE.has(t[0])||t[1]||t[2]||![0,1].includes(t[6])||(t[11]&&t[11]!==22))continue;
   const N=isLand(x,y-1),S=isLand(x,y+1),E=isLand(x+1,y),W=isLand(x-1,y);
   const sides=[N&&'N',S&&'S',E&&'E',W&&'W'].filter(Boolean);
   let want=[];
