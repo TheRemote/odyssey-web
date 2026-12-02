@@ -1145,7 +1145,7 @@ $('next-event').addEventListener('click',openEvents);
 // Bounties (game/players/bounties.mjs): three daily and one weekly; claimed here.
 let bountyList=null;
 async function openBounties(){bountyList=null;showWindow('bounties');try{bountyList=await api('/api/bounties');}catch(error){bountyList={error:error.message};}if(openWindow==='bounties')renderWindow();}
-async function claimBounty(key){const r=await command('/api/bounties',{action:'claim',key});if(r?.bounties){bountyList=r.bounties;if(openWindow==='bounties')renderWindow();}}
+async function claimBounty(key){await command('/api/bounties',{action:'claim',key});try{bountyList=await api('/api/bounties');}catch{}if(openWindow==='bounties')renderWindow();}
 function renderBounties(root){
   if(!bountyList){root.replaceChildren(h('p',{class:'fine'},'Reading the bounty board…'));return;}
   if(bountyList.error){root.replaceChildren(h('p',{class:'fine'},bountyList.error));return;}

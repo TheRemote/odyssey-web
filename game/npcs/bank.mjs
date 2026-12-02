@@ -25,10 +25,14 @@ export const MAX_VALUE=2147483647;
  * Money actions require amount; item actions require slot. Omitted item amount
  * transfers the whole item/stack. Explicit amounts only support types 6/11,
  * through original ProcessBankData cases 5/6. Other amounts fail explicitly.
- * GETOBJ/DROPOBJ hooks fail closed by direction. No script/equipment parity.
+ * GETOBJ/DROPOBJ hooks run through the server's adapter (fail closed without one).
  */
 export class Bank {
-  constructor(npcCatalog,objectCatalog,affixes=null) {
+  // hooks: the server's script adapter (run(name,{session,value})): DROPOBJ<id> before a deposit
+  // and GETOBJ<id> before a withdrawal, as modServer.bas:3101/3158; nonzero cancels. Without it,
+  // objects with those scripts are refused (the bare engine cannot run them).
+  constructor(npcCatalog,objectCatalog,affixes=null,hooks=null) {
+    this.hooks=hooks;
     this.npcs=new Map(structuredClone(npcCatalog.npcs).map(n=>[n.id,n]));
     this.objects=new Map(structuredClone(objectCatalog.objects).map(o=>[o.id,o]));
     this.affixes=affixes;
@@ -62,7 +66,8 @@ export class Bank {
     if(!a)return {ok:false,message:''};
     a.slot=to;if(b)b.slot=from;return {ok:true,event:'bank',message:''};
   }
-  action(session,map,request){
+  // actor: whose scripts run (the guild vault passes the player behind its stand-in session).
+  action(session,map,request,{actor=session}={}){
     const fail=message=>({ok:false,message});
     const state=session?.state;
     const npc=this.npcs.get(map?.npc);
@@ -71,14 +76,22 @@ export class Bank {
     const currentBank=session.bank===undefined?this.createState():session.bank;
     if(!this.validate(currentBank))return fail('Invalid bank state.');
     if(session.inventory?.capacity!==20||!Number.isInteger(session.inventory?.level)||session.inventory.level<1||!this.validItems(session.inventory?.items,20))return fail('Invalid inventory state.');
+    let notices=[];
     if(request.action.endsWith('Item')){
-      const bank=structuredClone(currentBank),items=structuredClone(session.inventory.items);
+      // The object's script runs first (it may change the bag), then the transfer is worked out.
+      {const dep=request.action==='depositItem',live=(dep?session.inventory.items:currentBank.items).find(i=>i.slot===request.slot);
+        const id=live?.objectId,hooked=live&&(dep?BANK_POLICY.dropObjectIds:BANK_POLICY.getObjectIds).includes(id);
+        if(hooked){
+          if(!this.hooks)return fail('Unported original item script hook; transfer cancelled.');
+          const r=this.hooks.run(`${dep?'DROPOBJ':'GETOBJ'}${id}`,{session:actor,value:live.value});notices=r.notices??[];
+          if(!r.ok)return {ok:false,message:r.message||'',notices};
+        }}
+      const bank=structuredClone(session.bank===undefined?this.createState():session.bank),items=structuredClone(session.inventory.items);
       const deposit=request.action==='depositItem',from=deposit?items:bank.items,to=deposit?bank.items:items;
       if(!Number.isInteger(request.slot)||request.slot<1||request.slot>(deposit?20:30))return fail('Invalid item slot; bank slots are 1 through 30.');
       const source=from.find(i=>i.slot===request.slot);
       if(!source)return fail('No item in that slot.');
       if(source.equipped)return fail('Unequip that item before depositing it.');
-      if((deposit?BANK_POLICY.dropObjectIds:BANK_POLICY.getObjectIds).includes(source.objectId))return fail('Unported original item script hook; transfer cancelled.');
       const stackable=[6,11].includes(this.objects.get(source.objectId)?.type);
       if(!stackable&&Object.hasOwn(request,'amount'))return fail('Partial physical item banking is not supported by the source.');
       const amount=stackable?(Object.hasOwn(request,'amount')?request.amount:source.value):1;
@@ -92,7 +105,7 @@ export class Bank {
       if(stackable&&source.value>amount){source.value-=amount;source.quantity=source.value;}
       else from.splice(from.indexOf(source),1);
       session.bank=bank;session.inventory.items=items;
-      return {ok:true,message:'Bank item transferred.'};
+      return {ok:true,message:'Bank item transferred.',...(notices.length?{notices}:{})};
     }
     const amount=request.amount;
     if(!Number.isInteger(amount)||amount<=0||amount>MAX_VALUE)return fail('Amount must be a positive integer within the source Long limit.');

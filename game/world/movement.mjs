@@ -104,9 +104,12 @@ export class World {
     const key=`${state.mapId}:${x}:${y}`,opened=doors.isOpen(state.mapId,key);
     // An opened door slot clears the primary attribute of whatever tile it holds
     // (key doors, doors, touch-plate targets and script OpenDoor walls alike).
-    const to = opened && original?.att>0 ? {...original,att:0} : original;
-    // Native secondary-door branch overwrites PRIMARY Att, leaves Att2=4 and
-    // allocates repeated slots. Do not emulate this corrupting mixed-layer path.
+    // A door in the second layer over nothing (map 1542 at 8,0) is an ordinary door: the native
+    // branch wrote the door into the primary Att; here it is read as one, the map left as it is.
+    const plainDoor = original?.att===0 && original?.att2===4 ? {...original,att:4,att2:0} : original;
+    const to = opened && plainDoor?.att>0 ? {...plainDoor,att:0} : plainDoor;
+    // Native secondary-door branch over another attribute overwrites PRIMARY Att and allocates
+    // repeated slots. Do not emulate this corrupting mixed-layer path (no map has one).
     if(to?.att2===4 || (original?.att===4 && to?.att2===11))return result(false,'Secondary door/script combinations are not supported.','blocked');
     // DirectXClient/modOdyssey.bas NoDirectionalWalls, lines 3276–3349.
     if (!free && (this.blocked(to)

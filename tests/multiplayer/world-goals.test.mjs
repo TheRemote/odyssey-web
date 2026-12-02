@@ -57,3 +57,13 @@ test('world events and the monster book: the board, the next event in the view, 
   const m=(await get(api,pc,'/api/bestiary')).data.monsters.find(x=>x.id===56);
   assert.ok(Number.isInteger(m.respawn)&&m.respawn>=1,'a wild monster returns on its own');assert.ok(m.lastDefeated>=0);
 });
+
+test('banking an object with a DROPOBJ or GETOBJ script runs the script instead of refusing it',async t=>{
+  const api=await start(t);const pc=await player(t,api,'Script Banker');
+  const objects=JSON.parse((await import('node:fs')).readFileSync(new URL('../../data/game/catalog.json',import.meta.url),'utf8')).objects;
+  const id=[252,253,288,342,365].find(i=>[1,2,3,4,5,7,8,9].includes(objects.find(o=>o.id===i)?.type))??252,o=objects.find(x=>x.id===id);
+  api.internals.commit(pc.id,()=>{Object.assign(pc.session.state,at(5,5,5));
+    pc.session.inventory.items=[{slot:1,objectId:id,quantity:1,value:[1,2,3,4,8].includes(o.type)?(o.data[o.type===8?1:0]??0)*10:0,equipped:false,durability:[1,2,3,4,8].includes(o.type)?(o.data[o.type===8?1:0]??0)*10:null}];return {ok:true};});
+  const r=await api.post('/api/bank',{sessionId:pc.id,action:'depositItem',slot:1});
+  assert.doesNotMatch(JSON.stringify(r.data),/Unported/,JSON.stringify(r.data));
+});

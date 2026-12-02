@@ -1,0 +1,15 @@
+// Every view field the server sends as a "<field>.update" event is one the client's world
+// protocol knows: an unknown event throws in the client and drops the connection.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+
+test('the client knows every component update the server sends',()=>{
+  const server=readFileSync(new URL('../../game/live/events.mjs',import.meta.url),'utf8');
+  const client=readFileSync(new URL('../../public/world-protocol.mjs',import.meta.url),'utf8');
+  const list=server.slice(server.indexOf("for(const key of ['identity'"));
+  const sent=[...list.slice(0,list.indexOf(')')).matchAll(/'(\w+)'/g)].map(m=>m[1]);
+  assert.ok(sent.includes('clock')&&sent.length>10);
+  const known=new Set([...client.match(/const components=\{([^}]+)\}/)[1].matchAll(/(?:'([^']+)'|(\w+)):'(\w+)'/g)].map(m=>m[3]));
+  for(const key of sent)assert.ok(known.has(key),`the client has no handler for ${key}.update`);
+});

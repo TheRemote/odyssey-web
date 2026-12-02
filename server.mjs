@@ -141,7 +141,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
   const npcCatalog=JSON.parse(await readFile(path.join(ROOT,'data/game/npcs.json'),'utf8'));
   overlay(npcCatalog.npcs,contentEdits.npcs);
   const shops=new Shops(npcCatalog,catalog,{hooks});
-  const bankEngine=new Bank(npcCatalog,catalog,affixes);
+  const bankEngine=new Bank(npcCatalog,catalog,affixes,hooks);
   const {Repairs}=await import('./game/npcs/repairs.mjs');
   const repairs=new Repairs(npcCatalog,catalog,{bank:bankEngine});
   const index=JSON.parse(await readFile(path.join(ROOT,'data/game/maps/index.json'),'utf8'));
@@ -690,10 +690,10 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
     const take=action==='guildWithdraw';
     if(take&&found.rank<1)return {ok:false,event:'blocked',message:'Only veterans, lords and founders may take from the guild vault.'};
     const proxy={state:session.state,inventory:session.inventory,bank:{balance:0,capacity:30,items:structuredClone(found.guild.vault??[])}};
-    const r=bankEngine.action(proxy,place,{action:take?'withdrawItem':'depositItem',slot,...(amount!==undefined?{amount}:{})});
-    if(!r.ok)return {ok:false,event:'blocked',message:r.message.replace('Destination is full.',take?'Your bag is full.':'The guild vault is full (30 kinds of item).')};
+    const r=bankEngine.action(proxy,place,{action:take?'withdrawItem':'depositItem',slot,...(amount!==undefined?{amount}:{})},{actor:session});
+    if(!r.ok)return {ok:false,event:'blocked',message:r.message.replace('Destination is full.',take?'Your bag is full.':'The guild vault is full (30 kinds of item).'),...(r.notices?{notices:r.notices}:{})};
     found.guild.vault=proxy.bank.items;
-    return {ok:true,event:'bank',message:take?'Taken from the guild vault.':'Deposited into the guild vault.'};
+    return {ok:true,event:'bank',message:take?'Taken from the guild vault.':'Deposited into the guild vault.',...(r.notices?{notices:r.notices}:{})};
   }
   // World events (game/world/events.mjs): the schedule runs with the minute timer, in its change.
   const eventSchedule={carnageAt:null,warned:null};let eventHour=null,boardCache=null;
@@ -1815,7 +1815,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
               // As a kill's experience: reaching the next level starts it at 0 (GainExp).
               if(session.character.experience>=Math.floor(1000*level**1.3)){session.inventory.level++;session.character.experience=0;}
               charactersEngine.apply(session);}
-            return {ok:true,event:'bounty',message:`Bounty claimed: ${r.reward.gold.toLocaleString()} gold${xp?` and ${xp.toLocaleString()} experience`:''}.`,bounties:bounties.describe(session)};
+            return {ok:true,event:'bounty',message:`Bounty claimed: ${r.reward.gold.toLocaleString()} gold${xp?` and ${xp.toLocaleString()} experience`:''}.`};
           }));
         }
         if(url.pathname==='/api/party'){
