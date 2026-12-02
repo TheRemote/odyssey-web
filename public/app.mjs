@@ -1,7 +1,7 @@
 // Odyssey Classic browser client: a 1280×720 game screen scaled to fit the window.
 // The server owns all gameplay; this file renders snapshots and sends intents.
 import {playerSprite} from './character.mjs';
-import {createMotion,createAttack,sampleActor,monsterAttackPose,canStartMove} from './animation.mjs';
+import {createMotion,createAttack,sampleActor,monsterAttackPose,canStartMove,motionEnd} from './animation.mjs';
 import {sampleEffect,drawEffect} from './projectile-effects.mjs';
 import {FloatTexts} from './float-text.mjs';
 import {mapAnimationFrame,tileAnimationLayers} from './map-animation.mjs';
@@ -51,7 +51,7 @@ const prefs=loadPrefs();
 const barAnim=new BarAnim(),life=new AmbientLife(),stepMarks=new StepMarks(),edgeSweep=new EdgeSweep(),indoorFade=new SkyFade();let levelUpAt=-1e9;
 const leaves=new FallingLeaves(),splashes=new RainSplashes();
 // A slain monster's dissolve throws a few sparks (fx.mjs CombatFx.onDeath).
-queueMicrotask(()=>{combatFx.onDeath=(x,y)=>{if(prefs.fx.particles)particles.emit(x,y,{color:'255,225,160',count:14,spread:18,rise:0.03,life:700});};});let hoverTile=null,seeThrough=0,wet=0,wetAt=0,hazeCanvas=null,seeCanvas=null;
+queueMicrotask(()=>{combatFx.onDeath=(x,y)=>{if(prefs.fx.particles)particles.emit(x,y,{color:'255,225,160',count:14,spread:18,rise:0.03,life:700});};});let deviceScale=1,hoverTile=null,seeThrough=0,wet=0,wetAt=0,hazeCanvas=null,seeCanvas=null;
 const skyFade=new SkyFade(),lighting=new Lighting(),weather=new Weather(),ambient=new AmbientWeather(),combatFx=new CombatFx(),particles=new Particles(),transition=new Transition();// ?weather=rain|snow|fog|sand shows that weather (for checking how it looks).
 const FORCED_WEATHER=(w=>['rain','storm','snow','fog','sand'].includes(w)?w:null)(new URLSearchParams(location.search).get('weather'));
 const music=new MapMusic();
@@ -320,7 +320,7 @@ function accept(data){
       // fast monster), animated at 4 px so it keeps up instead of jumping.
       const quick=old.lastStepAt!==undefined&&now-old.lastStepAt<330;
       const step=id==='player'?([4,16].includes(data.moveStep)?data.moveStep:2):old.lastStepAt!==undefined&&now-old.lastStepAt<120?16:quick?4:2;
-      animations.set(id,{...old,lastStepAt:now,motion:createMotion({...before,mapId:previousMap},next,now,{walkFrame:old.walkFrame,step})});
+      animations.set(id,{...old,lastStepAt:now,motion:createMotion({...before,mapId:previousMap},next,chained(old.motion,now),{walkFrame:old.walkFrame,step})});
     }
     else if(!animations.has(id))animations.set(id,old);
   }
@@ -610,7 +610,8 @@ function drawActor(actor,id){
   const p=animations.get(id)??{walkFrame:0},frame=sampleActor(actor,performance.now(),p);
   if(!frame)return null;
   if(!frame.active){p.walkFrame=frame.walkFrame;p.motion=null;}
-  const a=frame.source,now=performance.now();let b=frame.destination;
+  // Snapped to whole screen pixels (positions are fractional while walking; the camera is snapped too).
+  const a=frame.source,now=performance.now(),snap=v=>Math.round(v*deviceScale)/deviceScale;let b={...frame.destination,x:snap(frame.destination.x),y:snap(frame.destination.y)};
   // A hit makes the figure flinch back from the way it faces (fx.mjs CombatFx.knock).
   if(prefs.fx.combat){const k=combatFx.knock(id,actor.direction??1,now);if(k)b={...b,x:b.x+k[0],y:b.y+k[1]};}
   if(a.y+32<=sheets.sprites.height){if(prefs.fx.shadows)drawShadow(ctx,b.x,b.y);lastFrame=sheetFrame(sheets.sprites,a.x,a.y);
@@ -668,7 +669,7 @@ function render(){
   const pose=sampleActor(self,now,animations.get('player')??{walkFrame:0});
   // Zoom (mouse wheel or +/-): fewer tiles, drawn larger; the camera works in the zoomed view.
   const zoom=ZOOMS[prefs.zoom]??1,size=384/zoom;
-  const cam=viewCamera(map.width,map.height,pose?.x??state.x*32,pose?.y??state.y*32,size);cam.x=Math.round(cam.x);cam.y=Math.round(cam.y);cam.zoom=zoom;view=cam;
+  const cam=viewCamera(map.width,map.height,pose?.x??state.x*32,pose?.y??state.y*32,size);deviceScale=canvas.width/384*zoom;cam.x=Math.round(cam.x*deviceScale)/deviceScale;cam.y=Math.round(cam.y*deviceScale)/deviceScale;cam.zoom=zoom;view=cam;
   if(PERF&&PERF.frames.length<5000)PERF.frames.push([now,cam.x,cam.y,state.x,state.y]);
   transition.note(map.id,state.x,state.y,now);footsteps(state,current.players,map.id);combatFx.update(current.combat?.monsters,state,map.id,now);
   if(prefs.fx.combat){combatFx.notePlayer('player',state.hp,state.maxHp,now);for(const p of current.players??[])if(Number.isFinite(p.hp))combatFx.notePlayer(`player:${p.id}`,p.hp,p.maxHp,now);
@@ -1657,6 +1658,9 @@ function predictedStep(direction,free=false){
   }
   return {mapId:s.mapId,x,y,direction:DIRS.indexOf(direction),revision:null};
 }
+// A step taken as the last one ends (a held key) starts where that one ended in time, not at
+// the frame that noticed it: no pause of a frame at every tile.
+function chained(motion,now){if(!motion)return now;const end=motionEnd(motion);return now>=end&&now-end<70?end:now;}
 function move(direction,{running=false}={}){
   const now=performance.now();
   if(!ready||busy||pendingMoves.length>=MOVES_AHEAD||!current||now<nextMoveAt||!canStartMove(animations.get('player'),now)||!$('creator').hidden)return;
@@ -1671,7 +1675,7 @@ function move(direction,{running=false}={}){
   if(!step){if(pendingMoves.length){nextMoveAt=now;return;}return command('/api/move',free?{direction,free}:{direction,running});}
   // game/world/movement.mjs playerMovementStep: running needs energy (1–255).
   const e=current.state.energy,pixels=free?16:running&&Number.isInteger(e)&&e>0&&e<=255?4:2,old=animations.get('player')??{walkFrame:0};
-  animations.set('player',{...old,motion:createMotion(current.state,step,now,{walkFrame:old.walkFrame,step:pixels})});
+  animations.set('player',{...old,motion:createMotion(current.state,step,chained(old.motion,now),{walkFrame:old.walkFrame,step:pixels})});
   current={...current,state:{...current.state,x:step.x,y:step.y,direction:step.direction}};
   pendingMoves.push(step);
   sendPredictedMove(step,direction,running,free);
