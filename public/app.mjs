@@ -179,16 +179,18 @@ const stepAt=new Map();
 // Where a step lands: a ripple on water underfoot (the shimmer's mask), dust on dirt and sand as drawn.
 function stepMark(x,y){
   if(!prefs.fx?.steps||!current)return;const t=tileAt(current.map,x,y);if(!t)return;
-  const now=performance.now(),px=x*32+16,py=y*32+28;
-  if(water.wetAt(t,16,27)){stepMarks.add('ripple',px,py,now);return;}
+  // The step is marked where it pushed off: the tile left, at the feet (figures stand 16 px up).
+  const now=performance.now(),px=x*32+16,py=y*32+14;
+  if(water.wetAt(t,16,14)){stepMarks.add('ripple',px,py,now);return;}
   if(groundKind(water.feetColour(t))==='dust')stepMarks.add('dust',px,py,now);
 }
 function footsteps(state,players,mapId){
   if(!prefs.footsteps)return;
-  const moved=(id,x,y,m)=>{const last=stepAt.get(id);stepAt.set(id,{x,y,m});return last&&last.m===m&&Math.max(Math.abs(last.x-x),Math.abs(last.y-y))===1;};
-  if(moved('self',state.x,state.y,mapId)&&state.hp>0){playSound(4);stepMark(state.x,state.y);}
+  // moved: the tile just left (a step to a neighbour on the same map), or null.
+  const moved=(id,x,y,m)=>{const last=stepAt.get(id);stepAt.set(id,{x,y,m});return last&&last.m===m&&Math.max(Math.abs(last.x-x),Math.abs(last.y-y))===1?last:null;};
+  {const from=moved('self',state.x,state.y,mapId);if(from&&state.hp>0){playSound(4);stepMark(from.x,from.y);}}
   for(const p of players??[]){if(p.dead||p.status===25)continue;const dx=p.x-state.x,dy=p.y-state.y;
-    if(moved(p.id,p.x,p.y,mapId)&&Math.hypot(dx,dy)<14){playSound(4,{dx,dy});stepMark(p.x,p.y);}}
+    const from=moved(p.id,p.x,p.y,mapId);if(from&&Math.hypot(dx,dy)<14){playSound(4,{dx,dy});stepMark(from.x,from.y);}}
 }
 
 /* ------------------------------------------------------------------ scaling */
