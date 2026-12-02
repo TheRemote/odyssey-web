@@ -7,6 +7,8 @@
 //   - First the coastline is made ragged: along the edge 2 in 10 water tiles freeze (a bump) and
 //     1 in 10 edge ice tiles thaw (a notch), and half the staircase's inner corners freeze (all by
 //     a fixed hash). The lake is all wall tiles, so this changes nothing in play.
+//   - Inner corners get the map makers' connector: 798 (water at the north-west diagonal only),
+//     797 (north-east), closing the gap where a side rim meets a top rim.
 //   - About 7% of the open ice (no overlay, no attribute) gets a crack (773-775) or an ice chunk
 //     (792), placed by a fixed hash so a rerun makes the same choices.
 // Only tiles with free overlay layers and no attribute other than a plain wall are changed (warps,
@@ -17,8 +19,8 @@
 import {createServer} from '../server.mjs';
 
 const args=process.argv.slice(2),flag=n=>{const i=args.indexOf(n);return i>=0?args[i+1]:null;};
-const saveFile=flag('--save'),mapId=Number(flag('--map')),[ax,ay]=(flag('--at')??'').split(',').map(Number),apply=args.includes('--apply');
-if(!saveFile||!Number.isInteger(mapId)||!Number.isInteger(ax)||!Number.isInteger(ay)){console.error('Usage: node tools/ice_edges.mjs --save <sessions.json> --map M --at X,Y [--apply]');process.exit(2);}
+const saveFile=flag('--save'),mapId=Number(flag('--map')),[ax,ay]=(flag('--at')??'').split(',').map(Number),apply=args.includes('--apply'),recolour=args.includes('--recolour');
+if(!saveFile||!Number.isInteger(mapId)||!Number.isInteger(ax)||!Number.isInteger(ay)){console.error('Usage: node tools/ice_edges.mjs --save <sessions.json> --map M --at X,Y [--recolour] [--apply]');process.exit(2);}
 
 // Rim pieces in the ice's own grey-blue (the map makers' 758 edge, as at 1:69:169): top 758, right
 // 790, left 791; there is no dull bottom piece, so ice with water to its south has no rim.
@@ -38,32 +40,40 @@ while(queue.length){const [x,y]=queue.pop();for(const [dx,dy] of [[1,0],[-1,0],[
 const water=(x,y)=>{const t=at(x,y);return !!t&&WATER.has(t[0])&&!t[1]&&!t[2];};
 // Free overlay layer (1 ground 2, 2 background 1) of a plain tile, or -1.
 const plain=t=>t&&[0,1].includes(t[6])&&t[11]===0; // plain ground or a plain wall (this lake is a wall)
+const wall=t=>!!t&&t[6]===1&&t[11]===0;
 const free=t=>!plain(t)?-1:t[1]===0?1:t[2]===0?2:-1;
 const changed=new Map();let rims=0,bumps=0,notches=0,corners=0,specks=0;
 const set=(x,y,layer,v)=>{const k=`${x},${y}`;at(x,y)[layer]=v;changed.set(`${C.get(k).x},${C.get(k).y}`,C.get(k));};
 const DIRS=[['up',0,-1],['right',1,0],['down',0,1],['left',-1,0]];
-// A field this tool has already done (it has rim pieces) keeps its coastline: a rerun only swaps
-// the earlier bright pieces for the matching ones and fills in rims still missing.
+// Edges already edged (by the map makers, or an earlier run) are left as they are: only bare edges
+// are reshaped and rimmed. --recolour swaps bright frost pieces in the field for the matching
+// grey-blue ones (for a field an early run of this tool did; map makers' own bright pieces, as
+// the glacier bands west of the snow village, are otherwise kept).
 let recoloured=0;
-const done=[...field].some(k=>{const t=T.get(k);return [t[1],t[2]].some(v=>BRIGHT.has(v)||Object.values(RIM).includes(v));});
-for(const k of field){const [x,y]=k.split(',').map(Number),t=at(x,y);for(const L of [1,2])if(BRIGHT.has(t[L])){set(x,y,L,BRIGHT.get(t[L]));recoloured++;}
+const RIMSET=new Set([...Object.values(RIM),797,798,...BRIGHT.keys(),783,784]);
+const rimmed=t=>!!t&&(RIMSET.has(t[1])||RIMSET.has(t[2]));
+if(recolour)for(const k of field){const [x,y]=k.split(',').map(Number),t=at(x,y);for(const L of [1,2])if(BRIGHT.has(t[L])){set(x,y,L,BRIGHT.get(t[L]));recoloured++;}
   if(!t[1]&&t[2]){set(x,y,1,t[2]);set(x,y,2,0);}}
 // (and over the water, where earlier ridges were)
-for(const k of field){const [x,y]=k.split(',').map(Number);for(const [,dx,dy] of DIRS){const w=at(x+dx,y+dy);if(w&&WATER.has(w[0]))for(const L of [1,2])if(BRIGHT.has(w[L])){set(x+dx,y+dy,L,0);recoloured++;}}}
+if(recolour)for(const k of field){const [x,y]=k.split(',').map(Number);for(const [,dx,dy] of DIRS){const w=at(x+dx,y+dy);if(w&&WATER.has(w[0]))for(const L of [1,2])if(BRIGHT.has(w[L])){set(x+dx,y+dy,L,0);recoloured++;}}}
 // A ragged coastline: along the edge some water tiles freeze (a bump) and some edge ice thaws (a
 // notch), and about half the staircase's inner corners (water with ice on two sides) freeze.
 // Both kinds of tile here are walls, so nothing changes in play. Ground only; overlays follow.
 const reshape=[];
-if(!done)for(const k of [...field]){const [x,y]=k.split(',').map(Number);
-  for(const [dir,dx,dy] of DIRS){if(!water(x+dx,y+dy))continue;const h=hash(x+dx,y+dy,3)%10;
-    if(h<2&&plain(at(x+dx,y+dy)))reshape.push([x+dx,y+dy,ICE]);
-    else if(h===2&&plain(at(x,y))&&DIRS.filter(([,ex,ey])=>water(x+ex,y+ey)).length===1)reshape.push([x,y,10]);}}
+for(const k of [...field]){const [x,y]=k.split(',').map(Number);if(rimmed(at(x,y)))continue;
+  // (only sides a rim piece exists for: water to the south stays as it is)
+  for(const [dir,dx,dy] of DIRS){if(!water(x+dx,y+dy)||!RIM[dir])continue;const h=hash(x+dx,y+dy,3)%10;
+    // Only where both tiles are plain walls (scenery): never ice you can't walk on beside ice you
+    // can, nor water you can walk across.
+    if(!wall(at(x,y))||!wall(at(x+dx,y+dy)))continue;
+    if(h<2)reshape.push([x+dx,y+dy,ICE]);
+    else if(h===2&&DIRS.filter(([,ex,ey])=>water(x+ex,y+ey)).length===1)reshape.push([x,y,10]);}}
 for(const [x,y,g] of reshape){const k=`${x},${y}`;if(g===ICE&&!field.has(k)){set(x,y,0,ICE);field.add(k);bumps++;}else if(g!==ICE&&field.has(k)){set(x,y,0,10);field.delete(k);notches++;}}
-if(!done)for(const k of [...field]){const [x,y]=k.split(',').map(Number);
-  for(const [cx,cy] of [[1,-1],[-1,-1],[1,1],[-1,1]]){const wx=x+cx,wy=y,wk=`${wx},${y+cy}`;
+for(const k of [...field]){const [x,y]=k.split(',').map(Number);if(rimmed(at(x,y)))continue;
+  for(const [cx,cy] of [[1,-1],[-1,-1],[1,1],[-1,1]]){
     // the water tile diagonal-adjacent whose two shared neighbours are both ice: an inner corner
-    const tx=x+cx,ty=y+cy;if(!water(tx,ty)||!field.has(`${tx},${y}`)||!field.has(`${x},${ty}`))continue;
-    if(hash(tx,ty,4)%2===0&&plain(at(tx,ty))){set(tx,ty,0,ICE);field.add(`${tx},${ty}`);corners++;}}}
+    const tx=x+cx,ty=y+cy;if(!water(tx,ty)||!field.has(`${tx},${y}`)||!field.has(`${x},${ty}`)||rimmed(at(tx,y))||rimmed(at(x,ty)))continue;
+    if(hash(tx,ty,4)%2===0&&wall(at(tx,ty))&&wall(at(tx,y))&&wall(at(x,ty))){set(tx,ty,0,ICE);field.add(`${tx},${ty}`);corners++;}}}
 for(const k of field){const [x,y]=k.split(',').map(Number),t=at(x,y);
   for(const [dir,dx,dy] of DIRS){
     if(!water(x+dx,y+dy)||!RIM[dir]||t[1]===RIM[dir]||t[2]===RIM[dir])continue;
@@ -71,13 +81,23 @@ for(const k of field){const [x,y]=k.split(',').map(Number),t=at(x,y);
     set(x,y,layer,RIM[dir]);rims++;
   }
 }
+// Corner connectors (the map makers' own, as on map 1503): an ice tile with ice to its north and
+// west but water at its north-west diagonal gets 798, the piece that closes the gap where a side
+// rim meets a top rim; north and east with water to the north-east, 797.
+let joins=0;
+for(const k of field){const [x,y]=k.split(',').map(Number),t=at(x,y);
+  for(const [v,dx] of [[798,-1],[797,1]]){
+    if(!field.has(`${x},${y-1}`)||!field.has(`${x+dx},${y}`)||!water(x+dx,y-1)||t[1]===v||t[2]===v)continue;
+    const layer=free(t);if(layer<0)break;set(x,y,layer,v);joins++;
+  }
+}
 // Cracks and chunks on open ice (not next to the rim, so edges stay clean).
 for(const k of field){const [x,y]=k.split(',').map(Number),t=at(x,y);
-  if(!plain(t)||t[1]||t[2]||DIRS.some(([,dx,dy])=>water(x+dx,y+dy)))continue;
+  if(!plain(t)||t[1]||t[2]||[...DIRS.map(([,dx,dy])=>[dx,dy]),[-1,-1],[1,-1]].some(([dx,dy])=>water(x+dx,y+dy)))continue;
   const h=hash(x,y,2);if(h%100>=7)continue;
   set(x,y,1,SPECKS[(h>>>8)%SPECKS.length]);specks++;
 }
-console.log(`map ${mapId} (${r.name}): ice field of ${field.size} tiles at (${ax}, ${ay}); ${bumps} bump(s), ${notches} notch(es), ${corners} corner(s) filled, ${rims} rim piece(s), ${specks} crack(s)/chunk(s), ${recoloured} earlier piece(s) recoloured; ${changed.size} chunk(s) changed.`);
+console.log(`map ${mapId} (${r.name}): ice field of ${field.size} tiles at (${ax}, ${ay}); ${bumps} bump(s), ${notches} notch(es), ${corners} corner(s) filled, ${rims} rim piece(s), ${joins} corner join(s), ${specks} crack(s)/chunk(s), ${recoloured} earlier piece(s) recoloured; ${changed.size} chunk(s) changed.`);
 if(apply&&changed.size){
   server.internals.saveContent('maps',mapId,{id:mapId,name:r.name,width:r.width,height:r.height,zones:r.zones,npcs:r.npcs,spawns:r.spawns,edges:r.edges,chunks:[...changed.values()]});
   console.log('Saved.');
