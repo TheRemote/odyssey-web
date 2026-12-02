@@ -180,10 +180,10 @@ export class WaterShimmer {
     for(const t of tiles){
       const m=this.mask(t);if(!m)continue;
       const phase=now/900+(t.x*0.7+t.y*0.45);
-      ctx.globalAlpha=0.025+0.015*Math.sin(phase);ctx.drawImage(m,t.x*32,t.y*32);
+      ctx.globalAlpha=0.045+0.025*Math.sin(phase);ctx.drawImage(m,t.x*32,t.y*32);
       // Glints: short streaks of different lengths at their own places in the tile, drifting
       // slowly sideways and fading in and out at their own pace (cut to the water's pixels).
-      for(let k=0;k<3;k++){
+      for(let k=0;k<4;k++){
         // Each glint has its own period and phase; every time it comes back (a new cycle) it
         // picks a new place, length and drift, so tiles never repeat the same pattern.
         const base=hash32(t.x,t.y,k,0),period=2200+(base%2800),phase=(base>>>12)%period;
@@ -191,8 +191,8 @@ export class WaterShimmer {
         if(fade<0.05)continue;
         const h=hash32(t.x,t.y,k,cycle+1),len=3+(h%11),gy=1+((h>>>5)%30),dir=(h>>>10)&1?1:-1;
         const gx=Math.max(0,Math.min(32-len,((h>>>12)%(33-len))+Math.round(dir*life*5)));
-        ctx.globalAlpha=0.10*fade;ctx.drawImage(m,gx,gy,len,1,t.x*32+gx,t.y*32+gy,len,1);
-        if(len>7&&((h>>>20)&1)&&gy<31){ctx.globalAlpha=0.05*fade;ctx.drawImage(m,gx+2,gy+1,len-4,1,t.x*32+gx+2,t.y*32+gy+1,len-4,1);}
+        ctx.globalAlpha=0.18*fade;ctx.drawImage(m,gx,gy,len,1,t.x*32+gx,t.y*32+gy,len,1);
+        if(len>7&&((h>>>20)&1)&&gy<31){ctx.globalAlpha=0.09*fade;ctx.drawImage(m,gx+2,gy+1,len-4,1,t.x*32+gx+2,t.y*32+gy+1,len-4,1);}
       }
     }
     ctx.restore();
