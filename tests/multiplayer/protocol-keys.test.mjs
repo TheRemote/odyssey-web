@@ -13,3 +13,9 @@ test('the client knows every component update the server sends',()=>{
   const known=new Set([...client.match(/const components=\{([^}]+)\}/)[1].matchAll(/(?:'([^']+)'|(\w+)):'(\w+)'/g)].map(m=>m[3]));
   for(const key of sent)assert.ok(known.has(key),`the client has no handler for ${key}.update`);
 });
+
+test('the sign-in form posts (never a GET with the password in the address) and waits for the script',()=>{
+  const html=readFileSync(new URL('../../public/index.html',import.meta.url),'utf8');
+  assert.match(html,/<form id="account-form" method="post"/);
+  assert.match(html,/id="account-login"[^>]*disabled/);assert.match(html,/id="account-register"[^>]*disabled/);
+});

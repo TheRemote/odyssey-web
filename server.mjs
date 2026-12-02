@@ -315,6 +315,9 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
   // Each quest's way from the centre of Crendale: the written guide (/quests) and the spine the
   // in-game waypoint joins. Worked out in the background, one quest at a time, after the server
   // starts and after any map, script or quest edit (the search gives the event loop back).
+  // The client build: a hash of the files the page loads, so an open page can tell the server
+  // has been updated since it loaded.
+  const BUILD=(()=>{const h=createHash('sha256');for(const f of readdirSync(path.join(ROOT,'public')).filter(f=>/\.(mjs|html|css)$/.test(f)).sort())h.update(f).update(readFileSync(path.join(ROOT,'public',f)));return h.digest('hex').slice(0,12);})();
   const GUIDE_START={mapId:1,x:125,y:89};
   // Per quest: a revision (bumped when an edit may change its way) and the guide for it.
   const guideRev=new Map(),guideCache=new Map();let guideAll=0;
@@ -1164,7 +1167,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
         const ranking=guildRanking(combatEngine.shared.guilds.guilds.values(),{fortHolder:(f[193]|0)>0?f[186]|0:0});
         return json(200,{ranking,mine:mine?{id:mine.id,...guildWeekly(mine,Date.now(),{write:false})}:null});
       }
-      if (req.method==='GET' && url.pathname==='/api/health') return json(200,{ok:true,maps:maps.size,mode:'multiplayer',engine:'source',clock:'server',transport:'sse',persistence:saveFile?'local':'memory',devTools:!!devJump});
+      if (req.method==='GET' && url.pathname==='/api/health') return json(200,{build:BUILD,ok:true,maps:maps.size,mode:'multiplayer',engine:'source',clock:'server',transport:'sse',persistence:saveFile?'local':'memory',devTools:!!devJump});
       if(req.method==='GET'&&url.pathname==='/api/map'){
         const id=Number(url.searchParams.get('id')),map=maps.get(id);if(!map)throw new HttpError(404,'Unknown map.');
         const version=url.searchParams.get('version');if(version&&version!==versionOf(id))throw new HttpError(409,'Map version changed. Reconnect.');

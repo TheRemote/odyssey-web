@@ -18,14 +18,14 @@
       <div class="dialog login-dialog">
         <header class="dialog-title"><h1 id="login-title">Odyssey Classic</h1></header>
         <div class="dialog-body">
-          <form id="account-form" autocomplete="on">
+          <form id="account-form" method="post" action="/" autocomplete="on">
             <label for="account-username">Name</label>
             <input id="account-username" name="username" minlength="3" maxlength="15" pattern="[A-Za-z][A-Za-z0-9_]{2,14}" autocomplete="username" required>
             <label for="account-password">Password</label>
             <input id="account-password" name="password" type="password" maxlength="15" autocomplete="current-password" required>
             <div class="button-row">
-              <button id="account-login" type="submit" name="action" value="login" class="primary">Log in</button>
-              <button id="account-register" type="submit" name="action" value="register">New account</button>
+              <button id="account-login" type="submit" name="action" value="login" class="primary" disabled>Log in</button>
+              <button id="account-register" type="submit" name="action" value="register" disabled>New account</button>
             </div>
           </form>
           <p id="account-status" class="status" role="status" aria-live="polite"></p>
@@ -42,6 +42,7 @@
     </section>
 
     <!-- ===================== Main game screen (frmMain) ===================== -->
+    <div id="update-banner" class="update-banner" role="status" hidden>The game has been updated. <button type="button" id="update-reload" class="primary">Reload</button> to get the new version.</div>
     <section id="game-screen" class="screen game-screen" hidden>
       <!-- Top bar: where you are, the waypoint, and the screen buttons. -->
       <header class="topbar">

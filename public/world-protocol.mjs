@@ -35,7 +35,8 @@ export function reduceWorldEvents(previous,events){
       else if(action==='update')merge(items.find(i=>i[key]===event.id),event);
       else throw new Error('Invalid entity event.');continue;
     }
-    throw new Error(`Unknown world event: ${event.type}`);
+    // An event this page does not know (a newer server): skip it rather than drop the connection.
+    console.warn(`Unknown world event skipped: ${event.type}`);
   }
   if(Array.isArray(value.projectiles))value.projectileEffect=value.projectiles.find(p=>p.owner===value.self)??null;
   return value;

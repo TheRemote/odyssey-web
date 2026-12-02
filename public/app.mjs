@@ -29,7 +29,7 @@ const PERF=new URLSearchParams(location.search).has('perf')?(globalThis.odysseyP
 const canvas=$('world'),ctx=canvas.getContext('2d');
 const statsCtx=$('stats').getContext('2d'),invCtx=$('inventory').getContext('2d'),curCtx=$('cur-object').getContext('2d');
 
-let sheets=null,catalog=new Map(),characterConfig=null,mapIndex=[],guildList=[],guildRanking=null;
+let build=null,sheets=null,catalog=new Map(),characterConfig=null,mapIndex=[],guildList=[],guildRanking=null;
 let sessionId=null,current=null,connection=null;
 let ready=false,busy=false,startupRunning=false;
 const attackedMonsters=new Set(); // monsters you have attacked (their HP bar shows)
@@ -1899,6 +1899,8 @@ $('account-logout').addEventListener('click',logout);
 $('options-logout').addEventListener('click',logout);
 $('retry').addEventListener('click',()=>start());
 
+// Never keep sign-in fields in the address (a form sent before this script was ready put them there).
+if(/[?&](password|username)=/.test(location.search)){try{history.replaceState(null,'',location.pathname);}catch{}}
 $('account-form').addEventListener('submit',async e=>{
   e.preventDefault();if(busy||startupRunning)return;
   const username=$('account-username').value,password=$('account-password').value,register=e.submitter?.value==='register';
@@ -1912,12 +1914,17 @@ $('account-form').addEventListener('submit',async e=>{
   }catch(error){status.textContent=error.message;status.classList.add('error');}
   finally{for(const id of ['account-login','account-register'])$(id).disabled=false;}
 });
+// The buttons start disabled in the page: only this script sends the form (never the browser).
+for(const id of ['account-login','account-register'])$(id).disabled=false;
+$('update-reload').addEventListener('click',()=>location.reload());
 
 async function loadStatic(){
   if(sheets)return;
   $('loading').hidden=false;$('loading-text').textContent='Loading original artwork…';
   const [art,objects,config,maps,health]=await Promise.all([loadArtwork(),api('/api/catalog'),api('/api/character-config'),api('/api/maps'),api('/api/health')]);
-  DEV=!!health.devTools;
+  DEV=!!health.devTools;build=health.build??null;
+  // A server updated since this page loaded: offer a reload (its code may not match this page's).
+  setInterval(async()=>{try{const h=await api('/api/health');if(build&&h.build&&h.build!==build)$('update-banner').hidden=false;}catch{}},60000);
   sheets=art;catalog=new Map(objects.objects.map(o=>[o.id,o]));setMoney(objects.moneyObjectId);characterConfig=config;mapIndex=maps;
   $('loading').hidden=true;
 }
