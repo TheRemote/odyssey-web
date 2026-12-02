@@ -67,3 +67,26 @@ test('banking an object with a DROPOBJ or GETOBJ script runs the script instead 
   const r=await api.post('/api/bank',{sessionId:pc.id,action:'depositItem',slot:1});
   assert.doesNotMatch(JSON.stringify(r.data),/Unported/,JSON.stringify(r.data));
 });
+
+test('an area left empty resets out of sight; one a player can see keeps its monsters as they walk in',async t=>{
+  const api=await start(t);const pc=await player(t,api,'Area Watcher');
+  const ce=api.internals.combatEngine;
+  api.internals.commit(pc.id,()=>{Object.assign(pc.session.state,{mapId:1,x:125,y:89});return {ok:true};});
+  await settle(1500);
+  const areas=()=>Object.entries(ce.shared.maps);
+  // An area in sight with monsters, nobody inside, its reset long due: it is left alone.
+  const inSight=new Set(ce.areasInSight(1,125,89,0).map(a=>a.id));
+  const here=ce.services.mapSlots.of(pc.session)?.id,id=[...inSight].find(a=>a!==here);
+  const watched=[String(id),ce.mapState(ce.context(pc.session,Date.now()),id).state];
+  assert.ok(watched[1]&&!watched[1].occupants.length,'an unoccupied area in sight');
+  {const area=ce.services.mapSlots.get(Number(watched[0]));api.internals.commit(pc.id,()=>{ce.simulation.spawn(area,watched[1],20,2,area.x1+3,area.y1+3);return {ok:true};});}
+  assert.ok(watched[1].monsters.length>0,'a monster placed there');
+  const before=watched[1].monsters.map(m=>m.instanceId);ce.shared.maps[watched[0]].resetAt=Date.now()-200000;
+  await settle(1500);
+  assert.deepEqual(ce.shared.maps[watched[0]].monsters.map(m=>m.instanceId).filter(id=>before.includes(id)).length>0,true,'still there while watched');
+  // The player warps far away: once out of sight, the overdue area resets.
+  api.internals.commit(pc.id,()=>{Object.assign(pc.session.state,{mapId:1,x:20,y:200});return {ok:true};});
+  await settle(1800);
+  const after=ce.shared.maps[watched[0]];
+  assert.equal(after.resetAt,0,'reset done');assert.ok(!after.monsters.some(m=>before.includes(m.instanceId)),'its old monsters are gone');
+});

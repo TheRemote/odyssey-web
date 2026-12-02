@@ -11,7 +11,7 @@ import {MapChatHistory,formatMapChat,CHANNEL_COLORS,TellHistory,formatTell} from
 import {validatePasswordChange} from './password-change.mjs';
 import {drawStats,drawInventory,slotAt,itemAtSlot,describeItem,drawObject,rarity,RARITY,compareItem,equipmentRow,durabilityPercent,nextLevelXp} from './hud.mjs';
 import {VisualEffects} from './visual-effects.mjs';
-import {FX_DEFAULTS,FX_LABELS,drawGlows,drawTint,ambientWeather,AmbientWeather,drawShadow,CombatFx,waterTest,drawWater,Particles,drawDropGlow,Transition,scale2x} from './fx.mjs';
+import {FX_DEFAULTS,FX_LABELS,drawGlows,drawTint,zoneWeather,AmbientWeather,drawShadow,CombatFx,WaterShimmer,Particles,drawDropGlow,Transition,scale2x} from './fx.mjs';
 import {Lighting,Weather} from './lighting.mjs';
 import {tileAt,edgeAt,npcNear} from './world-map.mjs';
 import {TileColors,buildOverview,drawMinimap,drawWorldMap,drawCompass,routeTarget,heading} from './navigation.mjs';
@@ -48,9 +48,8 @@ const KEY_DEFAULTS=Object.freeze({up:'w',down:'s',left:'a',right:'d',pickup:'g',
 const KEY_LABELS={up:'Move up',down:'Move down',left:'Move left',right:'Move right',pickup:'Pick up',reply:'Reply to last tell',tell:'Tell',broadcast:'Broadcast',map:'World map',minimap:'Minimap zoom',
   ...Object.fromEntries(SLOTS.map(n=>[`slot${n}`,`Hotbar ${n}`]))};
 const prefs=loadPrefs();
-const lighting=new Lighting(),weather=new Weather(),ambient=new AmbientWeather(),combatFx=new CombatFx(),particles=new Particles(),transition=new Transition();let isWater=null;
-// ?weather=rain|snow|fog|sand shows that weather (for checking how it looks).
-const FORCED_WEATHER=(w=>['rain','snow','fog','sand'].includes(w)?w:null)(new URLSearchParams(location.search).get('weather'));
+const lighting=new Lighting(),weather=new Weather(),ambient=new AmbientWeather(),combatFx=new CombatFx(),particles=new Particles(),transition=new Transition();// ?weather=rain|snow|fog|sand shows that weather (for checking how it looks).
+const FORCED_WEATHER=(w=>['rain','storm','snow','fog','sand'].includes(w)?w:null)(new URLSearchParams(location.search).get('weather'));
 const music=new MapMusic();
 // ShowMap -> PlayMidi(Map.MIDI): music changes only when the number changes; 0 stops.
 // World merge: the music is the zone's (docs/world-merge.md).
@@ -67,7 +66,7 @@ const movement=bindMovementInput(document,window,(direction,options)=>{walk=null
 function storage(fn,fallback=null){try{return fn();}catch{return fallback;}}
 function loadPrefs(){
   const saved=storage(()=>JSON.parse(localStorage.getItem(PREFS_KEY)||'{}'),{})??{};
-  const p={fx:{...FX_DEFAULTS,...(saved?.fx??{})},broadcasts:true,names:true,lighting:true,damageNumbers:true,chatTimes:true,chat24h:false,chatSeconds:false,minimapZoom:1,zoom:0,hotkeys:{},...saved};delete p.macros; // macros were removed
+  const p={fx:{...FX_DEFAULTS,...(saved?.fx??{})},footsteps:true,broadcasts:true,names:true,lighting:true,damageNumbers:true,chatTimes:true,chat24h:false,chatSeconds:false,minimapZoom:1,zoom:0,hotkeys:{},...saved};delete p.macros; // macros were removed
   // Hotbar bindings were F1-F10 before; they are slots 1-10 now.
   p.hotkeys=Object.fromEntries(Object.entries(p.hotkeys??{}).map(([k,v])=>[/^F(\d+)$/.exec(k)?.[1]??k,v]).filter(([k])=>/^([1-9]|10)$/.test(k)));
   p.keys={...KEY_DEFAULTS,...Object.fromEntries(Object.entries(saved.keys??{}).filter(([a,k])=>Object.hasOwn(KEY_DEFAULTS,a)&&typeof k==='string'&&k.length>=1&&k.length<=12))};
@@ -156,15 +155,32 @@ function soundBuffer(n){
   return soundBuffers.get(n);
 }
 function playElement(n,volume){try{const a=(sounds[n]??=new Audio(`/sounds/sound${n}.wav`)).cloneNode();a.volume=volume;a.play().catch(()=>{});}catch{}}
-function playSound(n){
+// at: {dx, dy} in tiles from you: the sound comes from there (left/right, ahead/behind, fainter
+// with distance; Web Audio's HRTF panner). Without Web Audio, positioned sounds are not played.
+function playSound(n,at=null){
   const volume=Math.min(1,prefs.soundVolume/100);if(!(volume>0))return;
-  const context=audio();if(!context){playElement(n,volume);return;}
+  const context=audio();if(!context){if(!at)playElement(n,volume);return;}
   if(context.state==='suspended')context.resume().catch(()=>{});
   soundBuffer(n).then(buffer=>{
-    if(!buffer){playElement(n,volume);return;}
+    if(!buffer){if(!at)playElement(n,volume);return;}
     const source=context.createBufferSource(),gain=context.createGain();
-    source.buffer=buffer;gain.gain.value=volume;source.connect(gain).connect(context.destination);source.start();
+    source.buffer=buffer;gain.gain.value=volume;let out=gain;
+    if(at){try{const p=context.createPanner();p.panningModel='HRTF';p.distanceModel='linear';p.refDistance=1;p.maxDistance=14;p.rolloffFactor=1;
+      // The screen is the ground seen from above: right is +x, up the screen is ahead (-z).
+      if(p.positionX){p.positionX.value=at.dx;p.positionY.value=0;p.positionZ.value=at.dy;}else p.setPosition(at.dx,0,at.dy);
+      gain.connect(p);out=p;}catch{}}
+    source.connect(gain);out.connect(context.destination);source.start();
   });
+}
+// Footsteps (DirectXClient modOdyssey.bas: sound 4 once a tile while walking): yours from the
+// middle, other players' from where they are (a web-port addition).
+const stepAt=new Map();
+function footsteps(state,players,mapId){
+  if(!prefs.footsteps)return;
+  const moved=(id,x,y,m)=>{const last=stepAt.get(id);stepAt.set(id,{x,y,m});return last&&last.m===m&&Math.max(Math.abs(last.x-x),Math.abs(last.y-y))===1;};
+  if(moved('self',state.x,state.y,mapId)&&state.hp>0)playSound(4);
+  for(const p of players??[]){if(p.dead||p.status===25)continue;const dx=p.x-state.x,dy=p.y-state.y;
+    if(moved(p.id,p.x,p.y,mapId)&&Math.hypot(dx,dy)<14)playSound(4,{dx,dy});}
 }
 
 /* ------------------------------------------------------------------ scaling */
@@ -372,12 +388,14 @@ function syncDoors(opened){
 // this frame. Blocks just outside the view are built in idle time, before scrolling
 // reaches them.
 let buildsLeft=0,idleQueued=false;
-// Water tiles in view (by the ground tile's colour) shimmer (fx.mjs drawWater).
+// Water in view shimmers where its pixels are water (fx.mjs WaterShimmer), edge tiles too.
+const water=new WaterShimmer((c,t)=>{
+  for(const [v,sheet] of [[t.ground,sheets.tiles],[t.ground2,sheets.overlays],[t.bg1,sheets.overlays]]){if(!(v>0))continue;const sx=((v-1)%7)*32,sy=Math.floor((v-1)/7)*32;if(sy+32<=sheet.height)c.drawImage(sheet,sx,sy,32,32,0,0,32,32);}
+});
 function drawWaterTiles(map,cam,now){
-  if(!isWater){if(!sheets)return;tileColors??=new TileColors(sheets.tiles,sheets.overlays);isWater=waterTest(tileColors);}
   const tiles=[];
-  for(let ty=Math.floor(cam.y/32);ty<=Math.floor((cam.y+383)/32);ty++)for(let tx=Math.floor(cam.x/32);tx<=Math.floor((cam.x+383)/32);tx++){const t=tileAt(map,tx,ty);if(t&&isWater(t.ground)&&!t.ground2&&!t.bg1)tiles.push(t);}
-  if(tiles.length)drawWater(ctx,tiles,now);
+  for(let ty=Math.floor(cam.y/32);ty<=Math.floor((cam.y+383)/32);ty++)for(let tx=Math.floor(cam.x/32);tx<=Math.floor((cam.x+383)/32);tx++){const t=tileAt(map,tx,ty);if(t)tiles.push(t);}
+  water.draw(ctx,tiles,now);
 }
 function drawBlocks(map,cam,kind,frame,opened){
   if(kind==='below')buildsLeft=2;
@@ -524,7 +542,7 @@ function render(){
   const zoom=ZOOMS[prefs.zoom]??1,size=384/zoom;
   const cam=viewCamera(map.width,map.height,pose?.x??state.x*32,pose?.y??state.y*32,size);cam.x=Math.round(cam.x);cam.y=Math.round(cam.y);cam.zoom=zoom;view=cam;
   if(PERF&&PERF.frames.length<5000)PERF.frames.push([now,cam.x,cam.y,state.x,state.y]);
-  transition.note(map.id,state.x,state.y,now);combatFx.update(current.combat?.monsters,state,map.id,now);
+  transition.note(map.id,state.x,state.y,now);footsteps(state,current.players,map.id);combatFx.update(current.combat?.monsters,state,map.id,now);
   ctx.save();ctx.scale(zoom,zoom);ctx.translate(-cam.x,-cam.y);
   syncDoors(opened);drawBlocks(map,cam,'below',frame,opened);
   if(prefs.fx.water)drawWaterTiles(map,cam,now);
@@ -596,8 +614,8 @@ function render(){
     ctx.restore();
   }
   // Screen overlays (fx.mjs): ambient weather and the sky outdoors, a red edge when hurt, warp fades.
-  {const zone=current.zone??{flags:0,flags2:0},outdoors=!(zone.flags&2)&&!(zone.flags&4),zoneWeather=(zone.flags2&3)!==0;
-    if(prefs.fx.weather&&outdoors&&!zoneWeather)ambient.draw(ctx,FORCED_WEATHER??ambientWeather(zone.name,Date.now()),now);else ambient.draw(ctx,null,now);
+  {const zone=current.zone??{flags:0,flags2:0},outdoors=!(zone.flags&2)&&!(zone.flags&4),ownWeather=(zone.flags2&3)!==0;
+    if(prefs.fx.weather&&outdoors&&!ownWeather)ambient.draw(ctx,FORCED_WEATHER??zoneWeather(zone.name,current.clock?.weather),now);else ambient.draw(ctx,null,now);
     if(prefs.fx.tint&&outdoors&&current.clock)drawTint(ctx,current.clock.hour,384,384);
     if(prefs.fx.combat)combatFx.drawHurt(ctx,now);
     if(prefs.fx.transitions)transition.draw(ctx,now);}
@@ -884,7 +902,8 @@ function renderServices(){
 function renderClock(){
   const c=current?.clock,el=$('clock');if(!c){el.textContent='';return;}
   const h24=Math.floor(c.hour),m=String(Math.round(c.hour%1*60)%60).padStart(2,'0'),h12=(h24%12)||12;
-  el.textContent=`${c.day?'☀':'☾'} ${h12}:${m} ${h24<12?'AM':'PM'}`;el.classList.toggle('night',!c.day);el.title=`${c.day?'Day':'Night'}: about ${h12}:${m} ${h24<12?'AM':'PM'} (a day lasts 48 minutes; the daylight follows the clock)`;
+  const WX={rain:['🌧','Rain'],storm:['⛈','Storm'],fog:['🌫','Fog']},wx=WX[c.weather];
+  el.textContent=`${c.day?'☀':'☾'} ${h12}:${m} ${h24<12?'AM':'PM'}${wx?` ${wx[0]}`:''}`;el.classList.toggle('night',!c.day);el.title=`${c.day?'Day':'Night'}: about ${h12}:${m} ${h24<12?'AM':'PM'}, ${wx?wx[1].toLowerCase():'clear skies'} (a day lasts 48 minutes; the daylight and weather follow the clock)`;
 }
 function renderLights(){
   const npc=current?.shop?.npc,flags=npc?.flags??0;
@@ -1250,7 +1269,7 @@ function renderOptions(){
   for(const u of document.querySelectorAll('.account-username'))u.value=current?.account?.username??'';
   $('opt-broadcasts').checked=prefs.broadcasts;$('opt-names').checked=prefs.names;
   for(const [id,key] of [['opt-sound-volume','soundVolume'],['opt-music-volume','musicVolume']]){$(id).value=String(prefs[key]);$(`${id}-value`).textContent=`${prefs[key]}%`;}
-  $('dev-tools').hidden=!DEV;$('opt-lighting').checked=prefs.lighting;for(const [key] of FX_LABELS){const b=$(`opt-fx-${key}`);if(b)b.checked=!!prefs.fx[key];}
+  $('dev-tools').hidden=!DEV;$('opt-lighting').checked=prefs.lighting;$('opt-footsteps').checked=prefs.footsteps!==false;for(const [key] of FX_LABELS){const b=$(`opt-fx-${key}`);if(b)b.checked=!!prefs.fx[key];}
   $('opt-damage-numbers').checked=prefs.damageNumbers;$('opt-chat-times').checked=!!prefs.chatTimes;$('opt-chat-24h').checked=!!prefs.chat24h;$('opt-chat-seconds').checked=!!prefs.chatSeconds;
   renderKeys();
 }
@@ -1894,7 +1913,7 @@ $('description-form').addEventListener('submit',e=>{
 for(const [key,text] of FX_LABELS){const box=h('input',{type:'checkbox',id:`opt-fx-${key}`});
   box.checked=!!prefs.fx[key];box.addEventListener('change',()=>{prefs.fx[key]=box.checked;savePrefs();if(key==='smooth'){frameCache.clear();tileCache.images.clear();}});
   $('opt-graphics').append(h('label',{class:'check'},box,' '+text));}
-for(const [id,key] of [['opt-broadcasts','broadcasts'],['opt-names','names'],['opt-lighting','lighting']])$(id).addEventListener('change',e=>{prefs[key]=e.target.checked;savePrefs();});
+for(const [id,key] of [['opt-broadcasts','broadcasts'],['opt-names','names'],['opt-lighting','lighting'],['opt-footsteps','footsteps']])$(id).addEventListener('change',e=>{prefs[key]=e.target.checked;savePrefs();});
 // Volume sliders apply while dragging; releasing the sound slider plays a sample at the new level.
 for(const [id,key] of [['opt-sound-volume','soundVolume'],['opt-music-volume','musicVolume']]){
   $(id).addEventListener('input',e=>{prefs[key]=Number(e.target.value);$(`${id}-value`).textContent=`${prefs[key]}%`;if(key==='musicVolume')updateMusic();});

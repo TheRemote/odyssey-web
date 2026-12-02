@@ -1,19 +1,18 @@
 // Graphical enhancements (public/fx.mjs): the parts that decide what to draw.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {skyTint,ambientWeather,CombatFx,Transition,FX_DEFAULTS,FX_LABELS} from '../../public/fx.mjs';
+import {skyTint,zoneWeather,CombatFx,Transition,FX_DEFAULTS,FX_LABELS} from '../../public/fx.mjs';
 
 test('the sky: amber at dawn, rosy at dusk, blue at night, clear at noon',()=>{
   assert.match(skyTint(6.5),/^rgba\(255,160,70,/);assert.match(skyTint(18.5),/^rgba\(255,95,90,/);
   assert.match(skyTint(23),/^rgba\(30,55,140,/);assert.match(skyTint(2),/^rgba\(30,55,140,/);assert.equal(skyTint(12),null);
 });
 
-test('ambient weather is the same for everyone in a zone for 12 minutes, and fits the place',()=>{
-  const t=Date.UTC(2026,11,1,12,0,0);
-  assert.equal(ambientWeather('City of Crendale',t),ambientWeather('City of Crendale',t+60000));
-  const kinds=new Set();for(let i=0;i<400;i++)kinds.add(ambientWeather('Frozen Wastes',t+i*12*60000));
-  assert.ok(kinds.has('snow')&&!kinds.has('rain')&&!kinds.has('sand'),[...kinds].join());
-  const sand=new Set();for(let i=0;i<400;i++)sand.add(ambientWeather('Desert of Ash',t+i*12*60000));assert.ok(sand.has('sand')&&!sand.has('snow'));
+test('the world\'s weather as each zone shows it',()=>{
+  assert.equal(zoneWeather('South of Crendale','rain'),'rain');assert.equal(zoneWeather('City of Crendale','clear'),null);
+  assert.equal(zoneWeather('Frozen Wastes','rain'),'snow');assert.equal(zoneWeather('Frozen Wastes','clear'),null);
+  assert.equal(zoneWeather('Desert of Ash','rain'),null);assert.equal(zoneWeather('Desert of Ash','storm'),'sand');
+  assert.equal(zoneWeather('Haunted Clearing','clear'),'fog');assert.equal(zoneWeather('Anywhere',undefined),null);
 });
 
 test('combat effects: a monster that lost health flashes; one gone while hurt fades; a heavy hit reddens the edge',()=>{

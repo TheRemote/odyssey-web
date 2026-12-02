@@ -1,7 +1,7 @@
 // Graphical enhancements (web-port additions, each switchable in Options → Graphics):
 //   lights      warm, flickering glows around light-source tiles (attribute 19) after dark
 //   tint        the sky's colour through the day: amber dawn, rosy dusk, blue night (outdoors)
-//   weather     ambient rain, snow, fog and sandstorms outdoors, the same for everyone at a time
+//   weather     the world clock's weather outdoors (rain, storms, fog), shown as each zone has it
 //   shadows     a soft shadow under every figure
 //   combat      hit flashes, a red edge when badly hurt, big hits drawn larger, death fades
 //   water       a moving shimmer on water tiles
@@ -11,7 +11,7 @@
 // Nothing here changes the game; it only draws on top of (or under) what the original draws.
 
 export const FX_DEFAULTS=Object.freeze({lights:true,tint:true,weather:true,shadows:true,combat:true,water:true,particles:true,transitions:true,smooth:false});
-export const FX_LABELS=[['lights','Glowing, flickering light sources'],['tint','Dawn, dusk and night colours'],['weather','Weather (rain, snow, fog, sand)'],
+export const FX_LABELS=[['lights','Glowing, flickering light sources'],['tint','Dawn, dusk and night colours'],['weather','Weather (rain, storms, snow, fog, sand)'],
   ['shadows','Shadows under figures'],['combat','Combat effects (hit flash, big hits, fades)'],['water','Shimmering water'],['particles','Spell sparks and glowing drops'],
   ['transitions','Fade on warps'],['smooth','Smooth pixel art (Scale2x; uses more memory)']];
 
@@ -27,8 +27,9 @@ export function drawGlows(ctx,sources,now){
   for(const s of sources){
     if(s.dark<40)continue;const strength=0.45+0.55*clamp((s.dark-40)/120,0,1);
     const seed=hash(`${s.tx},${s.ty}`)%1000;
-    const flicker=0.85+0.1*Math.sin(now/90+seed)+0.05*Math.sin(now/37+seed*3);
-    const r=Math.max(24,s.radius*0.7)*flicker;
+    // Small waves at unrelated speeds: an irregular flicker, not a pulse; the size barely moves.
+    const flicker=0.94+0.03*Math.sin(now/310+seed)+0.02*Math.sin(now/173+seed*2.3)+0.012*Math.sin(now/71+seed*4.1);
+    const r=Math.max(24,s.radius*0.7)*(0.985+0.015*Math.sin(now/410+seed*1.7));
     const g=ctx.createRadialGradient(s.x,s.y,0,s.x,s.y,r);
     g.addColorStop(0,`rgba(255,170,80,${(0.5*strength*flicker).toFixed(3)})`);g.addColorStop(0.4,`rgba(255,120,40,${(0.22*strength).toFixed(3)})`);g.addColorStop(1,'rgba(255,90,20,0)');
     ctx.fillStyle=g;ctx.fillRect(s.x-r,s.y-r,r*2,r*2);
@@ -49,15 +50,17 @@ export function skyTint(hour){
 }
 export function drawTint(ctx,hour,w,h){const c=skyTint(hour);if(!c)return;ctx.save();ctx.fillStyle=c;ctx.fillRect(0,0,w,h);ctx.restore();}
 
-/* ------------------------------------------------------------------ 3. ambient weather */
-// The weather for a zone at a time: the same for every player (the zone's name and a 12-minute
-// window). Zones with the original rain/snow flags keep theirs (lighting.mjs Weather).
-export function ambientWeather(zoneName,now=Date.now()){
-  const name=String(zoneName??'').toLowerCase(),roll=hash(`${name}|${Math.floor(now/(12*60000))}`)%100;
-  if(/ice|snow|frost|winter|frozen|glacier|tundra|north pole/.test(name))return roll<55?'snow':roll<65?'fog':null;
-  if(/desert|sand|dune|pyramid|oasis|wastes/.test(name))return roll<35?'sand':null;
-  if(/swamp|marsh|bog|haunted|grave|cemetery|crypt/.test(name))return roll<45?'fog':roll<60?'rain':null;
-  return roll<14?'rain':roll<22?'fog':null;
+/* ------------------------------------------------------------------ 3. weather */
+// The world's weather (the world clock's: clear, rain, storm or fog) as a zone shows it: icy
+// places get snow for rain, deserts a sandstorm for a storm (and stay clear in rain), swamps and
+// graveyards are foggy when it is clear. Zones with the original rain/snow flags keep theirs.
+export function zoneWeather(zoneName,world){
+  const name=String(zoneName??'').toLowerCase();
+  if(!['rain','storm','fog'].includes(world))world='clear';
+  if(/ice|snow|frost|winter|frozen|glacier|tundra|north pole/.test(name))return world==='clear'?null:world==='fog'?'fog':'snow';
+  if(/desert|sand|dune|pyramid|oasis|wastes/.test(name))return world==='storm'?'sand':null;
+  if(/swamp|marsh|bog|haunted|grave|cemetery|crypt/.test(name))return world==='clear'?'fog':world;
+  return world==='clear'?null:world;
 }
 export class AmbientWeather {
   constructor(){this.kind=null;this.parts=[];this.at=0;}
@@ -71,7 +74,8 @@ export class AmbientWeather {
         const g=ctx.createRadialGradient(x+w/2,y,10,x+w/2,y,w*0.7);g.addColorStop(0,`rgba(200,205,215,${0.16*fade})`);g.addColorStop(1,'rgba(200,205,215,0)');ctx.fillStyle=g;ctx.fillRect(0,0,w,h);}
       ctx.fillStyle=`rgba(190,195,205,${0.10*fade})`;ctx.fillRect(0,0,w,h);
     }else{
-      const want=kind==='rain'?160:kind==='snow'?110:140;
+      const storm=kind==='storm';if(storm)kind='rain';
+      const want=storm?300:kind==='rain'?160:kind==='snow'?110:140;
       while(this.parts.length<want)this.parts.push({x:Math.random()*w,y:Math.random()*h,s:0.6+Math.random()*0.8});
       if(kind==='sand'){ctx.fillStyle=`rgba(200,170,110,${0.16*fade})`;ctx.fillRect(0,0,w,h);}
       for(const p of this.parts){
@@ -81,7 +85,7 @@ export class AmbientWeather {
         else if(kind==='snow'){ctx.fillStyle=`rgba(255,255,255,${0.8*fade})`;ctx.fillRect(p.x,p.y,1+p.s*1.5,1+p.s*1.5);}
         else{ctx.fillStyle=`rgba(225,195,130,${0.55*fade})`;ctx.fillRect(p.x,p.y,2,1);}
       }
-      if(kind==='rain'){ctx.fillStyle=`rgba(40,50,80,${0.10*fade})`;ctx.fillRect(0,0,w,h);}
+      if(kind==='rain'){ctx.fillStyle=`rgba(40,50,80,${(storm?0.2:0.10)*fade})`;ctx.fillRect(0,0,w,h);}
     }
     ctx.restore();
   }
@@ -128,22 +132,33 @@ export class CombatFx {
 }
 
 /* ------------------------------------------------------------------ 7. water */
-// isWater(groundTile) decides from the tile's colour (see waterTest); tiles: [{x,y,ground}] in view.
-export function waterTest(colors){
-  const cache=new Map();
-  return v=>{if(!(v>0))return false;if(cache.has(v))return cache.get(v);let r=0,g=0,b=0,n=0;const d=colors.ground(v);
-    if(d)for(let i=0;i<d.length;i+=4){if(d[i+3]<128)continue;r+=d[i];g+=d[i+1];b+=d[i+2];n++;}
-    const w=n>0&&(b/n)>(r/n)+30&&(b/n)>(g/n)-5;cache.set(v,w);return w;};
-}
-export function drawWater(ctx,tiles,now){
-  ctx.save();
-  for(const t of tiles){
-    const phase=now/650+(t.x*0.9+t.y*0.6);
-    ctx.fillStyle=`rgba(190,225,255,${(0.05+0.045*Math.sin(phase)).toFixed(3)})`;ctx.fillRect(t.x*32,t.y*32,32,32);
-    const band=((now/40+t.x*13+t.y*7)%48)-8;
-    if(band>=0&&band<32){ctx.fillStyle='rgba(255,255,255,0.10)';ctx.fillRect(t.x*32,t.y*32+band,32,2);}
+// The shimmer follows the water's own pixels: each tile's lower layers (ground, ground 2,
+// background) are drawn once into a mask of their water-coloured pixels, so shore and edge
+// tiles shimmer only where they show water. drawLayers(ctx2d, tile) draws those layers at 0,0.
+export class WaterShimmer {
+  constructor(drawLayers){this.drawLayers=drawLayers;this.masks=new Map();this.scratch=null;}
+  mask(t){
+    const key=`${t.ground},${t.ground2},${t.bg1}`;if(this.masks.has(key))return this.masks.get(key);
+    if(this.budget<=0)return undefined;this.budget--;
+    if(!this.scratch){this.scratch=document.createElement('canvas');this.scratch.width=this.scratch.height=32;}
+    const x=this.scratch.getContext('2d',{willReadFrequently:true});x.clearRect(0,0,32,32);this.drawLayers(x,t);
+    const d=x.getImageData(0,0,32,32),p=d.data;let n=0;
+    for(let i=0;i<p.length;i+=4){const water=p[i+3]>200&&p[i+2]>p[i]+28&&p[i+2]>=p[i+1]-6;if(water){p[i]=205;p[i+1]=230;p[i+2]=255;p[i+3]=255;n++;}else p[i+3]=0;}
+    let m=null;if(n>=20){m=document.createElement('canvas');m.width=m.height=32;m.getContext('2d').putImageData(d,0,0);}
+    this.masks.set(key,m);if(this.masks.size>3000)this.masks.delete(this.masks.keys().next().value);return m;
   }
-  ctx.restore();
+  // tiles: those in view. Masks are made at most 24 a frame (new ground is ready in a moment).
+  draw(ctx,tiles,now){
+    this.budget=24;ctx.save();
+    for(const t of tiles){
+      const m=this.mask(t);if(!m)continue;
+      const phase=now/900+(t.x*0.7+t.y*0.45);
+      ctx.globalAlpha=0.03+0.02*Math.sin(phase);ctx.drawImage(m,t.x*32,t.y*32);
+      const band=Math.floor((now/70+t.x*11+t.y*5)%56)-12;
+      if(band>=0&&band<31){ctx.globalAlpha=0.07;ctx.drawImage(m,0,band,32,2,t.x*32,t.y*32+band,32,2);}
+    }
+    ctx.restore();
+  }
 }
 
 /* ------------------------------------------------------------------ 8. particles and drop glows */

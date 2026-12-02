@@ -48,6 +48,9 @@ export class MonsterServices {
     const session=playerAt(c,p);area??=session&&this.mapSlots.of(session);if(!area)return;
     const {map,state}=stateAt(area.id);
     state.occupants=this.occupantsOf(c,playerAt,area).filter(i=>i!==p);
+    // The merged world resets a stale area out of sight (SourceCombat.resetStale), not as someone
+    // walks in: they have been watching its monsters, which would vanish in front of them.
+    if(state.occupants.length===0)state.resetAt=0;
     const sim=Object.assign(Object.create(this.simulation),{reset:(map,state)=>this.resetMap(c,map,state,draw)});
     sim.join(map,state,p,c.now);
   }

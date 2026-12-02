@@ -118,3 +118,16 @@ test('a monster its script will not let you attack says so, unless the script sp
   await attack();await settle();
   assert.ok(hitter.notices().some(n=>/^The .+ cannot be attacked\.$/.test(n)),JSON.stringify(hitter.notices()));
 });
+
+test('a real kill in a party: the killer and a member nearby each get a share of the experience',async t=>{
+  const {api,hitter,watcher,rat,attack,home}=await arena(t);
+  const slot=p=>api.internals.liveRuntime.slot(p.session);
+  await api.post('/api/party',{sessionId:hitter.id,action:'invite',playerId:slot(watcher)});await api.post('/api/party',{sessionId:watcher.id,action:'join'});
+  api.internals.commit(watcher.id,()=>{Object.assign(watcher.session.state,{...home,x:home.x-2});return {ok:true};});
+  const xp=[hitter,watcher].map(p=>p.session.character.experience+p.session.inventory.level*1e9);
+  for(let i=0;i<80;i++){const r=await attack();if(r.data.event==='kill')break;await settle(60);}
+  await settle(300);
+  const gained=[hitter,watcher].map((p,i)=>p.session.character.experience+p.session.inventory.level*1e9-xp[i]);
+  assert.ok(gained[0]>0&&gained[1]>0,`both gain: ${gained}`);
+  assert.ok(watcher.notices().some(n=>/experience, shared \(Hitter's kill\)/.test(n)),JSON.stringify(watcher.notices().slice(-3)));
+});

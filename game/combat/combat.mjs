@@ -457,6 +457,7 @@ export class SourceCombat {
       for(const area of this.areasInSight(map.id,session.state.x,session.state.y,LEASH))if(!hosts.has(area.id))hosts.set(area.id,session);
       results.set(session,{ok:true,event:'tick',message:''});
     }
+    this.resetStale(hosts,tick);
     const merge=(a,b)=>({...a,...b,message:[a.message,b.message].filter(Boolean).join('\n'),
       notices:[...(a.notices??[]),...(b.notices??[])],deliveries:[...(a.deliveries??[]),...(b.deliveries??[])],
       monsterAttacks:[...(a.monsterAttacks??[]),...(b.monsterAttacks??[])],sourceEvents:[...(a.sourceEvents??[]),...(b.sourceEvents??[])],
@@ -473,6 +474,21 @@ export class SourceCombat {
       this.rebind();
     }
     return results;
+  }
+  // modServer.bas ResetMap for an area left empty two minutes ago (simulation.join used to do it
+  // when someone entered): once a second, every such area that no player can see is reset
+  // (monsters cleared, or respawned for "monsters start on map"; its ground items and doors).
+  // One in sight waits until it is out of sight, so nobody watches its monsters vanish.
+  resetStale(hosts,tick){
+    if(tick-(this.staleCheckedAt??0)<1000||!hosts.size)return;this.staleCheckedAt=tick;
+    const session=hosts.values().next().value;let c=null;
+    for(const [id,state] of Object.entries(this.shared.maps)){
+      if(state.occupants?.length||!(state.resetAt>0)||tick-state.resetAt<120000||hosts.has(Number(id)))continue;
+      const area=this.services.mapSlots.get(Number(id));if(!area){state.resetAt=0;continue;}
+      if(area.flags2&4){state.resetAt=0;continue;}
+      c??=this.context(session,tick);
+      this.services.resetMap(c,area,state,null);this.rebind();
+    }
   }
   advanceArea(c,areaId,tick){
     const book=c.session.combat;

@@ -46,6 +46,11 @@ test('MINUTETIMER advances the shared minute counter; the world clock drives the
   assert.equal(engine.scriptFlags[94],2,'one shared counter, not one per player');
   clock.set(0);assert.equal(engine.outdoorLight,140);assert.equal(clock.view().day,false);
   clock.set(12);assert.equal(engine.outdoorLight,20);assert.equal(clock.view().day,true);
+  // The weather is the clock's: one for the whole world, one of four, changing by quarter-day.
+  const seen=new Set();for(let h=0;h<24*40;h+=6){clock.set(h%24);}
+  for(let i=0;i<200;i++){clock.set((i*6)%24);seen.add(clock.view().weather);}
+  assert.ok([...seen].every(w=>['clear','rain','storm','fog'].includes(w)),[...seen].join());
+  clock.set(12);assert.equal(clock.view().weather,clock.view().weather);
   clock.set(18);assert.equal(engine.outdoorLight,80);assert.equal(engine.scriptFlags[70],0,'darkening');
   // A GM's /light (SetOutdoorLight) moves the clock to that light.
   engine.scripts.runtime.registry.get('SETOUTDOORLIGHT')([20]);

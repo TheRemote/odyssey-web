@@ -139,7 +139,8 @@ export function rarity(item,object){
   const bonuses=item?.bonuses?.length??0;
   if(bonuses>=2)return 'rare';
   if(bonuses===1||(item?.displayName&&object&&item.displayName!==object.name))return 'magic';
-  if(object&&(object.type===7||(object.flags??0)&64))return 'special';
+  // Keys (type 7) are plain items here: no gold outline for the Elder Key and the like.
+  if(object&&(object.flags??0)&64)return 'special';
   return 'common';
 }
 // What an item adds compared with the one worn in its place: [[label, difference], ...].
