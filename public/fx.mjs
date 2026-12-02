@@ -153,9 +153,17 @@ export class WaterShimmer {
     for(const t of tiles){
       const m=this.mask(t);if(!m)continue;
       const phase=now/900+(t.x*0.7+t.y*0.45);
-      ctx.globalAlpha=0.03+0.02*Math.sin(phase);ctx.drawImage(m,t.x*32,t.y*32);
-      const band=Math.floor((now/70+t.x*11+t.y*5)%56)-12;
-      if(band>=0&&band<31){ctx.globalAlpha=0.07;ctx.drawImage(m,0,band,32,2,t.x*32,t.y*32+band,32,2);}
+      ctx.globalAlpha=0.025+0.015*Math.sin(phase);ctx.drawImage(m,t.x*32,t.y*32);
+      // Glints: short streaks of different lengths at their own places in the tile, drifting
+      // slowly sideways and fading in and out at their own pace (cut to the water's pixels).
+      for(let k=0;k<3;k++){
+        const seed=((t.x*73856093)^(t.y*19349663)^(k*83492791))>>>0,r=n=>((seed>>>n)&255)/255;
+        const period=2600+r(0)*2400,life=((now+r(8)*period)%period)/period,fade=Math.sin(life*Math.PI);
+        if(fade<0.05)continue;
+        const len=4+Math.floor(r(16)*10),gy=2+Math.floor(r(24)*28),gx=Math.floor((r(4)*32+life*6+Math.sin(now/700+k)*1.5+64)%(32-len));
+        ctx.globalAlpha=0.10*fade;ctx.drawImage(m,gx,gy,len,1,t.x*32+gx,t.y*32+gy,len,1);
+        if(len>8){ctx.globalAlpha=0.05*fade;ctx.drawImage(m,gx+2,gy+1,len-4,1,t.x*32+gx+2,t.y*32+gy+1,len-4,1);}
+      }
     }
     ctx.restore();
   }
