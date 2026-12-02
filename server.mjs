@@ -1,3 +1,6 @@
+import {countKill as guildKill,weekly as guildWeekly,guildRanking} from './game/guilds/goals.mjs';
+import {Bounties,validBounties} from './game/players/bounties.mjs';
+import {eventBoard,runSchedule,WAITING_ROOM} from './game/world/events.mjs';
 import http from 'node:http';
 import { randomUUID,createHash } from 'node:crypto';
 import {LiveServer} from './game/live/live-server.mjs';
@@ -20,7 +23,7 @@ import {GuildChatSystem} from './game/chat/public.mjs';
 import {GuildService} from './game/guilds/guilds.mjs';
 import {Parties} from './game/parties/parties.mjs';
 import {MonsterSimulation} from './game/monsters/simulation.mjs';
-import {normalizeEquipment} from './game/items/inventory.mjs';
+import {normalizeEquipment,giveObject} from './game/items/inventory.mjs';
 import {ContentStore,KINDS,overlay,sameShape,validateWorldMap,blankWorldMap,blankLike} from './game/editor/content.mjs';
 import {MapTable} from './game/world/map-table.mjs';
 import {expandMap,packMap,tileAt,inBounds,zoneAt,npcNear} from './game/world/map.mjs';
@@ -379,9 +382,14 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
     }
     return kept;
   }
+  // Stall watchdog: the work last started (a label), and a check every 250 ms that logs any
+  // freeze of the event loop over 2 s with what was running (players see a frozen game).
+  let busyWith='idle',busySince=Date.now();const busy=label=>{busyWith=label;busySince=Date.now();};
+  {let last=Date.now();const t=setInterval(()=>{const now=Date.now(),lag=now-last-250;last=now;
+    if(lag>2000)console.error(`Server stalled ${(lag/1000).toFixed(1)} s; last work started: ${busyWith} (${((now-busySince)/1000).toFixed(1)} s ago)`);},250);t.unref?.();}
   let warming=null;
   function warmGuides(){if(warming)return;warming=(async()=>{try{for(let again=true;again;){again=false;
-    for(const q of [...quests]){const before=guideKey(q.id);await questGuide(q.id);if(guideKey(q.id)!==before)again=true;}}}catch(error){console.error(error);}finally{warming=null;}})();}
+    for(const q of [...quests]){const before=guideKey(q.id);busy(`quest guide ${q.id}`);await questGuide(q.id);if(guideKey(q.id)!==before)again=true;}}}catch(error){console.error(error);}finally{warming=null;}})();}
   // After edits the guides are worked out again once the editing pauses (20 s).
   let warmTimer=null;const warmSoon=()=>{if(!warmQuestGuides)return;clearTimeout(warmTimer);warmTimer=setTimeout(warmGuides,20000);warmTimer.unref?.();};
   // A map edit redoes the guides whose way uses that map (and any without a way yet); a script
@@ -400,7 +408,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
   function worldReach(){
     if(reachWork?.rev===reachRev)return reachWork.work;
     const rev=reachRev,entry={rev,work:null};
-    entry.work=(async()=>{const run=questRoutes.reach(GUIDE_START);let r=run.next();while(!r.done){await new Promise(f=>setImmediate(f));r=run.next();}return r.value;})();
+    entry.work=(async()=>{busy('map reach (inspector)');const run=questRoutes.reach(GUIDE_START);let r=run.next();while(!r.done){await new Promise(f=>setImmediate(f));r=run.next();}return r.value;})();
     entry.work.catch(()=>{if(reachWork===entry)reachWork=null;});
     reachWork=entry;return entry.work;
   }
@@ -421,6 +429,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
   // to the nearest point of it, then the rest; a full (capped) search only when there is no
   // way worked out yet or it can't be joined.
   function playerRoute(session,questId){
+    busy(`quest route ${questId} for ${session.name}`);
     const s=session.state,from={mapId:s.mapId,x:s.x,y:s.y},keys=[...new Set((session.inventory?.items??[]).map(i=>i.objectId))];
     const e=guideCache.get(questId),raw=e?.key===guideKey(questId)?e.ready?.raw:null;
     if(raw){
@@ -459,7 +468,15 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
   // Where each object comes from (the item tooltips' "Where to find"): lying on a map (Object
   // tiles), dropped by monsters, sold or traded by NPCs, handed out by a map's scripts, caught
   // fishing or mined. Built on first use; edits to content or scripts clear it.
-  let itemSourceCache=null,monsterHomes=null;
+  let itemSourceCache=null,monsterHomes=null,monsterRates=null;
+  // Bounties (game/players/bounties.mjs): from the monsters with a natural spawn somewhere.
+  const wildMonsters=()=>{const w=new Set();for(const [,m] of maps)for(const a of m.spawns??[])for(const sl of a.monsters??[])if(sl.monster>0)w.add(sl.monster);return w;};
+  const bounties=new Bounties({monsters:monsterCatalog.monsters,wild:wildMonsters()});
+  // When each kind of monster was last defeated by anyone (the monster book; in memory).
+  const lastKilled=new Map();
+  // A monster's usual return after a kill, in seconds: its quickest natural spawn slot tries every
+  // half second with a 1-in-rate chance while someone is in its area (MapTimer), so about
+  // rate/2 seconds. null: only scripts and events bring it.
   function itemSources(id){
     if(!itemSourceCache){
       const idx=new Map(),add=(o,kind,text)=>{if(!o)return;const l=idx.get(o)??idx.set(o,[]).get(o);if(!l.some(x=>x.text===text))l.push({kind,text});};
@@ -592,7 +609,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
   // Validate, store and apply one content record (the inspector's Save; maintenance tools reach
   // it through internals.saveContent). A record that fails validation throws with .invalid set.
   function saveContent(kind,id,data){
-    rewardCache=null;itemSourceCache=null;monsterHomes=null; // scripts or objects may change what quests give, where items come from
+    rewardCache=null;itemSourceCache=null;monsterHomes=null;monsterRates=null;bounties.setMonsters(monsterCatalog.monsters,wildMonsters()); // scripts or objects may change what quests give, where items come from
     let record;
     try{record=validateRecord(kind,id,data);}catch(error){error.invalid=true;throw error;}
     const before=structuredClone(contentEdits[kind][id]);
@@ -662,10 +679,45 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
     };
     try{worldStore.save(worldData);}catch(error){console.error('World save failed:',error);}
   }
+  // The guild vault (a web-port addition): 30 slots of items shared by a guild, used at any bank.
+  // Every member may deposit; veterans, lords and founders may take out. Kept on the guild record.
+  function guildVaultView(session,bank){
+    const found=guildService.lookup(session);if(!found)return bank;
+    return {...bank,guild:{name:found.guild.name,canWithdraw:found.rank>=1,items:structuredClone(found.guild.vault??[])}};
+  }
+  function guildVaultAction(session,place,{action,slot,amount}){
+    const found=guildService.lookup(session);if(!found)return {ok:false,event:'blocked',message:'You are not in a guild.'};
+    const take=action==='guildWithdraw';
+    if(take&&found.rank<1)return {ok:false,event:'blocked',message:'Only veterans, lords and founders may take from the guild vault.'};
+    const proxy={state:session.state,inventory:session.inventory,bank:{balance:0,capacity:30,items:structuredClone(found.guild.vault??[])}};
+    const r=bankEngine.action(proxy,place,{action:take?'withdrawItem':'depositItem',slot,...(amount!==undefined?{amount}:{})});
+    if(!r.ok)return {ok:false,event:'blocked',message:r.message.replace('Destination is full.',take?'Your bag is full.':'The guild vault is full (30 kinds of item).')};
+    found.guild.vault=proxy.bank.items;
+    return {ok:true,event:'bank',message:take?'Taken from the guild vault.':'Deposited into the guild vault.'};
+  }
+  // World events (game/world/events.mjs): the schedule runs with the minute timer, in its change.
+  const eventSchedule={carnageAt:null,warned:null};let eventHour=null,boardCache=null;
+  function worldEvents(){
+    const now=Date.now();if(boardCache&&now-boardCache.at<1000)return boardCache.board;
+    const board=eventBoard(combatEngine.scriptFlags??{},{hour:hourAt(),guildName:id=>combatEngine.shared.guilds.get(id)?.name??''});
+    boardCache={at:now,board};return board;
+  }
   function runMinuteTimer(){
     const hostId=[...(liveRuntime?.clients.keys()??[])].find(id=>sessions.get(id)?.character&&sessions.get(id)?.name);
     if(!hostId)return false;
-    try{commit(null,()=>{scriptLight=true;try{return new Map([[hostId,withHook({},runLiveHook(sessions.get(hostId),'MINUTETIMER',[]))]]);}finally{scriptLight=false;applyClock();}});}catch(error){scriptLight=false;liveRuntime.fault(error);return false;}
+    try{commit(null,()=>{
+      const host=sessions.get(hostId);let result;
+      scriptLight=true;try{result=withHook({},runLiveHook(host,'MINUTETIMER',[]));}finally{scriptLight=false;applyClock();}
+      const notices=[],hour=hourAt();
+      runSchedule(eventSchedule,{flags:combatEngine.scriptFlags,hour,before:eventHour,now:Date.now(),
+        run:name=>{result=withHook(result,runLiveHook(host,name,[]));},
+        waiting:()=>[...liveRuntime.clients.keys()].filter(id=>sessions.get(id)?.state?.mapId===WAITING_ROOM).length,
+        announce:text=>notices.push({text,color:11})});
+      eventHour=hour;boardCache=null;
+      const out=new Map([[hostId,result]]);
+      if(notices.length)for(const id of liveRuntime.clients.keys()){const r=out.get(id)??{ok:true};out.set(id,{...r,notices:[...(r.notices??[]),...notices]});}
+      return out;
+    });}catch(error){scriptLight=false;liveRuntime.fault(error);return false;}
     return true;
   }
   // modServer.bas JoinGame: everyone else sees "<name> has joined the game!"
@@ -685,19 +737,32 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
   const createdCharacters=new WeakSet(); // characters created since this server started (original status 2 at creation)
   // Parties (game/parties/parties.mjs): who is grouped with whom lives only while they play.
   const parties=new Parties({players:()=>liveRuntime?.players()??{},slot:s=>liveRuntime?.slot(s)??null,mapName:id=>maps.get(id)?.name??''});
-  // Shared kill experience: granted at the kill, the "+N party experience" lines a moment later.
+  // Shared kill experience: granted at the kill, the "+N experience, shared" lines a moment later.
   let partyLines=new Map();
   const flushPartyLines=()=>{const lines=partyLines;partyLines=new Map();
     commit(null,()=>new Map([...lines].filter(([sid])=>sessions.has(sid)).map(([sid,notices])=>[sid,{ok:true,event:'party',notices}])));};
-  MonsterSimulation.onKill=(killer,def,{lootKey=null}={})=>{
+  MonsterSimulation.splitKill=(killer,def)=>parties.splitKill(killer,def,{maxLevel:characterConfig.world.MaxLevel});
+  MonsterSimulation.onKill=(killer,def,{lootKey=null,shares=null}={})=>{
     // The monster book: kills by monster (game data id; at most 100,000 each).
-    if(def?.id>0){const b=killer.bestiary??={};b[def.id]=Math.min(100000,(b[def.id]??0)+1);}
+    if(def?.id>0){const b=killer.bestiary??={};b[def.id]=Math.min(100000,(b[def.id]??0)+1);lastKilled.set(def.id,Date.now());}
     const holder=parties.reserveLoot(killer,lootKey);
     if(holder&&holder!==killer){const sid=[...sessions].find(([,v])=>v===holder)?.[0];if(sid){if(!partyLines.size)setImmediate(flushPartyLines);(partyLines.get(sid)??partyLines.set(sid,[]).get(sid)).push({text:`Your turn: ${killer.name}'s kill dropped loot for you (30 seconds).`,color:14});}}
-    for(const {session,amount} of parties.shareKill(killer,def,{maxLevel:characterConfig.world.MaxLevel,levelUp:s=>charactersEngine.apply(s)})){
+    // The other members' shares of the kill (the simulation gave the killer theirs); a kill made
+    // elsewhere (scripts, tests) is split here.
+    shares??=parties.splitKill(killer,def,{maxLevel:characterConfig.world.MaxLevel}).others;
+    // Guild goals (game/guilds/goals.mjs): the killer's guild counts the kill; reaching the week's
+    // target pays the guild bank and tells its members who are online.
+    {const g=guildService.lookup(killer)?.guild;if(g&&def?.id>0){const paid=guildKill(g);
+      if(paid)for(const [sid,s] of sessions)if(liveRuntime?.clients.has(sid)&&guildService.lookup(s)?.guild===g){if(!partyLines.size)setImmediate(flushPartyLines);
+        (partyLines.get(sid)??partyLines.set(sid,[]).get(sid)).push({text:`Your guild reached its weekly goal of ${g.weekly.target.toLocaleString()} monsters! ${paid.toLocaleString()} gold was paid into the guild bank.`,color:14});}}}
+    // Bounties: the kill counts for the killer and for each member who shared it.
+    if(def?.id>0)for(const s of [killer,...shares.map(x=>x.session)]){const done=bounties.count(s,def.id);if(!done.length)continue;
+      const sid=[...sessions].find(([,v])=>v===s)?.[0];if(!sid)continue;if(!partyLines.size)setImmediate(flushPartyLines);
+      (partyLines.get(sid)??partyLines.set(sid,[]).get(sid)).push(...done);}
+    for(const {session,amount} of parties.grantShares(shares,{maxLevel:characterConfig.world.MaxLevel,levelUp:s=>charactersEngine.apply(s)})){
       const sid=[...sessions].find(([,v])=>v===session)?.[0];if(!sid)continue;
       if(!partyLines.size)setImmediate(flushPartyLines);
-      (partyLines.get(sid)??partyLines.set(sid,[]).get(sid)).push({text:`+${amount} party experience (${killer.name})`,color:13});
+      (partyLines.get(sid)??partyLines.set(sid,[]).get(sid)).push({text:`+${amount} experience, shared (${killer.name}'s kill)`,color:13});
     }
   };
   function enterGame(id){
@@ -840,6 +905,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
       && (s.death===undefined || (p.hp===0 && s.character!==undefined))
       && validateScriptFlags(s) && validSkills(s.skills) && validMagic(s.magic) && validProgress(s.quests)
       && appearance.validate(s) && identity.validStored(s)
+      && validBounties(s.bounties)
       && (s.bestiary===undefined||(s.bestiary&&typeof s.bestiary==='object'&&!Array.isArray(s.bestiary)&&Object.entries(s.bestiary).every(([k,v])=>/^\d{1,5}$/.test(k)&&Number.isSafeInteger(v)&&v>=0)))
       && !Object.hasOwn(s,'stats') && !Object.hasOwn(s,'combat') && !Object.hasOwn(s,'regenAt') && !Object.hasOwn(s,'tellFloodAt');
   };
@@ -1009,7 +1075,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
     const open=combatEngine.shared.doors.listOpen(session.state.mapId);
     const ordinaryDoors=open.filter(d=>d.type==='ordinary').map(d=>d.key),unlockedDoors=open.filter(d=>d.type==='key').map(d=>d.key);
     const worldState=combatEngine.shared.world.getState(session.state.mapId);
-    return {identity:{...identity.describe(session),status:session.status??0},...({account:session.accountUsername?{username:sharedAccounts.getByUsername(session.accountUsername)?.username}:null,ok:true,event:'state',inspection:null,tells:[],mapChat:[],floatTexts:[],visualEffects:[],monsterAttacks:[],actorEvent:null,moveStep:null}),sessionId,...({revision:Math.max(revision,liveRuntime?.revision??0),worldEpoch,self:liveRuntime?.slot(session),players:liveRuntime?.peers(session)??[],projectiles:liveRuntime?.effects(session,projectiles)??[],mapRef:{id:map.id,version:versionOf(map.id)},worldState,guild:guildService.describe(session),outdoorLight:combatEngine.outdoorLight??0,clock:worldClock(),spriteOverride:session.spriteOverride||0}),state:session.state,ordinaryDoors,projectileEffect:projectiles.describe(session),repair:repairs.describe(session,place),unlockedDoors,spells:spells.describe(session),skills:skillsEngine.describe(session),access:session.access??0,death:session.death?{...session.death,seconds:Math.max(0,Math.ceil((session.death.respawnAt-Date.now())/1000))}:null,inventory,groundItems:ground,shop:shops.describe(place),bank:bankEngine.describe(session,place),
+    return {identity:{...identity.describe(session),status:session.status??0},...({account:session.accountUsername?{username:sharedAccounts.getByUsername(session.accountUsername)?.username}:null,ok:true,event:'state',inspection:null,tells:[],mapChat:[],floatTexts:[],visualEffects:[],monsterAttacks:[],actorEvent:null,moveStep:null}),sessionId,...({revision:Math.max(revision,liveRuntime?.revision??0),worldEpoch,self:liveRuntime?.slot(session),players:liveRuntime?.peers(session)??[],projectiles:liveRuntime?.effects(session,projectiles)??[],mapRef:{id:map.id,version:versionOf(map.id)},worldState,guild:guildService.describe(session),outdoorLight:combatEngine.outdoorLight??0,clock:worldClock(),nextEvent:worldEvents()[0]??null,spriteOverride:session.spriteOverride||0}),state:session.state,ordinaryDoors,projectileEffect:projectiles.describe(session),repair:repairs.describe(session,place),unlockedDoors,spells:spells.describe(session),skills:skillsEngine.describe(session),access:session.access??0,death:session.death?{...session.death,seconds:Math.max(0,Math.ceil((session.death.respawnAt-Date.now())/1000))}:null,inventory,groundItems:ground,shop:shops.describe(place),bank:(b=>b&&guildVaultView(session,b))(bankEngine.describe(session,place)),
       zone:{name:zone.name,music:zone.music,flags:zone.flags,flags2:zone.flags2},party:parties.describe(session),questState:{version:questsVersion,completed:session.quests?.completed.length??0,waypoint:session.quests?.waypoint??0},npcs:(map.npcs??[]).filter(n=>inSight(x,y,n.x,n.y)).map(n=>{const def=npcCatalog.npcs.find(d=>d.id===n.npc);return {id:n.id,npc:n.npc,name:npcName(n.npc),x:n.x,y:n.y,radius:n.radius,greeting:def?.greeting??'',talk:(def?.sayings??[]).filter(t=>typeof t==='string'&&t.trim()).length};}),character:charactersEngine.describe(session),appearance:appearance.describe(session),combat,persistence:saveFile?'local':'memory',message:'',...extra};
   }
   function advanceSession(session,tick=Date.now(),frameCombat=null){
@@ -1092,6 +1158,11 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
       if (req.method==='GET' && url.pathname==='/api/catalog') return json(200,catalog);
       if (req.method==='GET' && url.pathname==='/api/maps') return json(200,index);
       if (req.method==='GET' && url.pathname==='/api/guilds') return json(200,{guilds:guildService.list()});
+      if (req.method==='GET' && url.pathname==='/api/guild-ranking') {
+        const session=getSession(sessionParam()),f=combatEngine.scriptFlags??{},mine=guildService.lookup(session)?.guild;
+        const ranking=guildRanking(combatEngine.shared.guilds.guilds.values(),{fortHolder:(f[193]|0)>0?f[186]|0:0});
+        return json(200,{ranking,mine:mine?{id:mine.id,...guildWeekly(mine,Date.now(),{write:false})}:null});
+      }
       if (req.method==='GET' && url.pathname==='/api/health') return json(200,{ok:true,maps:maps.size,mode:'multiplayer',engine:'source',clock:'server',transport:'sse',persistence:saveFile?'local':'memory',devTools:!!devJump});
       if(req.method==='GET'&&url.pathname==='/api/map'){
         const id=Number(url.searchParams.get('id')),map=maps.get(id);if(!map)throw new HttpError(404,'Unknown map.');
@@ -1157,13 +1228,16 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
       }
       // The monster book: the monsters this character has killed, with where they live, how
       // dangerous they are now, and (after 10 kills) what they drop.
+      if (req.method==='GET' && url.pathname==='/api/bounties') {const session=getSession(sessionParam());return json(200,bounties.describe(session));}
+      if (req.method==='GET' && url.pathname==='/api/world-events') {getSession(sessionParam());return json(200,{events:worldEvents(),clock:worldClock()});}
       if (req.method==='GET' && url.pathname==='/api/bestiary') {
         const session=getSession(sessionParam()),killed=session.bestiary??{};
         if(!monsterHomes){monsterHomes=new Map();for(const [mid,m] of maps)for(const a of m.spawns??[])for(const sl of a.monsters??[])if(sl.monster>0){const set=monsterHomes.get(sl.monster)??monsterHomes.set(sl.monster,new Set()).get(sl.monster);if(set.size<6)set.add(m.name||`map ${mid}`);}}
-        const danger=combatEngine.dangerFor(session);
+        if(!monsterRates){monsterRates=new Map();for(const [,m] of maps)for(const a of m.spawns??[])for(const sl of a.monsters??[])if(sl.monster>0)monsterRates.set(sl.monster,Math.min(monsterRates.get(sl.monster)??Infinity,Math.max(1,sl.rate??1)));}
+        const danger=combatEngine.dangerFor(session),now=Date.now();
         const list=Object.entries(killed).map(([id,kills])=>{const d=monsterCatalog.monsters.find(m=>m.id===Number(id));if(!d)return null;
           const drops=kills>=10?[...new Set((d.loot??[]).filter(l=>l.objectId>0).map(l=>inventoryEngine.objects.get(l.objectId)?.name).filter(Boolean))]:null;
-          return {id:d.id,name:d.name,sprite:d.sprite,kills,hp:d.hp,danger:danger(d),experience:d.experience,homes:[...(monsterHomes.get(d.id)??[])],drops};}).filter(Boolean).sort((a,b)=>a.name.localeCompare(b.name));
+          return {id:d.id,name:d.name,sprite:d.sprite,kills,hp:d.hp,danger:danger(d),experience:d.experience,homes:[...(monsterHomes.get(d.id)??[])],drops,respawn:monsterRates.has(d.id)?Math.max(1,Math.round(monsterRates.get(d.id)/2)):null,lastDefeated:lastKilled.has(d.id)?now-lastKilled.get(d.id):null};}).filter(Boolean).sort((a,b)=>a.name.localeCompare(b.name));
         return json(200,{monsters:list,known:monsterCatalog.monsters.length});
       }
       // Where an object comes from (item tooltips).
@@ -1325,6 +1399,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
         // before the body is read) may send that much; anyone else is held to 512 KB.
         const knownStaff=()=>{const s=sessions.get(req.headers['x-session-id']);return (s?.access??0)>=1;};
         const data=post?await body(req,url.pathname==='/api/inspector/save'&&knownStaff()?16*1024*1024:524288):{...Object.fromEntries(url.searchParams),sessionId:sessionParam()};
+        busy(`inspector ${req.method} ${url.pathname}`);
         if(post&&req.headers['x-session-id']&&data.sessionId!==req.headers['x-session-id'])throw new HttpError(400,'Session mismatch.');
         const staff=getSession(data.sessionId);
         if((staff.access??0)<1)throw new HttpError(403,'The inspector is for staff accounts (access level 1 or higher).');
@@ -1463,7 +1538,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
           let saved;
           try{saved=saveContent(data.kind,data.id,data.record);}catch(error){if(error.invalid)throw new HttpError(400,error.message);throw error;}
           const {record,applied}=saved;
-          console.log(`Inspector: ${staff.name??staff.user} saved ${data.kind} ${data.id}`);
+          console.log(`Inspector: ${staff.name??staff.user} saved ${data.kind} ${data.id}`);busy(`after saving ${data.kind} ${data.id}`);
           return json(200,{ok:true,record:data.kind==='maps'?{...record,chunks:undefined}:record,applied,message:applied==='live'?'Saved and applied to the live world.':'Saved. Takes effect when the server restarts.'});
         }
         // Delete a map: its number becomes blank (as in the original, every number 1-3000
@@ -1501,7 +1576,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
         }
         throw new HttpError(404,'Unknown inspector request.');
       }
-      if (req.method==='POST' && ['/api/quests','/api/move','/api/jump','/api/inventory','/api/pickup','/api/trade','/api/bank','/api/character','/api/identity','/api/description','/api/look','/api/tell','/api/chat','/api/appearance','/api/combat','/api/command','/api/cast','/api/skill','/api/click','/api/repair','/api/sell','/api/guild','/api/god','/api/info','/api/npc','/api/party','/api/prefs'].includes(url.pathname)) {
+      if (req.method==='POST' && ['/api/quests','/api/bounties','/api/move','/api/jump','/api/inventory','/api/pickup','/api/trade','/api/bank','/api/character','/api/identity','/api/description','/api/look','/api/tell','/api/chat','/api/appearance','/api/combat','/api/command','/api/cast','/api/skill','/api/click','/api/repair','/api/sell','/api/guild','/api/god','/api/info','/api/npc','/api/party','/api/prefs'].includes(url.pathname)) {
         if (req.headers.origin) {
           let host;
           try { host=new URL(req.headers.origin).host; } catch { throw new HttpError(403,'Invalid origin.'); }
@@ -1619,6 +1694,10 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
             if(![data.slot,data.to].every(n=>Number.isInteger(n)&&n>=1&&n<=30)||data.slot===data.to)throw new HttpError(400,'Invalid bank item slot.');
             return reply(execute(()=>bankEngine.move(session,placeOf(session),data.slot,data.to)));
           }
+          if(data.action==='guildDeposit'||data.action==='guildWithdraw'){
+            if(!Number.isInteger(data.slot)||data.slot<1||data.slot>(data.action==='guildDeposit'?20:30)||(Object.hasOwn(data,'amount')&&(!Number.isInteger(data.amount)||data.amount<1||data.amount>2147483647)))throw new HttpError(400,'Invalid guild vault request.');
+            return reply(execute(()=>guildVaultAction(session,placeOf(session),{action:data.action,slot:data.slot,amount:data.amount})));
+          }
           if(!['depositMoney','withdrawMoney','depositItem','withdrawItem'].includes(data.action)) throw new HttpError(400,'Invalid bank action.');
           const item=data.action.endsWith('Item');
           if(item && (!Number.isInteger(data.slot) || data.slot<1 || data.slot>(data.action==='depositItem'?20:30))) throw new HttpError(400,'Invalid bank item slot.');
@@ -1724,6 +1803,20 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
           }));
         }
         // The party panel's buttons (the same as /party <word>).
+        if(url.pathname==='/api/bounties'){
+          if(data.action!=='claim'||typeof data.key!=='string'||data.key.length>20||Object.keys(data).some(k=>!['sessionId','action','key'].includes(k)))throw new HttpError(400,'Invalid bounty request.');
+          return reply(execute(()=>{
+            const gold=inventoryEngine.objects.get(6);
+            const r=bounties.claim(session,data.key);if(!r.ok)return {ok:false,event:'blocked',message:r.message};
+            if(r.reward.gold>0&&!giveObject(session.inventory.items,6,gold,r.reward.gold)){session.bounties.claimed=session.bounties.claimed.filter(k=>k!==data.key);return {ok:false,event:'blocked',message:'Make room in your bag for the gold first.'};}
+            const max=characterConfig.world.MaxLevel;let level=session.inventory.level,xp=0;
+            if(level<max){xp=r.reward.experience;session.character.experience=Math.min(2147483647,session.character.experience+xp);
+              // As a kill's experience: reaching the next level starts it at 0 (GainExp).
+              if(session.character.experience>=Math.floor(1000*level**1.3)){session.inventory.level++;session.character.experience=0;}
+              charactersEngine.apply(session);}
+            return {ok:true,event:'bounty',message:`Bounty claimed: ${r.reward.gold.toLocaleString()} gold${xp?` and ${xp.toLocaleString()} experience`:''}.`,bounties:bounties.describe(session)};
+          }));
+        }
         if(url.pathname==='/api/party'){
           const actions=['invite','join','decline','leave','leader','boot','roll','chat','who','list','loot'];
           if(!actions.includes(data.action)||Object.keys(data).some(k=>!['sessionId','action','playerId','text'].includes(k))||(data.playerId!==undefined&&(!Number.isInteger(data.playerId)||data.playerId<1||data.playerId>80))||(data.text!==undefined&&(typeof data.text!=='string'||data.text.length>255)))throw new HttpError(400,'Invalid party request.');
@@ -2064,7 +2157,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
   });
   {const close=server.close.bind(server);server.close=(...args)=>{liveRuntime.stop();return close(...args);};server.on('listening',()=>{liveRuntime.start();if(warmQuestGuides)setTimeout(warmGuides,3000).unref?.();});server.on('close',()=>{liveRuntime.stop();if(guideSaveTimer){clearTimeout(guideSaveTimer);saveGuides();}});if(worldSaveInterval){server.on('close',()=>{if(worldSaveInterval){clearInterval(worldSaveInterval);worldSaveInterval=null;saveWorldNow();}});}}
   // Test/tooling only: never enabled by the production entry point.
-  if(exposeInternals)server.internals={clock:{hour:()=>hourAt(),set:h=>{setClock(h);applyClock();},view:()=>worldClock()},scriptRows:()=>scriptRuntime.rows,questRoutes,parties,guideFor:id=>questGuide(id),combatEngine,sessions,skills:skillsEngine,bank:bankEngine,guildService:guildService,get liveRuntime(){return liveRuntime;},maps,catalog,commit,guildService,sharedAccounts,runMinuteTimer,saveWorldNow,guidesKept,saveGuides,saveContent,packMap:id=>packMap(maps.get(id))};
+  if(exposeInternals)server.internals={eventSchedule,worldEvents,clock:{hour:()=>hourAt(),set:h=>{setClock(h);applyClock();},view:()=>worldClock()},scriptRows:()=>scriptRuntime.rows,questRoutes,parties,guideFor:id=>questGuide(id),combatEngine,sessions,skills:skillsEngine,bank:bankEngine,guildService:guildService,get liveRuntime(){return liveRuntime;},maps,catalog,commit,guildService,sharedAccounts,runMinuteTimer,saveWorldNow,guidesKept,saveGuides,saveContent,packMap:id=>packMap(maps.get(id))};
   return server;
 }
 

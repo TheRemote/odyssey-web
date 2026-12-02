@@ -298,6 +298,11 @@ legend{color:var(--accent);padding:0 4px}
 /* Clock (top bar). */
 .clock{color:#ffe7a0;font-size:12px;white-space:nowrap;text-shadow:1px 1px 0 #000}
 .clock.night{color:#a8c4ff}
+.next-event{background:none;border:1px solid #3a3350;color:#ffcf6e;font:11px var(--font);padding:1px 6px;cursor:pointer;white-space:nowrap}
+.next-event.open{color:#8fff9a;border-color:#2f6b3a}.next-event:hover{background:#221d33}
+.event-list{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.event-list li{background:#161a26;border:1px solid #23283c;padding:6px 8px;font-size:12px}
+.event-list li.open{border-color:#2f6b3a}.event-list b{color:#ffe7a0}.event-list li.open b{color:#8fff9a}
 /* Reward pictures in the details box. */
 .detail-icons{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:3px}
 .detail-item{position:relative;display:inline-block;width:32px;height:32px;background:#1a1d2a;border:1px solid #000}
@@ -408,3 +413,7 @@ legend{color:var(--accent);padding:0 4px}
 .book-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .book-card{display:flex;gap:8px;align-items:flex-start;background:#161a26;border:1px solid #23283c;padding:6px;font-size:11px}
 .book-card b{font-size:13px}.book-sprite{width:48px;height:48px;image-rendering:pixelated;flex:none;background:#0d0f17}
+
+.goal-bar{height:8px;background:#0d0f17;border:1px solid #23283c;margin:2px 0 4px}.goal-bar i{display:block;height:100%;background:linear-gradient(90deg,#3c8a46,#8fff9a)}
+.ranking li.own{border-color:#6b5a2f;background:#1d1a12}
+.bounty .grow{flex:1;display:grid;gap:2px}.bounty.claimed{opacity:.6}

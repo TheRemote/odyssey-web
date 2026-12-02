@@ -1,12 +1,14 @@
 // Parties: a game system (it was scripts on player flags 201-203 in the original server; those
 // scripts and flags are no longer used). Up to 10 players group up: a party list with each
 // member's health, mana and whereabouts, a party chat channel, dice rolls for loot, and shared
-// experience: when a member kills a monster, every other living member on the same map gains a
-// third of its experience (the scripted bonus was about that on the monsters that had it).
+// experience: a kill's experience is split evenly among the killer and the living members near
+// them, with a group bonus (a web-port change: it was a third extra for each member on the map).
 // Inviting someone while not in a party starts one; the leader invites, boots and passes the
 // lead; a leader who leaves passes it to the next member; a party of one ends. Logging out
 // leaves the party. Membership is not saved.
-const MAX=10,SHARE=1/3;
+// A kill's experience is split evenly among the killer and the members near them (same map,
+// within NEAR tiles, alive, under the level cap), with BONUS more per extra member (at most +50%).
+const MAX=10,NEAR=20,BONUS=0.1;
 const GREEN=2,GREY=7,YELLOW=14,WHITE=15;
 
 export class Parties {
@@ -159,20 +161,24 @@ export class Parties {
       default:return this.fail(session,'Unknown party command. Type /party help.');
     }
   }
-  // A member killed a monster: the others on the same map, alive, gain a third of its
-  // experience (no more past level 80, or past the maximum level for elite monsters, as for the
-  // killer). Gives [{session, amount}] for the "+N party experience" lines.
-  shareKill(killer,def,{maxLevel=80,levelUp}={}){
-    const party=this.of(killer);if(!party||!(def?.experience>0))return [];
-    const amount=Math.max(1,Math.floor(def.experience*SHARE)),cap=def.flags&16?maxLevel:80,out=[];
-    for(const s of this.members(party)){
-      if(s===killer||s.state.mapId!==killer.state.mapId||s.state.hp<=0||s.death||!s.character)continue;
-      const level=s.inventory?.level??1;if(level>=cap)continue;
+  // The split of a kill's experience: {mine: the killer's share, others: [{session, amount}]}.
+  // Nothing is granted here. Without a party (or nobody near) the killer gets it all.
+  splitKill(killer,def,{maxLevel=80}={}){
+    const xp=def?.experience??0,cap=def?.flags&16?maxLevel:80,under=s=>(s.inventory?.level??1)<cap;
+    const party=this.of(killer);
+    if(!party||!(xp>0))return {mine:under(killer)?xp:0,others:[]};
+    const near=s=>s.state.mapId===killer.state.mapId&&Math.max(Math.abs(s.state.x-killer.state.x),Math.abs(s.state.y-killer.state.y))<=NEAR&&s.state.hp>0&&!s.death&&s.character;
+    const others=this.members(party).filter(s=>s!==killer&&near(s)&&under(s)),n=others.length+(under(killer)?1:0);
+    if(!others.length)return {mine:under(killer)?xp:0,others:[]};
+    const total=Math.floor(xp*(1+Math.min(0.5,BONUS*(n-1)))),each=Math.max(1,Math.floor(total/n));
+    return {mine:under(killer)?each:0,others:others.map(session=>({session,amount:each}))};
+  }
+  // Grants the other members' shares (from splitKill); levels them up as the killer would be.
+  grantShares(others,{maxLevel=80,levelUp}={}){
+    for(const {session:s,amount} of others){const level=s.inventory?.level??1;
       s.character.experience=Math.min(2147483647,s.character.experience+amount);
-      if(s.character.experience>=Math.floor(1000*level**1.3)&&level<maxLevel){s.inventory.level++;s.character.experience=0;levelUp?.(s);}
-      out.push({session:s,amount});
-    }
-    return out;
+      if(s.character.experience>=Math.floor(1000*level**1.3)&&level<maxLevel){s.inventory.level++;s.character.experience=0;levelUp?.(s);}}
+    return others;
   }
   // What the party panel shows this player.
   describe(session){

@@ -151,7 +151,22 @@ export function renderBank(root,{current,catalog,objects,act,busy}){
     h('div',{class:'button-row bank-tools'},searchBox(),h('select',{'aria-label':'Sort stored items',onchange:e=>{bankView.sort=e.target.value;refresh?.();}},
       ...[['slot','In vault order'],['name','By name'],['value','By value']].map(([v,t])=>h('option',{value:v,selected:view.sort===v},t)))),
     stored.length?h('ul',{class:'list'},stored):empty(q?'Nothing stored matches.':'Nothing stored.'),
-    h('p',{class:'fine'},'Double-click an item in your inventory to deposit it. Drag stored items to rearrange them; ☆ keeps one at the top.'));
+    h('p',{class:'fine'},'Double-click an item in your inventory to deposit it. Drag stored items to rearrange them; ☆ keeps one at the top.'),
+    ...guildVault(bank.guild,{current,catalog,objects,act,busy}));
+}
+// The guild vault (server.mjs guildVaultAction): shared by the guild, at any bank.
+function guildVault(vault,{current,catalog,objects,act,busy}){
+  if(!vault)return [];
+  const kinds=new Map();for(const i of current.inventory?.items??[]){const o=catalog.get(i.objectId);if(i.equipped||!o||o.type===6)continue;(kinds.get(i.objectId)??kinds.set(i.objectId,[]).get(i.objectId)).push(i);}
+  const give=[...kinds].map(([id,list])=>{const o=catalog.get(id),stack=o.type===11;const i=list[0];
+    return h('button',{type:'button',disabled:busy,title:`Put one ${o.name} in the guild vault`,onclick:()=>act('/api/bank',{action:'guildDeposit',slot:i.slot,...(stack?{amount:i.value}:{})})},icon(objects,o.sprite),o.name);});
+  const rows=[...vault.items].sort((a,b)=>a.slot-b.slot).map(item=>{const o=catalog.get(item.objectId),stack=[6,11].includes(o?.type);
+    return h('li',{title:describeItem(item,o)},icon(objects,o?.sprite),h('span',{class:'grow'},`${o?.name??'Object'}${stack?` × ${item.quantity}`:''}`),
+      vault.canWithdraw?h('button',{type:'button',disabled:busy,onclick:()=>act('/api/bank',{action:'guildWithdraw',slot:item.slot,...(stack?{amount:item.quantity}:{})})},'Take'):null);});
+  return [h('h3',{},`Guild vault: ${vault.name} (${vault.items.length}/30)`),
+    give.length?h('div',{class:'bank-deposits'},give):null,
+    rows.length?h('ul',{class:'list'},rows):empty('The guild vault is empty.'),
+    h('p',{class:'fine'},vault.canWithdraw?'Every member may put items in; veterans, lords and founders may take them out.':'Every member may put items in; veterans, lords and founders may take them out (ask one to promote you).')];
 }
 
 export function renderRepair(root,{current,catalog,objects,act,busy}){
@@ -191,7 +206,22 @@ export function renderInspect(root,i,{catalog,objects,act,busy,current}){
       h('button',{type:'button',onclick:()=>{const c=document.getElementById('chat-input');c.value=`/t ${i.name} `;c.focus();}},'Send a tell')));
 }
 
-export function renderGuilds(root,{current,guildList,act,busy,refreshList}){
+// A progress bar (its width set from script: the page's style policy refuses style attributes).
+export function goalBar(pct){const i=h('i');i.style.width=`${Math.max(0,Math.min(100,pct))}%`;return h('div',{class:'goal-bar'},i);}
+// This week's guild goals and the ranking (game/guilds/goals.mjs).
+function guildGoals(ranking){
+  if(!ranking)return [];
+  const out=[];const mine=ranking.mine;
+  if(mine){const pct=Math.min(100,Math.floor(mine.kills*100/mine.target));
+    out.push(h('h3',{},'Weekly goal'),h('p',{},mine.done?`Reached: ${mine.kills.toLocaleString()} monsters defeated this week (goal ${mine.target.toLocaleString()}). The reward is in the guild bank.`:`${mine.kills.toLocaleString()} of ${mine.target.toLocaleString()} monsters defeated by members this week (${pct}%).`),
+      goalBar(pct),
+      h('p',{class:'fine'},`Reaching it pays ${(mine.target*25).toLocaleString()} gold into the guild bank. The goal is 250 monsters a member (750–5,000) and starts over each Monday (UTC).${mine.last?` Last week: ${mine.last.kills.toLocaleString()} of ${mine.last.target.toLocaleString()}${mine.last.done?' (reached)':''}.`:''}`));}
+  if(ranking.ranking?.length)out.push(h('h3',{},'Guild ranking (this week)'),h('ol',{class:'list ranking'},ranking.ranking.slice(0,10).map(r=>h('li',{class:mine?.id===r.id?'own':''},
+    h('span',{class:'grow'},`${r.name}${r.fort?' 🏰':''}`),h('span',{class:'fine'},`${r.kills.toLocaleString()} / ${r.target.toLocaleString()}${r.done?' ✓':''} · ${r.members} member${r.members===1?'':'s'}`)))),
+    h('p',{class:'fine'},'🏰 holds Darkcone Fort.'));
+  return out;
+}
+export function renderGuilds(root,{current,guildList,guildRanking,act,busy,refreshList}){
   const view=current?.guild,g=view?.guild,rules=view?.rules;
   const parts=[];
   if(g){
@@ -208,6 +238,7 @@ export function renderGuilds(root,{current,guildList,act,busy,refreshList}){
           m.rank>0?h('button',{type:'button',disabled:busy,title:'Demote',onclick:()=>act('/api/guild',{action:'rank',slot:m.slot,rank:m.rank-1})},'▼'):null,
           h('button',{type:'button',class:'danger',disabled:busy,title:'Remove',onclick:()=>act('/api/guild',{action:'kick',slot:m.slot})},'✕')]:null))),
       lord?h('div',{class:'button-row'},invite,h('button',{type:'button',disabled:busy,onclick:()=>invite.value.trim()&&act('/api/guild',{action:'invite',target:invite.value.trim()})},'Invite')):null,
+      ...guildGoals(guildRanking),
       h('h3',{},'Declarations'),
       g.declarations.length?h('ul',{class:'list'},g.declarations.map(d=>h('li',{},h('span',{class:'grow'},`${d.type===1?'War with':'Alliance with'} ${d.name}`),
         lord?h('button',{type:'button',disabled:busy,onclick:()=>act('/api/guild',{action:'undeclare',targetGuildId:d.guild})},'Remove'):null))):empty('None.'));
@@ -243,6 +274,7 @@ export function renderGuilds(root,{current,guildList,act,busy,refreshList}){
     if(rules)parts.push(h('h3',{},'Found a guild'),h('p',{class:'fine'},`Requires level ${rules.newLevel} and ${rules.newPrice.toLocaleString()} gold.`),
       h('div',{class:'button-row'},name,h('button',{type:'button',disabled:busy,onclick:()=>name.value.trim()&&act('/api/guild',{action:'create',name:name.value.trim()})},'Found')));
   }
+  if(!g)parts.push(...guildGoals(guildRanking));
   parts.push(h('h3',{},'All guilds'),(guildList??[]).length?h('ul',{class:'list'},guildList.map(x=>h('li',{},h('span',{class:'grow'},x.name),h('span',{class:'pill'},`${x.members} members`)))):empty('No guilds exist yet.'),
     h('div',{class:'button-row'},h('button',{type:'button',onclick:refreshList},'Refresh list')));
   root.replaceChildren(...parts.filter(Boolean));

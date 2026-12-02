@@ -107,9 +107,11 @@ export class MonsterSimulation {
     if(m.hp>damage){m.hp-=damage;return {ok:true,event:miss?'miss':'hit',damage};}
     const level=session.inventory.level,max=this.characters.config.world.MaxLevel;
     let gained=0;
+    // A party splits the experience among the members near the killer (set by the server).
+    const split=MonsterSimulation.splitKill?.(session,def)??null;
     if(def.flags&16?level<max:level<80){
-      gained=def.experience;
-      session.character.experience=Math.min(2147483647,session.character.experience+def.experience);
+      gained=split?split.mine:def.experience;
+      session.character.experience=Math.min(2147483647,session.character.experience+gained);
       if(session.character.experience>=Math.floor(1000*level**1.3)&&level<max){session.inventory.level++;session.character.experience=0;this.characters.apply(session);}
     }
     const loot=def.loot[Math.floor(this.rng()*3)];let lootKey=null;
@@ -118,7 +120,7 @@ export class MonsterSimulation {
       lootKey=(d=>d?.ok?`loot:${map.id}:${d.item.id}`:null)(this.sharedGround.drop(map,{...loot,x:m.x,y:m.y}));
     }
     // Parties share the kill's experience and may hold its drop for a member (set by the server).
-    MonsterSimulation.onKill?.(session,def,{lootKey});
+    MonsterSimulation.onKill?.(session,def,{lootKey,shares:split?.others??[]});
     this.hook(`MONSTERDIE${m.monsterId}`,[player.index],{map,state:s});
     this.remove(map,s,m.index);
     return {ok:true,event:'kill',damage,experience:def.experience,...(gained>0?{gained,at:{x:session.state.x,y:session.state.y}}:{})};

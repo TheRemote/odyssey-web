@@ -15,7 +15,7 @@ import {Lighting,Weather} from './lighting.mjs';
 import {tileAt,edgeAt,npcNear} from './world-map.mjs';
 import {TileColors,buildOverview,drawMinimap,drawWorldMap,drawCompass,routeTarget,heading} from './navigation.mjs';
 import {MapMusic} from './music.mjs';
-import {h,renderStats,renderTrade,renderSell,renderBank,renderRepair,renderInspect,renderGuilds,bankOptions} from './windows.mjs';
+import {h,goalBar,renderStats,renderTrade,renderSell,renderBank,renderRepair,renderInspect,renderGuilds,bankOptions} from './windows.mjs';
 
 const $=id=>document.getElementById(id);
 const DIRS=['up','down','left','right'];
@@ -29,7 +29,7 @@ const PERF=new URLSearchParams(location.search).has('perf')?(globalThis.odysseyP
 const canvas=$('world'),ctx=canvas.getContext('2d');
 const statsCtx=$('stats').getContext('2d'),invCtx=$('inventory').getContext('2d'),curCtx=$('cur-object').getContext('2d');
 
-let sheets=null,catalog=new Map(),characterConfig=null,mapIndex=[],guildList=[];
+let sheets=null,catalog=new Map(),characterConfig=null,mapIndex=[],guildList=[],guildRanking=null;
 let sessionId=null,current=null,connection=null;
 let ready=false,busy=false,startupRunning=false;
 const attackedMonsters=new Set(); // monsters you have attacked (their HP bar shows)
@@ -1067,7 +1067,7 @@ function levelRow({id,label,name,level,experience,next,title,info,use,unsupporte
     h('span',{class:'skill-bar'},rest,h('span',{class:'skill-text'},`${Math.floor(percent*100)}% ${experience}/${next}`)));
 }
 function useSkill(n){if(current)command('/api/skill',{skillId:n});}
-function context(){return {current,catalog,objects:sheets?.objects,selected:selectedSlot,busy:!ready||busy,act:command,guildList,refreshList:refreshGuilds,sources:id=>sourcesOf(id,()=>{if(openWindow)renderWindow();})};}
+function context(){return {current,catalog,objects:sheets?.objects,selected:selectedSlot,busy:!ready||busy,act:command,guildList,guildRanking,refreshList:refreshGuilds,sources:id=>sourcesOf(id,()=>{if(openWindow)renderWindow();})};}
 // Level up: a summary of what changed (health, energy and mana; gear you carry that you can
 // now use; spells that are now learnable; quests now at your level).
 let levelSeen=null,levelUp=null;
@@ -1122,6 +1122,46 @@ $('open-stats-session').addEventListener('click',()=>showWindow('session'));
 // The monster book: what you have killed, from the server (/api/bestiary), when it opens.
 let book=null;
 async function openBook(){book=null;showWindow('book');try{book=await api('/api/bestiary');}catch(error){book={error:error.message};}if(openWindow==='book')renderWindow();}
+// How long a monster takes to come back, and when anyone last defeated it.
+const ago=ms=>ms<90000?'just now':ms<5400000?`${Math.round(ms/60000)} minutes ago`:`${Math.round(ms/3600000)} hours ago`;
+function respawnText(m){
+  const back=m.respawn==null?'Returns only through an event or a script (see World events)':m.respawn<60?'Returns within about a minute while someone is near':`Returns in about ${Math.round(m.respawn/60)} minute${Math.round(m.respawn/60)===1?'':'s'} while someone is near`;
+  return m.lastDefeated==null?back:`${back} · last defeated ${ago(m.lastDefeated)}`;
+}
+// World events (game/world/events.mjs): the next one beside the clock, all of them in a window.
+function renderNextEvent(){
+  const e=current?.nextEvent,el=$('next-event');el.hidden=!e;if(!e)return;
+  el.textContent=e.open?`⚔ ${e.name}: open`:`⚔ ${e.name} in ${e.minutes}m`;el.classList.toggle('open',!!e.open);el.title=`${e.name}: ${e.text} (click for all world events)`;
+}
+let worldEventList=null;
+async function openEvents(){worldEventList=null;showWindow('events');try{worldEventList=await api('/api/world-events');}catch(error){worldEventList={error:error.message};}if(openWindow==='events')renderWindow();}
+function renderEvents(root){
+  if(!worldEventList){root.replaceChildren(h('p',{class:'fine'},'Reading the notices…'));return;}
+  if(worldEventList.error){root.replaceChildren(h('p',{class:'fine'},worldEventList.error));return;}
+  root.replaceChildren(h('p',{class:'fine'},'Carnage opens at every nightfall and ToF Run at dawn (a world day lasts 48 minutes). Bosses return on their own timers.'),
+    h('ul',{class:'event-list'},...worldEventList.events.map(e=>h('li',{class:e.open?'open':''},h('b',{},e.name),' — ',e.text))));
+}
+$('next-event').addEventListener('click',openEvents);
+// Bounties (game/players/bounties.mjs): three daily and one weekly; claimed here.
+let bountyList=null;
+async function openBounties(){bountyList=null;showWindow('bounties');try{bountyList=await api('/api/bounties');}catch(error){bountyList={error:error.message};}if(openWindow==='bounties')renderWindow();}
+async function claimBounty(key){const r=await command('/api/bounties',{action:'claim',key});if(r?.bounties){bountyList=r.bounties;if(openWindow==='bounties')renderWindow();}}
+function renderBounties(root){
+  if(!bountyList){root.replaceChildren(h('p',{class:'fine'},'Reading the bounty board…'));return;}
+  if(bountyList.error){root.replaceChildren(h('p',{class:'fine'},bountyList.error));return;}
+  const hours=Math.max(1,Math.round(bountyList.resetsIn/3600000));
+  const card=b=>{const cv=h('canvas',{width:32,height:32,class:'book-sprite'});
+    if(sheets&&b.monster.sprite>0){const x=cv.getContext('2d');x.imageSmoothingEnabled=false;x.drawImage(sheets.sprites,96,(b.monster.sprite-1)*32,32,32,0,0,32,32);}
+    const done=b.kills>=b.count,pct=Math.floor(b.kills*100/b.count);
+    return h('li',{class:`book-card bounty${b.claimed?' claimed':''}`},cv,h('div',{class:'grow'},
+      h('b',{},`${b.period==='weekly'?'Weekly':`Daily (${b.tier})`}: defeat ${b.count} ${b.monster.name}`),
+      goalBar(pct),
+      h('div',{class:'fine'},`${b.kills} / ${b.count} · reward ${b.reward.gold.toLocaleString()} gold and ${b.reward.experience.toLocaleString()} experience`),
+      b.claimed?h('div',{class:'fine'},'Claimed ✓'):h('button',{type:'button',disabled:!done||busy,onclick:()=>claimBounty(b.key)},done?'Claim reward':'Not finished')));};
+  root.replaceChildren(h('p',{class:'fine'},`The same bounties for everyone. Kills you share with your party count too. New daily bounties in about ${hours} hour${hours===1?'':'s'} (midnight UTC); the weekly one changes on Monday.`),
+    h('ul',{class:'book-list'},...bountyList.bounties.map(card)));
+}
+$('open-bounties').addEventListener('click',openBounties);
 function renderBook(root){
   if(!book){root.replaceChildren(h('p',{class:'fine'},'Opening the book…'));return;}
   if(book.error){root.replaceChildren(h('p',{class:'fine'},book.error));return;}
@@ -1130,7 +1170,8 @@ function renderBook(root){
     const [word,color]=DANGER[m.danger]??DANGER[2];
     return h('li',{class:'book-card'},cv,h('div',{},h('b',{style:`color:${color}`},m.name),h('div',{class:'fine'},`${word} · ${m.hp} HP · ${m.experience.toLocaleString()} experience · killed ${m.kills.toLocaleString()}`),
       m.homes.length?h('div',{},`Lives in: ${m.homes.join(', ')}`):null,
-      h('div',{},m.drops?(m.drops.length?`Drops: ${m.drops.join(', ')}`:'Drops nothing'):`Kill ${10-m.kills} more to learn what it drops`)));});
+      h('div',{},m.drops?(m.drops.length?`Drops: ${m.drops.join(', ')}`:'Drops nothing'):`Kill ${10-m.kills} more to learn what it drops`),
+      h('div',{class:'fine'},respawnText(m))));});
   root.replaceChildren(h('p',{class:'fine'},`${book.monsters.length} of ${book.known} kinds of monster killed. Danger is for you as you are now.`),
     cards.length?h('ul',{class:'book-list'},...cards):h('p',{},'Nothing yet: defeat a monster and it is written here.'));
 }
@@ -1170,7 +1211,7 @@ function renderWindow(){
   ({
     trade:()=>renderTrade($('trade-body'),c),sell:()=>renderSell($('sell-body'),c),bank:()=>renderBank($('bank-body'),c),
     repair:()=>renderRepair($('repair-body'),c),guilds:()=>renderGuilds($('guilds-body'),c),
-    inspect:()=>renderInspect($('inspect-body'),inspected,c),levelup:()=>renderLevelUp($('levelup-body')),book:()=>renderBook($('book-body')),session:()=>renderSession($('session-body')),options:renderOptions,worldmap:drawWorld})[openWindow]?.();
+    inspect:()=>renderInspect($('inspect-body'),inspected,c),levelup:()=>renderLevelUp($('levelup-body')),book:()=>renderBook($('book-body')),bounties:()=>renderBounties($('bounties-body')),events:()=>renderEvents($('events-body')),session:()=>renderSession($('session-body')),options:renderOptions,worldmap:drawWorld})[openWindow]?.();
 }
 function renderOptions(){
   $('options-account').textContent=current?.account?`Logged in as ${current.account.username}.`:'';
@@ -1275,10 +1316,11 @@ function refresh(){
   if(sidePanel==='stats'&&changed('statsPanel',[current.character,current.state,current.identity?.name,current.guild,current.zone]))renderStats($('stats-panel'),{current,config:characterConfig});
   if(changed('services',[current.shop,current.bank,current.repair,current.npcs,current.state.x,current.state.y]))renderServices();
   if(changed('clock',[current.clock]))renderClock();
+  if(changed('nextEvent',[current.nextEvent]))renderNextEvent();
   document.querySelector('.side-panel').classList.toggle('lists',sidePanel!=='inventory');
   document.querySelector('.side-panel').classList.toggle('quests',sidePanel==='quests');
   if(!['inventory','stats'].includes(sidePanel)&&changed('spells',[sidePanel,current.spells,current.skills,selectedSpell,prefs.hotkeys,sidePanel==='party'?[current.party,current.self,busy,quests.waypoint]:sidePanel==='quests'?[current.inventory,current.character?.experience,quests.waypoint]:null]))renderSpells();
-  if(openWindow&&changed('window',[openWindow,busy,selectedSlot,guildList,prefs,nearNpc()?.id,npcChat,inspected,volatileFree()]))renderWindow();
+  if(openWindow&&changed('window',[openWindow,busy,selectedSlot,guildList,guildRanking,prefs,nearNpc()?.id,npcChat,inspected,volatileFree()]))renderWindow();
   $('death-banner').hidden=!(current.state.hp<=0||current.death);
   trackHp();deathCountdown();renderDeathDetail();exploreTick();levelTick();startTick();syncLoad();
   $('touch-pad').hidden=!coarse||$('game-screen').hidden;
@@ -1301,7 +1343,7 @@ function closeWindow(redraw=true){
   for(const w of document.querySelectorAll('.window[data-window]'))w.hidden=true;
   openWindow=null;delete shown.window;$('amount-prompt').hidden=true;if(redraw)refresh();
 }
-async function refreshGuilds(){try{guildList=(await api('/api/guilds')).guilds??[];renderWindow();}catch{}}
+async function refreshGuilds(){try{const [l,r]=await Promise.all([api('/api/guilds'),api('/api/guild-ranking').catch(()=>null)]);guildList=l.guilds??[];guildRanking=r;renderWindow();}catch{}}
 for(const b of document.querySelectorAll('.menu-button'))b.addEventListener('click',()=>{
   const m=b.dataset.menu;
   // Side panels: focus goes back to the game so the arrow keys keep moving the player
@@ -1498,7 +1540,7 @@ const HELP=[
     ['/party leader name  ·  /party boot name','pass the lead, remove a member (leader)'],['/party roll','roll 1-100 for everyone (leader)'],['/party who  ·  /party list','your party; every party'],
     ['Party tab','the same with buttons; click a player and choose Invite to party']]],
   ['Guild',[['/guild invite name · join · leave','membership'],['/guild pay amount · balance','the guild bank'],['/guild motd [text] · who · hallinfo · buy · sprite','more; /guild help'],['/guilds','the guild list']]],
-  ['Windows',[['/trade  /sell  /bank  /repair','an NPC\'s windows (near the NPC)'],['/stats','train your statistics'],['/options','settings, keys and password'],['/quests','the quest list and waypoint'],['/map  (M)','the map of this area'],['/book','the monster book: what you have killed, where it lives, what it drops'],['/stats session','this session\'s experience per hour, kills, gold and damage']]],
+  ['Windows',[['/trade  /sell  /bank  /repair','an NPC\'s windows (near the NPC)'],['/stats','train your statistics'],['/options','settings, keys and password'],['/quests','the quest list and waypoint'],['/map  (M)','the map of this area'],['/events','world events: Carnage, ToF, bosses and their timers'],['/bounties','daily and weekly bounties and their rewards'],['/book','the monster book: what you have killed, where it lives, what it drops'],['/stats session','this session\'s experience per hour, kills, gold and damage']]],
   ['Info',[['/who','who is online'],['/where','where you are'],['/desc text','your description (others see it when they click you)'],['/motd','the message of the day'],['/ping  ·  /framerate','connection and drawing speed'],['/rules','the rules of the game']]],
   ['World',[['/carn','warp to Carnage (when it is on)'],['/tof','join the ToF run'],['/champ','Solo the Champ'],['/tourny','the Tournament Arena'],['/lottery','enter the lottery'],
     ['/artifacts','who holds the Babylon Torch and the Dragonia Candle'],['/push  ·  /incognito  ·  /pkremove','store abilities (once bought)'],['/sprite n  ·  /status n','your sprite, your name colour (store abilities)']]],
@@ -1586,6 +1628,8 @@ async function submitChat(raw){
   if(['QUESTS','QUEST','Q'].includes(cmd)){document.querySelector('[data-menu="quests"]').click();return;}
   if(cmd==='MAP'){toggleWorldMap();return;}
   if(cmd==='BOOK'||cmd==='BESTIARY'){openBook();return;}
+  if(cmd==='EVENTS'||cmd==='EVENT'){openEvents();return;}
+  if(cmd==='BOUNTIES'||cmd==='BOUNTY'){openBounties();return;}
   if(cmd==='GUILD'){
     const [sub='',...args]=rest,arg=args.join(' ');
     switch(sub.toUpperCase()){

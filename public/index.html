@@ -49,6 +49,7 @@
         <div class="topbar-right">
           <div id="topbar-waypoint" class="topbar-waypoint" hidden></div>
           <div id="clock" class="clock" title="Time of day (it follows the daylight)"></div>
+          <button id="next-event" type="button" class="next-event" title="World events" hidden></button>
           <div class="topbar-buttons">
             <button id="open-map" type="button" class="topbar-button" title="World map (M)">Map</button>
             <button id="fullscreen" type="button" class="topbar-button" title="Toggle full screen" aria-label="Toggle full screen">⛶</button>
@@ -103,7 +104,7 @@
           <div id="stats-panel" class="stats-panel" hidden>
           <p class="char-name" id="traveler-name">—</p>
           <dl class="stat-grid" id="stat-grid"></dl>
-          <div class="button-row"><button type="button" id="open-book">Monster book</button><button type="button" id="open-stats-session">Session stats</button></div>
+          <div class="button-row"><button type="button" id="open-bounties">Bounties</button><button type="button" id="open-book">Monster book</button><button type="button" id="open-stats-session">Session stats</button></div>
           <form id="description-form" class="stack">
             <label for="description-text">Description <span class="fine">(shown when others look at you)</span></label>
             <textarea id="description-text" maxlength="255" rows="3" required></textarea>
@@ -178,6 +179,14 @@
         <div class="window-body" id="session-body"></div>
       </section>
 
+      <section class="window large bounties" id="window-bounties" data-window="bounties" hidden aria-labelledby="bounties-title">
+        <header class="window-title"><h2 id="bounties-title">Bounties</h2><button class="window-close" aria-label="Close">×</button></header>
+        <div class="window-body" id="bounties-body"></div>
+      </section>
+      <section class="window events" id="window-events" data-window="events" hidden aria-labelledby="events-title">
+        <header class="window-title"><h2 id="events-title">World events</h2><button class="window-close" aria-label="Close">×</button></header>
+        <div class="window-body" id="events-body"></div>
+      </section>
       <section class="window large book" id="window-book" data-window="book" hidden aria-labelledby="book-title">
         <header class="window-title"><h2 id="book-title">Monster book</h2><button class="window-close" aria-label="Close">×</button></header>
         <div class="window-body" id="book-body"></div>
