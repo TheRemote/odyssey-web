@@ -320,11 +320,20 @@ async function openRecord(id){
     openMapEditor(r.map,{stored:r.stored,free:r.free,original:r.original});}catch(e){toast(e.message,true);}return;}
   draft=structuredClone(content[tab].find(r=>r[kindKey(tab)]===id));renderRecord();
 }
+// Delete an NPC: its record and its placements on every map (the server lists the maps).
+async function deleteNpc(id){
+  const npc=content.npcs.find(n=>n.id===id);
+  if(!confirm(`Delete NPC ${id} (${npc?.name||'unnamed'})?\nIt is taken off every map that places it. This cannot be undone from the inspector.`))return;
+  try{const r=await api('/api/inspector/delete',{kind:'npcs',id});toast(r.message);
+    content=await api('/api/inspector/content'+q({}));selected=null;draft=null;renderList();$('editor').replaceChildren(h('p',{class:'muted'},'Select a record on the left, or create a new one.'));}
+  catch(e){toast(e.message,true);}
+}
 function header(title,kind,id,isNew,extra=[]){
   return [h('h2',{},title),h('div',{class:'bar'},
     h('button',{class:'primary',onclick:()=>save(kind,id)},isNew?'Create':'Save'),
     edited(kind,id)?h('button',{class:'danger',onclick:()=>revert(kind,id)},kind==='quests'?'Delete quest':'Revert to original'):null,
-    edited(kind,id)?h('span',{class:'pill'},'edited'):null,...extra,h('span',{class:'spacer'}),
+    edited(kind,id)?h('span',{class:'pill'},'edited'):null,...extra,
+    kind==='npcs'&&!isNew?h('button',{class:'danger',onclick:()=>deleteNpc(id)},'Delete NPC'):null,h('span',{class:'spacer'}),
     h('span',{class:'muted'},kind==='prefix'||kind==='suffix'?'Applies after a server restart.':'Applies to the live world when saved.'))];
 }
 function renderRecord(isNew=false){

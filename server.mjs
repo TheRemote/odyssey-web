@@ -145,7 +145,9 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
   const inventoryEngine=new Inventory(catalog,consumablePolicy,hooks,affixes);
   const groundItems=new GroundItems(catalog,{rng,hooks,affixes,resetTime:hookPolicy.objectResetTime});
   const npcCatalog=JSON.parse(await readFile(path.join(ROOT,'data/game/npcs.json'),'utf8'));
-  overlay(npcCatalog.npcs,contentEdits.npcs);
+  // A deleted NPC ({deleted:true, name}) is left out of the catalog (the inspector's Delete).
+  overlay(npcCatalog.npcs,Object.fromEntries(Object.entries(contentEdits.npcs).filter(([,r])=>!r?.deleted)));
+  {const gone=new Set(Object.entries(contentEdits.npcs).filter(([,r])=>r?.deleted).map(([id])=>Number(id)));if(gone.size)npcCatalog.npcs.splice(0,Infinity,...npcCatalog.npcs.filter(n=>!gone.has(n.id)));}
   const shops=new Shops(npcCatalog,catalog,{hooks});
   const bankEngine=new Bank(npcCatalog,catalog,affixes,hooks);
   const {Repairs}=await import('./game/npcs/repairs.mjs');
@@ -659,6 +661,12 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
       else if(at>=0)quests[at]=structuredClone(record);else{quests.push(structuredClone(record));quests.sort((a,b)=>a.id-b.id);}
       questsVersion++;guideChanged();if(liveRuntime){liveRuntime.revision++;liveRuntime.publish();}
       return 'live';
+    }
+    // A deleted NPC (record null): out of the list and every engine's copy.
+    if(kind==='npcs'&&record===null){
+      const at=list.findIndex(r=>r[key]===id);if(at>=0)list.splice(at,1);
+      for(const e of new Set([inventoryEngine,bankEngine,shops,keys,repairs,charactersEngine]))if(e?.npcs instanceof Map)e.npcs.delete(id);
+      guideChanged();return 'live';
     }
     const at=list.findIndex(r=>r[key]===id);if(at>=0)list[at]=structuredClone(record);else list.push(structuredClone(record));
     const engines=new Set([inventoryEngine,bankEngine,shops,keys,repairs,charactersEngine,groundItems,combatEngine.characters,combatEngine.ground,combatEngine.sharedGround.ground]);
@@ -1648,6 +1656,17 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
           const id=data.id;
           if(Object.keys(data).some(k=>!['sessionId','kind','id'].includes(k)))throw new HttpError(400,'Invalid delete request.');
           canEdit(data.kind);
+          // An NPC: its definition goes, and every map's placements of it (saved as map edits).
+          if(data.kind==='npcs'){
+            const def=npcCatalog.npcs.find(n=>n.id===id);if(!Number.isInteger(id)||!def)throw new HttpError(400,'No such NPC.');
+            const placed=[...maps].filter(([,m])=>(m.npcs??[]).some(n=>n.npc===id)).map(([mid])=>mid);
+            for(const mid of placed){const r=packMap(maps.get(mid));saveContent('maps',mid,{...r,npcs:(r.npcs??[]).filter(n=>n.npc!==id),chunks:[]});}
+            const before=contentEdits.npcs[id];contentEdits.npcs[id]={deleted:true,name:def.name??''};
+            try{contentStore.save();}catch(error){if(before===undefined)delete contentEdits.npcs[id];else contentEdits.npcs[id]=before;throw error;}
+            applyContent('npcs',id,null);if(liveRuntime){liveRuntime.revision++;liveRuntime.publish();}
+            console.log(`Inspector: ${staff.name??staff.user} deleted NPC ${id} (${def.name})${placed.length?`, placed on map(s) ${placed.join(', ')}`:''}`);
+            return json(200,{ok:true,message:`NPC ${id} (${def.name}) deleted${placed.length?`, and taken off map${placed.length>1?'s':''} ${placed.join(', ')}`:''}.`});
+          }
           if(data.kind!=='maps'||!Number.isInteger(id)||!maps.stored(id))throw new HttpError(400,'Only a saved map can be deleted.');
           if(!originalRecord('maps',id))throw new HttpError(400,'This map was made in the inspector: use Delete (revert) to remove it.');
           const name=maps.get(id).name??'',before=contentEdits.maps[id];
