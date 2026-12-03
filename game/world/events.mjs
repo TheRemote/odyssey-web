@@ -62,7 +62,7 @@ export function eventBoard(flags={},{hour=12,guildName=()=>'',game:game0=null,ca
   if(f(80)>0)add('tourny','Tournament Arena',true,null,`Open: type /tourny with ${(f(180)||10000).toLocaleString()} gold to join.`);
   if(f(122)>0)add('lottery','Odyssey Lottery',true,null,`Open: type /lottery with ${(f(124)||10000).toLocaleString()} gold to play.`);
   for(const i of [184,194])if(f(i)>0)add(`lavos${i}`,'Fire Lord Lavos',false,f(i),`Ascends from the depths in about ${mins(f(i))}.`);
-  if(f(195)>0)add('ab','Ancient Battlegrounds guardians',false,f(195),`Return in about ${mins(f(195))}.`);
+  // The Ancient Battlegrounds guardians (flag 195) are not listed until that area is ready.
   if(f(189)>0)add('fort','Darkcone Fort',true,null,'A challenge for the fort is under way.');
   else if(f(193)>0&&f(186)>0)add('fort','Darkcone Fort',false,f(193),`Held by ${guildName(f(186))||'a guild'} for about ${mins(f(193))} more.`);
   else if(f(190)>0)add('fort','Darkcone Fort',false,f(190),`Open for challenge in about ${mins(f(190))}.`);

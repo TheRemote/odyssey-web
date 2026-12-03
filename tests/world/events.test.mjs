@@ -18,8 +18,7 @@ test('Solo the Champ opens at an hour mark when the hour count is a multiple of 
 test('the board: open events first, then the soonest; boss timers from the world flags',()=>{
   const board=eventBoard({82:1,184:12,195:4,190:9},{hour:12});
   assert.equal(board[0].id,'carnage');assert.equal(board[0].open,true);
-  const names=board.map(e=>e.id);assert.ok(names.includes('lavos184')&&names.includes('ab')&&names.includes('fort'));
-  assert.match(board.find(e=>e.id==='ab').text,/4 minutes/);
+  const names=board.map(e=>e.id);assert.ok(names.includes('lavos184')&&!names.includes('ab')&&names.includes('fort'),'the Ancient Battlegrounds guardians are not listed yet');
   assert.match(board.find(e=>e.id==='tof').text,/dawn/);
   const held=eventBoard({193:30,186:7},{hour:3,guildName:id=>id===7?'Wolves':''});assert.match(held.find(e=>e.id==='fort').text,/Held by Wolves/);
 });
