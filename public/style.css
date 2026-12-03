@@ -427,3 +427,5 @@ legend{color:var(--accent);padding:0 4px}
   box-shadow:0 10px 40px #000c;padding:16px 20px;color:#e9e4ff;font-size:13px;border-radius:6px}
 .welcome h2{margin:0 0 6px;color:#ffd34d;font-size:18px}.welcome ul{margin:8px 0 12px;padding-left:18px}.welcome li{margin:3px 0}
 .welcome button{width:100%;padding:8px;font-size:14px}
+/* A button that reads as a link (Forgot password?). */
+.link-button{background:none;border:none;padding:0;color:var(--gold,#e8c26a);text-decoration:underline;cursor:pointer;font:inherit;font-size:12px}

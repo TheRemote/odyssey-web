@@ -1459,6 +1459,7 @@ function renderWindow(){
     inspect:()=>renderInspect($('inspect-body'),inspected,c),levelup:()=>renderLevelUp($('levelup-body')),book:()=>renderBook($('book-body')),bounties:()=>renderBounties($('bounties-body')),events:()=>renderEvents($('events-body')),session:()=>renderSession($('session-body')),options:renderOptions,worldmap:drawWorld})[openWindow]?.();
 }
 function renderOptions(){
+  if(current?.account&&!renderOptions.emailLoaded){renderOptions.emailLoaded=true;loadEmail();}
   $('options-account').textContent=current?.account?`Logged in as ${current.account.username}.`:'';
   // Password managers match the password forms to the account by this hidden field.
   for(const u of document.querySelectorAll('.account-username'))u.value=current?.account?.username??'';
@@ -2164,6 +2165,7 @@ $('overlay').addEventListener('change',render);
 
 /* ------------------------------------------------------------------ session lifecycle */
 function showLogin(message='',error=false){
+  renderOptions.emailLoaded=false;$('email-address').value='';
   $('welcome')?.remove(); // only over the game
   $('game-screen').hidden=true;$('login-screen').hidden=false;
   $('account-status').textContent=message;$('account-status').classList.toggle('error',error);
@@ -2192,12 +2194,38 @@ $('account-form').addEventListener('submit',async e=>{
   const status=$('account-status');status.classList.remove('error');status.textContent=register?'Creating account…':'Logging in…';
   for(const id of ['account-login','account-register'])$(id).disabled=true;
   try{
-    if(register)await api('/api/account',{action:'register',username,password});
+    if(register)await api('/api/account',{action:'register',username,password,email:$('account-email').value.trim()});
     const login=await api('/api/account',{action:'login',username,password});
     sessionId=login.sessionId;saveSession(sessionId);$('account-password').value='';
     await start();
   }catch(error){status.textContent=error.message;status.classList.add('error');}
   finally{for(const id of ['account-login','account-register'])$(id).disabled=false;}
+});
+// Forgotten password: the emailed one-time link (an hour). The reply never says whether the
+// account or its email exists.
+$('account-forgot').addEventListener('click',async()=>{
+  const username=$('account-username').value.trim(),status=$('account-status');status.classList.remove('error');
+  if(!username){status.textContent='Type your account name above, then press “Forgot password?” again.';return;}
+  try{const r=await api('/api/account',{action:'recover',username});status.textContent=r.message;}catch(error){status.textContent=error.message;status.classList.add('error');}
+});
+// Opened from the emailed link (?reset=…&user=…): choose the new password here.
+{const q=new URLSearchParams(location.search),token=q.get('reset'),user=q.get('user');
+  if(token&&user){$('reset-form').hidden=false;$('account-form').hidden=true;$('account-forgot').hidden=true;$('reset-user').textContent=user;
+    $('reset-form').addEventListener('submit',async e=>{
+      e.preventDefault();const status=$('account-status');status.classList.remove('error');
+      if($('reset-new').value!==$('reset-confirm').value){status.textContent='The new passwords don’t match.';status.classList.add('error');return;}
+      try{const r=await api('/api/account',{action:'reset',username:user,token,newPassword:$('reset-new').value});
+        status.textContent=r.message;try{history.replaceState(null,'',location.pathname);}catch{}
+        $('reset-form').hidden=true;$('account-form').hidden=false;$('account-forgot').hidden=false;$('account-username').value=user;$('account-password').focus();}
+      catch(error){status.textContent=error.message;status.classList.add('error');}
+    });}}
+// Options → Recovery email: shows the account's own address; saving needs the password.
+async function loadEmail(){try{const r=await api('/api/account-email');$('email-address').value=r.email??'';}catch{}}
+$('email-form').addEventListener('submit',async e=>{
+  e.preventDefault();const fb=$('email-feedback');fb.classList.remove('error');
+  try{const r=await api('/api/account',{action:'email',sessionId,password:$('email-password').value,email:$('email-address').value.trim()});
+    fb.textContent=r.message;$('email-password').value='';}
+  catch(error){fb.textContent=error.message;fb.classList.add('error');}
 });
 // The buttons start disabled in the page: only this script sends the form (never the browser).
 for(const id of ['account-login','account-register'])$(id).disabled=false;
@@ -2217,6 +2245,8 @@ async function start(){
   if(startupRunning)return;startupRunning=true;
   try{
     await loadStatic();
+    // Opened from a password-reset link: the reset form first, not a saved session's game.
+    if(new URLSearchParams(location.search).has('reset')&&!sessionId){showLogin();return;}
     sessionId=sessionId||readSession();
     if(!sessionId){showLogin();return;}
     let snapshot;

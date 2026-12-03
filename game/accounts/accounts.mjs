@@ -1,9 +1,13 @@
 // Shared accounts engine: global account registry with authentication.
 // Original behavior: Server/modDatabase.bas Accounts table, modProcess.bas packet 0/1/3/4.
-import {randomBytes,scryptSync,timingSafeEqual,randomUUID} from 'node:crypto';
+import {randomBytes,scryptSync,timingSafeEqual,randomUUID,createHash} from 'node:crypto';
 const USERNAME_PATTERN=/^[A-Za-z][A-Za-z0-9_]{2,14}$/;
 const PASSWORD_MAX=15;
 const TTL=30*24*60*60*1000;
+// An optional email for account recovery (a web-port addition): plain address form, 254 at most.
+const EMAIL_PATTERN=/^[^\s@<>()\[\],;:"]+@[^\s@<>()\[\],;:"]+\.[A-Za-z]{2,}$/;
+const RESET_TTL=60*60*1000;
+const sha256=t=>createHash('sha256').update(t).digest('hex');
 export class SharedAccounts {
   constructor({now=Date.now}={}) {
     this.accounts=new Map(); // lowerUsername -> {username,passwordHash,email,access,createdAt}
@@ -38,7 +42,7 @@ export class SharedAccounts {
     const lower=username.toLowerCase();
     if(this.accounts.has(lower))return {ok:false,message:'Username already exists.'};
     if(this.accounts.size>=2048)return {ok:false,message:'Account limit reached.'};
-    if(typeof email!=='string'||email.length>255)return {ok:false,message:'Invalid email.'};
+    const emailErr=this.validateEmail(email);if(emailErr)return {ok:false,message:emailErr};
     const account={username,passwordHash:this.hashPassword(password),email:email.toLowerCase(),access:0,createdAt:this.now(),character:null,gender:undefined,sprite:undefined,activeSessions:new Set()};
     this.accounts.set(lower,account);
     return {ok:true,account:{...account,passwordHash:undefined,activeSessions:undefined}};
@@ -67,6 +71,45 @@ export class SharedAccounts {
     account.activeSessions.add(sessionId);
     this.usernameToSessions.set(lower,new Set([sessionId]));
     return {ok:true,sessionId,account:{...account,passwordHash:undefined,activeSessions:undefined}};
+  }
+  // '' (no email) or a plain address.
+  validateEmail(email){
+    if(email==='')return null;
+    if(typeof email!=='string'||email.length>254||!EMAIL_PATTERN.test(email))return 'That email address doesn’t look right (or leave it blank).';
+    return null;
+  }
+  // The account's own email (for its Options), or '' - never shown to anyone else.
+  emailOf(sessionId){const session=this.sessions.get(sessionId),account=session?this.accounts.get(session.accountUsername):null;return account?.email??'';}
+  // Set, change or remove ('') the recovery email; needs the current password.
+  setEmail(sessionId,password,email){
+    const session=this.sessions.get(sessionId),account=session?this.accounts.get(session.accountUsername):null;
+    if(!account||!account.activeSessions?.has(sessionId)||this.now()-session.touched>TTL)return {ok:false,message:'Session expired. Please log in again.'};
+    if(this.validatePassword(password)||!this.verifyPassword(password,account.passwordHash))return {ok:false,message:'Password is incorrect.'};
+    const err=this.validateEmail(email);if(err)return {ok:false,message:err};
+    account.email=email.toLowerCase();if(!account.email)delete account.reset;
+    return {ok:true,email:account.email};
+  }
+  // A password reset: a one-time token (only its hash is kept) good for an hour, for an account
+  // with an email. Returns {email, token} or null (no such account, or no email).
+  requestReset(username){
+    if(typeof username!=='string'||this.validateUsername(username))return null;
+    const account=this.accounts.get(username.toLowerCase());if(!account?.email)return null;
+    const token=randomBytes(24).toString('base64url');
+    account.reset={hash:sha256(token),until:this.now()+RESET_TTL};
+    return {email:account.email,username:account.username,token};
+  }
+  // Set a new password with a reset token; every session of the account is signed out.
+  resetPassword(username,token,newPassword){
+    const fail={ok:false,message:'That reset link is invalid or has expired. Ask for a new one.'};
+    if(typeof username!=='string'||typeof token!=='string'||token.length>64||this.validateUsername(username))return fail;
+    const account=this.accounts.get(username.toLowerCase()),reset=account?.reset;
+    if(!reset||reset.until<this.now())return fail;
+    const a=Buffer.from(sha256(token),'hex'),b=Buffer.from(reset.hash,'hex');
+    if(a.length!==b.length||!timingSafeEqual(a,b))return fail;
+    const err=this.validatePassword(newPassword);if(err)return {ok:false,message:err};
+    account.passwordHash=this.hashPassword(newPassword);delete account.reset;
+    const revoked=[...(account.activeSessions??[])];for(const id of revoked)this.logout(id);
+    return {ok:true,revoked,username:account.username};
   }
   changePassword(sessionId,currentPassword,newPassword){
     const session=this.sessions.get(sessionId),account=session?this.accounts.get(session.accountUsername):null;

@@ -4,6 +4,7 @@ import {eventBoard,eventSummary,runSchedule,WAITING_ROOM,carnageGame} from './ga
 import http from 'node:http';
 import { randomUUID,createHash } from 'node:crypto';
 import {LiveServer} from './game/live/live-server.mjs';
+import {sendMail} from './game/accounts/mail.mjs';
 import { readFile, stat } from 'node:fs/promises';
 import { readFileSync, createReadStream, existsSync, writeFileSync, mkdirSync, openSync, closeSync, fsyncSync, renameSync, unlinkSync, readdirSync, copyFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
@@ -884,6 +885,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
   // A character's browser settings kept on the server (options, keys, explored map, …): JSON
   // text in their own file (<save>-prefs.json), out of the saved sessions so the per-change
   // save checks stay small. Keyed by account and character name; written 2 s after a change.
+  const recoveries=new Map(),PUBLIC_URL=(process.env.PUBLIC_URL||'https://odysseyclassic.com').replace(/\/+$/,'');
   const PREFS_MAX=200000,prefsFile=saveFile?saveFile.replace(/\.json$/,'-prefs.json'):null,clientPrefs=new Map();
   if(prefsFile){try{const d=JSON.parse(readFileSync(prefsFile,'utf8'));for(const [k,v] of Object.entries(d?.prefs??{}))if(typeof v?.data==='string'&&v.data.length<=PREFS_MAX)clientPrefs.set(k,{data:v.data,at:Number(v.at)||0});}
     catch(error){if(error.code!=='ENOENT')console.error('Settings file not used:',error.message);}}
@@ -1236,6 +1238,8 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
         return json(200,{version:questsVersion,quests:list,waypoint:progress.waypoint,route});
       }
       // The character's settings kept on the server (GET; POST /api/prefs saves them).
+      // The account's own recovery email (Options), never anyone else's.
+      if (req.method==='GET' && url.pathname==='/api/account-email') {const id=sessionParam();getSession(id);return json(200,{email:sharedAccounts.emailOf(id)});}
       if (req.method==='GET' && url.pathname==='/api/prefs') {
         const session=getSession(sessionParam()),saved=clientPrefs.get(prefsKey(session));return json(200,{data:saved?.data??null,at:saved?.at??0});
       }
@@ -1336,7 +1340,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
       if (req.method==='POST' && url.pathname==='/api/account') {
         if(req.headers.origin){let host;try{host=new URL(req.headers.origin).host;}catch{throw new HttpError(403,'Invalid origin.');}if(host!==req.headers.host)throw new HttpError(403,'Cross-origin requests are not permitted.');}
         const data=await body(req);
-        const fields=data.action==='password'?['action','sessionId','currentPassword','newPassword']:data.action==='logout'?['action','sessionId']:data.action==='delete'?['action','sessionId','password']:data.action==='register'?['action','username','password','email']:['action','username','password'];
+        const fields=data.action==='email'?['action','sessionId','password','email']:data.action==='recover'?['action','username']:data.action==='reset'?['action','username','token','newPassword']:data.action==='password'?['action','sessionId','currentPassword','newPassword']:data.action==='logout'?['action','sessionId']:data.action==='delete'?['action','sessionId','password']:data.action==='register'?['action','username','password','email']:['action','username','password'];
         if(Object.keys(data).some(k=>!fields.includes(k)))throw new HttpError(400,'Unsupported account fields.');
         if(data.action==='password'){
           const s=getSession(data.sessionId);
@@ -1362,6 +1366,47 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
           leaveGame(data.sessionId);
           commit(null,()=>{const slot=liveRuntime.clients.get(data.sessionId)?.slot;if(slot)combatEngine.disconnect(s,slot);const acc=sharedAccounts.accounts.get(s.accountUsername);if(acc)acc.player=structuredClone(stripRuntime(s));sharedAccounts.logout(data.sessionId);sessions.delete(data.sessionId);},null,{scope:'all'});
           liveRuntime.evict(data.sessionId);return json(200,{ok:true,message:'Logged out.'});
+        }
+        // The recovery email (optional, a web-port addition): set, change or remove ('') with the
+        // current password. It is never shown to anyone but the account.
+        if(data.action==='email'){
+          const s=getSession(data.sessionId);if(!s.accountUsername)throw new HttpError(409,'Log in first.');
+          if(typeof data.password!=='string'||typeof data.email!=='string')throw new HttpError(400,'Password and email required.');
+          const r=commit(null,()=>{const r=sharedAccounts.setEmail(data.sessionId,data.password,data.email.trim());if(!r.ok)throw new HttpError(r.message.startsWith('Password')?401:400,r.message);return r;},null,{scope:'all'});
+          return json(200,{ok:true,email:r.email,message:r.email?'Recovery email saved.':'Recovery email removed.'});
+        }
+        // Forgotten password: a one-time link (an hour) to the account's email. The reply is the
+        // same whether or not the account or its email exists; limited to 5 an hour per address and
+        // one every 5 minutes per account. The mail goes after the reply (no timing tell).
+        if(data.action==='recover'){
+          const reply={ok:true,message:'If that account has a recovery email, a reset link is on its way. It works for one hour.'};
+          if(typeof data.username!=='string'||data.username.length>15)throw new HttpError(400,'Enter your account name.');
+          const ip=clientIp(req),now=Date.now(),asked=(recoveries.get(ip)??[]).filter(t=>now-t<3600000),acct=`user:${data.username.toLowerCase()}`;
+          if(asked.length>=5)throw new HttpError(429,'Too many reset requests from this address. Try again later.');
+          asked.push(now);recoveries.set(ip,asked);if(recoveries.size>10000)for(const [k,v] of recoveries)if(Array.isArray(v)?v.every(t=>now-t>=3600000):now-v>=300000)recoveries.delete(k);
+          if(now-(recoveries.get(acct)??0)<300000)return json(200,reply);
+          recoveries.set(acct,now);
+          const request=commit(null,()=>sharedAccounts.requestReset(data.username),null,{scope:'all'});
+          if(request){
+            const link=`${PUBLIC_URL}/?reset=${encodeURIComponent(request.token)}&user=${encodeURIComponent(request.username)}`;
+            setImmediate(()=>sendMail({to:request.email,subject:'Odyssey Classic: reset your password',
+              text:`Hello ${request.username},\n\nSomeone (hopefully you) asked to reset the password for your Odyssey Classic account.\nOpen this link within an hour to choose a new one:\n\n${link}\n\nIf you didn't ask for this, ignore this email: your password stays as it is.\n`})
+              .then(sent=>{if(!sent)console.error(`Password reset for ${request.username}: mail could not be sent (no working sendmail).`);}));
+          }
+          return json(200,reply);
+        }
+        // A new password with the emailed link; every session of the account is signed out.
+        if(data.action==='reset'){
+          if(sharedAccounts.validatePassword(data.newPassword))throw new HttpError(400,'Passwords must contain 1–15 characters.');
+          const holder=typeof data.username==='string'?sharedAccounts.accounts.get(data.username.toLowerCase()):null;
+          const before=[...(holder?.activeSessions??[])];
+          const r=commit(null,()=>{
+            const r=sharedAccounts.resetPassword(data.username,data.token,data.newPassword);if(!r.ok)throw new HttpError(400,r.message);
+            for(const id of r.revoked){const player=sessions.get(id);if(player){const slot=liveRuntime.clients.get(id)?.slot;if(slot)combatEngine.disconnect(player,slot);sharedAccounts.accounts.get(player.accountUsername).player=structuredClone(stripRuntime(player));sessions.delete(id);}}
+            return r;
+          },null,{scope:'all'});
+          for(const id of before)if(r.revoked.includes(id))liveRuntime.evict(id);
+          return json(200,{ok:true,message:'Password changed. Log in with your new password.'});
         }
         if(!['register','login'].includes(data.action))throw new HttpError(400,'Invalid account action.');
         if(typeof data.username!=='string'||typeof data.password!=='string')throw new HttpError(400,'Username and password required.');
