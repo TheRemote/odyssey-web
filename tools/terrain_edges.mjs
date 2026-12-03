@@ -37,6 +37,9 @@ const saveFile=flag('--save'),mapId=Number(flag('--map')),kind=flag('--kind'),ap
 const land=new Set((flag('--land')??'').split(',').filter(Boolean).map(Number));
 const rect=flag('--rect')?.split(',').map(Number)??null;
 const baseArg=(flag('--base')??'').split(',').filter(Boolean).map(Number);
+// --clear x,y[;x,y]: take a water piece off those tiles first (a corner piece laid on walkable
+// land where the shore already turns, which made a square pool in the beach).
+const clearAt=(flag('--clear')??'').split(';').filter(Boolean).map(p=>p.split(',').map(Number));
 if(!saveFile||!Number.isInteger(mapId)||!['water','lava','crest','rock','kerb','grass','sand'].includes(kind)||!land.size||[...land].some(v=>!Number.isInteger(v))||(rect&&(rect.length!==4||rect.some(v=>!Number.isInteger(v))))){
   console.error('Usage: node tools/terrain_edges.mjs --save <sessions.json> --map M --kind water|lava|crest|rock|kerb|grass|sand --land g1,g2 [--base g1,g2] [--rect x1,y1,x2,y2] [--apply]');process.exit(2);}
 
@@ -59,6 +62,7 @@ const isLand=(x,y)=>{const t=at(x,y);return !!t&&land.has(t[0])&&![1,2,3,4,5].so
 const inRect=(x,y)=>!rect||(x>=rect[0]&&x<=rect[2]&&y>=rect[1]&&y<=rect[3]);
 const changed=new Map();let tiles=0,pieces=0,grounded=0,undone=0;
 const set=(x,y,layer,v)=>{const k=`${x},${y}`;at(x,y)[layer]=v;changed.set(`${C.get(k).x},${C.get(k).y}`,C.get(k));pieces++;};
+for(const [cx,cy] of clearAt){const t=T.get(`${cx},${cy}`);if(t)for(const L of [1,2])if([2,4,16,18,3,17,9,11].includes(t[L])){set(cx,cy,L,0);undone++;pieces--;}}
 const WATER_PIECES=new Set([3,17,11,9,2,4,16,18,563,562,556,555]);
 // The land a water piece's bank lies on (its see-through side shows the ground beneath): the water
 // tile's ground becomes that land, the piece stays above it (still water for the shimmer; the

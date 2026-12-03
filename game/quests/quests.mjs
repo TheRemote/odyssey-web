@@ -7,7 +7,7 @@
 // is where the waypoint (and the written guide, /quests) leads, through the whole quest.
 //
 // A player's progress, stored on the character: {completed: [ids], waypoint: id | 0}.
-import {tileAt,inBounds,edgeAt} from '../world/map.mjs';
+import {tileAt,inBounds,edgeAt,zoneAt} from '../world/map.mjs';
 
 export const QUEST_ATT=23,MAX_QUEST=65535,MAX_QUESTS=4096;
 const printable=(v,max,lines=false)=>typeof v==='string'&&v.length<=max&&[...v].every(c=>(c>=' '&&c<='~')||(c>='\xa0'&&c<='\xff')||(lines&&c==='\n'));
@@ -132,6 +132,13 @@ export class QuestRoutes {
       for(const o of offers)if(o.giveObjectId)for(let y=n.y-r;y<=n.y+r;y++)for(let x=n.x-r;x<=n.x+r;x++)if(inBounds(map,x,y))add(info.keys,idx(x,y),{key:o.giveObjectId,kind:'npc',npc:n.npc});}
   }
   located(questId){return this.targets.has(questId)||this.goals.has(questId);}
+  // A plate or lever may open a key door on the way, except in a guild hall (a guild's own
+  // rooms are not a way through for others).
+  triggerOpens(m,x,y){
+    if(!this.openable.has(openerId(m,x,y)))return false;
+    const map=this.maps.get(m);if(/guild\s*hall/i.test(map?.name??''))return false;
+    try{return !/guild\s*hall/i.test(zoneAt(map,x,y)?.name??'');}catch{return true;}
+  }
   passable(tile){return !!tile&&!WALLS.has(tile.att)&&!WALLS.has(tile.att2)&&!(tile.att===19&&(tile.attData[2]&1))&&!(tile.att===20&&(tile.attData[3]&1));}
   // The way from `from` ({mapId,x,y}) to the quest's end: [[mapId,x,y], ...] starting with the
   // next step (empty when already there), or null.
@@ -186,7 +193,9 @@ export class QuestRoutes {
           if(edge?.to){tm=edge.to.map;tx=edge.to.x;ty=edge.to.y;const tmap=this.maps.get(tm);to=tmap&&tileAt(tmap,tx,ty);}
           else{if(!inBounds(map,tx,ty))continue;to=tileAt(map,tx,ty);}
           if(!to||(to.att===17&&(to.attData[0]&(1<<enterBit)))||this.shutAt(tm,tx,ty))continue;
-          if(to.att===KEY_DOOR){if(!locked||!this.isKey(to.attData[0]+to.attData[1]*256))continue;}
+          // A key door opens with its key, or with a touch plate or lever that opens it (Garden
+          // Quest, map 806: a door no key exists for, opened by a plate in the next room).
+          if(to.att===KEY_DOOR){if(!locked||!(this.isKey(to.attData[0]+to.attData[1]*256)||this.triggerOpens(tm,tx,ty)))continue;}
           else if(!this.passable(to)&&!(locked&&this.openable.has(openerId(tm,tx,ty))&&this.passable({...to,att:0})))continue;
           offer(tm,tx,ty,{kind:tm!==m?'edge':'walk',from:[m,x,y],landed:false});
         }
@@ -370,7 +379,14 @@ export class QuestRoutes {
           else{if(!inBounds(map,tx,ty))continue;to=tileAt(map,tx,ty);}
           if(!to||(to.att===17&&(to.attData[0]&(1<<enterBit)))||this.shutAt(tm,tx,ty))continue;
           const edgeNote=edge?.to?{kind:'edge',dir,at:[m,x,y],to:[tm,tx,ty]}:null;let note=null,extra=0;
-          if(to.att===KEY_DOOR){const k=to.attData[0]+to.attData[1]*256;if(!this.isKey(k)||(wanted.has(k)&&!has(si,k)))continue;note={kind:has(si,k)?'door':'locked',key:k,at:[tm,tx,ty]};if(!has(si,k))extra=DOOR;}
+          if(to.att===KEY_DOOR){const k=to.attData[0]+to.attData[1]*256,trig=openerId(tm,tx,ty),at=[tm,tx,ty];
+            // Its key in hand: through. Else either way that may open it is tried, the shorter
+            // wins: its key (if one can be had), or a touch plate or lever that opens it (as for a
+            // wall it opens). Garden Quest, map 806: a door no key exists for, opened by a plate.
+            if(has(si,k)){offer(tm,tx,ty,si,sk,c+1,[edgeNote,{kind:'door',key:k,at}]);continue;}
+            if(this.isKey(k)&&!wanted.has(k))offer(tm,tx,ty,si,sk,c+1+DOOR,[edgeNote,{kind:'locked',key:k,at}]);
+            if(this.triggerOpens(tm,tx,ty)){if(has(si,trig))offer(tm,tx,ty,si,sk,c+1,[edgeNote,{kind:'opened',key:trig,at}]);else if(!wanted.has(trig))offer(tm,tx,ty,si,sk,c+1+DOOR,[edgeNote,{kind:'locked',key:trig,at}]);} // as costly as its key: neither is preferred
+            continue;}
           else if(to.att===WARP&&this.openable.has(openerId(tm,tx,ty))){
             // Closed, it warps at once; opened (after its plate or lever), it is plain floor.
             const k=openerId(tm,tx,ty),[hi,lo,wx,wy]=to.attData,wm=hi*256+lo;
