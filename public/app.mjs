@@ -422,7 +422,8 @@ const water=new WaterShimmer((c,t)=>{
   for(const [v,sheet] of [[t.ground,sheets.tiles],[t.ground2,sheets.overlays],[t.bg1,sheets.overlays]]){if(!(v>0))continue;const sx=((v-1)%7)*32,sy=Math.floor((v-1)/7)*32;if(sy+32<=sheet.height)c.drawImage(sheet,sx,sy,32,32,0,0,32,32);}
 });
 // The world clock's weather as this zone shows it (fx.mjs), outdoors only.
-function drawAmbient(now,size){
+function drawAmbient(now,size,cam=null){
+  ambient.cam=cam;
   // A zone's weather override (Flags2 bits 3-6) wins; else the original rain/snow flags keep
   // theirs (lighting.mjs Weather); else the world clock's weather.
   const zone=current.zone??{flags:0,flags2:0},outdoors=!(zone.flags&2)&&!(zone.flags&4),override=overrideOf(zone.flags2)>0,ownWeather=(zone.flags2&3)!==0;
@@ -750,7 +751,7 @@ function render(){
     ctx.save();ctx.scale(zoom,zoom);
     const zone=current.zone??{flags:0,flags2:0};
     weather.draw(ctx,{flags:zone.flags,flags2:zone.flags2},now);
-    drawAmbient(now,384/zoom); // under the light map, as the original's weather: darker at night
+    drawAmbient(now,384/zoom,cam); // under the light map, as the original's weather: darker at night
     // modLighting.bas UpdateLights: (XO+16, YO), the tile's top edge. Sprites are drawn
     // 16 px above the tile (Draw CXO, CYO-16), so that is the middle of the sprite.
     const lights=[];if(me)lights.push({x:me.x+16-cam.x,y:me.y+16-cam.y});
@@ -771,7 +772,7 @@ function render(){
   }
   // Screen overlays (fx.mjs): ambient weather and the sky outdoors, a red edge when hurt, warp fades.
   {const zone=current.zone??{flags:0,flags2:0},outdoors=!(zone.flags&2)&&!(zone.flags&4),ownWeather=(zone.flags2&3)!==0;
-    if(!prefs.lighting)drawAmbient(now,384);
+    if(!prefs.lighting)drawAmbient(now,384,cam);
     {const sky=skyFade.step(outdoors,now);if(prefs.fx.tint&&current.clock)drawTint(ctx,current.clock.hour,384,384,sky);}
     {const night=current.clock?!current.clock.day:false,indoors=!!(zone.flags&2)&&!(zone.flags&4);
       if(prefs.fx.life){life.update(now,{day:!night,outdoors,cam,isGrass:(x,y)=>{const t=tileAt(map,x,y);return !!t&&t.ground>=568&&t.ground<=595;}});

@@ -94,6 +94,23 @@ export function zoneWeather(flags2,world){
 // Each kind of weather has its own level, easing toward 1 while it is the weather here and back
 // to 0 when it is not (in over about 3 s, out over about 5 s): leaving a foggy place, the fog
 // thins away slowly, and one weather cross-fades into the next.
+// A tileable cloud texture for fog (value noise, several octaves, made once): light grey where
+// it is thick, transparent in the gaps, so fog comes in banks rather than an even haze.
+let fogImage=null;
+function fogTexture(){
+  if(fogImage||typeof document==='undefined')return fogImage;
+  const N=256,c=document.createElement('canvas');c.width=c.height=N;const x=c.getContext('2d'),img=x.createImageData(N,N);
+  const grid=(g,seed)=>{const v=new Float32Array(g*g);let r=seed;for(let i=0;i<v.length;i++){r=(Math.imul(r,1103515245)+12345)>>>0;v[i]=r/4294967296;}return v;};
+  const octaves=[[4,0.5,7],[8,0.27,13],[16,0.15,29],[32,0.08,53]].map(([g,a,s])=>[g,a,grid(g,s)]);
+  const sm=t=>t*t*(3-2*t);
+  for(let py=0;py<N;py++)for(let px=0;px<N;px++){let n=0;
+    for(const [g,a,v] of octaves){const fx=px/N*g,fy=py/N*g,ix=Math.floor(fx),iy=Math.floor(fy),tx=sm(fx-ix),ty=sm(fy-iy);
+      const at=(i,j)=>v[((j%g)+g)%g*g+((i%g)+g)%g];
+      n+=a*((at(ix,iy)*(1-tx)+at(ix+1,iy)*tx)*(1-ty)+(at(ix,iy+1)*(1-tx)+at(ix+1,iy+1)*tx)*ty);}
+    const d=Math.max(0,Math.min(1,(n-0.42)/0.38)),k=(py*N+px)*4,lift=Math.round(14*d);
+    img.data[k]=190+lift;img.data[k+1]=196+lift;img.data[k+2]=206+lift;img.data[k+3]=Math.round(235*d*d*(3-2*d));}
+  x.putImageData(img,0,0);return fogImage=c;
+}
 export class AmbientWeather {
   constructor(){this.layers=new Map();this.at=0;}
   draw(ctx,kind,now,w=384,h=384){
@@ -111,16 +128,19 @@ export class AmbientWeather {
     if(kind==='mist'){kind='fog';fade*=0.65;} // a light mist: half a fog
     ctx.save();
     if(kind==='fog'){
-      // A veil whose thickness slowly breathes, then banks of fog of different sizes drifting at
-      // their own speeds in two layers (far ones slower and fainter), each thickening and thinning.
-      const breathe=0.85+0.15*Math.sin(now/7000)+0.08*Math.sin(now/2300);
-      ctx.fillStyle=`rgba(190,196,206,${(0.32*fade*breathe).toFixed(3)})`;ctx.fillRect(0,0,w,h);
-      for(let i=0;i<12;i++){
-        const far=i<4,speed=far?(110+i*37):(55+i*13),size=w*(far?0.55:0.35)*(0.8+0.5*((i*0.37)%1));
-        const span=w+size*2,x=((now/speed+i*173)%span)-size,y=h*(((i*0.29)%1)*0.9+0.05)+Math.sin(now/(3000+i*400)+i)*h*0.04;
-        const a=(far?0.32:0.48)*fade*(0.65+0.35*Math.sin(now/(2600+i*530)+i*1.7));
-        const g=ctx.createRadialGradient(x,y,size*0.05,x,y,size);g.addColorStop(0,`rgba(214,219,228,${a.toFixed(3)})`);g.addColorStop(0.55,`rgba(205,210,220,${(a*0.55).toFixed(3)})`);g.addColorStop(1,'rgba(200,205,215,0)');
-        ctx.fillStyle=g;ctx.fillRect(x-size,y-size,size*2,size*2);
+      // Banks of fog with clear gaps between them (a tileable cloud texture, made once), in two
+      // layers of different scale drifting at their own speeds; tied to the world (it moves past
+      // as you walk, you walk into and out of the banks), and a light veil under them.
+      const tex=fogTexture();const cam=this.cam??{x:0,y:0};
+      const breathe=0.9+0.1*Math.sin(now/9000);
+      ctx.fillStyle=`rgba(176,184,196,${(0.1*fade).toFixed(3)})`;ctx.fillRect(0,0,w,h);
+      if(tex){
+        for(const [scale,speedX,speedY,alpha,par] of [[4,0.011,0.003,0.95,1],[2.5,-0.019,0.006,0.7,0.85]]){
+          const size=256*scale,ox=-(((cam.x*par+now*speedX)%size)+size)%size,oy=-(((cam.y*par+now*speedY)%size)+size)%size;
+          ctx.globalAlpha=alpha*fade*breathe;
+          for(let y=oy;y<h;y+=size)for(let x=ox;x<w;x+=size)ctx.drawImage(tex,x,y,size,size);
+        }
+        ctx.globalAlpha=1;
       }
     }else{
       const storm=kind==='storm';if(storm)kind='rain';
