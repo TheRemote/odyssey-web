@@ -1918,7 +1918,21 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
               case 'setclass':return need(2,()=>{const t=find(words[0]),n=Number(words[1]);if(!t?.s.character||!Number.isInteger(n)||n<1||n>4)return {ok:false,event:'blocked',message:'Usage: /god setclass <player> <1-4>'};// modProcess.bas Set Class: class, full HP/energy/mana, sprite back to the class look, CalculateStats.
                 t.s.character.classId=n;appearance.repair(t.s);delete t.s.spriteOverride;charactersEngine.apply(t.s);Object.assign(t.s.state,{hp:t.s.state.maxHp,energy:t.s.state.maxEnergy,mana:t.s.state.maxMana});
                 return {ok:true,event:'god',message:`${t.s.name} is now a ${characterConfig.classes[n-1].name}.`};});
-              default:return {ok:false,event:'blocked',message:'Staff commands: global, chat, warp, warpme, warptome, boot, ban, unban, editban, bans, motd, setname, setsprite, setstatus, setclass.'};
+              // /god time [hh[:mm] | dawn | noon | dusk | midnight]: shows, or sets, the world clock
+              // (the daylight follows it at once; everyone sees it change).
+              case 'time':return need(1,()=>{
+                const show=h=>`${String(Math.floor(h)).padStart(2,'0')}:${String(Math.floor((h%1)*60)).padStart(2,'0')}`;
+                const arg=(words[0]??'').toLowerCase();
+                if(!arg)return {ok:true,event:'god',message:`The world time is ${show(hourAt())}.`};
+                const named={dawn:6,morning:8,noon:12,dusk:18,evening:20,midnight:0,night:0};
+                let hour=named[arg];
+                if(hour===undefined){const m=/^(\d{1,2})(?::(\d{2}))?$/.exec(arg);if(m&&Number(m[1])<24&&Number(m[2]??0)<60)hour=Number(m[1])+Number(m[2]??0)/60;}
+                if(hour===undefined)return {ok:false,event:'blocked',message:'Usage: /god time [hh[:mm] | dawn | noon | dusk | midnight]'};
+                setClock(hour);applyClock();if(liveRuntime){liveRuntime.revision++;liveRuntime.publish();}
+                console.log(`[god] ${session.name??session.user} set the time to ${show(hour)}`);
+                return {ok:true,event:'god',message:`The world time is now ${show(hour)}.`};
+              });
+              default:return {ok:false,event:'blocked',message:'Staff commands: global, chat, warp, warpme, warptome, boot, ban, unban, editban, bans, motd, setname, setsprite, setstatus, setclass, time.'};
             }
           }));
         }
@@ -2247,7 +2261,9 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
               if(allowed&&target&&target.att>0)combatEngine.shared.doors.openOrdinaryDoor(map.id,tx,ty,Date.now());
             }
             // modMovement.bas Case 11: script tiles run MAP<map>_<x>_<y>.
-            if(tile&&(tile.att===11||tile.att2===11))stepped=withHook(stepped,runLiveHook(session,`MAP${map.id}_${tile.x}_${tile.y}`,[]));
+            // Free (staff) movement passes over step scripts as it passes through walls (hold Shift to
+            // walk like a player and trigger them): the client then needn't wait on each script tile.
+            if(tile&&(tile.att===11||tile.att2===11)&&!free)stepped=withHook(stepped,runLiveHook(session,`MAP${map.id}_${tile.x}_${tile.y}`,[]));
           }
           if(moved.ok && session.state.mapId!==oldMapId){
             if(combatEngine.shared?.world)combatEngine.shared.world.leave(session,oldMapId);

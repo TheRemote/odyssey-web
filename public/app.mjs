@@ -1716,7 +1716,8 @@ function predictedStep(direction,free=false){
   if(s.hp<=0||current.death||edgeAt(map,s.x,s.y,direction))return null;
   const from=tileAt(map,s.x,s.y),to=tileAt(map,x,y);
   if(!from||!to)return null;
-  if(free){if([2,8,9,11,12].includes(to.att)||to.att2===11)return null;}
+  // Free movement doesn't trigger step scripts (server.mjs), so script tiles needn't wait.
+  if(free){if([2,8,9,12].includes(to.att))return null;}
   else{
     // A directional wall blocks only the directions its bits name (game/world/movement.mjs:
     // leaving by bit 1/2/4/7, entering by 3/0/6/5 for up/down/left/right); any other way is a
@@ -1853,7 +1854,7 @@ const HELP=[
   ['Guild',[['/guild invite name · join · leave','membership'],['/guild pay amount · balance','the guild bank'],['/guild motd [text] · who · hallinfo · buy · sprite','more; /guild help'],['/guilds','the guild list']]],
   ['Windows',[['/trade  /sell  /bank  /repair','an NPC\'s windows (near the NPC)'],['/options','settings, keys and password'],['/events','world events: Carnage, ToF, bosses and their timers'],['/bounties','daily and weekly bounties and their rewards']]],
   ['Info',[['/who','who is online'],['/where','where you are'],['/desc text','your description (others see it when they click you)'],['/report  ·  /report name text  ·  /report bug text','report a player or a bug to the staff'],['/motd','the message of the day'],['/rules','the rules of the game']]],
-  ['Staff',[['/god …','staff commands (/god help)'],['/god edit…','the inspector'],['/boot name reason  ·  /ban name reason','remove a player'],['/jail name minutes  ·  /squelch name minutes','jail, mute']],true],
+  ['Staff',[['/god …','staff commands (/god help)'],['/god edit…','the inspector'],['/god time [hh:mm | dawn | noon | dusk | midnight]','show or set the world time'],['/boot name reason  ·  /ban name reason','remove a player'],['/jail name minutes  ·  /squelch name minutes','jail, mute']],true],
 ];
 function showHelp(topic){
   const staff=(current?.access??0)>0,groups=HELP.filter(([,,s])=>!s||staff),want=topic.trim().toLowerCase();
