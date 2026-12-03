@@ -1166,7 +1166,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
       // (game/live/events.mjs: door.open/door.close, entities leaving), like every other change.
   }
   const server=http.createServer(async (req,res)=> {
-    busy(`${req.method} ${(req.url??'').split('?')[0]}`);
+    busy(`${req.method} ${(req.url??'').split('?')[0]}`);res.once('finish',()=>perf.idle());
     res.setHeader('X-Content-Type-Options','nosniff');
     res.setHeader('Referrer-Policy','same-origin');
     res.setHeader('Content-Security-Policy',"default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");

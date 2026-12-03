@@ -6,13 +6,16 @@
 // The newest records are kept in memory (the inspector's dashboard shows them).
 import {performance} from 'node:perf_hooks';
 
+const IDLE='between tasks (garbage collection or a timer)';
 const SLOW_MS=40,STALL_MS=100,LOG_MS=250,KEEP=200;
 
 export class PerfTrace {
   constructor({log=(...a)=>console.warn(...a),now=()=>performance.now()}={}){
-    this.log=log;this.now=now;this.label='between tasks (garbage collection or a timer)';this.since=now();this.records=[];this.totals=new Map();this.timer=null;
+    this.log=log;this.now=now;this.label=IDLE;this.since=now();this.records=[];this.totals=new Map();this.timer=null;
   }
   busy(label){this.label=label;this.since=this.now();}
+  // Work finished: a stall from now on is not that work's (a request's label would otherwise stay).
+  idle(){this.busy(IDLE);}
   record(kind,label,ms){
     this.records.unshift({at:Date.now(),kind,label,ms:Math.round(ms)});if(this.records.length>KEEP)this.records.length=KEEP;
     const t=this.totals.get(label)??{count:0,total:0,max:0};t.count++;t.total+=ms;t.max=Math.max(t.max,ms);this.totals.set(label,t);
