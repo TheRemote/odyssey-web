@@ -48,6 +48,7 @@ const KEY_DEFAULTS=Object.freeze({up:'w',down:'s',left:'a',right:'d',pickup:'ent
 const KEY_LABELS={up:'Move up',down:'Move down',left:'Move left',right:'Move right',pickup:'Pick up',chat:'Talk (open the chat)',command:'Chat command (types /)',reply:'Reply to last tell',tell:'Tell',broadcast:'Broadcast',map:'World map',minimap:'Minimap zoom',
   ...Object.fromEntries(SLOTS.map(n=>[`slot${n}`,`Hotbar ${n}`]))};
 const prefs=loadPrefs();
+let rangedAt=-1e9;
 const barAnim=new BarAnim(),life=new AmbientLife(),stepMarks=new StepMarks(),edgeSweep=new EdgeSweep(),indoorFade=new SkyFade();let levelUpAt=-1e9;
 const leaves=new FallingLeaves(),splashes=new RainSplashes();
 // A slain monster's dissolve throws a few sparks (fx.mjs CombatFx.onDeath).
@@ -330,6 +331,14 @@ function accept(data){
     else if(!animations.has(id))animations.set(id,old);
   }
   if(data.ok&&data.actorEvent==='player-hit-monster'){animations.set('player',{...animations.get('player'),attack:createAttack('player-hit-monster',now)});playSound(data.damage===0?3:2);}
+  // Your spells and arrows hurt monsters through scripts and projectiles (no melee event): for a
+  // few seconds after you cast or shoot, a monster losing health plays the hit sound (once per
+  // update), as a melee blow does.
+  if(data.ok&&(data.event==='cast'||data.event==='shoot'))rangedAt=now;
+  if(now-rangedAt<3000&&data.actorEvent!=='player-hit-monster'&&previous?.combat?.monsters&&data.combat?.monsters){
+    const before=new Map(previous.combat.monsters.map(m=>[m.instanceId,m.hp]));
+    if(data.combat.monsters.some(m=>before.has(m.instanceId)&&m.hp<before.get(m.instanceId)))playSound(2);
+  }
   // A successful skill swings like an attack, silently (modSkills.bas packet 42).
   if(data.ok&&data.actorEvent==='player-skill')animations.set('player',{...animations.get('player'),attack:createAttack('player-hit-monster',now)});
   if(data.projectileEffect?.id!==previous?.projectileEffect?.id&&data.projectileEffect?.phase==='travel')animations.set('player',{...animations.get('player'),attack:createAttack('player-projectile',now)});
