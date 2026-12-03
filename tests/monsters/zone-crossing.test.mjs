@@ -39,6 +39,22 @@ test('a chasing monster follows a player across an area border, and gives up pas
   void state;
 });
 
+test('a chasing monster gives up on a player out of its sight (more than a screen away), even within its leash',async t=>{
+  const api=await start(t);const a=await player(t,api,'Fled');
+  const {commit,combatEngine:engine,maps,liveRuntime}=api.internals;
+  const world=maps.get(1);
+  let spot=null;
+  for(const A of areas(world)){if(spot)break;for(let y=A.y1+1;y<A.y2&&!spot;y++){const row=[-3,10].map(d=>tileAt(world,A.x2+d,y));if(row.every(t=>t&&t.att===0&&t.att2===0))spot={A,y};}}
+  assert.ok(spot);const {A,y}=spot;
+  commit(a.id,()=>{Object.assign(a.session.state,{mapId:1,x:A.x2,y,direction:3,hp:5000,maxHp:5000});return {ok:true};});
+  await settle(300);
+  const slot=liveRuntime.slot(a.session);
+  commit(a.id,()=>{engine.simulation.spawn(A,engine.shared.maps[A.id],20,plain.id,A.x2-3,y);const m=engine.shared.maps[A.id].monsters.find(m=>m.index===20);m.target=slot;m.targetIsMonster=false;Object.assign(a.session.state,{x:A.x2+10});return {ok:true};});
+  assert.ok(A.x2+10<=A.x2+LEASH,'the player is within the leash');
+  await settle(800);
+  assert.equal(engine.shared.maps[A.id].monsters.find(m=>m.index===20)?.target??0,0,'13 tiles away: out of sight, dropped');
+});
+
 test('Double Monsters fills the odd spawn slots, from the spawn area or the zone over it',()=>{
   const world=expandMap(JSON.parse(readFileSync(new URL('../../data/game/maps/map_0001.json',import.meta.url),'utf8')));
   const spawnAll=(mutate)=>{

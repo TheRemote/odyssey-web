@@ -6,9 +6,10 @@ import { randomUUID,createHash } from 'node:crypto';
 import {LiveServer} from './game/live/live-server.mjs';
 import {sendMail} from './game/accounts/mail.mjs';
 import {Reports} from './game/reports/reports.mjs';
+import {PerfTrace} from './game/live/perf.mjs';
 import { readFile, stat } from 'node:fs/promises';
 import { readFileSync, createReadStream, existsSync, writeFileSync, mkdirSync, openSync, closeSync, fsyncSync, renameSync, unlinkSync, readdirSync, copyFileSync } from 'node:fs';
-import { gzipSync } from 'node:zlib';
+import { gzipSync, gzip as gzipAsync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import {validateScriptFlags} from './game/scripting/flags.mjs';
@@ -117,7 +118,9 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
   const { Shops } = await import('./game/npcs/shops.mjs');
   const { Bank } = await import('./game/npcs/bank.mjs');
   // Staff edits from /inspector are an overlay on the exported data (see game/editor/content.mjs).
+  const perf=new PerfTrace();perf.start();
   const contentStore=new ContentStore(saveFile?saveFile.replace(/\.json$/,'-content.json'):null);
+  {const save=contentStore.save.bind(contentStore);contentStore.save=(...a)=>perf.timed('save world content (maps, scripts...)',()=>save(...a));}
   const contentEdits=contentStore.load();
   const catalog=JSON.parse(await readFile(path.join(ROOT,'data/game/catalog.json'),'utf8'));
   overlay(catalog.objects,contentEdits.objects);
@@ -171,7 +174,10 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
   }
   // An original position (map, x, y) in world coordinates; unchanged if the map is not an original one.
   const toWorld=p=>{const at=legacy[p.mapId];if(at&&p.mapId!==undefined){p.mapId=at.map;p.x+=at.x;p.y+=at.y;}return p;};
-  const mapHash=map=>createHash('sha256').update(JSON.stringify(map)).digest('hex');
+  // A map's version: the hash of its compact text (what players download), kept with that text
+  // so the download needn't make it again (hashing the expanded map took ~30 ms on the world map).
+  const mapTexts=new Map();
+  const mapHash=map=>{const text=JSON.stringify(packMap(map)),hash=createHash('sha256').update(text).digest('hex');mapTexts.set(hash,text);return hash;};
   const mapVersions=new Map([...maps].map(([id,map])=>[id,mapHash(map)]));
   // Bumped by every map edit; the minimap's NPC marks (/api/landmarks) are kept until it changes.
   const landmarkCache=new Map();let mapEdits=0;const mapsVersion=()=>mapEdits;
@@ -180,7 +186,10 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
   const world=new World(maps);
   const mapBodies=new Map();
   const mapBody=id=>{const version=versionOf(id),cached=mapBodies.get(id);if(cached?.version===version)return cached;
-    const text=JSON.stringify(packMap(maps.get(id))),body={version,text,gzip:gzipSync(text)};mapBodies.set(id,body);return body;};
+    const text=mapTexts.get(version)??JSON.stringify(packMap(maps.get(id)));mapTexts.delete(version);
+    // Compressed on the thread pool; a request that comes before it is done waits for it.
+    const body={version,text,gzip:null};body.zipping=new Promise(done=>gzipAsync(text,(error,z)=>{body.gzip=error?null:z;done();}));
+    mapBodies.set(id,body);return body;};
   const characterConfig=JSON.parse(await readFile(path.join(ROOT,'data/game/character-config.json'),'utf8'));
   const monsterCatalog=JSON.parse(await readFile(path.join(ROOT,'data/game/monsters.json'),'utf8'));
   overlay(monsterCatalog.monsters,contentEdits.monsters);
@@ -390,11 +399,9 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
     }
     return kept;
   }
-  // Stall watchdog: the work last started (a label), and a check every 250 ms that logs any
-  // freeze of the event loop over 2 s with what was running (players see a frozen game).
-  let busyWith='idle',busySince=Date.now();const busy=label=>{busyWith=label;busySince=Date.now();};
-  {let last=Date.now();const t=setInterval(()=>{const now=Date.now(),lag=now-last-250;last=now;
-    if(lag>2000)console.error(`Server stalled ${(lag/1000).toFixed(1)} s; last work started: ${busyWith} (${((now-busySince)/1000).toFixed(1)} s ago)`);},250);t.unref?.();}
+  // Performance tracing (game/live/perf.mjs): the work running now (a label), slow work, and any
+  // freeze of the event loop over 100 ms with what was running; the dashboard shows them.
+  const busy=label=>perf.busy(label);
   let warming=null;
   function warmGuides(){if(warming)return;warming=(async()=>{try{for(let again=true;again;){again=false;
     for(const q of [...quests]){const before=guideKey(q.id);busy(`quest guide ${q.id}`);await questGuide(q.id);if(guideKey(q.id)!==before)again=true;}}}catch(error){console.error(error);}finally{warming=null;}})();}
@@ -641,8 +648,8 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
       maps.set(id,expandMap(record));
       const entry={id,name:record.name,width:record.width,height:record.height,sources:record.chunks.map(c=>c.source??0),sha256:record.sha256??null};
       const at=index.findIndex(e=>e.id===id);if(at>=0)index[at]=entry;else{index.push(entry);index.sort((a,b)=>a.id-b.id);}
-      mapVersions.set(id,createHash('sha256').update(JSON.stringify(maps.get(id))).digest('hex'));mapEdits++;
-      questRoutes.index(id);guideChanged(id);
+      mapTexts.delete(mapVersions.get(id));mapVersions.set(id,mapHash(maps.get(id)));mapEdits++;
+      perf.timed(`quest index of map ${id}`,()=>questRoutes.index(id));guideChanged(id);
       if(liveRuntime){liveRuntime.revision++;liveRuntime.publish();}
       return 'live';
     }
@@ -1037,7 +1044,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
         const entries=[...sessions].map(([sid,s])=>[sid,seen.sessions.get(sid)??durableCache.sessions.get(sid)??JSON.stringify(stripRuntime(s))]);
         const accountsText=`{"accounts":{${[...sharedAccounts.accounts].map(([lower,a])=>`${JSON.stringify(lower)}:${seen.accounts.get(lower)??durableCache.accounts.get(lower)??accountJson(a)}`).join(',')}},"sessions":${JSON.stringify(Object.fromEntries(sharedAccounts.sessions))}}`;
         const {accounts:_accounts,...rest}=store.metadata,base=JSON.stringify(rest);
-        store.saveText(entries,base==='{}'?`{"accounts":${accountsText}}`:`${base.slice(0,-1)},"accounts":${accountsText}}`,rest);
+        perf.timed('save players and accounts',()=>store.saveText(entries,base==='{}'?`{"accounts":${accountsText}}`:`${base.slice(0,-1)},"accounts":${accountsText}}`,rest));
       }
       if(!inScope){durableCache.sessions=seen.sessions;durableCache.accounts=seen.accounts;}
       else{for(const [k,v] of seen.sessions)durableCache.sessions.set(k,v);for(const [k,v] of seen.accounts)durableCache.accounts.set(k,v);}
@@ -1141,33 +1148,38 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
           return results;
         };
         const online={scope:[...liveRuntime.clients.keys()]};
-        if(groups.size)try{commit(null,()=>{
+        if(groups.size)perf.timed(`game tick (${online.scope.length} online)`,()=>{try{commit(null,()=>{
           applyClock();
           const all=new Map();for(const ids of groups.values())for(const [id,r] of frameOf(ids))all.set(id,r);
           combatEngine.shared.world.advance(tick);
           return all;
         },null,online);}catch{
           for(const ids of groups.values())try{commit(null,()=>{const results=frameOf(ids);combatEngine.shared.world.advance(tick);return results;},null,online);}catch(error){liveRuntime.fault(error,ids);}
-        }
+        }});
       }, world: combatEngine.shared.world });
       combatEngine.shareWorld(liveRuntime);combatEngine.shared.accounts=sharedAccounts;
       // Periodic world state save (every 30s) - only when explicit saveFile provided
       if(saveFile){
-        worldSaveInterval=setInterval(saveWorldNow,30000);
+        worldSaveInterval=setInterval(()=>perf.timed('save shared world (ground, doors, flags)',saveWorldNow),30000);
       }
       // Doors and map resets reach players in the stream's own update events
       // (game/live/events.mjs: door.open/door.close, entities leaving), like every other change.
   }
   const server=http.createServer(async (req,res)=> {
+    busy(`${req.method} ${(req.url??'').split('?')[0]}`);
     res.setHeader('X-Content-Type-Options','nosniff');
     res.setHeader('Referrer-Policy','same-origin');
     res.setHeader('Content-Security-Policy',"default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
     // Larger replies (the catalog, map list, inspector data) go out gzipped when the browser
     // accepts it; small ones aren't worth compressing.
     function json(status,value) {
+      // An inspector reply waits until its saves are on disk (written in the background).
+      if((req.url??'').startsWith('/api/inspector/')&&(contentStore.writing||contentStore.pending)){contentStore.settled().then(()=>json(status,value));return;}
       const text=JSON.stringify(value),gzip=text.length>=4096&&/\bgzip\b/.test(req.headers['accept-encoding']??'');
-      res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store',...(gzip?{'Content-Encoding':'gzip',Vary:'Accept-Encoding'}:{})});
-      res.end(gzip?gzipSync(text):text);
+      const head=enc=>res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store',...(enc?{'Content-Encoding':'gzip',Vary:'Accept-Encoding'}:{})});
+      // Compressed on the thread pool (a large reply compressed here held up the whole game).
+      if(!gzip){head(false);res.end(text);return;}
+      gzipAsync(text,(error,zipped)=>{if(res.headersSent||res.destroyed)return;if(error){head(false);res.end(text);}else{head(true);res.end(zipped);}});
     }
     try {
       const url=new URL(req.url,'http://localhost');
@@ -1188,7 +1200,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
         const id=Number(url.searchParams.get('id')),map=maps.get(id);if(!map)throw new HttpError(404,'Unknown map.');
         const version=url.searchParams.get('version');if(version&&version!==versionOf(id))throw new HttpError(409,'Map version changed. Reconnect.');
         // Compact (12x12 chunks of packed tiles), gzipped and cached per map version.
-        const body=mapBody(id),gzip=/\bgzip\b/.test(req.headers['accept-encoding']??'');
+        const body=mapBody(id);if(!body.gzip)await body.zipping;const gzip=!!body.gzip&&/\bgzip\b/.test(req.headers['accept-encoding']??'');
         // A request naming the current version can be kept: an edit makes a new version (and URL).
         res.writeHead(200,{'Content-Type':'application/json; charset=utf-8','Cache-Control':version?'private, max-age=86400, immutable':'no-store',Vary:'Accept-Encoding',...(gzip?{'Content-Encoding':'gzip'}:{})});
         return res.end(gzip?body.gzip:body.text);
@@ -1501,7 +1513,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
         if(route==='dashboard'&&!post){
           const online=Object.entries(liveRuntime.players()).map(([slot,s])=>({slot:Number(slot),name:s.name,account:s.accountUsername,access:s.access??0,level:s.inventory?.level??0,
             map:s.state.mapId,mapName:maps.get(s.state.mapId)?.name??'',x:s.state.x,y:s.state.y,hp:s.state.hp,maxHp:s.state.maxHp,dead:!!s.death}));
-          return json(200,{online,errors:staffLog.errors,deaths:staffLog.deaths,items:staffLog.items,backups:backupList(),openReports:reports.open()});
+          return json(200,{online,errors:staffLog.errors,deaths:staffLog.deaths,items:staffLog.items,backups:backupList(),openReports:reports.open(),perf:perf.report()});
         }
         // Backup now (access 2+): the world saved, then the save files copied to backups/manual-<time>.
         if(route==='backup'&&post){
@@ -1565,7 +1577,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
           }
           if(edit===undefined)delete contentEdits.scripts[key];else contentEdits.scripts[key]=edit;
           try{contentStore.save();}catch(error){if(before===undefined)delete contentEdits.scripts[key];else contentEdits.scripts[key]=before;throw error;}
-          applyScript(key,edit);questRoutes.reindex();guideChanged();itemSourceCache=null;rewardCache=null;
+          applyScript(key,edit);perf.timed('quest index after script save',()=>questRoutes.scriptChanged(key));guideChanged();itemSourceCache=null;rewardCache=null;
           console.log(`[god] ${staff.name??staff.user} (${route==='script-revert'?'Revert':'Change'} Script) ${key}`);
           const exists=scriptRuntime.rows.has(key);
           return json(200,{ok:true,name:key,exists,edited:edit!==undefined,original:originalScripts.has(key),source:exists?scriptSource(key):'',
@@ -2259,7 +2271,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
       if (!error.status) console.error(error);
     }
   });
-  {const close=server.close.bind(server);server.close=(...args)=>{liveRuntime.stop();return close(...args);};server.on('listening',()=>{liveRuntime.start();if(warmQuestGuides)setTimeout(warmGuides,3000).unref?.();});server.on('close',()=>{liveRuntime.stop();if(guideSaveTimer){clearTimeout(guideSaveTimer);saveGuides();}});if(worldSaveInterval){server.on('close',()=>{if(worldSaveInterval){clearInterval(worldSaveInterval);worldSaveInterval=null;saveWorldNow();}});}}
+  {const close=server.close.bind(server);server.close=(...args)=>{liveRuntime.stop();perf.stop();try{contentStore.flush();contentStore.background=false;}catch(error){console.error('Could not save content edits:',error.message);}return close(...args);};server.on('listening',()=>{contentStore.background=true;liveRuntime.start();if(warmQuestGuides)setTimeout(warmGuides,3000).unref?.();});server.on('close',()=>{liveRuntime.stop();if(guideSaveTimer){clearTimeout(guideSaveTimer);saveGuides();}});if(worldSaveInterval){server.on('close',()=>{if(worldSaveInterval){clearInterval(worldSaveInterval);perf.stop();worldSaveInterval=null;saveWorldNow();}});}}
   // Test/tooling only: never enabled by the production entry point.
   // For content tools: save a script edit as the inspector does (checked; an unchanged original
   // drops the edit). Returns {ok, errors}.

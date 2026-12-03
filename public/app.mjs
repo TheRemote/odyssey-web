@@ -43,9 +43,9 @@ const tells=new TellHistory(),publicChat=new MapChatHistory();
 // Keys the player can change (Options): movement besides the arrows, and single-key actions.
 // Hotbar slots 1-10 are keys 1-9 and 0 unless changed.
 const SLOTS=Array.from({length:10},(_,i)=>i+1);
-const KEY_DEFAULTS=Object.freeze({up:'w',down:'s',left:'a',right:'d',pickup:'enter',chat:' ',command:'/',reply:'r',tell:"'",broadcast:';',map:'m',minimap:'n',
+const KEY_DEFAULTS=Object.freeze({up:'w',down:'s',left:'a',right:'d',attack:'control',pickup:'enter',chat:' ',command:'/',reply:'r',tell:"'",broadcast:';',map:'m',minimap:'n',
   ...Object.fromEntries(SLOTS.map(n=>[`slot${n}`,String(n%10)]))});
-const KEY_LABELS={up:'Move up',down:'Move down',left:'Move left',right:'Move right',pickup:'Pick up',chat:'Talk (open the chat)',command:'Chat command (types /)',reply:'Reply to last tell',tell:'Tell',broadcast:'Broadcast',map:'World map',minimap:'Minimap zoom',
+const KEY_LABELS={up:'Move up',down:'Move down',left:'Move left',right:'Move right',attack:'Attack (hold)',pickup:'Pick up',chat:'Talk (open the chat)',command:'Chat command (types /)',reply:'Reply to last tell',tell:'Tell',broadcast:'Broadcast',map:'World map',minimap:'Minimap zoom',
   ...Object.fromEntries(SLOTS.map(n=>[`slot${n}`,`Hotbar ${n}`]))};
 const prefs=loadPrefs();
 let rangedAt=-1e9;
@@ -461,7 +461,7 @@ function groundWeather(map,cam,now,zoom){
   if(!outdoors||!prefs.fx.weather)return;
   ctx.save();ctx.translate(cam.x,cam.y);const w=384/zoom;
   drawWetSheen(ctx,wet,w,w);
-  splashes.draw(ctx,now,rain,w,w,(x,y)=>{const t=tileAt(map,Math.floor((cam.x+x)/32),Math.floor((cam.y+y)/32));return !t||t.att===1||isWaterTile(t);});
+  splashes.draw(ctx,now,rain,w,w,(x,y)=>{const t=tileAt(map,Math.floor((cam.x+x)/32),Math.floor((cam.y+y)/32));return !t||t.att===1||isWaterTile(t);},cam);
   ctx.restore();
 }
 // Figures beside or in water are reflected in it (fx.mjs drawReflection).
@@ -1061,7 +1061,7 @@ function helpPanel(){
   return h('div',{class:'help-panel'},
     h('b',{},'Keys'),h('dl',{},
       ...row([`${k('up')}${k('left')}${k('down')}${k('right')}`,'Arrows'],'Move (Shift runs)'),
-      ...row(['Ctrl'],'Attack what you face'),...row([k('pickup')],'Pick up'),
+      ...row([k('attack')],'Attack what you face'),...row([k('pickup')],'Pick up'),
       ...row(['1–0'],'Use a hotbar slot'),...row([k('map')],'Map'),...row([k('chat'),k('command')],'Talk, or start a command')),
     h('b',{},'Mouse'),h('dl',{},
       ...row(['Map'],'Click a place to walk there'),...row(['Player'],'Click to inspect'),
@@ -1398,8 +1398,10 @@ async function openBook(){book=null;showWindow('book');try{book=await api('/api/
 // How long a monster takes to come back, and when anyone last defeated it.
 const ago=ms=>ms<90000?'just now':ms<5400000?`${Math.round(ms/60000)} minutes ago`:`${Math.round(ms/3600000)} hours ago`;
 function respawnText(m){
-  const back=m.respawn==null?'Returns only through an event or a script (see World events)':m.respawn<60?'Returns within about a minute while someone is near':`Returns in about ${Math.round(m.respawn/60)} minute${Math.round(m.respawn/60)===1?'':'s'} while someone is near`;
-  return m.lastDefeated==null?back:`${back} · last defeated ${ago(m.lastDefeated)}`;
+  // The usual quick return goes unsaid; only the exceptions are worth a line.
+  const back=m.respawn==null?'Returns only through an event or a script (see World events)':m.respawn<60?'':`Returns in about ${Math.round(m.respawn/60)} minute${Math.round(m.respawn/60)===1?'':'s'} while someone is near`;
+  const last=m.lastDefeated==null?'':`Last defeated ${ago(m.lastDefeated)}`;
+  return [back,last].filter(Boolean).join(' · ');
 }
 // World events (game/world/events.mjs): the next one beside the clock, all of them in a window.
 function renderNextEvent(){
@@ -1445,7 +1447,7 @@ function renderBook(root){
     return h('li',{class:'book-card'},cv,h('div',{},h('b',{style:`color:${color}`},m.name),h('div',{class:'fine'},`${word} · ${m.hp} HP · ${m.experience.toLocaleString()} experience · killed ${m.kills.toLocaleString()}`),
       m.homes.length?h('div',{},`Lives in: ${m.homes.join(', ')}`):null,
       h('div',{},m.drops?(m.drops.length?`Drops: ${m.drops.join(', ')}`:'Drops nothing'):`Kill ${10-m.kills} more to learn what it drops`),
-      h('div',{class:'fine'},respawnText(m))));});
+      respawnText(m)?h('div',{class:'fine'},respawnText(m)):null));});
   root.replaceChildren(h('p',{class:'fine'},`${book.monsters.length} of ${book.known} kinds of monster killed. Danger is for you as you are now.`),
     cards.length?h('ul',{class:'book-list'},...cards):h('p',{},'Nothing yet: defeat a monster and it is written here.'));
 }
@@ -1500,7 +1502,7 @@ function renderOptions(){
 // Key rebinding: click an action's key, then press the new one. A key already bound to
 // another action moves here (that action takes this one's old key).
 let rebinding=null;
-const keyName=k=>({' ':'Space',enter:'Enter',"'":"' (quote)",';':'; (semicolon)'})[k]??(k.length===1?k.toUpperCase():k);
+const keyName=k=>({' ':'Space',enter:'Enter',control:'Ctrl',alt:'Alt',"'":"' (quote)",';':'; (semicolon)'})[k]??(k.length===1?k.toUpperCase():k);
 function renderKeys(){
   $('key-list').replaceChildren(...Object.keys(KEY_DEFAULTS).flatMap(a=>[h('span',{},KEY_LABELS[a]),
     h('button',{type:'button',class:`key-button${rebinding===a?' listening':''}`,'aria-label':`${KEY_LABELS[a]}: ${keyName(prefs.keys[a])}. Click to change.`,
@@ -1510,13 +1512,13 @@ addEventListener('keydown',e=>{
   if(!rebinding)return;e.preventDefault();e.stopImmediatePropagation();
   const action=rebinding;rebinding=null;
   if(e.key!=='Escape'){
-    const k=e.key.toLowerCase(),reserved=['arrowup','arrowdown','arrowleft','arrowright','shift','control','alt','meta','tab','escape','pageup','pagedown'];
+    const k=e.key.toLowerCase(),reserved=['arrowup','arrowdown','arrowleft','arrowright','shift','meta','tab','escape','pageup','pagedown'];
     if(reserved.includes(k)||/^f([1-9]|1[0-2])$/.test(k))announce(`${keyName(e.key)} is used by the game already.`,true);
-    else{const other=Object.keys(prefs.keys).find(a=>a!==action&&prefs.keys[a]===k);if(other)prefs.keys[other]=prefs.keys[action];prefs.keys[action]=k;savePrefs();}
+    else{const other=Object.keys(prefs.keys).find(a=>a!==action&&prefs.keys[a]===k);if(other)prefs.keys[other]=prefs.keys[action];prefs.keys[action]=k;savePrefs();refresh();}
   }
   renderKeys();
 },true);
-$('keys-reset').addEventListener('click',()=>{prefs.keys={...KEY_DEFAULTS};savePrefs();renderKeys();});
+$('keys-reset').addEventListener('click',()=>{prefs.keys={...KEY_DEFAULTS};savePrefs();renderKeys();refresh();});
 // Chat tabs: All, or one kind of line (the log keeps everything).
 for(const b of document.querySelectorAll('[data-chat-tab]'))b.addEventListener('click',()=>{
   for(const o of document.querySelectorAll('[data-chat-tab]'))o.classList.toggle('active',o===b);
@@ -1590,7 +1592,7 @@ function volatileFree(){const {map,combat,players,floatTexts,visualEffects,monst
 function refresh(){
   if(!current)return;
   const s=current.state;
-  if(changed('hud',[s.hp,s.maxHp,s.mana,s.maxMana,s.energy,s.maxEnergy,current.character,current.inventory,selectedSlot,sidePanel,panelDetail,current.groundItems?.filter(i=>i.x===s.x&&i.y===s.y)]))renderHud();
+  if(changed('hud',[s.hp,s.maxHp,s.mana,s.maxMana,s.energy,s.maxEnergy,current.character,current.inventory,selectedSlot,sidePanel,panelDetail,prefs.keys,current.groundItems?.filter(i=>i.x===s.x&&i.y===s.y)]))renderHud();
   renderLights();renderCreator();questsTick();
   if(changed('card',[current.identity?.name,current.character,current.inventory,current.state.mapId,current.state.x,current.state.y,current.guild?.guild?.name,selectedSlot]))renderCard();
   if(changed('hotbar',[prefs.hotkeys,current.spells,current.skills]))renderHotbar();
@@ -1983,7 +1985,8 @@ document.addEventListener('keydown',e=>{
   if(typing||!current)return;
   // frmMain Form_KeyDown: PgUp/PgDn scroll the chat back and forth.
   if(e.key==='PageUp'||e.key==='PageDown'){e.preventDefault();const log=$('chat-log');log.scrollBy({top:(e.key==='PageUp'?-1:1)*Math.max(40,log.clientHeight*0.75)});return;}
-  if(e.key==='Control'){ctrlHeld=true;attackFacing();return;}
+  // Attack (Options → Keys, Ctrl by default): held, it keeps attacking what you face.
+  if(e.key.toLowerCase()===prefs.keys.attack){if(e.key.length===1||e.key==='Alt')e.preventDefault();ctrlHeld=true;attackFacing();return;}
   if((e.ctrlKey||e.metaKey||e.altKey)&&!/^F([1-9]|10)$/.test(e.key))return;
   // Single-key actions (Options → Keys); movement keys are handled by movement-input.mjs.
   const action=['pickup','chat','command','reply','tell','broadcast','map','minimap'].find(a=>prefs.keys[a]===e.key.toLowerCase());
@@ -2009,7 +2012,7 @@ document.addEventListener('keydown',e=>{
     if(prefs.hotkeys[slot]!==undefined)cast(prefs.hotkeys[slot]);
   }
 });
-document.addEventListener('keyup',e=>{if(e.key==='Control')ctrlHeld=false;});
+document.addEventListener('keyup',e=>{if(e.key.toLowerCase()===prefs.keys.attack)ctrlHeld=false;});
 addEventListener('blur',()=>{ctrlHeld=false;});
 
 /* ------------------------------------------------------------------ mouse */

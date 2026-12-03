@@ -6,7 +6,7 @@
 // tiles outside their area (chasing or wandering), and an idle monster outside its
 // area wanders its way back. A plain world map bounds them by its size.
 import {tileAt} from '../world/map.mjs';
-export const LEASH=10;
+export const LEASH=12; // one zone (a zone is 12 tiles across): they follow you into the next zone
 const bounds=m=>m.world?{x1:Math.max(0,m.x1-LEASH),y1:Math.max(0,m.y1-LEASH),x2:Math.min((m.world.width??12)-1,m.x2+LEASH),y2:Math.min((m.world.height??12)-1,m.y2+LEASH)}
   :{x1:0,y1:0,x2:(m.width??12)-1,y2:(m.height??12)-1};
 export const leashBounds=m=>bounds(m);

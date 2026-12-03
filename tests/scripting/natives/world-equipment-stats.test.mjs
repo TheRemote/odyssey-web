@@ -180,3 +180,15 @@ test('unchanged useobj608 applies real prefix100 to bag armour only and nested e
  assert.equal(scriptRuntime.execute('testbuff',buffed.c).value,0);assert.equal(armour.suffix,251);
 });
 // NEXT_NATIVE_TEST
+// On a merged world map, GetMapIsFriendly(GetPlayerMap(p)) asks about where the player stands
+// (the zone there), not the world map's first zone ("You must be on a friendly map" on one).
+test('GetMapIsFriendly / GetMapIsPK of the player\'s own world map read the zone they stand in',()=>{
+ const f=fixture();
+ f.map.width=12;f.map.height=12;f.map.zones=[{id:119,name:'Wilds',x1:0,y1:0,x2:11,y2:11,flags:64},{id:5001,name:'Town',x1:4,y1:4,x2:7,y2:7,flags:1}];
+ f.c.session.state.x=5;f.c.session.state.y=5;
+ assert.equal(run('Main = GetMapIsFriendly(119)',f).value,-1,'standing in the friendly town');
+ assert.equal(run('Main = GetMapIsPK(119)',f).value,0);
+ f.c.session.state.x=1;f.c.session.state.y=1;
+ assert.equal(run('Main = GetMapIsFriendly(119)',f).value,0,'out in the PK wilds');
+ assert.equal(run('Main = GetMapIsPK(119)',f).value,-1);
+});

@@ -8,6 +8,7 @@ import {MonsterMotion,LEASH,leashBounds} from './motion.mjs';
 const zoneFlags=map=>(map.flags??0)|(map.world?zoneAt(map.world,Math.floor((map.x1+map.x2)/2),Math.floor((map.y1+map.y2)/2)).flags??0:0);
 const doubleMonsters=map=>!!(zoneFlags(map)&16);
 // A monster may roam up to LEASH tiles outside its area (game/monsters/motion.mjs).
+const LOST=12; // a screen: farther than this, a chased player is out of sight
 const withinLeash=(map,x,y)=>map.world?x>=map.x1-LEASH&&x<=map.x2+LEASH&&y>=map.y1-LEASH&&y<=map.y2+LEASH&&x>=0&&y>=0&&x<(map.world.width??12)&&y<(map.world.height??12):inArea(map,x,y);
 import {tileAt,zoneAt,inArea,monsterIndex} from '../world/map.mjs';
 // Hooks get the world map and the script monster index (area ordinal * 21 + slot).
@@ -57,8 +58,10 @@ export class MonsterSimulation {
     }
     const player=players.find(p=>p.index===m.target),victim=m.targetIsMonster?s.monsters.find(a=>a.index===m.target):null;
     const target=m.targetIsMonster?victim:player?.session.state;
-    // A target beyond the monster's leash cannot be reached: it gives up and wanders home.
-    const b=leashBounds(map),reachable=t=>t.x>=b.x1&&t.x<=b.x2&&t.y>=b.y1&&t.y<=b.y2;
+    // A target beyond the monster's leash (one zone past its own) cannot be reached, and one more
+    // than a screen away (LOST tiles) is out of its sight: it gives up and wanders home. On the way
+    // a player it sees (its sight range) or who hits it is chased again (playerMoved, playerHit).
+    const b=leashBounds(map),reachable=t=>t.x>=b.x1&&t.x<=b.x2&&t.y>=b.y1&&t.y<=b.y2&&(!map.world||Math.max(Math.abs(t.x-m.x),Math.abs(t.y-m.y))<=LOST);
     const valid=m.targetIsMonster?!!victim:!!player&&player.playing!==false&&target.mapId===hookMap(map)&&!player.session.death&&reachable(target);
     // Invalid target clears only. Source does NOT wander in this same tick.
     if(!valid){m.target=0;m.targetIsMonster=false;return;}

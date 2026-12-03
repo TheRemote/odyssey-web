@@ -110,8 +110,16 @@ export function registerExpansion(bindings,{maps=null,objects,affixes=null,chara
   for(const [,map] of maps)for(const z of map.zones??[])if(z.id===id)return z.flags??0;
   return 0;
  };
- add('GetMapIsFriendly',([id])=>mapFlags(id)&1?-1:0);
- add('GetMapIsPK',([id])=>mapFlags(id)&64?-1:0);
+ // On a merged world map, "this map" is the zone the player stands in: GetPlayerMap gives the
+ // world map's number, whose own zone (the original map 1, say) is elsewhere ("You must be on a
+ // friendly map" on a friendly map).
+ const flagsFor=(id,c)=>{
+  const st=c?.session?.state,map=st&&st.mapId===id?maps?.get?.(id):null;
+  if(map?.zones){try{const z=zoneAt(map,st.x,st.y);if(z)return z.flags??0;}catch{}}
+  return mapFlags(id);
+ };
+ add('GetMapIsFriendly',([id],c)=>flagsFor(id,c)&1?-1:0);
+ add('GetMapIsPK',([id],c)=>flagsFor(id,c)&64?-1:0);
  // modScript.bas:170-174 -> modServer.bas:3388-3465 (PRIMARY layer only).
  add('GetTileNoDirectionalWalls',([id,x,y,d])=>{
   if(!validXY(x,y,id)||d<0||d>3)return 0;

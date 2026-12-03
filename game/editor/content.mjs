@@ -4,7 +4,7 @@
 // the exported game data stays untouched and any record can be reverted.
 import {randomUUID} from 'node:crypto';
 import path from 'node:path';
-import {readFileSync,writeFileSync,mkdirSync,openSync,closeSync,fsyncSync,renameSync,unlinkSync} from 'node:fs';
+import {readFileSync,writeFileSync,mkdirSync,openSync,closeSync,fsyncSync,renameSync,unlinkSync,promises as fsp} from 'node:fs';
 
 export const KINDS=Object.freeze(['maps','objects','monsters','npcs','magic','prefix','suffix','halls','quests']);
 // Scripts are kept by name: {NAME:{name,source}} or {NAME:{name,deleted:true}}.
@@ -13,7 +13,7 @@ const EMPTY=()=>({...Object.fromEntries(KINDS.map(k=>[k,{}])),scripts:{},world:{
 const MAX_BYTES=32*1024*1024;
 
 export class ContentStore {
-  constructor(file=null){this.file=file;this.edits=EMPTY();}
+  constructor(file=null){this.file=file;this.edits=EMPTY();this.generation=0;this.written=0;this.pending=null;this.writing=false;this.background=false;}
   load(){
     if(!this.file)return this.edits;
     let text;try{text=readFileSync(this.file,'utf8');}catch(e){if(e.code==='ENOENT')return this.edits;throw e;}
@@ -23,14 +23,40 @@ export class ContentStore {
     for(const k of [...KINDS,'scripts','world'])this.edits[k]=data[k]&&typeof data[k]==='object'&&!Array.isArray(data[k])?data[k]:{};
     return this.edits;
   }
+  // Saving: the edits as text at once (so they are fixed as of this change); the write itself
+  // (a 6 MB file, then fsync) goes on in the background when `background` is on (the running
+  // game server), so players don't wait on the disk. Writes keep their order; only the newest
+  // pending text is written, and an older write never replaces a newer file. flush() writes
+  // what is pending at once (on shutdown). Tools that save and exit keep the immediate write.
   save(){
     if(!this.file)return;
-    const text=JSON.stringify({version:1,...this.edits})+'\n',dir=path.dirname(this.file);
-    mkdirSync(dir,{recursive:true,mode:0o700});
+    const text=JSON.stringify({version:1,...this.edits})+'\n',gen=++this.generation;
+    if(!this.background){this.writeNow(text,gen);return;}
+    this.pending={text,gen};if(!this.writing)this.drain();
+  }
+  writeNow(text,gen){
+    const dir=path.dirname(this.file);mkdirSync(dir,{recursive:true,mode:0o700});
     const tmp=path.join(dir,`.content-${randomUUID()}.tmp`);let fd;
-    try{fd=openSync(tmp,'wx',0o600);writeFileSync(fd,text);fsyncSync(fd);closeSync(fd);fd=undefined;renameSync(tmp,this.file);}
+    try{fd=openSync(tmp,'wx',0o600);writeFileSync(fd,text);fsyncSync(fd);closeSync(fd);fd=undefined;renameSync(tmp,this.file);this.written=Math.max(this.written,gen);}
     catch(e){if(fd!==undefined)closeSync(fd);try{unlinkSync(tmp);}catch{}throw e;}
   }
+  async drain(){
+    this.writing=true;
+    try{
+      while(this.pending){
+        const {text,gen}=this.pending;this.pending=null;
+        const dir=path.dirname(this.file),tmp=path.join(dir,`.content-${randomUUID()}.tmp`);let fh;
+        try{
+          await fsp.mkdir(dir,{recursive:true,mode:0o700});fh=await fsp.open(tmp,'wx',0o600);await fh.writeFile(text);await fh.sync();await fh.close();fh=null;
+          if(gen>this.written){await fsp.rename(tmp,this.file);this.written=gen;}else await fsp.unlink(tmp);
+        }catch(e){if(fh)await fh.close().catch(()=>{});await fsp.unlink(tmp).catch(()=>{});console.error('Could not save content edits:',e.message);if(!this.pending)this.pending={text,gen};await new Promise(r=>setTimeout(r,2000));}
+      }
+    }finally{this.writing=false;const w=this.waiters??[];this.waiters=[];for(const r of w)r();}
+  }
+  // Resolves once every save so far is on disk (the inspector replies after it: a save it
+  // reports is written), without holding up the server meanwhile.
+  settled(){if(!this.writing&&!this.pending)return Promise.resolve();return new Promise(r=>(this.waiters??=[]).push(r));}
+  flush(){const p=this.pending;this.pending=null;if(p&&p.gen>this.written)this.writeNow(p.text,p.gen);}
 }
 
 // Replace or add records by id in an array of records.

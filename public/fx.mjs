@@ -15,7 +15,7 @@
 
 export const FX_DEFAULTS=Object.freeze({lights:true,tint:true,weather:true,shadows:true,combat:true,water:true,particles:true,transitions:true,life:true,steps:true,fade:true,hover:true,reflect:true,vignette:true});
 // Always on (no switch in Options): the light glows follow the Lighting option instead.
-export const FX_ALWAYS=Object.freeze(['lights','particles','steps','fade']);
+export const FX_ALWAYS=Object.freeze(['lights','particles','steps','fade','water','reflect']);
 export const FX_LABELS_ALL=[['lights','Glowing, flickering lights; spells light the dark'],['tint','Dawn, dusk and night colours'],['weather','Weather (rain and splashes, storms, snow, fog, sand)'],
   ['shadows','Shadows under figures'],['combat','Combat effects (hit flash and flinch, big-hit shake, death dissolve)'],['water','Shimmering water'],['particles','Spell sparks, fire embers, lava haze and glowing drops'],
   ['transitions','Fade on warps, sweep on map edges'],['life','Butterflies, fireflies and falling leaves'],['fade','See through tree tops and roofs near you'],['hover','Highlight what is under the mouse'],['reflect','Reflections in water'],['vignette','Darker screen edges at night and in caves'],['steps','Footstep dust and ripples']];
@@ -504,13 +504,16 @@ export class FallingLeaves {
 // Rain splashes: small rings and a fleck where drops land, in the view (screen coordinates).
 export class RainSplashes {
   constructor(){this.items=[];this.at=0;}
-  draw(ctx,now,level,w=384,h=384,dry=()=>false){
+  // cam: the view's top-left in world pixels; splashes are kept in world positions, so one stays
+  // on the spot where it fell while the view moves (they were kept on the screen and slid along).
+  draw(ctx,now,level,w=384,h=384,dry=()=>false,cam={x:0,y:0}){
     const dt=Math.min(100,now-(this.at||now));this.at=now;
     this.items=this.items.filter(s=>now-s.born<320);
-    let n=level*dt*0.06;while(n>0&&this.items.length<70){if(Math.random()<n){const x=Math.random()*w,y=Math.random()*h;if(!dry(x,y))this.items.push({x,y,born:now,r:1.5+Math.random()*2.5});}n-=1;}
+    let n=level*dt*0.06;while(n>0&&this.items.length<70){if(Math.random()<n){const x=Math.random()*w,y=Math.random()*h;if(!dry(x,y))this.items.push({x:x+cam.x,y:y+cam.y,born:now,r:1.5+Math.random()*2.5});}n-=1;}
     if(!this.items.length)return;ctx.save();ctx.lineWidth=1;
-    for(const s of this.items){const t=(now-s.born)/320;ctx.strokeStyle=`rgba(200,220,255,${(0.45*(1-t)).toFixed(3)})`;ctx.beginPath();ctx.ellipse(s.x,s.y,s.r*(0.4+t),s.r*(0.4+t)*0.45,0,0,Math.PI*2);ctx.stroke();
-      if(t<0.3){ctx.fillStyle=`rgba(220,235,255,${(0.6*(1-t/0.3)).toFixed(3)})`;ctx.fillRect(s.x-0.5,s.y-2-t*6,1,1);}}
+    for(const s of this.items){const t=(now-s.born)/320,x=s.x-cam.x,y=s.y-cam.y;if(x<-8||y<-8||x>w+8||y>h+8)continue;
+      ctx.strokeStyle=`rgba(200,220,255,${(0.45*(1-t)).toFixed(3)})`;ctx.beginPath();ctx.ellipse(x,y,s.r*(0.4+t),s.r*(0.4+t)*0.45,0,0,Math.PI*2);ctx.stroke();
+      if(t<0.3){ctx.fillStyle=`rgba(220,235,255,${(0.6*(1-t/0.3)).toFixed(3)})`;ctx.fillRect(x-0.5,y-2-t*6,1,1);}}
     ctx.restore();
   }
 }

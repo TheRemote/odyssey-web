@@ -68,6 +68,11 @@ const always=source=>!/\bIf\b/i.test(String(source??'')); // no condition: the w
 // map edges, warp tiles, script tiles and click tiles that warp the player, monsters whose
 // death warps them (MONSTERDIE), and key doors, for which it first goes to get the key: an
 // object on the floor, a script that gives it, a monster that drops it or an NPC that trades it.
+// The searches run in slices (the server awaits between them): a slice ends after about 8 ms of
+// work, so other players' moves are handled between them (a count of steps made slices of
+// 150 ms and more on the large world maps).
+let sliceStart=0;
+const sliceOver=()=>{const now=performance.now();if(now-sliceStart<8)return false;sliceStart=now;return true;};
 export class QuestRoutes {
   constructor(maps,{scripts=null,monsters=()=>null,npcs=()=>[],objects=()=>null}={}){
     Object.assign(this,{maps,scripts,lookup:{monsters,npcs,objects}});
@@ -77,6 +82,15 @@ export class QuestRoutes {
   // Scripts arrive after the maps (the runtime loads later); a script edit re-reads them all.
   setScripts(scripts){this.scripts=scripts;this.reindex();}
   reindex(){for(const [id] of this.maps)this.index(id);}
+  // A script edit: only the maps that read that script (a tile or click script names its map, a
+  // zone's join script its zone, a monster's death script the maps it spawns on); other scripts
+  // (commands, spells, NPC talk...) are not read by the index.
+  scriptChanged(name){
+    const n=String(name).toUpperCase();let m;
+    if((m=/^MAP(?:CLICK)?(\d+)_\d+_\d+$/.exec(n))){this.index(Number(m[1]));return;}
+    if((m=/^JOINZONE(\d+)$/.exec(n))){const z=Number(m[1]);for(const [id,map] of this.maps)if(map?.zones?.some(zone=>zone.id===z))this.index(id);return;}
+    if((m=/^MONSTERDIE(\d+)$/.exec(n))){const k=Number(m[1]);for(const [id,map] of this.maps)if(map?.spawns?.some(sp=>sp.monsters?.some(e=>e?.monster===k)))this.index(id);return;}
+  }
   source(name){const row=this.scripts?.()?.get(name);return row?.source??null;}
   // (Re)index one map: its Quest tiles, quest ends, key doors and the script/monster/NPC ways.
   // A key door opens only to an object of type Key used on it (modProcess.bas: the Key case
@@ -174,7 +188,7 @@ export class QuestRoutes {
       else offer(from.mapId,from.x,from.y,null);
       const ok=req=>locked||!(req?.objects?.length||req?.level);
       for(let q=0;q<queue.length;q++){
-        if(++work%20000===0)yield;
+        if((++work&1023)===0&&sliceOver())yield;
         const pk=queue[q],m=Math.floor(pk/(W*W)),y=Math.floor((pk%(W*W))/W),x=pk%W;
         const map=this.maps.get(m),info=this.info.get(m),here=tileAt(map,x,y);if(!here)continue;
         // Past locked ways, a warp tile a plate or lever opens counts as opened (plain floor).
@@ -341,7 +355,7 @@ export class QuestRoutes {
       for(let b=0;b<bucket.length;b++){
         const sk=bucket[b];if(done.has(sk)||cost.get(sk)!==c)continue;done.add(sk);
         if(++popped>limit)return null;
-        if(popped%4000===0)yield;
+        if((popped&255)===0&&sliceOver())yield;
         const si=sk%1024,pk=(sk-si)/1024,m=Math.floor(pk/PM),y=Math.floor((pk%PM)/W),x=pk%W;
         if(goal.has(pk)){found=sk;break;}
         const map=this.maps.get(m),info=this.info.get(m);if(!map)continue;const here=tileAt(map,x,y);if(!here)continue;
