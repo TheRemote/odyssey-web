@@ -70,14 +70,16 @@ export class LiveServer {
   }
   // Onlookers of plain actions are brought up to date together, within 50 ms (one publish for
   // every step taken meanwhile, however many).
-  deferPeers(){if(this.peerTimer)return;this.peerTimer=setTimeout(()=>{this.peerTimer=null;try{this.publish();}catch(error){this.onError(error);}},50);this.peerTimer.unref?.();}
-  publish(owner=null,result={},updates=null,commandId=null){
-    if(this.roster)return this.publishNow(owner,result,updates,commandId); // nested: the outer one's roster stands
+  // Only the onlookers held back are updated (everyone's view was built every 50 ms while anyone
+  // walked, players far away included).
+  deferPeers(id){(this.peerDirty??=new Set()).add(id);if(this.peerTimer)return;this.peerTimer=setTimeout(()=>{this.peerTimer=null;const only=this.peerDirty;this.peerDirty=null;try{this.publish(null,{},null,null,only);}catch(error){this.onError(error);}},50);this.peerTimer.unref?.();}
+  publish(owner=null,result={},updates=null,commandId=null,only=null){
+    if(this.roster)return this.publishNow(owner,result,updates,commandId,only); // nested: the outer one's roster stands
     this.roster=Object.fromEntries([...this.clients].map(([id,c])=>[c.slot,this.session(id)]).filter(([,s])=>s));
     this.slots=new Map(Object.entries(this.roster).map(([slot,s])=>[s,Number(slot)]));
-    try{return this.publishNow(owner,result,updates,commandId);}finally{this.roster=null;this.slots=null;this.byMap=null;this.effectList=null;}
+    try{return this.publishNow(owner,result,updates,commandId,only);}finally{this.roster=null;this.slots=null;this.byMap=null;this.effectList=null;}
   }
-  publishNow(owner=null,result={},updates=null,commandId=null){
+  publishNow(owner=null,result={},updates=null,commandId=null,only=null){
     const results=updates??new Map(owner!==null&&result&&!(result instanceof Map)?[[owner,result]]:[]);
     // One player's action changes what that player and those who can see them see, plus anyone a
     // result names (deliveries, tells; chat goes wider): only they are brought up to date now.
@@ -92,10 +94,17 @@ export class LiveServer {
     // (deferPeers) - in a crowd every step rebuilt every onlooker's view at once. Every other
     // action reaches the players near it immediately, as before.
     const plain=actor&&!wide&&!named.size&&[...results.values()].every(r=>r?.stepOnly===true&&!r.floatTexts?.length&&!r.visualEffects?.length&&!r.monsterAttacks?.length&&!r.actorEvent&&!r.notices?.length&&!r.deliveries?.length);
+    // World ticks (20 a second): a player whose tick brought nothing of its own (no blow, effect,
+    // notice or message) is brought up to date every other tick - 10 times a second; anything that
+    // happens to them goes out at once. (Every view on every tick was most of the server's work.)
+    const tick=updates!==null&&owner===null;if(tick)this.tickParity=(this.tickParity??0)^1;
+    const quiet=r=>!r||(!r.floatTexts?.length&&!r.visualEffects?.length&&!r.monsterAttacks?.length&&!r.notices?.length&&!r.deliveries?.length&&!r.actorEvent&&!r.chat&&!r.tell&&!r.inspection&&(r.event===undefined||r.event==='tick'));
     for(const [id,client] of this.clients){
       // A player between connections (the reconnect grace) has no stream to send to: no view.
       const me=this.session(id);if(!me||!client.streams.size)continue;
-      if(actor&&!wide&&id!==owner&&!results.has(id)&&!named.has(client.slot)&&(plain||!near(me))){if(plain&&near(me))this.deferPeers();continue;}
+      if(tick&&this.tickParity===1&&quiet(results.get(id))&&!named.has(client.slot)&&!wide)continue;
+      if(only&&!only.has(id))continue;
+      if(actor&&!wide&&id!==owner&&!results.has(id)&&!named.has(client.slot)&&(plain||!near(me))){if(plain&&near(me))this.deferPeers(id);continue;}
       try{
         const value=this.view(id,{}),mapId=value.state.mapId;
         const extra=results.get(id)??{};

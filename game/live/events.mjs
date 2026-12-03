@@ -4,11 +4,13 @@
 // text of every field of every entity, both sides, on every tick was most of a busy server's work).
 const equal=(a,b)=>a===b||(a!==null&&b!==null&&typeof a==='object'&&typeof b==='object'&&JSON.stringify(a)===JSON.stringify(b));
 const omit=(v,key)=>v==null?v:Object.fromEntries(Object.entries(v).filter(([k])=>k!==key));
+// Plain loops, nothing made unless something changed (this runs for every entity of every view
+// that changed: the arrays and objects it built each time showed in the server's profile).
 function change(before={},after={}){
-  const changes={},unset=[];
-  for(const [key,value] of Object.entries(after))if(!equal(value,before?.[key]))changes[key]=value;
-  for(const key of Object.keys(before??{}))if(!Object.hasOwn(after,key))unset.push(key);
-  return {...(Object.keys(changes).length?{changes}:{}),...(unset.length?{unset}:{})};
+  let changes=null,unset=null;before??={};
+  for(const key in after)if(Object.hasOwn(after,key)&&!equal(after[key],before[key]))(changes??={})[key]=after[key];
+  for(const key in before)if(Object.hasOwn(before,key)&&!Object.hasOwn(after,key))(unset??=[]).push(key);
+  return changes?unset?{changes,unset}:{changes}:unset?{unset}:{};
 }
 function fields(before,after,path=[],set=[],unset=[]){
   if(equal(before,after))return {set,unset};

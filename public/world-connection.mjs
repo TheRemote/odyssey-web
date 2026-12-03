@@ -19,7 +19,10 @@ export class WorldConnection {
     const valid=raw=>raw?.id===ref.id&&Number.isInteger(raw.width)&&Number.isInteger(raw.height)&&raw.width%12===0&&raw.height%12===0&&Array.isArray(raw.chunks);
     if(!this.maps.has(key))this.maps.set(key,this.loadMap(ref).then(raw=>{if(!valid(raw))throw new Error('Invalid map content.');return expandMap(raw);}).catch(error=>{this.maps.delete(key);throw error;}));
     const map=await this.maps.get(key);
-    this.accept({...data,map});this.wire=structuredClone(data);this.epoch=data.worldEpoch;this.revision=data.revision;this.status('connected');return true;
+    // Kept as is: the reducer copies a section before changing it, and the page does not change
+    // what it is given (a deep copy of the whole state on every batch was a large share of a
+    // crowd's work).
+    this.accept({...data,map});this.wire=data;this.epoch=data.worldEpoch;this.revision=data.revision;this.status('connected');return true;
   }
   snapshot(data){return this.enqueue(()=>this.apply(data));}
   event(event,generation=this.generation){return this.enqueue(async()=>{

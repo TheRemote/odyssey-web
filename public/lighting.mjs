@@ -57,14 +57,26 @@ export class Lighting {
       }}
   }
   // addLight with each cell's shade already known (cellShade, see draw()): the same result.
+  // A light's falloff over the cells around it, made once per radius, strength and offset within
+  // a cell (lx, ly are whole pixels; a cell is R pixels): -1 outside the circle. Adding a light is
+  // then a table lookup per cell (the distance and division per cell per light per frame were
+  // half of the page's work with many players carrying light).
+  stamp(radius,intensity,ofx,ofy){
+    const key=`${radius}|${intensity}|${ofx}|${ofy}`;this.stamps??=new Map();let s=this.stamps.get(key);if(s)return s;
+    const r=radius*radius,W=Math.floor(2*radius/R)+3,v=new Int16Array(W*W).fill(-1);
+    for(let ky=0;ky<W;ky++){const dy=ky*R+ofy,dy2=dy*dy;if(dy2>r)continue;
+      for(let kx=0;kx<W;kx++){const dx=kx*R+ofx,d=dx*dx+dy2;if(d<=r)v[ky*W+kx]=intensity-Math.floor(d*intensity/r);}}
+    s={W,v};this.stamps.set(key,s);if(this.stamps.size>400)this.stamps.delete(this.stamps.keys().next().value);return s;
+  }
   addCells(target,cellShade,lx,ly,radius,intensity){
     if(!(intensity>0&&radius>0))return;
-    const r=radius*radius,ix0=Math.max(0,Math.floor((lx-radius)/R)),iy0=Math.max(0,Math.floor((ly-radius)/R)),ix1=Math.min(LW-1,Math.floor((lx+radius)/R)),iy1=Math.min(LH-1,Math.floor((ly+radius)/R));
-    for(let iy=iy0;iy<=iy1;iy++){const y=iy*R+HALF,dy=(y-ly)*(y-ly);if(dy>r)continue;const row=iy*LW;
+    const bx=Math.floor((lx-radius)/R),by=Math.floor((ly-radius)/R),{W,v}=this.stamp(radius,intensity,bx*R+HALF-lx,by*R+HALF-ly);
+    const ix0=Math.max(0,bx),iy0=Math.max(0,by),ix1=Math.min(LW-1,bx+W-1),iy1=Math.min(LH-1,by+W-1);
+    for(let iy=iy0;iy<=iy1;iy++){const row=iy*LW,srow=(iy-by)*W-bx;
       for(let ix=ix0;ix<=ix1;ix++){
-        const x=ix*R+HALF,d=(x-lx)*(x-lx)+dy;if(d>r)continue;
+        const add=v[srow+ix];if(add<0)continue;
         const i=row+ix,s=cellShade[i];
-        if(s<0){const v=target[i]+(intensity-Math.floor(d*intensity/r));target[i]=v>255?255:v;}else target[i]=s;
+        if(s<0){const t=target[i]+add;target[i]=t>255?255:t;}else target[i]=s;
       }}
   }
   // CreateLightMap + UpdateLightMap + ShadeMap for the current view.
@@ -81,7 +93,12 @@ export class Lighting {
     // Tiles in view, plus a margin for light sources (radius up to 255 px).
     const tx0=Math.floor(cam.x/32)-8,ty0=Math.floor(cam.y/32)-8,tx1=Math.ceil((cam.x+SW)/32)+8,ty1=Math.ceil((cam.y+SH)/32)+8,cols=tx1-tx0+1;
     // Darkness per tile from its zone (modLighting UpdateLights per zone).
-    const dark=new Int16Array(cols*(ty1-ty0+1));
+    // The same tiles, light level and map as last frame (the view moved within a tile): the darkness
+    // grid, spill included, is the same - kept rather than worked out again every frame.
+    const darkKey=`${tx0},${ty0},${outdoor},${flags}`;
+    if(this.darkCache?.map===map&&this.darkCache.key===darkKey){var dark=this.darkCache.dark;}
+    else{
+    var dark=new Int16Array(cols*(ty1-ty0+1));
     for(let ty=ty0;ty<=ty1;ty++)for(let tx=tx0;tx<=tx1;tx++)dark[(ty-ty0)*cols+tx-tx0]=this.darkness(map.zones?zoneAt(map,tx,ty).flags:flags,outdoor);
     // A darker zone's darkness spills a few tiles into the lighter one next to it, fading out
     // (a web-port softening: an always-dark zone met its neighbour in a hard line). Inside the
@@ -93,6 +110,8 @@ export class Lighting {
           for(let dx=-R;dx<=R;dx++){const xx=x+dx;if(xx<0||xx>=cols)continue;const n=src[yy*cols+xx];if(n<=v)continue;
             const w=n*(R+1-Math.max(Math.abs(dx),Math.abs(dy)))/(R+1);if(w>v)v=w;}}
         dark[y*cols+x]=Math.round(v);}}
+    this.darkCache={map,key:darkKey,dark};
+    }
     const darknessAt=(tx,ty)=>tx>=tx0&&tx<=tx1&&ty>=ty0&&ty<=ty1?dark[(ty-ty0)*cols+tx-tx0]:outdoor;
     const ambientAt=(tx,ty)=>255-darknessAt(tx,ty);
     const special=[],sources=[],opts=new Uint8Array(dark.length);let anyDark=false;

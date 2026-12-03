@@ -1027,7 +1027,9 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
     lazyTimer.unref?.();
   }
   function flushLazySave(){if(lazyTimer){clearTimeout(lazyTimer);lazyTimer=null;try{commit(null,()=>({ok:true,event:'save'}),null,{scope:'all'});}catch(error){console.error('Deferred save failed:',error.message);}}}
-  function commit(id,mutate,commandId=null,{scope,lazySave=false}={}){
+  // areas: the shared areas the change can touch (a plain step: those around the mover); only they
+  // are copied for rollback (the whole world's monsters were copied for every command).
+  function commit(id,mutate,commandId=null,{scope,lazySave=false,areas=null}={}){
     if(scope===undefined)scope=liveRuntime?[...liveRuntime.clients.keys()]:'all';
     if(scope==='all')scope=null;
     const inScope=scope?new Set([...scope,...(id===null?[]:[id])].filter(sid=>sessions.has(sid))):null;
@@ -1037,7 +1039,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
     const previous={
       sessions:[...sessions].filter(([sid])=>!inScope||inScope.has(sid)).map(([sid,s])=>[sid,snapshotSession(s)]),
       shared:{
-        maps:structuredClone(combatEngine.shared.maps),
+        maps:areas?{...combatEngine.shared.maps,...Object.fromEntries(areas.filter(a=>Object.hasOwn(combatEngine.shared.maps,a)).map(a=>[a,structuredClone(combatEngine.shared.maps[a])]))}:structuredClone(combatEngine.shared.maps),
         parameters:structuredClone(combatEngine.shared.parameters),
         guilds:combatEngine.shared.guilds.serialize(),
         mapTicks:structuredClone(combatEngine.shared.mapTicks),
@@ -1213,7 +1215,8 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
     const st=fromBundle?null:await stat(full),stamp=fromBundle?'bundle':`${st.size}:${st.mtimeMs}`;
     const hit=staticFiles.get(urlPath);if(hit?.stamp===stamp)return hit;
     const bytes=fromBundle||await readFile(full),etag=`"${createHash('sha1').update(bytes).digest('base64url').slice(0,22)}"`;
-    const text=/^(text\/|application\/(javascript|json)|image\/svg)/.test(file[1]);
+    // (uncompressed WAV sounds shrink by ~40% too)
+    const text=/^(text\/|application\/(javascript|json)|image\/svg|audio\/wav)/.test(file[1]);
     const big=text&&bytes.length>1024;
     // gzip at once (fast); brotli at its best quality made on the thread pool (~0.6 s for all the
     // code at once on the main thread): served gzipped until it is ready.
@@ -2342,7 +2345,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
           }
           if(moved.ok){const greeting=npcGreeting(session);if(greeting)stepped={...stepped,notices:[...(stepped.notices??[]),greeting]};}
           return {...stepped,moveStep,...(plainStep&&stepped.ok&&stepped.event==='move'?{stepOnly:true}:{})};
-        },plainStep?{scope:[data.sessionId],lazySave:true}:undefined);
+        },plainStep?{scope:[data.sessionId],lazySave:true,areas:combatEngine.areasInSight(session.state.mapId,session.state.x,session.state.y,14).map(a=>a.id)}:undefined);
         return reply(result);
       }
       if (req.method==='GET' || req.method==='HEAD') {

@@ -114,6 +114,7 @@ async function syncLoad(){
   const name=current?.identity?.name;if(!name||syncState.name===name)return;syncState={name,loaded:false,timer:null};
   try{
     const r=await api('/api/prefs');const local=Number(storage(()=>localStorage.getItem(`${SYNC_AT}.${name}`))??0)||0;
+    if(typeof r?.data==='string')syncState.lastSent=r.data; // what the server holds: no need to send it back
     if(r?.data&&r.at>local){const b=JSON.parse(r.data);
       if(b.prefs&&typeof b.prefs==='object'){Object.assign(prefs,b.prefs);prefs.fx=fxFrom(b.prefs);prefs.fxVersion=fxVersion();
         // keys: the new actions start at their defaults; an old default pick-up key moves to Enter
@@ -192,6 +193,7 @@ function soundBuffer(n){
 function playElement(n,volume){try{const a=(sounds[n]??=new Audio(`/sounds/sound${n}.wav`)).cloneNode();a.volume=volume;a.play().catch(()=>{});}catch{}}
 // at: {dx, dy} in tiles from you: the sound comes from there (left/right, ahead/behind, fainter
 // with distance; Web Audio's HRTF panner). Without Web Audio, positioned sounds are not played.
+let positional=[];
 function playSound(n,at=null){
   const volume=Math.min(1,prefs.soundVolume/100);if(!(volume>0))return;
   const context=audio();if(!context){if(!at)playElement(n,volume);return;}
@@ -200,7 +202,10 @@ function playSound(n,at=null){
     if(!buffer){if(!at)playElement(n,volume);return;}
     const source=context.createBufferSource(),gain=context.createGain();
     source.buffer=buffer;gain.gain.value=volume;let out=gain;
-    if(at){try{const p=context.createPanner();p.panningModel='HRTF';p.distanceModel='linear';p.refDistance=1;p.maxDistance=14;p.rolloffFactor=1;
+    // Other players' sounds: plain left/right panning (HRTF, a head model per sound, was heavy with
+    // a crowd walking), at most 6 in half a second (more is a blur anyway).
+    if(at){const t=performance.now();positional=positional.filter(x=>t-x<500);if(positional.length>=6)return;positional.push(t);
+      try{const p=context.createPanner();p.panningModel='equalpower';p.distanceModel='linear';p.refDistance=1;p.maxDistance=14;p.rolloffFactor=1;
       // The screen is the ground seen from above: right is +x, up the screen is ahead (-z).
       if(p.positionX){p.positionX.value=at.dx;p.positionY.value=0;p.positionZ.value=at.dy;}else p.setPosition(at.dx,0,at.dy);
       gain.connect(p);out=p;}catch{}}
@@ -1191,7 +1196,8 @@ function renderLights(){
 let quests={list:null,waypoint:0,version:null,loading:false},questRoute=null,routeAsked=0,routeTimer=null;
 async function loadQuests(){
   if(!sessionId||quests.loading)return;quests.loading=true;
-  try{const r=await api('/api/quests');quests={...quests,list:r.quests,waypoint:r.waypoint,version:r.version};}
+  const asked=current?.questState;
+  try{const r=await api('/api/quests');quests={...quests,list:r.quests,waypoint:r.waypoint,version:r.version,loadedKey:asked?`${asked.version}:${asked.completed}:${asked.waypoint}`:null};}
   catch(error){announce(error.message,true);}
   finally{quests.loading=false;}
   if(sidePanel==='quests')renderSpells();
@@ -1270,7 +1276,8 @@ function questsTick(){
   const key=`${q.version}:${q.completed}:${q.waypoint}`;
   if(quests.seen!==key){
     const waypointChanged=quests.seenWaypoint!==q.waypoint;quests.seen=key;quests.seenWaypoint=q.waypoint;quests.waypoint=q.waypoint;
-    if(sidePanel==='quests'||quests.list)loadQuests();
+    // (not again for the state the list was just loaded for: it was fetched twice at sign-in)
+    if((sidePanel==='quests'||quests.list)&&quests.loadedKey!==key)loadQuests();
     if(waypointChanged){questRoute=null;if(q.waypoint)fetchRoute();}
   }
   trimRoute();
