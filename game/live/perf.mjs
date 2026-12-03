@@ -19,7 +19,7 @@ export class PerfTrace {
   record(kind,label,ms){
     this.records.unshift({at:Date.now(),kind,label,ms:Math.round(ms)});if(this.records.length>KEEP)this.records.length=KEEP;
     const t=this.totals.get(label)??{count:0,total:0,max:0};t.count++;t.total+=ms;t.max=Math.max(t.max,ms);this.totals.set(label,t);
-    if(ms>=LOG_MS)this.log(`[perf] ${kind==='stall'?'Event loop stalled':'Slow'} ${Math.round(ms)} ms: ${label}`);
+    if(ms>=LOG_MS)this.log(`[perf] ${new Date().toISOString()} ${kind==='stall'?'Event loop stalled':'Slow'} ${Math.round(ms)} ms: ${label}`);
   }
   timed(label,fn){
     const previous=this.label,start=this.now();this.busy(label);

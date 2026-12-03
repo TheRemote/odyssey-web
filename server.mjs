@@ -119,6 +119,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
   const { Bank } = await import('./game/npcs/bank.mjs');
   // Staff edits from /inspector are an overlay on the exported data (see game/editor/content.mjs).
   const perf=new PerfTrace();perf.start();
+  console.log(`[start] ${new Date().toISOString()} server starting`);
   const contentStore=new ContentStore(saveFile?saveFile.replace(/\.json$/,'-content.json'):null);
   {const save=contentStore.save.bind(contentStore);contentStore.save=(...a)=>perf.timed('save world content (maps, scripts...)',()=>save(...a));}
   const contentEdits=contentStore.load();
