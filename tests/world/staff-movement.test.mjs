@@ -48,7 +48,7 @@ test('pressing Shift mid-run: the normal step right after a staff step is not re
   const pc=await player(t,api,'Walker');
   api.internals.commit(pc.id,()=>{Object.assign(pc.session.state,{mapId:1,...spot,direction:3});return {ok:true};});pc.session.lastMove=0;
   // (a few steps bunched by the network are allowed; a rapid burst is not all accepted)
-  const events=[];for(let i=0;i<6;i++)events.push((await api.post('/api/move',{sessionId:pc.id,direction:i%2?'left':'right'})).data.event);
+  const events=[];for(let i=0;i<8;i++)events.push((await api.post('/api/move',{sessionId:pc.id,direction:i%2?'left':'right'})).data.event);
   assert.ok(events.includes('cooldown'),events.join(','));
 });
 
@@ -77,9 +77,9 @@ test('players are held to the game step time: a client sending steps faster than
   for(const t2 of map.tiles){let ok=true;for(let i=0;i<=8&&ok;i++){const u=tileAt(map,t2.x+i,t2.y);ok=!!u&&u.att===0&&!u.att2;}if(ok){spot={x:t2.x,y:t2.y};break;}}
   assert.ok(spot,'open ground');
   api.internals.commit(pc.id,()=>{Object.assign(pc.session.state,{mapId:1,...spot,direction:3});return {ok:true};});pc.session.lastMove=0;
-  // Eight steps 120 ms apart (a walk is 416 ms a step): a few go on the allowance for steps the
-  // network bunches, then the client is held to a walk's pace. (At the old 90 ms all eight went.)
-  const events=[];for(let i=0;i<8;i++){events.push((await api.post('/api/move',{sessionId:pc.id,direction:'right'})).data.event);await new Promise(r=>setTimeout(r,120));}
+  // Fourteen steps 120 ms apart (a walk is 416 ms a step): up to five go on the allowance for
+  // steps the network bunches, then the client is held to a walk's pace.
+  const events=[];for(let i=0;i<14;i++){events.push((await api.post('/api/move',{sessionId:pc.id,direction:'right'})).data.event);await new Promise(r=>setTimeout(r,120));}
   const moved=pc.session.state.x-spot.x;
-  assert.ok(moved>=3&&moved<=6,`moved ${moved} tiles`);assert.ok(events.includes('cooldown'),'later steps refused');
+  assert.ok(moved>=5&&moved<=10,`moved ${moved} tiles`);assert.ok(events.includes('cooldown'),'later steps refused');
 });

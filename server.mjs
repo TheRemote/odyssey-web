@@ -2225,7 +2225,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
         // Pace: each accepted step moves the earliest-next-step clock on by the time a step takes
         // (a walking step is 416 ms, a running one 208 ms - animation.mjs; 40 ms for staff),
         // a little less for timer jitter; a step is refused only while that clock is more than
-        // three steps ahead. The average speed is held to the game's, but steps the network
+        // five steps ahead. The average speed is held to the game's, but steps the network
         // delivers bunched together aren't refused (a refused step snaps the client back a tile).
         // (It was 90 ms for everyone: a modified client could walk four times as fast.)
         // A running request gets a run's pace even as the energy runs out: the client (which hears
@@ -2234,7 +2234,10 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
         const now=Date.now(),interval=free?40:data.running===true?195:395;
         if(!session.lastMove)session.moveClock=0; // lastMove 0: no wait owed (login, tests)
         const clock=Math.max(session.moveClock??0,now);
-        if(clock-now>interval*3) return reply({ok:false,event:'cooldown',message:''});
+        // Five steps' grace: the client keeps up to four moves in flight (MOVES_AHEAD), and a
+        // network stall can deliver all of them at once (three steps' grace refused the last one
+        // when a little was already owed: a snap back). The average pace still holds.
+        if(clock-now>interval*5) return reply({ok:false,event:'cooldown',message:''});
         // IsVacant (modServer.bas) counts live monsters as occupied, and the
         // aggro scan (modMovement.bas:76-104) runs only after a tile move.
         const result=execute(()=>{
