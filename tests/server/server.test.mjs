@@ -1,10 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
 import {start,player} from '../helpers/live-world.mjs';
-
-const serverUrl = new URL('../../server.mjs', import.meta.url);
-test('web server implementation exists', () => assert.ok(existsSync(serverUrl), 'server.mjs is not implemented'));
 
 test('real HTTP API serves maps and per-account players without exposing private exports', async (t) => {
   const api = await start(t), base = api.origin;

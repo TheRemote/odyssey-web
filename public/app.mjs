@@ -1515,6 +1515,10 @@ function renderOptions(){
 // Key rebinding: click an action's key, then press the new one. A key already bound to
 // another action moves here (that action takes this one's old key).
 let rebinding=null;
+// The key a binding names, the same with Shift held (Shift+1 types '!', Shift+A 'A'): letters and
+// digits by the physical key, anything else by its character. Shift runs, so a hotbar key pressed
+// while running must still match.
+function keyOf(e){const m=/^(?:Digit|Numpad)(\d)$/.exec(e.code??'')??/^Key([A-Z])$/.exec(e.code??'');return m?m[1].toLowerCase():e.key.toLowerCase();}
 const keyName=k=>({' ':'Space',enter:'Enter',control:'Ctrl',alt:'Alt',"'":"' (quote)",';':'; (semicolon)'})[k]??(k.length===1?k.toUpperCase():k);
 function renderKeys(){
   $('key-list').replaceChildren(...Object.keys(KEY_DEFAULTS).flatMap(a=>[h('span',{},KEY_LABELS[a]),
@@ -2008,10 +2012,10 @@ document.addEventListener('keydown',e=>{
   // frmMain Form_KeyDown: PgUp/PgDn scroll the chat back and forth.
   if(e.key==='PageUp'||e.key==='PageDown'){e.preventDefault();const log=$('chat-log');log.scrollBy({top:(e.key==='PageUp'?-1:1)*Math.max(40,log.clientHeight*0.75)});return;}
   // Attack (Options → Keys, Ctrl by default): held, it keeps attacking what you face.
-  if(e.key.toLowerCase()===prefs.keys.attack){if(e.key.length===1||e.key==='Alt')e.preventDefault();ctrlHeld=true;attackFacing();return;}
+  if(keyOf(e)===prefs.keys.attack){if(e.key.length===1||e.key==='Alt')e.preventDefault();ctrlHeld=true;attackFacing();return;}
   if((e.ctrlKey||e.metaKey||e.altKey)&&!/^F([1-9]|10)$/.test(e.key))return;
   // Single-key actions (Options → Keys); movement keys are handled by movement-input.mjs.
-  const action=['pickup','chat','command','reply','tell','broadcast','map','minimap'].find(a=>prefs.keys[a]===e.key.toLowerCase());
+  const action=['pickup','chat','command','reply','tell','broadcast','map','minimap'].find(a=>prefs.keys[a]===keyOf(e));
   const typeInto=text=>{e.preventDefault();$('chat-input').value=text;$('chat-input').focus();};
   if(action==='chat')return typeInto('');
   if(action==='command')return typeInto('/');
@@ -2024,7 +2028,7 @@ document.addEventListener('keydown',e=>{
   // Hotbar slots: with a spell or skill selected in its panel, the slot's key puts it there;
   // otherwise the key uses what the slot holds.
   if(['+','=','-','_'].includes(e.key)&&!e.ctrlKey&&!e.metaKey){e.preventDefault();setZoom(['+','='].includes(e.key)?1:-1);return;}
-  const slot=SLOTS.find(n=>!e.ctrlKey&&!e.altKey&&!e.metaKey&&prefs.keys[`slot${n}`]===e.key.toLowerCase());
+  const slot=SLOTS.find(n=>!e.ctrlKey&&!e.altKey&&!e.metaKey&&prefs.keys[`slot${n}`]===keyOf(e));
   if(slot){
     e.preventDefault();
     if((sidePanel==='magic'||sidePanel==='skills')&&selectedSpell!==null&&prefs.hotkeys[slot]!==selectedSpell){
@@ -2034,7 +2038,7 @@ document.addEventListener('keydown',e=>{
     if(prefs.hotkeys[slot]!==undefined)cast(prefs.hotkeys[slot]);
   }
 });
-document.addEventListener('keyup',e=>{if(e.key.toLowerCase()===prefs.keys.attack)ctrlHeld=false;});
+document.addEventListener('keyup',e=>{if(keyOf(e)===prefs.keys.attack)ctrlHeld=false;});
 addEventListener('blur',()=>{ctrlHeld=false;});
 
 /* ------------------------------------------------------------------ mouse */

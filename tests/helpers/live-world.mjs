@@ -41,3 +41,9 @@ export async function player(t,api,name,{classId=1,username=`t${crypto.randomUUI
 }
 
 export const settle=(ms=250)=>new Promise(r=>setTimeout(r,ms));
+// Waits until check() is true (polled), up to `timeout` ms: for a result that arrives through the
+// live world's ticks or stream, which a fixed wait sometimes missed on a busy machine.
+export async function until(check,{timeout=5000,every=20}={}){
+  const end=Date.now()+timeout;
+  for(;;){let ok=false;try{ok=await check();}catch{}if(ok)return true;if(Date.now()>end)return false;await new Promise(r=>setTimeout(r,every));}
+}

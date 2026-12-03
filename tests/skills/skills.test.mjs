@@ -6,7 +6,7 @@ import path from 'node:path';
 import {readFileSync,mkdtempSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {Skills,SKILL_OBJECTS,nextSkillLevel,validSkills,readSkill,giveSkillExp,setSkillLevel,validMagic,readMagic,giveMagicExp,setMagicLevel} from '../../game/players/skills.mjs';
-import {start,player,settle,at} from '../helpers/live-world.mjs';
+import {start,player,settle,until,at} from '../helpers/live-world.mjs';
 
 const ROOT=new URL('../../',import.meta.url);
 const catalog=JSON.parse(readFileSync(new URL('data/game/catalog.json',ROOT),'utf8'));
@@ -132,7 +132,7 @@ test('live: /api/skill chops lumber in Crendale, other players see the swing and
   const before=b.events.length;
   const r=await api.post('/api/skill',{sessionId:a.id,skillId:3});
   assert.equal(r.status,200);
-  await settle();
+  await until(()=>a.session.inventory.items.some(i=>i.objectId===215)&&b.events.slice(before).some(e=>e.type==='float.text')&&b.events.slice(before).some(e=>e.type==='actor.attack')&&a.notices().includes('You chop 1 lumber!'));
   assert.ok(a.session.inventory.items.some(i=>i.objectId===215&&i.value===1),'one lumber');
   assert.equal(a.session.state.energy,15);
   assert.deepEqual(readSkill(a.session,3),{level:1,experience:0});
