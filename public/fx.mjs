@@ -354,8 +354,15 @@ export class AmbientLife {
     const bx=Math.floor((cam.x+192)/384),by=Math.floor((cam.y+192)/384),slot=Math.floor(Date.now()/300000);
     let h=Math.imul(bx*73856093^by*19349663^slot*83492791,0x9e3779b1)>>>0;h=(h^(h>>>15))>>>0;const r=(h%1000)/1000;
     const inView=!outdoors?0:day?(r<0.35?0:Math.round(1+r*5)):(r<0.3?0:r<0.8?Math.round(2+(r-0.3)*8):r<0.95?Math.round(6+(r-0.8)*27):Math.round(12+(r-0.95)*120));
-    const M=160,area=((384+2*M)/384)**2,want=Math.round(inView*area),kind=day?'butterfly':'firefly';
+    const M=160,area=((384+2*M)/384)**2,kind=day?'butterfly':'firefly';
     const x0=cam.x-M,y0=cam.y-M,x1=cam.x+384+M,y1=cam.y+384+M;
+    // Scaled by how much of the ground around is grass (they only live over grass): a few
+    // patches in a bog get a butterfly or two, not the whole view's share crowded onto them.
+    const key=`${Math.floor(x0/32)},${Math.floor(y0/32)}`;
+    if(this.shareKey!==key){this.shareKey=key;let g=0,n=0;
+      for(let ty=Math.floor(y0/32);ty<=Math.floor(y1/32);ty+=2)for(let tx=Math.floor(x0/32);tx<=Math.floor(x1/32);tx+=2){n++;if(isGrass(tx,ty))g++;}
+      this.share=n?g/n:0;}
+    const want=inView&&this.share>0?Math.max(1,Math.round(inView*area*this.share)):0;
     this.items=this.items.filter(b=>b.kind===kind&&b.x>x0-32&&b.x<x1+32&&b.y>y0-32&&b.y<y1+32&&now-b.born<b.life);
     // The first fill (a new place or nightfall) may be anywhere; after that, new ones start off
     // screen and drift in, never popping up in view.
@@ -364,6 +371,8 @@ export class AmbientLife {
       const x=x0+Math.random()*(x1-x0),y=y0+Math.random()*(y1-y0);
       if(!first&&x>cam.x-16&&x<cam.x+400&&y>cam.y-16&&y<cam.y+400)continue;
       if(!isGrass(Math.floor(x/32),Math.floor(y/32)))continue;
+      // never more than two close together (a small patch is not a swarm)
+      if(this.items.filter(b=>Math.abs(b.x-x)<64&&Math.abs(b.y-y)<64).length>=2)continue;
       // Sizes: most small, some bigger (a skewed spread, 0.5-2).
       const u=Math.random();
       this.items.push({kind,x,y,born:first?now-Math.random()*4000:now,life:9000+Math.random()*12000,seed:Math.random()*1000,size:0.5+u*u*1.5,color:['#ffd34d','#ffffff','#8ad8ff','#ff9ad5'][Math.floor(Math.random()*4)]});
