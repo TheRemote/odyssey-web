@@ -129,7 +129,9 @@ const saveSession=id=>storage(()=>localStorage.setItem(SESSION_KEY,id));
 const readSession=()=>storage(()=>localStorage.getItem(SESSION_KEY));
 const clearSession=()=>storage(()=>localStorage.removeItem(SESSION_KEY));
 
-async function api(path,body,{cache='no-store'}={}){
+// GETs revalidate (a reply that is unchanged comes back as 304, using the browser's copy); the
+// server marks private and changing replies no-store.
+async function api(path,body,{cache='no-cache'}={}){
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
   try{
     // GETs name the session in a header (kept out of addresses and so out of server logs).
@@ -997,9 +999,12 @@ let frames=0,frameRate=0,frameWindow=0;
 // Frames per second and the round trip to the server (a small request every 5 s while in the
 // game), shown dimly in the top bar.
 let pingMs=null,pingAt=0;
+const notePing=ms=>{pingMs=Math.round(ms);pingAt=performance.now();};
 function showNetstats(){
   const el=$('netstats');if(!el||!current)return;
-  if(performance.now()-pingAt>5000){pingAt=performance.now();const t0=performance.now();
+  // The round trip of the moves being sent anyway (notePing); a request of its own only after 15 s
+  // without one (standing still).
+  if(performance.now()-pingAt>15000){pingAt=performance.now();const t0=performance.now();
     fetch('/api/health',{cache:'no-store'}).then(()=>{pingMs=Math.round(performance.now()-t0);}).catch(()=>{pingMs=null;});}
   const text=`${frameRate} fps${pingMs===null?'':` · ${pingMs} ms`}`;if(el.textContent!==text)el.textContent=text;
   el.classList.toggle('slow',pingMs!==null&&pingMs>250);
@@ -1166,7 +1171,10 @@ async function loadQuests(){
   if(sidePanel==='quests')renderSpells();
   questDistance();
 }
-async function fetchRoute(){
+// One route request at a time: a second ask while one is out waits for that one.
+let routeFlight=null;
+function fetchRoute(){if(!routeFlight)routeFlight=fetchRouteOnce().finally(()=>{routeFlight=null;});return routeFlight;}
+async function fetchRouteOnce(){
   routeAsked=performance.now();
   if(!sessionId||!quests.waypoint){questRoute=null;return;}
   try{const r=await api('/api/quests?route=1');
@@ -1214,7 +1222,14 @@ function trimRoute(){
   else{
     const [m,x,y]=questRoute.path[0]??[];
     const nextTo=questRoute.path.length&&m===s.mapId&&Math.abs(x-s.x)+Math.abs(y-s.y)<=1;
-    if(!nextTo&&questRoute.path.length){clearTimeout(routeTimer);routeTimer=setTimeout(fetchRoute,Math.max(0,700-(performance.now()-routeAsked)));}
+    // Off the line: within 4 tiles of a point of it, join it there (the line is drawn from the
+    // player to that point) with no new route; farther, ask the server again - at most every 3 s
+    // (each is a search on the server; it was every 0.7 s while a player wandered off the line).
+    if(!nextTo&&questRoute.path.length){
+      let best=-1,bestD=5;for(let k=0;k<questRoute.path.length&&k<400;k++){const [pm,px,py]=questRoute.path[k];if(pm!==s.mapId)continue;const d=Math.max(Math.abs(px-s.x),Math.abs(py-s.y));if(d<bestD){bestD=d;best=k;}}
+      if(best>0)questRoute.path=questRoute.path.slice(best);
+      else if(best<0){clearTimeout(routeTimer);routeTimer=setTimeout(fetchRoute,Math.max(0,3000-(performance.now()-routeAsked)));}
+    }
   }
   // Arriving ends the guidance: the waypoint is cleared (the panel offers Set waypoint again).
   questDistance();
@@ -1759,8 +1774,8 @@ function move(direction,{running=false}={}){
   sendPredictedMove(step,direction,running,free);
 }
 async function sendPredictedMove(step,direction,running,free=false){
-  let receipt=null;
-  try{receipt=await api('/api/move',free?{sessionId,direction,free}:{sessionId,direction,running});}
+  let receipt=null;const sentAt=performance.now();
+  try{receipt=await api('/api/move',free?{sessionId,direction,free}:{sessionId,direction,running});notePing(performance.now()-sentAt);}
   catch(error){
     pendingMoves=pendingMoves.filter(m=>m!==step);if(!pendingMoves.length)settleMove();
     announce(error.message,true);

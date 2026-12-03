@@ -446,7 +446,15 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
   // The player's way: the rest of the quest's way when they stand on it; otherwise a short search
   // to the nearest point of it, then the rest; a full (capped) search only when there is no
   // way worked out yet or it can't be joined.
+  // A route asked for again within a second from the same spot is the same answer (many players
+  // with waypoints walking about would otherwise each start a search every request).
+  const recentRoutes=new WeakMap();
   function playerRoute(session,questId){
+    const s0=session.state,keyNow=`${questId}:${s0.mapId}:${s0.x}:${s0.y}:${reachRev}:${guideKey(questId)}`,last=recentRoutes.get(session);
+    if(last&&last.key===keyNow&&Date.now()-last.at<1000)return last.route;
+    const route=playerRouteFresh(session,questId);recentRoutes.set(session,{key:keyNow,at:Date.now(),route});return route;
+  }
+  function playerRouteFresh(session,questId){
     busy(`quest route ${questId} for ${session.name}`);
     const s=session.state,from={mapId:s.mapId,x:s.x,y:s.y},keys=[...new Set((session.inventory?.items??[]).map(i=>i.objectId))];
     const e=guideCache.get(questId),raw=e?.key===guideKey(questId)?e.ready?.raw:null;
@@ -1175,18 +1183,39 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
       // Doors and map resets reach players in the stream's own update events
       // (game/live/events.mjs: door.open/door.close, entities leaving), like every other change.
   }
+  // Static files in memory: bytes, a content ETag and (text) a gzipped copy. The public bundle is
+  // fixed for the running build; an asset is re-read when its file changes (size or time).
+  const staticFiles=new Map();
+  async function staticEntry(urlPath,file){
+    const fromBundle=publicBundle.get(urlPath),full=path.join(ROOT,file[0]);
+    const st=fromBundle?null:await stat(full),stamp=fromBundle?'bundle':`${st.size}:${st.mtimeMs}`;
+    const hit=staticFiles.get(urlPath);if(hit?.stamp===stamp)return hit;
+    const bytes=fromBundle||await readFile(full),etag=`"${createHash('sha1').update(bytes).digest('base64url').slice(0,22)}"`;
+    const text=/^(text\/|application\/(javascript|json)|image\/svg)/.test(file[1]);
+    const entry={stamp,bytes,etag,gzip:text&&bytes.length>1024?gzipSync(bytes,{level:9}):null};
+    staticFiles.set(urlPath,entry);return entry;
+  }
   const server=http.createServer(async (req,res)=> {
     busy(`${req.method} ${(req.url??'').split('?')[0]}`);res.once('finish',()=>perf.idle());
     res.setHeader('X-Content-Type-Options','nosniff');
     res.setHeader('Referrer-Policy','same-origin');
-    res.setHeader('Content-Security-Policy',"default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+    // The page policy is for documents; API replies (JSON, the event stream) don't need it (it was
+    // ~200 bytes on every move's reply).
+    if(!(req.url??'').startsWith('/api/'))res.setHeader('Content-Security-Policy',"default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
     // Larger replies (the catalog, map list, inspector data) go out gzipped when the browser
     // accepts it; small ones aren't worth compressing.
     function json(status,value) {
       // An inspector reply waits until its saves are on disk (written in the background).
       if((req.url??'').startsWith('/api/inspector/')&&(contentStore.writing||contentStore.pending)){contentStore.settled().then(error=>error&&status<400?json(500,{error:`The change is made in the game but could not be written to disk yet (${error.message}); it is retried, and kept until it is.`}):json(status,value));return;}
       const text=JSON.stringify(value),gzip=text.length>=4096&&/\bgzip\b/.test(req.headers['accept-encoding']??'');
-      const head=enc=>res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store',...(enc?{'Content-Encoding':'gzip',Vary:'Accept-Encoding'}:{})});
+      // A larger GET reply (the map list, catalog, quests) carries an ETag: unchanged, the browser's
+      // copy is used (304) instead of sending it again.
+      if(req.method==='GET'&&status===200&&text.length>=4096){
+        const etag=`"${createHash('sha1').update(text).digest('base64url').slice(0,22)}"`;
+        if(req.headers['if-none-match']===etag){res.writeHead(304,{'Cache-Control':'private, no-cache',ETag:etag,Vary:'Accept-Encoding'});res.end();return;}
+        res.setHeader('ETag',etag);res.setHeader('Cache-Control','private, no-cache');
+      }
+      const head=enc=>res.writeHead(status,{'Content-Type':'application/json; charset=utf-8',...(res.hasHeader('Cache-Control')?{}:{'Cache-Control':'no-store'}),...(enc?{'Content-Encoding':'gzip',Vary:'Accept-Encoding'}:{})});
       // Compressed on the thread pool (a large reply compressed here held up the whole game).
       if(!gzip){head(false);res.end(text);return;}
       gzipAsync(text,(error,zipped)=>{if(res.headersSent||res.destroyed)return;if(error){head(false);res.end(text);}else{head(true);res.end(zipped);}});
@@ -2299,8 +2328,15 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
         // (tools/record_music_windows.py).
         if (!file && /^\/music\/mus[0-9]{1,2}\.opus$/.test(url.pathname))return sendRange(req,res,path.join(ROOT,`assets${url.pathname}`),'audio/ogg');
         if (file) {
-          const bytes=publicBundle.get(url.pathname) || await readFile(path.join(ROOT,file[0]));
-          res.writeHead(200,{'Content-Type':file[1],'Content-Length':bytes.length,'Cache-Control':file[0].startsWith('assets/')?'public, max-age=3600':'no-cache'});
+          // Kept in memory with a content ETag (a repeat visit gets 304, not the bytes again) and,
+          // for text, a gzipped copy made once. Art and sounds may be kept a day; code and pages
+          // are checked each load (cheap with the ETag). An asset replaced on disk is read again.
+          const entry=await staticEntry(url.pathname,file);
+          const headers={'Content-Type':file[1],'Cache-Control':file[0].startsWith('assets/')?'public, max-age=86400':'no-cache',ETag:entry.etag,Vary:'Accept-Encoding'};
+          if(req.headers['if-none-match']===entry.etag){res.writeHead(304,headers);return res.end();}
+          const zipped=entry.gzip&&/\bgzip\b/.test(req.headers['accept-encoding']??'');
+          const bytes=zipped?entry.gzip:entry.bytes;
+          res.writeHead(200,{...headers,'Content-Length':bytes.length,...(zipped?{'Content-Encoding':'gzip'}:{})});
           return res.end(req.method==='HEAD'?undefined:bytes);
         }
       }
