@@ -166,6 +166,15 @@ function audio(){
   if(audioContext)for(let n=1;n<=9;n++)soundBuffer(n);
   return audioContext||null;
 }
+// The original client's greeting, "Welcome to Odyssey Classic" (sound 7, PlayWav 7 as it
+// started): played once a page load on entering the game; a browser that won't play sound
+// before the player has clicked or pressed a key gets it on the first one.
+let welcomed=false;
+function welcomeVoice(){
+  if(welcomed)return;welcomed=true;
+  const ctx=audio();if(ctx&&ctx.state==='suspended'){const go=()=>{removeEventListener('pointerdown',go,true);removeEventListener('keydown',go,true);playSound(7);};addEventListener('pointerdown',go,true);addEventListener('keydown',go,true);return;}
+  playSound(7);
+}
 function soundBuffer(n){
   if(!soundBuffers.has(n))soundBuffers.set(n,fetch(`/sounds/sound${n}.wav`).then(r=>{if(!r.ok)throw new Error(r.status);return r.arrayBuffer();}).then(b=>audioContext.decodeAudioData(b)).catch(()=>null));
   return soundBuffers.get(n);
@@ -1690,7 +1699,7 @@ async function run(path,body,fallback,{exclusive=true}={}){
 // warps, edges, script tiles, monsters in the way) still waits for its answer. Until
 // the server has applied the step, updates keep the predicted position; if the
 // server disagrees, its position wins and the player walks (or snaps) back.
-const WALKABLE=new Set([0,5,6,7,10,18,21,22,23]);
+const WALKABLE=new Set([0,5,6,7,10,17,18,21,22,23]); // 17: directional walls, checked by their bits
 // Moves are streamed: up to MOVES_AHEAD sent and not yet answered, as the original client
 // wrote them to its socket. The pace is the step timer (nextMoveAt), not the round trip to
 // the server, so it doesn't change with the connection.
@@ -1705,7 +1714,15 @@ function predictedStep(direction,free=false){
   if(!from||!to)return null;
   if(free){if([2,8,9,11,12].includes(to.att)||to.att2===11)return null;}
   else{
-    if(from.att===17||from.att2===17||!WALKABLE.has(to.att)||!WALKABLE.has(to.att2))return null;
+    // A directional wall blocks only the directions its bits name (game/world/movement.mjs:
+    // leaving by bit 1/2/4/7, entering by 3/0/6/5 for up/down/left/right); any other way is a
+    // normal step (every step off one waited for the server: a pause crossing a bridge).
+    const bits={up:[1,3],down:[2,0],left:[4,6],right:[7,5]}[direction];
+    if((from.att===17&&(from.attData[0]&(1<<bits[0])))||(to.att===17&&(to.attData[0]&(1<<bits[1]))))return null;
+    // Lights (19) and light dampening (20) are walked over unless their wall flag is set, as on
+    // the server (each one waited for the server before: a pause at every lamp).
+    const open=t=>WALKABLE.has(t.att)||(t.att===19&&!(t.attData[2]&1))||(t.att===20&&!(t.attData[3]&1));
+    if(from.att2===17||to.att2===17||!open(to)||!WALKABLE.has(to.att2))return null;
     if(current.combat?.monsters?.some(m=>m.x===x&&m.y===y))return null;
   }
   return {mapId:s.mapId,x,y,direction:DIRS.indexOf(direction),revision:null};
@@ -2316,7 +2333,7 @@ async function start(){
     try{snapshot=await api('/api/state');}
     catch(error){if([400,401,404,410].includes(error.status)){sessionId=null;clearSession();showLogin(error.status===404?'':error.message);return;}throw error;}
     connection?.close();connection=createConnection();
-    $('login-screen').hidden=true;$('game-screen').hidden=false;
+    $('login-screen').hidden=true;$('game-screen').hidden=false;welcomeVoice();
     await connection.snapshot(snapshot);ready=false;connection.connect(snapshot.sessionId);
     canvas.focus();
   }catch(error){

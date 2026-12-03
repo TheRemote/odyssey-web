@@ -466,7 +466,6 @@ legend{color:var(--gold);font-family:var(--serif);font-size:13px;letter-spacing:
 .dialog{z-index:1}
 .dialog-title{background:linear-gradient(#3a2314,#1f130b);border-bottom:12px solid transparent;border-image:var(--meander) 0 0 12 0 / 0 0 12px 0 repeat;padding:9px 10px 6px}
 .dialog-title h1{font-family:var(--serif);font-size:21px;font-weight:normal;letter-spacing:.32em;color:var(--gold);text-shadow:0 2px 0 #000,0 0 12px #b5532d66}
-.login-dialog .dialog-title::after{content:"Tell me, O Muse, of the man of many ways\2026";display:block;margin-top:3px;text-align:center;font:italic 11px var(--serif);color:var(--ink-dim);letter-spacing:.05em}
 .status{color:var(--gold)}
 .link-button{color:var(--bronze-hi)}
 
@@ -526,3 +525,4 @@ input[type=checkbox],input[type=radio],input[type=range]{accent-color:var(--terr
 .account-mode-title{margin:0 0 6px;font:normal 16px var(--serif);color:var(--gold);letter-spacing:.06em}
 .account-new-fields{display:grid;gap:4px}
 .character-panel .menu{gap:3px}.character-panel .menu-button{height:21px}
+#login-title{font-size:15px;letter-spacing:.07em;white-space:nowrap;text-align:center}
