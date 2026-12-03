@@ -74,9 +74,10 @@ export class Skills {
     const o=this.options;if(!o)return SKILL_OBJECTS;
     return {smallFish:o.ObjSmallFish,mediumFish:o.ObjMediumFish,largeFish:o.ObjLargeFish,lumber:o.ObjLumber,lowOre:o.ObjLowOre,medOre:o.ObjMedOre,highOre:o.ObjHighOre};
   }
-  // Skills panel (DrawSkillsList): skills 4-6 are listed for staff only.
+  // Skills panel (DrawSkillsList listed 4-6 for staff only): cooking, enchanting and smithing
+  // do nothing (no SKILL4-6 scripts), so they are not listed at all for now.
   describe(session){
-    return Object.entries(SKILLS).filter(([,s])=>!s.staff||(session.access??0)>0).map(([id,s])=>{
+    return Object.entries(SKILLS).filter(([,s])=>!s.staff).map(([id,s])=>{
       const {level,experience}=readSkill(session,Number(id));
       return {id:Number(id),name:s.name,level,experience,next:nextSkillLevel(level),description:s.description};
     });

@@ -98,11 +98,11 @@ test('success chance is 20 + Level/5 percent',()=>{
   s=setup({att:13,level:255});s.draw(0.70,0.9);assert.equal(s.use(1).actorEvent,'player-skill');assert.deepEqual(readSkill(s.session,1),{level:255,experience:0});
 });
 
-test('other skills run SKILL<n> and still cost energy; staff see cooking, enchanting and smithing',()=>{
+test('other skills run SKILL<n> and still cost energy; cooking, enchanting and smithing are not listed (they do nothing)',()=>{
   const s=setup({energy:3});const r=s.use(4);
   assert.equal(r.ok,true);assert.deepEqual(s.hooks,[['SKILL4',[]]]);assert.equal(s.session.state.energy,0);
   assert.deepEqual(s.skills.describe(s.session).map(k=>k.name),['Fishing','Mining','Lumberjacking']);
-  assert.deepEqual(s.skills.describe({...s.session,access:1}).map(k=>k.name),['Fishing','Mining','Lumberjacking','Cooking','Enchanting','Smithing']);
+  assert.deepEqual(s.skills.describe({...s.session,access:1}).map(k=>k.name),['Fishing','Mining','Lumberjacking']);
   assert.deepEqual(s.skills.describe(s.session)[0],{id:1,name:'Fishing',level:0,experience:0,next:0,description:'Catch Fish or whatever else may be lurking in the water.'});
 });
 
