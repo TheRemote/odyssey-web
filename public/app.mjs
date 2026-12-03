@@ -1122,7 +1122,8 @@ function renderLights(){
   void flags;
   setLight('stats',sidePanel==='stats'?'active':current&&!current.character?'on':'dim');
   setLight('party',sidePanel==='party'?'active':current?.party?.invite?'on':'dim');
-  setLight('guilds',current?.guild?.invite?'on':'off');
+  setLight('guilds',openWindow==='guilds'?'active':current?.guild?.invite?'on':'dim');
+  for(const w of ['worldmap','book','bounties','report'])setLight(w,openWindow===w?'active':'dim');
   setLight('options',openWindow==='options'?'active':'dim');
   setLight('inventory',sidePanel==='inventory'?'active':'dim');
   setLight('magic',sidePanel==='magic'?'active':'dim');
