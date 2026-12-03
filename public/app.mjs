@@ -1426,7 +1426,6 @@ function renderBounties(root){
   root.replaceChildren(h('p',{class:'fine'},`The same bounties for everyone. Kills you share with your party count too. New daily bounties in about ${hours} hour${hours===1?'':'s'} (midnight UTC); the weekly one changes on Monday.`),
     h('ul',{class:'book-list'},...bountyList.bounties.map(card)));
 }
-$('open-bounties').addEventListener('click',openBounties);
 function renderBook(root){
   if(!book){root.replaceChildren(h('p',{class:'fine'},'Opening the book…'));return;}
   if(book.error){root.replaceChildren(h('p',{class:'fine'},book.error));return;}
@@ -1440,7 +1439,6 @@ function renderBook(root){
   root.replaceChildren(h('p',{class:'fine'},`${book.monsters.length} of ${book.known} kinds of monster killed. Danger is for you as you are now.`),
     cards.length?h('ul',{class:'book-list'},...cards):h('p',{},'Nothing yet: defeat a monster and it is written here.'));
 }
-$('open-book').addEventListener('click',openBook);
 // Clicking a player: the inspect window (their class, level, guild, what they wear, their
 // description and what CLICKPLAYER said).
 let inspected=null;
@@ -1625,7 +1623,9 @@ for(const b of document.querySelectorAll('.menu-button'))b.addEventListener('cli
   // (movement ignores keys while a button has focus).
   if(['inventory','magic','skills','quests','party','stats'].includes(m)){if(sidePanel!==m){selectedSpell=null;panelDetail=null;}sidePanel=m;if(m==='quests')loadQuests();
     if(m==='stats')$('description-text').value=current?.identity?.description??'';refresh();if(m!=='stats')canvas.focus();return;}
-  if(openWindow===m)closeWindow();else showWindow(m);
+  if(openWindow===m){closeWindow();return;}
+  if(m==='book')return openBook();if(m==='bounties')return openBounties();if(m==='report')return openReport('player');
+  showWindow(m);
 });
 for(const b of document.querySelectorAll('.window-close'))b.addEventListener('click',()=>closeWindow());
 

@@ -262,6 +262,7 @@ legend{color:var(--accent);padding:0 4px}
 .inspect-text{margin:0 0 4px;white-space:pre-wrap}
 #minimap{cursor:pointer}
 .menu .menu-button:last-child:nth-child(7){grid-column:span 2}
+.menu .menu-button:last-child:nth-child(11){grid-column:span 2}
 
 /* The item box with nothing selected: the help text takes the whole width. */
 .item-box.bare{grid-template-columns:1fr}
@@ -524,3 +525,4 @@ input[type=checkbox],input[type=radio],input[type=range]{accent-color:var(--terr
 .login-screen::after{background:linear-gradient(transparent,#06101e 60%),repeating-linear-gradient(172deg,#ffffff0a 0 1px,transparent 1px 11px)}
 .account-mode-title{margin:0 0 6px;font:normal 16px var(--serif);color:var(--gold);letter-spacing:.06em}
 .account-new-fields{display:grid;gap:4px}
+.character-panel .menu{gap:3px}.character-panel .menu-button{height:21px}
