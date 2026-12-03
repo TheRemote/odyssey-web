@@ -31,6 +31,15 @@ const hash=text=>{let h=2166136261;for(const ch of String(text)){h^=ch.charCodeA
 export const LIGHT_COLOURS=['Automatic','Warm (fire)','Blue','Green','Red','White','Violet','No glow'];
 const GLOW_RGB={warm:['255,170,80','255,120,40'],blue:['130,180,255','90,130,255'],green:['150,255,140','80,200,90'],red:['255,110,90','220,50,40'],white:['255,250,235','220,220,210'],violet:['210,150,255','150,90,230']};
 export const glowOf=(code,auto)=>[null,'warm','blue','green','red','white','violet','none'][code]??auto;
+// A glow of each colour drawn once (128 px; scaled to each light): the inner colour at the centre
+// fading through the outer one, as the per-light gradient was.
+const glowSprites=new Map();
+function glowSprite(color){
+  const key=GLOW_RGB[color]?color:'warm';let c=glowSprites.get(key);if(c||typeof document==='undefined')return c;
+  const [c0,c1]=GLOW_RGB[key];c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d'),g=x.createRadialGradient(64,64,0,64,64,64);
+  g.addColorStop(0,`rgba(${c0},1)`);g.addColorStop(0.4,`rgba(${c1},0.44)`);g.addColorStop(1,`rgba(${c1},0)`);x.fillStyle=g;x.fillRect(0,0,128,128);
+  glowSprites.set(key,c);return c;
+}
 // Each source carries `dark`, the darkness of its own tile (0 day – 255).
 export function drawGlows(ctx,sources,now){
   if(!sources?.length)return;
@@ -44,10 +53,9 @@ export function drawGlows(ctx,sources,now){
     const gutter=Math.max(0,Math.sin(now/530+seed*0.7)*Math.sin(now/1370+seed*1.9)-0.55)*0.95;
     const flicker=0.82+0.1*Math.sin(now/310+seed)+0.065*Math.sin(now/173+seed*2.3)+0.045*Math.sin(now/71+seed*4.1)-gutter,lit=Math.max(0.4,flicker);
     const r=Math.max(24,s.radius*0.7)*(0.93+0.05*Math.sin(now/410+seed*1.7)+0.03*Math.sin(now/127+seed*3.1)-gutter*0.12);
-    const g=ctx.createRadialGradient(s.x,s.y,0,s.x,s.y,r);
-    const [c0,c1]=GLOW_RGB[s.color]??GLOW_RGB.warm;
-    g.addColorStop(0,`rgba(${c0},${(0.5*strength*lit).toFixed(3)})`);g.addColorStop(0.4,`rgba(${c1},${(0.22*strength*(0.6+0.4*lit)).toFixed(3)})`);g.addColorStop(1,`rgba(${c1},0)`);
-    ctx.fillStyle=g;ctx.fillRect(s.x-r,s.y-r,r*2,r*2);
+    // One pre-drawn glow per colour, scaled and faded (a new gradient per light per frame was
+    // the costliest part of a lit town at night).
+    const sprite=glowSprite(s.color);if(!sprite)continue;ctx.globalAlpha=Math.min(1,0.5*strength*lit);ctx.drawImage(sprite,s.x-r,s.y-r,r*2,r*2);
   }
   ctx.restore();
 }
@@ -246,7 +254,7 @@ const hash32=(a,b,c,d)=>{let h=Math.imul(a|0,0x27d4eb2d)^Math.imul(b|0,0x165667b
 export class WaterShimmer {
   constructor(drawLayers){this.drawLayers=drawLayers;this.masks=new Map();this.scratch=null;}
   mask(t){
-    const key=`${t.ground},${t.ground2},${t.bg1}`;if(this.masks.has(key))return this.masks.get(key);
+    const key=(t.ground*4096+t.ground2)*4096+t.bg1;if(this.masks.has(key))return this.masks.get(key); // a number: no string per tile per frame
     // Only real water: plain water (ground 10) and the shore pieces (where fishing spots are);
     // blue floors and stones elsewhere are not water, whatever their colour.
     if(!isWaterTile(t)){this.masks.set(key,null);return null;}
@@ -263,7 +271,7 @@ export class WaterShimmer {
   // The average colour of a tile as drawn (its lower layers together), its middle: footstep dust
   // on a path drawn over grass, too. Cached by the layers.
   feetColour(t){
-    const key=`${t.ground},${t.ground2},${t.bg1}`;this.colours??=new Map();if(this.colours.has(key))return this.colours.get(key);
+    const key=(t.ground*4096+t.ground2)*4096+t.bg1;this.colours??=new Map();if(this.colours.has(key))return this.colours.get(key);
     if(!this.scratch){this.scratch=document.createElement('canvas');this.scratch.width=this.scratch.height=32;}
     const x=this.scratch.getContext('2d',{willReadFrequently:true});x.clearRect(0,0,32,32);this.drawLayers(x,t);
     const p=x.getImageData(8,10,16,14).data;let r=0,g=0,b=0,n=0;for(let i=0;i<p.length;i+=4){if(p[i+3]<128)continue;r+=p[i];g+=p[i+1];b+=p[i+2];n++;}
@@ -311,9 +319,13 @@ export class Particles {
   }
 }
 // A soft pulsing glow under a dropped item of a rarity colour (hud.mjs RARITY).
+const dropSprites=new Map();
 export function drawDropGlow(ctx,x,y,color,now){
-  const r=13+2*Math.sin(now/300+x*0.1),g=ctx.createRadialGradient(x+16,y+16,2,x+16,y+16,r);
-  g.addColorStop(0,color+'aa');g.addColorStop(1,color+'00');ctx.save();ctx.fillStyle=g;ctx.fillRect(x+16-r,y+16-r,r*2,r*2);ctx.restore();
+  const r=13+2*Math.sin(now/300+x*0.1);
+  let c=dropSprites.get(color);
+  if(!c&&typeof document!=='undefined'){c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),gr=g.createRadialGradient(32,32,32*2/15,32,32,32);
+    gr.addColorStop(0,color+'aa');gr.addColorStop(1,color+'00');g.fillStyle=gr;g.fillRect(0,0,64,64);dropSprites.set(color,c);}
+  if(c)ctx.drawImage(c,x+16-r,y+16-r,r*2,r*2);
 }
 
 /* ------------------------------------------------------------------ 9. transitions */
@@ -521,9 +533,15 @@ export class RainSplashes {
 export function drawWetSheen(ctx,wet,w=384,h=384){if(wet<0.01)return;ctx.save();ctx.fillStyle=`rgba(15,25,45,${(0.13*wet).toFixed(3)})`;ctx.fillRect(0,0,w,h);ctx.restore();}
 
 // Vignette: darker edges; strength 0-1.
+// Drawn once per size and colour at full strength and faded with globalAlpha (a gradient over the
+// whole view was made every frame).
+let vignetteCache=null;
 export function drawVignette(ctx,strength,w=384,h=384,color='0,0,0'){
-  if(strength<0.01)return;const g=ctx.createRadialGradient(w/2,h/2,w*0.32,w/2,h/2,w*0.74);
-  g.addColorStop(0,`rgba(${color},0)`);g.addColorStop(1,`rgba(${color},${Math.min(0.85,strength).toFixed(3)})`);ctx.save();ctx.fillStyle=g;ctx.fillRect(0,0,w,h);ctx.restore();
+  if(strength<0.01)return;
+  const key=`${w}x${h}:${color}`;
+  if(vignetteCache?.key!==key&&typeof document!=='undefined'){const c=document.createElement('canvas');c.width=Math.ceil(w);c.height=Math.ceil(h);const x=c.getContext('2d'),g=x.createRadialGradient(w/2,h/2,w*0.32,w/2,h/2,w*0.74);
+    g.addColorStop(0,`rgba(${color},0)`);g.addColorStop(1,`rgba(${color},1)`);x.fillStyle=g;x.fillRect(0,0,w,h);vignetteCache={key,c};}
+  if(!vignetteCache)return;ctx.save();ctx.globalAlpha=Math.min(0.85,strength);ctx.drawImage(vignetteCache.c,0,0,w,h);ctx.restore();
 }
 
 // A figure's reflection in the water below its feet: the frame upside down, rippling, faint,

@@ -465,7 +465,10 @@ function lavaHaze(map,cam,now){
   for(const u of tilesInView(map,cam))if(GLOWING_GROUND.has(u.ground)){const x0=Math.round(t.a*u.x*32+t.e),y0=Math.round(t.d*u.y*32+t.f),x1=Math.round(t.a*(u.x*32+32)+t.e),y1=Math.round(t.d*(u.y*32+32)+t.f);rects.push([x0,y0,x1-x0,y1-y0]);}
   if(!rects.length)return;
   if(!hazeCanvas)hazeCanvas=document.createElement('canvas');if(hazeCanvas.width!==canvas.width||hazeCanvas.height!==canvas.height){hazeCanvas.width=canvas.width;hazeCanvas.height=canvas.height;}
-  const h=hazeCanvas.getContext('2d');h.clearRect(0,0,hazeCanvas.width,hazeCanvas.height);h.drawImage(canvas,0,0);
+  // Only the lava's area is copied (the whole view was copied every frame lava was in sight).
+  const bx=Math.max(0,Math.min(...rects.map(r=>r[0]))-4),by=Math.max(0,Math.min(...rects.map(r=>r[1]))-4),bx2=Math.min(canvas.width,Math.max(...rects.map(r=>r[0]+r[2]))+4),by2=Math.min(canvas.height,Math.max(...rects.map(r=>r[1]+r[3]))+4);
+  if(bx2<=bx||by2<=by)return;
+  const h=hazeCanvas.getContext('2d');h.clearRect(bx,by,bx2-bx,by2-by);h.drawImage(canvas,bx,by,bx2-bx,by2-by,bx,by,bx2-bx,by2-by);
   drawHeatHaze(ctx,hazeCanvas,rects,now,Math.abs(t.a),t.f);
 }
 // Rain on the ground: the ground darkens while wet (drying for a minute after), and drops splash.
