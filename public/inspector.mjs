@@ -253,6 +253,12 @@ async function loadDashboard(){
     h('div',{class:'button-row'},h('button',{onclick:async()=>{try{const r=await api('/api/inspector/backup',{});toast(r.message);loadDashboard();}catch(e){toast(e.message,true);}}},'Back up now'),
       h('span',{class:'muted'},d.backups.length?`Latest backups: ${d.backups.join(', ')}`:'No backups yet.')),
     h('h3',{},`Online (${d.online.length})`),table(['Name','Account','Level','Access','Where','Health',''],d.online.map(p=>[p.name??'(unnamed)',p.account,String(p.level),p.access?String(p.access):'',`${p.mapName} (${p.map}: ${p.x}, ${p.y})`,p.dead?'dead':`${p.hp}/${p.maxHp}`,p.name?warp(p.name):''])),
+    // Server performance (game/live/perf.mjs): freezes of the game loop and slow work, newest
+    // first, and per kind of work how often and how slow (since the server started).
+    ...(d.perf?[h('h3',{},'Server performance'),
+      h('p',{class:'muted'},'A stall is a moment the whole game froze (over 100 ms); slow work took over 40 ms. Players notice freezes over about 250 ms.'),
+      h('h4',{},'Recent stalls and slow work'),table(['When','Kind','Time','What was running'],d.perf.recent.slice(0,25).map(r=>[ago(r.at),r.kind==='stall'?'Stall':'Slow',`${r.ms} ms`,r.label])),
+      h('h4',{},'Slowest kinds of work'),table(['What','Times','Average','Worst'],d.perf.worst.slice(0,15).map(w=>[w.label,String(w.count),`${w.avg} ms`,`${w.max} ms`]))]:[]),
     h('h3',{},'Script errors'),table(['When','Script','Player','Error'],d.errors.map(e=>[ago(e.at),e.script,e.player??'',e.message])),
     h('h3',{},'Deaths'),table(['When','Player','Level','Killed by','Where'],d.deaths.map(e=>[ago(e.at),e.player,String(e.level??''),e.cause,`${e.map} (${e.x}, ${e.y})`])),
     h('h3',{},'Valuable items (worth 5,000+)'),table(['When','Player','Item','Worth','What','Where'],d.items.map(e=>[ago(e.at),e.player,e.item,e.worth.toLocaleString(),e.what,e.map])));

@@ -10,7 +10,7 @@ const SLOW_MS=40,STALL_MS=100,LOG_MS=250,KEEP=200;
 
 export class PerfTrace {
   constructor({log=(...a)=>console.warn(...a),now=()=>performance.now()}={}){
-    this.log=log;this.now=now;this.label='idle';this.since=now();this.records=[];this.totals=new Map();this.timer=null;
+    this.log=log;this.now=now;this.label='between tasks (garbage collection or a timer)';this.since=now();this.records=[];this.totals=new Map();this.timer=null;
   }
   busy(label){this.label=label;this.since=this.now();}
   record(kind,label,ms){
