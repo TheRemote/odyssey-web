@@ -546,10 +546,13 @@ export function drawReflection(ctx,frame,x,feetY,maskHere,maskBelow,now){
 
 // Heat haze over lava: the lava tiles in view redrawn in thin rows nudged by a wave. `source` is
 // a copy of the drawn view (device pixels); rects are the lava tiles in device pixels.
-export function drawHeatHaze(ctx,source,rects,now,scale){
+// originY: where the world's y 0 is on the screen (device pixels). The bands and their wave are
+// counted from it, so the shimmer stays with the lava as the view scrolls (counted from the
+// screen, every band's phase changed as you walked and the lava rippled wildly).
+export function drawHeatHaze(ctx,source,rects,now,scale,originY=0){
   if(!rects.length)return;ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.beginPath();for(const [x,y,w,h] of rects)ctx.rect(x,y,w,h);ctx.clip();
   const ys=Math.min(...rects.map(r=>r[1])),ye=Math.max(...rects.map(r=>r[1]+r[3])),xs=Math.min(...rects.map(r=>r[0])),xe=Math.max(...rects.map(r=>r[0]+r[2]));
-  const step=Math.max(2,Math.round(2*scale));
-  for(let y=ys;y<ye;y+=step){const dx=Math.sin(now/300+y/(9*scale))*0.7*scale;ctx.drawImage(source,xs,y,xe-xs,step,xs+dx,y,xe-xs,step);}
+  const step=Math.max(2,Math.round(2*scale)),first=ys-((((ys-originY)%step)+step)%step);
+  for(let y=first;y<ye;y+=step){const dx=Math.sin(now/300+(y-originY)/(9*scale))*0.7*scale;ctx.drawImage(source,xs,y,xe-xs,step,xs+dx,y,xe-xs,step);}
   ctx.restore();
 }

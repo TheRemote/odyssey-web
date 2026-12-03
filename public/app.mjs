@@ -464,7 +464,7 @@ function lavaHaze(map,cam,now){
   if(!rects.length)return;
   if(!hazeCanvas)hazeCanvas=document.createElement('canvas');if(hazeCanvas.width!==canvas.width||hazeCanvas.height!==canvas.height){hazeCanvas.width=canvas.width;hazeCanvas.height=canvas.height;}
   const h=hazeCanvas.getContext('2d');h.clearRect(0,0,hazeCanvas.width,hazeCanvas.height);h.drawImage(canvas,0,0);
-  drawHeatHaze(ctx,hazeCanvas,rects,now,Math.abs(t.a));
+  drawHeatHaze(ctx,hazeCanvas,rects,now,Math.abs(t.a),t.f);
 }
 // Rain on the ground: the ground darkens while wet (drying for a minute after), and drops splash.
 function groundWeather(map,cam,now,zoom){
