@@ -31,10 +31,18 @@ export class SourceLife {
     }
     tell(p,'You have died!');others(`${name} has died!`,[p]);
   }
+  // A saved death: when to respawn and the health to come back with, and (for the death
+  // screen) what killed the player and where they will wake. The last two were left out of
+  // this check, so a player dead at a restart stopped the server from starting.
   validate(death) {
-    return death===undefined||!!death&&Object.keys(death).sort().join(',')==='respawnAt,sourceHp'
+    if(death===undefined)return true;
+    if(!death||typeof death!=='object'||Array.isArray(death))return false;
+    const keys=Object.keys(death);
+    return keys.every(k=>['respawnAt','sourceHp','cause','wake'].includes(k))
       &&Number.isSafeInteger(death.respawnAt)&&death.respawnAt>0
-      &&Number.isInteger(death.sourceHp)&&death.sourceHp>=0&&death.sourceHp<=255;
+      &&Number.isInteger(death.sourceHp)&&death.sourceHp>=0&&death.sourceHp<=255
+      &&(death.cause===undefined||death.cause===null||(typeof death.cause==='object'&&!Array.isArray(death.cause)&&JSON.stringify(death.cause).length<=500))
+      &&(death.wake===undefined||death.wake===null||(typeof death.wake==='string'&&death.wake.length<=200));
   }
   advance(c,p,{playerAt,invoke,draw,part,join}) {
     const session=playerAt(c,p),dead=session?.death;if(!dead||c.now<=dead.respawnAt)return null;
