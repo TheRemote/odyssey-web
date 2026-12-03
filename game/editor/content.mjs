@@ -13,7 +13,7 @@ const EMPTY=()=>({...Object.fromEntries(KINDS.map(k=>[k,{}])),scripts:{},world:{
 const MAX_BYTES=32*1024*1024;
 
 export class ContentStore {
-  constructor(file=null){this.file=file;this.edits=EMPTY();this.generation=0;this.written=0;this.pending=null;this.writing=false;this.background=false;}
+  constructor(file=null){this.file=file;this.edits=EMPTY();this.generation=0;this.written=0;this.pending=null;this.inflight=null;this.writing=false;this.background=false;}
   load(){
     if(!this.file)return this.edits;
     let text;try{text=readFileSync(this.file,'utf8');}catch(e){if(e.code==='ENOENT')return this.edits;throw e;}
@@ -44,19 +44,23 @@ export class ContentStore {
     this.writing=true;
     try{
       while(this.pending){
-        const {text,gen}=this.pending;this.pending=null;
+        const {text,gen}=this.pending;this.pending=null;this.inflight={text,gen};
         const dir=path.dirname(this.file),tmp=path.join(dir,`.content-${randomUUID()}.tmp`);let fh;
         try{
           await fsp.mkdir(dir,{recursive:true,mode:0o700});fh=await fsp.open(tmp,'wx',0o600);await fh.writeFile(text);await fh.sync();await fh.close();fh=null;
           if(gen>this.written){await fsp.rename(tmp,this.file);this.written=gen;}else await fsp.unlink(tmp);
-        }catch(e){if(fh)await fh.close().catch(()=>{});await fsp.unlink(tmp).catch(()=>{});console.error('Could not save content edits:',e.message);if(!this.pending)this.pending={text,gen};await new Promise(r=>setTimeout(r,2000));}
+        }catch(e){if(fh)await fh.close().catch(()=>{});await fsp.unlink(tmp).catch(()=>{});console.error('Could not save content edits:',e.message);this.notify(e);if(!this.pending)this.pending={text,gen};await new Promise(r=>setTimeout(r,2000));}
       }
-    }finally{this.writing=false;const w=this.waiters??[];this.waiters=[];for(const r of w)r();}
+    }finally{this.writing=false;this.inflight=null;this.notify(null);}
   }
   // Resolves once every save so far is on disk (the inspector replies after it: a save it
   // reports is written), without holding up the server meanwhile.
-  settled(){if(!this.writing&&!this.pending)return Promise.resolve();return new Promise(r=>(this.waiters??=[]).push(r));}
-  flush(){const p=this.pending;this.pending=null;if(p&&p.gen>this.written)this.writeNow(p.text,p.gen);}
+  // Resolves (with the write error, if the write failed) once the saves so far have been tried.
+  settled(){if(!this.writing&&!this.pending)return Promise.resolve(null);return new Promise(r=>(this.waiters??=[]).push(r));}
+  notify(error){const w=this.waiters??[];this.waiters=[];for(const r of w)r(error);}
+  // On shutdown: the newest edits not yet on disk - pending, or a background write still under way
+  // (it took them off the queue: it would be lost when the process exits) - written at once.
+  flush(){const p=[this.pending,this.inflight].filter(Boolean).sort((a,b)=>b.gen-a.gen)[0];this.pending=null;if(p&&p.gen>this.written)this.writeNow(p.text,p.gen);}
 }
 
 // Replace or add records by id in an array of records.

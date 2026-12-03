@@ -664,6 +664,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
       return 'live';
     }
     // A deleted NPC (record null): out of the list and every engine's copy.
+    if(kind==='npcs')mapEdits++; // the minimap's NPC marks are worked out again
     if(kind==='npcs'&&record===null){
       const at=list.findIndex(r=>r[key]===id);if(at>=0)list.splice(at,1);
       for(const e of new Set([inventoryEngine,bankEngine,shops,keys,repairs,charactersEngine]))if(e?.npcs instanceof Map)e.npcs.delete(id);
@@ -1183,7 +1184,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
     // accepts it; small ones aren't worth compressing.
     function json(status,value) {
       // An inspector reply waits until its saves are on disk (written in the background).
-      if((req.url??'').startsWith('/api/inspector/')&&(contentStore.writing||contentStore.pending)){contentStore.settled().then(()=>json(status,value));return;}
+      if((req.url??'').startsWith('/api/inspector/')&&(contentStore.writing||contentStore.pending)){contentStore.settled().then(error=>error&&status<400?json(500,{error:`The change is made in the game but could not be written to disk yet (${error.message}); it is retried, and kept until it is.`}):json(status,value));return;}
       const text=JSON.stringify(value),gzip=text.length>=4096&&/\bgzip\b/.test(req.headers['accept-encoding']??'');
       const head=enc=>res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store',...(enc?{'Content-Encoding':'gzip',Vary:'Accept-Encoding'}:{})});
       // Compressed on the thread pool (a large reply compressed here held up the whole game).

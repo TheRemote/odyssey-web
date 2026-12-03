@@ -796,7 +796,7 @@ function render(){
     if(!prefs.lighting)drawAmbient(now,384,cam);
     {const sky=skyFade.step(outdoors,now);if(prefs.fx.tint&&current.clock)drawTint(ctx,current.clock.hour,384,384,sky);}
     {const night=current.clock?!current.clock.day:false,indoors=!!(zone.flags&2)&&!(zone.flags&4);
-      if(prefs.fx.life){life.update(now,{day:!night,outdoors,cam,isGrass:(x,y)=>{const t=tileAt(map,x,y);return !!t&&t.ground>=568&&t.ground<=595;}});
+      if(prefs.fx.life){life.update(now,{day:!night,outdoors,cam,mapId:map.id,isGrass:(x,y)=>{const t=tileAt(map,x,y);return !!t&&t.ground>=568&&t.ground<=595;}});
         ctx.save();ctx.scale(zoom,zoom);ctx.translate(-cam.x,-cam.y);life.draw(ctx,now,night);ctx.restore();}
       // Indoors at night: the warm glow of lamps and hearths through the building.
       const warm=indoorFade.step(indoors&&night,now);if(prefs.fx.tint&&warm>0.01){ctx.save();ctx.fillStyle=`rgba(255,170,90,${(0.07*warm).toFixed(3)})`;ctx.fillRect(0,0,384,384);ctx.restore();}}
@@ -1515,10 +1515,10 @@ function renderOptions(){
 // Key rebinding: click an action's key, then press the new one. A key already bound to
 // another action moves here (that action takes this one's old key).
 let rebinding=null;
-// The key a binding names, the same with Shift held (Shift+1 types '!', Shift+A 'A'): letters and
-// digits by the physical key, anything else by its character. Shift runs, so a hotbar key pressed
+// The key a binding names, the same with Shift held (Shift+1 types '!'): digits by the physical
+// key, anything else by its character (lower case). Shift runs, so a hotbar key pressed
 // while running must still match.
-function keyOf(e){const m=/^(?:Digit|Numpad)(\d)$/.exec(e.code??'')??/^Key([A-Z])$/.exec(e.code??'');return m?m[1].toLowerCase():e.key.toLowerCase();}
+function keyOf(e){const m=/^(?:Digit|Numpad)(\d)$/.exec(e.code??'');return m?m[1]:e.key.toLowerCase();} // letters by character: Shift only capitalises them, and AZERTY's A key is code KeyQ
 const keyName=k=>({' ':'Space',enter:'Enter',control:'Ctrl',alt:'Alt',"'":"' (quote)",';':'; (semicolon)'})[k]??(k.length===1?k.toUpperCase():k);
 function renderKeys(){
   $('key-list').replaceChildren(...Object.keys(KEY_DEFAULTS).flatMap(a=>[h('span',{},KEY_LABELS[a]),

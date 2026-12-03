@@ -366,7 +366,7 @@ function fireflyGlow(){
 }
 export class AmbientLife {
   constructor(){this.items=[];this.at=0;}
-  update(now,{day,outdoors,cam,isGrass}){
+  update(now,{day,outdoors,cam,isGrass,mapId=0}){
     const dt=Math.min(100,now-(this.at||now));this.at=now;
     // How many: varies by place (a 12x12 block) and by the time (every 5 minutes): often none or
     // a few, now and then more, a swarm only rarely. Counted for the view; they live in a ring a
@@ -378,7 +378,7 @@ export class AmbientLife {
     const x0=cam.x-M,y0=cam.y-M,x1=cam.x+384+M,y1=cam.y+384+M;
     // Scaled by how much of the ground around is grass (they only live over grass): a few
     // patches in a bog get a butterfly or two, not the whole view's share crowded onto them.
-    const key=`${Math.floor(x0/32)},${Math.floor(y0/32)}`;
+    const key=`${mapId}:${Math.floor(x0/32)},${Math.floor(y0/32)}`;
     if(this.shareKey!==key){this.shareKey=key;let g=0,n=0;
       for(let ty=Math.floor(y0/32);ty<=Math.floor(y1/32);ty+=2)for(let tx=Math.floor(x0/32);tx<=Math.floor(x1/32);tx+=2){n++;if(isGrass(tx,ty))g++;}
       this.share=n?g/n:0;}
