@@ -21,7 +21,9 @@ export class SourceCharacters {
   validate(character) {
     if (character === undefined) return true; // No class chosen yet (new account in the creator).
     return character !== null && !Array.isArray(character) && typeof character === 'object'
-      && Object.keys(character).sort().join(',') === 'classId,experience'
+      // exactly these two keys (checked directly: this runs for every view, and sorting and joining
+      // the keys each time showed in the server's profile)
+      && Object.keys(character).length === 2 && Object.hasOwn(character, 'classId') && Object.hasOwn(character, 'experience')
       && Number.isInteger(character.classId) && this.classes.has(character.classId)
       && Number.isInteger(character.experience) && character.experience >= 0 && character.experience <= 2147483647;
   }

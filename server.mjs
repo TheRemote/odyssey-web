@@ -9,7 +9,9 @@ import {Reports} from './game/reports/reports.mjs';
 import {PerfTrace} from './game/live/perf.mjs';
 import { readFile, stat } from 'node:fs/promises';
 import { readFileSync, createReadStream, existsSync, writeFileSync, mkdirSync, openSync, closeSync, fsyncSync, renameSync, unlinkSync, readdirSync, copyFileSync } from 'node:fs';
-import { gzipSync, gzip as gzipAsync } from 'node:zlib';
+import { gzipSync, gzip as gzipAsync, brotliCompress, constants as zlibConstants } from 'node:zlib';
+// Brotli where the browser takes it (smaller than gzip for text); gzip otherwise.
+const acceptsBr=req=>/\bbr\b/.test(req.headers['accept-encoding']??'');
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import {validateScriptFlags} from './game/scripting/flags.mjs';
@@ -186,6 +188,10 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
   const mapVersions=new Map([...maps].map(([id,map])=>[id,mapHash(map,false)]));
   // Bumped by every map edit; the minimap's NPC marks (/api/landmarks) are kept until it changes.
   const landmarkCache=new Map();let mapEdits=0;const mapsVersion=()=>mapEdits;
+  // NPC definitions by number (rebuilt after an NPC edit, which bumps mapEdits): every view
+  // looked each NPC in sight up by searching the whole list.
+  let npcIndex=null,npcIndexAt=-1;
+  const npcDef=id=>{if(npcIndexAt!==mapEdits||!npcIndex||npcIndex.size!==npcCatalog.npcs.length){npcIndex=new Map(npcCatalog.npcs.map(n=>[n.id,n]));npcIndexAt=mapEdits;}return npcIndex.get(id);};
   // Blank maps get their version the first time a player is there.
   const versionOf=id=>{if(!mapVersions.has(id)&&maps.has(id))mapVersions.set(id,mapHash(maps.get(id)));return mapVersions.get(id);};
   const world=new World(maps);
@@ -193,7 +199,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
   const mapBody=id=>{const version=versionOf(id),cached=mapBodies.get(id);if(cached?.version===version)return cached;
     const text=mapTexts.get(version)??JSON.stringify(packMap(maps.get(id)));mapTexts.delete(version);
     // Compressed on the thread pool; a request that comes before it is done waits for it.
-    const body={version,text,gzip:null};body.zipping=new Promise(done=>gzipAsync(text,(error,z)=>{body.gzip=error?null:z;done();}));
+    const body={version,text,gzip:null,br:null};body.zipping=Promise.all([new Promise(done=>gzipAsync(text,(error,z)=>{body.gzip=error?null:z;done();})),new Promise(done=>brotliCompress(text,{params:{[zlibConstants.BROTLI_PARAM_QUALITY]:9}},(error,z)=>{body.br=error?null:z;done();}))]);
     mapBodies.set(id,body);return body;};
   const characterConfig=JSON.parse(await readFile(path.join(ROOT,'data/game/character-config.json'),'utf8'));
   const monsterCatalog=JSON.parse(await readFile(path.join(ROOT,'data/game/monsters.json'),'utf8'));
@@ -835,7 +841,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
   function npcGreeting(session){
     const map=maps.get(session.state.mapId),near=map?npcNear(map,session.state.x,session.state.y):null,key=near?`${map.id}:${near.id}`:null;
     if(key===session.nearNpc)return null;session.nearNpc=key;if(!key)return null;
-    const def=npcCatalog.npcs.find(n=>n.id===near.npc),now=Date.now(),seen=(session.npcGreeted??={});
+    const def=npcDef(near.npc),now=Date.now(),seen=(session.npcGreeted??={});
     for(const [k,at] of Object.entries(seen))if(now-at>=NPC_GREET_COOLDOWN)delete seen[k];
     if(!def?.greeting||seen[key])return null;
     seen[key]=now;return {text:`${def.name} says, "${def.greeting}"`,color:15};
@@ -843,7 +849,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
   // Talk: the NPC in range says its say lines (SayText 1-5) one after another, to this player.
   function npcTalk(session){
     const map=maps.get(session.state.mapId),near=map?npcNear(map,session.state.x,session.state.y):null;
-    const def=near&&npcCatalog.npcs.find(n=>n.id===near.npc),lines=(def?.sayings??[]).filter(t=>typeof t==='string'&&t.trim());
+    const def=near&&npcDef(near.npc),lines=(def?.sayings??[]).filter(t=>typeof t==='string'&&t.trim());
     if(!def)return {ok:false,event:'blocked',message:'There is nobody here to talk to.'};
     if(!lines.length)return {ok:false,event:'blocked',message:`${def.name} has nothing more to say.`};
     const key=`${map.id}:${near.id}`,said=(session.npcTalked??={}),i=((said[key]??-1)+1)%lines.length;said[key]=i;
@@ -1131,12 +1137,12 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
     const inventory={...session.inventory,items:session.inventory.items.map(i=>({...i,...(i.prefix || i.suffix ? {displayName:affixes.name(i,inventoryEngine.objects.get(i.objectId)),modifierEffects:affixes.effects(i),bonuses:affixes.bonuses(i)}:{})}))};
     // Ground items of every area within sight, then only the visible ones.
     const ground=combatEngine.areasInSight(map.id,x,y).flatMap(area=>combatEngine.shared.ground.list(area)).filter(i=>inSight(x,y,i.x,i.y));
-    const zone=zoneAt(map,x,y),npcName=id=>npcCatalog.npcs.find(n=>n.id===id)?.name??'';
+    const zone=zoneAt(map,x,y),npcName=id=>npcDef(id)?.name??'';
     const open=combatEngine.shared.doors.listOpen(session.state.mapId);
     const ordinaryDoors=open.filter(d=>d.type==='ordinary').map(d=>d.key),unlockedDoors=open.filter(d=>d.type==='key').map(d=>d.key);
     const worldState=combatEngine.shared.world.getState(session.state.mapId);
     return {identity:{...identity.describe(session),status:session.status??0},...({account:session.accountUsername?{username:sharedAccounts.getByUsername(session.accountUsername)?.username}:null,ok:true,event:'state',inspection:null,tells:[],mapChat:[],floatTexts:[],visualEffects:[],monsterAttacks:[],actorEvent:null,moveStep:null}),sessionId,...({revision:Math.max(revision,liveRuntime?.revision??0),worldEpoch,self:liveRuntime?.slot(session),players:liveRuntime?.peers(session)??[],projectiles:liveRuntime?.effects(session,projectiles)??[],mapRef:{id:map.id,version:versionOf(map.id)},worldState,guild:guildService.describe(session),outdoorLight:combatEngine.outdoorLight??0,clock:worldClock(),nextEvent:eventSummary(worldEvents()),spriteOverride:session.spriteOverride||0}),state:session.state,ordinaryDoors,projectileEffect:projectiles.describe(session),repair:repairs.describe(session,place),unlockedDoors,spells:spells.describe(session),skills:skillsEngine.describe(session),access:session.access??0,death:session.death?{...session.death,seconds:Math.max(0,Math.ceil((session.death.respawnAt-Date.now())/1000))}:null,inventory,groundItems:ground,shop:shops.describe(place),bank:(b=>b&&guildVaultView(session,b))(bankEngine.describe(session,place)),
-      zone:{name:zone.name,music:zone.music,flags:zone.flags,flags2:zone.flags2},party:parties.describe(session),questState:{version:questsVersion,completed:session.quests?.completed.length??0,waypoint:session.quests?.waypoint??0},npcs:(map.npcs??[]).filter(n=>inSight(x,y,n.x,n.y)).map(n=>{const def=npcCatalog.npcs.find(d=>d.id===n.npc);return {id:n.id,npc:n.npc,name:npcName(n.npc),x:n.x,y:n.y,radius:n.radius,greeting:def?.greeting??'',talk:(def?.sayings??[]).filter(t=>typeof t==='string'&&t.trim()).length};}),character:charactersEngine.describe(session),appearance:appearance.describe(session),combat,persistence:saveFile?'local':'memory',message:'',...extra};
+      zone:{name:zone.name,music:zone.music,flags:zone.flags,flags2:zone.flags2},party:parties.describe(session),questState:{version:questsVersion,completed:session.quests?.completed.length??0,waypoint:session.quests?.waypoint??0},npcs:(map.npcs??[]).filter(n=>inSight(x,y,n.x,n.y)).map(n=>{const def=npcDef(n.npc);return {id:n.id,npc:n.npc,name:npcName(n.npc),x:n.x,y:n.y,radius:n.radius,greeting:def?.greeting??'',talk:(def?.sayings??[]).filter(t=>typeof t==='string'&&t.trim()).length};}),character:charactersEngine.describe(session),appearance:appearance.describe(session),combat,persistence:saveFile?'local':'memory',message:'',...extra};
   }
   function advanceSession(session,tick=Date.now(),frameCombat=null){
     const shot=projectiles.advance(session,maps.get(session.state.mapId));
@@ -1208,7 +1214,11 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
     const hit=staticFiles.get(urlPath);if(hit?.stamp===stamp)return hit;
     const bytes=fromBundle||await readFile(full),etag=`"${createHash('sha1').update(bytes).digest('base64url').slice(0,22)}"`;
     const text=/^(text\/|application\/(javascript|json)|image\/svg)/.test(file[1]);
-    const entry={stamp,bytes,etag,gzip:text&&bytes.length>1024?gzipSync(bytes,{level:9}):null};
+    const big=text&&bytes.length>1024;
+    // gzip at once (fast); brotli at its best quality made on the thread pool (~0.6 s for all the
+    // code at once on the main thread): served gzipped until it is ready.
+    const entry={stamp,bytes,etag,gzip:big?gzipSync(bytes,{level:9}):null,br:null};
+    if(big)brotliCompress(bytes,{params:{[zlibConstants.BROTLI_PARAM_QUALITY]:11,[zlibConstants.BROTLI_PARAM_SIZE_HINT]:bytes.length}},(error,z)=>{if(!error)entry.br=z;});
     staticFiles.set(urlPath,entry);return entry;
   }
   const server=http.createServer(async (req,res)=> {
@@ -1231,10 +1241,11 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
         if(req.headers['if-none-match']===etag){res.writeHead(304,{'Cache-Control':'private, no-cache',ETag:etag,Vary:'Accept-Encoding'});res.end();return;}
         res.setHeader('ETag',etag);res.setHeader('Cache-Control','private, no-cache');
       }
-      const head=enc=>res.writeHead(status,{'Content-Type':'application/json; charset=utf-8',...(res.hasHeader('Cache-Control')?{}:{'Cache-Control':'no-store'}),...(enc?{'Content-Encoding':'gzip',Vary:'Accept-Encoding'}:{})});
+      const head=enc=>res.writeHead(status,{'Content-Type':'application/json; charset=utf-8',...(res.hasHeader('Cache-Control')?{}:{'Cache-Control':'no-store'}),...(enc?{'Content-Encoding':enc===true?'gzip':enc,Vary:'Accept-Encoding'}:{})});
       // Compressed on the thread pool (a large reply compressed here held up the whole game).
       if(!gzip){head(false);res.end(text);return;}
-      gzipAsync(text,(error,zipped)=>{if(res.headersSent||res.destroyed)return;if(error){head(false);res.end(text);}else{head(true);res.end(zipped);}});
+      const done=enc=>(error,zipped)=>{if(res.headersSent||res.destroyed)return;if(error){head(false);res.end(text);}else{head(enc);res.end(zipped);}};
+      if(acceptsBr(req))brotliCompress(text,{params:{[zlibConstants.BROTLI_PARAM_QUALITY]:5}},done('br'));else gzipAsync(text,done('gzip'));
     }
     try {
       const url=new URL(req.url,'http://localhost');
@@ -1255,10 +1266,10 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
         const id=Number(url.searchParams.get('id')),map=maps.get(id);if(!map)throw new HttpError(404,'Unknown map.');
         const version=url.searchParams.get('version');if(version&&version!==versionOf(id))throw new HttpError(409,'Map version changed. Reconnect.');
         // Compact (12x12 chunks of packed tiles), gzipped and cached per map version.
-        const body=mapBody(id);if(!body.gzip)await body.zipping;const gzip=!!body.gzip&&/\bgzip\b/.test(req.headers['accept-encoding']??'');
+        const body=mapBody(id);if(!body.gzip||!body.br)await body.zipping;const br=!!body.br&&acceptsBr(req),gzip=!br&&!!body.gzip&&/\bgzip\b/.test(req.headers['accept-encoding']??'');
         // A request naming the current version can be kept: an edit makes a new version (and URL).
-        res.writeHead(200,{'Content-Type':'application/json; charset=utf-8','Cache-Control':version?'private, max-age=86400, immutable':'no-store',Vary:'Accept-Encoding',...(gzip?{'Content-Encoding':'gzip'}:{})});
-        return res.end(gzip?body.gzip:body.text);
+        res.writeHead(200,{'Content-Type':'application/json; charset=utf-8','Cache-Control':version?'private, max-age=86400, immutable':'no-store',Vary:'Accept-Encoding',...(br?{'Content-Encoding':'br'}:gzip?{'Content-Encoding':'gzip'}:{})});
+        return res.end(br?body.br:gzip?body.gzip:body.text);
       }
       if(req.method==='GET'&&url.pathname==='/api/events'){
         if(req.headers.origin){let origin;try{origin=new URL(req.headers.origin).host;}catch{throw new HttpError(403,'Invalid origin.');}if(origin!==req.headers.host)throw new HttpError(403,'Cross-origin connections are not permitted.');}
@@ -1351,7 +1362,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
       // The map's landmarks for the minimap and map: NPCs and what they offer, quest entrances.
       if (req.method==='GET' && url.pathname==='/api/landmarks') {
         const session=getSession(sessionParam()),map=maps.get(session.state.mapId);
-        const servicesOf=n=>{const d=npcCatalog.npcs.find(x=>x.id===n.npc);if(!d)return null;
+        const servicesOf=n=>{const d=npcDef(n.npc);if(!d)return null;
           // shop: sells (or buys) for gold; trade: only swaps one item for another (quest trades).
           const offers=(d.offers??[]).filter(o=>o.giveObjectId>0),gold=o=>o.takeObjectId===bankEngine.money||o.giveObjectId===bankEngine.money;
           const services=[offers.some(gold)&&'shop',offers.length&&!offers.some(gold)&&'trade',d.flags&4&&'sell',d.flags&1&&'bank',d.flags&2&&'repair'].filter(Boolean);
@@ -2330,7 +2341,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
             if(combatEngine.shared?.world)combatEngine.shared.world.enter(session,session.state.mapId);
           }
           if(moved.ok){const greeting=npcGreeting(session);if(greeting)stepped={...stepped,notices:[...(stepped.notices??[]),greeting]};}
-          return {...stepped,moveStep};
+          return {...stepped,moveStep,...(plainStep&&stepped.ok&&stepped.event==='move'?{stepOnly:true}:{})};
         },plainStep?{scope:[data.sessionId],lazySave:true}:undefined);
         return reply(result);
       }
@@ -2359,11 +2370,11 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
           // for text, a gzipped copy made once. Art and sounds may be kept a day; code and pages
           // are checked each load (cheap with the ETag). An asset replaced on disk is read again.
           const entry=await staticEntry(url.pathname,file);
-          const headers={'Content-Type':file[1],'Cache-Control':file[0].startsWith('assets/')?'public, max-age=86400':'no-cache',ETag:entry.etag,Vary:'Accept-Encoding'};
+          const headers={'Content-Type':file[1],'Cache-Control':file[0].startsWith('assets/')||file[1].startsWith('image/')?'public, max-age=86400':'no-cache',ETag:entry.etag,Vary:'Accept-Encoding'};
           if(req.headers['if-none-match']===entry.etag){res.writeHead(304,headers);return res.end();}
-          const zipped=entry.gzip&&/\bgzip\b/.test(req.headers['accept-encoding']??'');
-          const bytes=zipped?entry.gzip:entry.bytes;
-          res.writeHead(200,{...headers,'Content-Length':bytes.length,...(zipped?{'Content-Encoding':'gzip'}:{})});
+          const enc=entry.br&&acceptsBr(req)?'br':entry.gzip&&/\bgzip\b/.test(req.headers['accept-encoding']??'')?'gzip':null;
+          const bytes=enc==='br'?entry.br:enc==='gzip'?entry.gzip:entry.bytes;
+          res.writeHead(200,{...headers,'Content-Length':bytes.length,...(enc?{'Content-Encoding':enc}:{})});
           return res.end(req.method==='HEAD'?undefined:bytes);
         }
       }

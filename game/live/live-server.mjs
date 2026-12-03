@@ -16,8 +16,19 @@ export class LiveServer {
   // work that grew with the square of the players online).
   players(){return this.roster??Object.fromEntries([...this.clients].map(([id,c])=>[c.slot,this.session(id)]).filter(([,s])=>s));}
   slot(session){if(this.slots)return this.slots.get(session)??null;for(const [id,c] of this.clients)if(this.session(id)===session)return c.slot;return null;}
-  peers(session){const own=this.slot(session);return Object.entries(this.players()).filter(([slot,s])=>Number(slot)!==own&&seen(session,s.state.mapId,s.state.x,s.state.y)).map(([slot,s])=>({id:Number(slot),mapId:s.state.mapId,x:s.state.x,y:s.state.y,direction:s.state.direction,sprite:s.spriteOverride||this.spriteFor(s)||s.sprite||1,name:s.name??null,dead:!!s.death,guild:s.guild>0?s.guild:0,status:s.status??0,...(this.hpVisible(session,s)?{hp:s.state.hp,maxHp:s.state.maxHp}:{})}));}
-  effects(session,engine){return Object.values(this.players()).filter(s=>seen(session,s.state.mapId,s.state.x,s.state.y)).flatMap(s=>{const effect=engine.describe(s);return effect?[{...effect,owner:this.slot(s)}]:[];});}
+  // The roster by map, once per publish: a view only looks through the players on its own map.
+  onMap(mapId){
+    if(!this.roster)return Object.entries(this.players()).filter(([,s])=>s.state.mapId===mapId);
+    this.byMap??=(()=>{const m=new Map();for(const e of Object.entries(this.roster)){const id=e[1].state.mapId;if(!m.has(id))m.set(id,[]);m.get(id).push(e);}return m;})();
+    return this.byMap.get(mapId)??[];
+  }
+  peers(session){const own=this.slot(session);return this.onMap(session.state.mapId).filter(([slot,s])=>Number(slot)!==own&&seen(session,s.state.mapId,s.state.x,s.state.y)).map(([slot,s])=>({id:Number(slot),mapId:s.state.mapId,x:s.state.x,y:s.state.y,direction:s.state.direction,sprite:s.spriteOverride||this.spriteFor(s)||s.sprite||1,name:s.name??null,dead:!!s.death,guild:s.guild>0?s.guild:0,status:s.status??0,...(this.hpVisible(session,s)?{hp:s.state.hp,maxHp:s.state.maxHp}:{})}));}
+  // Projectile effects in flight: worked out once per publish (each view asked every player again).
+  effects(session,engine){
+    const all=this.roster?(this.effectList??=Object.values(this.roster).flatMap(s=>{const effect=engine.describe(s);return effect?[{s,effect:{...effect,owner:this.slot(s)}}]:[];}))
+      :Object.values(this.players()).flatMap(s=>{const effect=engine.describe(s);return effect?[{s,effect:{...effect,owner:this.slot(s)}}]:[];});
+    return all.filter(({s})=>seen(session,s.state.mapId,s.state.x,s.state.y)).map(({effect})=>effect);
+  }
   open(id,req,res){
     let client=this.clients.get(id);const joining=!client;
     if(client?.leaveTimer){clearTimeout(client.leaveTimer);client.leaveTimer=null;}
@@ -55,13 +66,16 @@ export class LiveServer {
   write(stream,type,value){
     if(stream.res.destroyed)return;
     if(stream.res.writableLength>262144){stream.res.destroy();return;}
-    stream.res.write(`event: ${type}\ndata: ${JSON.stringify(value)}\n\n`);
+    stream.res.write(`event: ${type}\ndata: ${JSON.stringify(value)}\n\n`);stream.wroteAt=Date.now();
   }
+  // Onlookers of plain actions are brought up to date together, within 50 ms (one publish for
+  // every step taken meanwhile, however many).
+  deferPeers(){if(this.peerTimer)return;this.peerTimer=setTimeout(()=>{this.peerTimer=null;try{this.publish();}catch(error){this.onError(error);}},50);this.peerTimer.unref?.();}
   publish(owner=null,result={},updates=null,commandId=null){
     if(this.roster)return this.publishNow(owner,result,updates,commandId); // nested: the outer one's roster stands
     this.roster=Object.fromEntries([...this.clients].map(([id,c])=>[c.slot,this.session(id)]).filter(([,s])=>s));
     this.slots=new Map(Object.entries(this.roster).map(([slot,s])=>[s,Number(slot)]));
-    try{return this.publishNow(owner,result,updates,commandId);}finally{this.roster=null;this.slots=null;}
+    try{return this.publishNow(owner,result,updates,commandId);}finally{this.roster=null;this.slots=null;this.byMap=null;this.effectList=null;}
   }
   publishNow(owner=null,result={},updates=null,commandId=null){
     const results=updates??new Map(owner!==null&&result&&!(result instanceof Map)?[[owner,result]]:[]);
@@ -73,9 +87,15 @@ export class LiveServer {
     const wide=[...results.values()].some(r=>r?.chat);
     const named=new Set();for(const r of results.values()){for(const d of r?.deliveries??[])named.add(d.player);if(r?.tell)named.add(r.tell.recipient?.id);}
     const near=me=>[[0,0],[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy])=>seen(me,actor.state.mapId,actor.state.x+dx,actor.state.y+dy));
+    // A plain step (marked stepOnly by the move route: nothing said, shown or delivered to anyone
+    // else) goes to its player now; onlookers are brought up to date together within 50 ms
+    // (deferPeers) - in a crowd every step rebuilt every onlooker's view at once. Every other
+    // action reaches the players near it immediately, as before.
+    const plain=actor&&!wide&&!named.size&&[...results.values()].every(r=>r?.stepOnly===true&&!r.floatTexts?.length&&!r.visualEffects?.length&&!r.monsterAttacks?.length&&!r.actorEvent&&!r.notices?.length&&!r.deliveries?.length);
     for(const [id,client] of this.clients){
-      const me=this.session(id);if(!me)continue;
-      if(actor&&!wide&&id!==owner&&!results.has(id)&&!named.has(client.slot)&&!near(me))continue;
+      // A player between connections (the reconnect grace) has no stream to send to: no view.
+      const me=this.session(id);if(!me||!client.streams.size)continue;
+      if(actor&&!wide&&id!==owner&&!results.has(id)&&!named.has(client.slot)&&(plain||!near(me))){if(plain&&near(me))this.deferPeers();continue;}
       try{
         const value=this.view(id,{}),mapId=value.state.mapId;
         const extra=results.get(id)??{};
@@ -115,15 +135,26 @@ export class LiveServer {
         // The view as text, once: unchanged since the last send (most clients on most ticks) means
         // no diff and no copy; changed, the diff runs and the copy kept is parsed from that text
         // (a structured clone of every view on every tick was most of the server's work).
-        let text=null;
+        // Per section (players, monsters, inventory, ...): each is made text once; only the sections
+        // that changed are parsed back into the kept copy (one whole parse per changed view was the
+        // largest remaining cost).
+        let texts=null;
         for(const stream of client.streams){
-          if(updates?.has(id)&&stream.fault){stream.fault=null;stream.last=null;stream.lastText=null;}
-          text??=JSON.stringify(value);
-          if(!stream.last){this.write(stream,'snapshot',{sequence:++stream.sequence,revision:this.revision,snapshot:{...value,revision:this.revision}});stream.last=JSON.parse(text);stream.lastText=text;continue;}
-          const same=stream.lastText===text;
+          if(updates?.has(id)&&stream.fault){stream.fault=null;stream.last=null;stream.lastTexts=null;}
+          texts??=Object.fromEntries(Object.keys(value).map(k=>[k,JSON.stringify(value[k])]));
+          if(!stream.last){
+            this.write(stream,'snapshot',{sequence:++stream.sequence,revision:this.revision,snapshot:{...value,revision:this.revision}});
+            stream.last=Object.fromEntries(Object.entries(texts).map(([k,t])=>[k,t===undefined?undefined:JSON.parse(t)]));stream.lastTexts={...texts};continue;
+          }
+          const old=stream.lastTexts??{},changed=Object.keys(texts).filter(k=>old[k]!==texts[k]),gone=Object.keys(old).filter(k=>!Object.hasOwn(texts,k));
+          const same=!changed.length&&!gone.length;
           const events=same?transient:[...worldEvents(stream.last,value),...transient];
           if(events.length)this.write(stream,'events',{sequence:++stream.sequence,revision:this.revision,events});
-          if(!same){stream.last=JSON.parse(text);stream.lastText=text;}
+          if(!same){
+            const last={...stream.last};for(const k of gone)delete last[k];
+            for(const k of changed)last[k]=texts[k]===undefined?undefined:JSON.parse(texts[k]);
+            stream.last=last;stream.lastTexts={...texts};
+          }
         }
       }catch(error){this.onError(error);}
     }
@@ -132,7 +163,7 @@ export class LiveServer {
   start(){
     if(this.timer)return;
     this.timer=setInterval(()=>{try{this.advance();}catch(error){this.fault(error);}},50);this.timer.unref();
-    this.heartbeat=setInterval(()=>{for(const c of this.clients.values())for(const s of c.streams){if(s.res.writableLength>262144)s.res.destroy();else s.res.write(': heartbeat\n\n');}},15000);this.heartbeat.unref();
+    this.heartbeat=setInterval(()=>{for(const c of this.clients.values())for(const s of c.streams){if(s.res.writableLength>262144)s.res.destroy();else if(Date.now()-(s.wroteAt??0)>=14000)s.res.write(': heartbeat\n\n');}},15000); // a stream that sent something lately needs no keep-alivethis.heartbeat.unref();
   }
-  stop(){clearInterval(this.timer);clearInterval(this.heartbeat);this.timer=null;for(const c of this.clients.values()){if(c.leaveTimer)clearTimeout(c.leaveTimer);for(const s of c.streams)s.res.end();}this.clients.clear();}
+  stop(){clearInterval(this.timer);clearInterval(this.heartbeat);clearTimeout(this.peerTimer);this.peerTimer=null;this.timer=null;for(const c of this.clients.values()){if(c.leaveTimer)clearTimeout(c.leaveTimer);for(const s of c.streams)s.res.end();}this.clients.clear();}
 }

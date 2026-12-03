@@ -56,6 +56,17 @@ export class Lighting {
         if(s<0)target[i]=Math.min(255,target[i]+(intensity-Math.floor(d*intensity/r)));else target[i]=s;
       }}
   }
+  // addLight with each cell's shade already known (cellShade, see draw()): the same result.
+  addCells(target,cellShade,lx,ly,radius,intensity){
+    if(!(intensity>0&&radius>0))return;
+    const r=radius*radius,ix0=Math.max(0,Math.floor((lx-radius)/R)),iy0=Math.max(0,Math.floor((ly-radius)/R)),ix1=Math.min(LW-1,Math.floor((lx+radius)/R)),iy1=Math.min(LH-1,Math.floor((ly+radius)/R));
+    for(let iy=iy0;iy<=iy1;iy++){const y=iy*R+HALF,dy=(y-ly)*(y-ly);if(dy>r)continue;const row=iy*LW;
+      for(let ix=ix0;ix<=ix1;ix++){
+        const x=ix*R+HALF,d=(x-lx)*(x-lx)+dy;if(d>r)continue;
+        const i=row+ix,s=cellShade[i];
+        if(s<0){const v=target[i]+(intensity-Math.floor(d*intensity/r));target[i]=v>255?255:v;}else target[i]=s;
+      }}
+  }
   // CreateLightMap + UpdateLightMap + ShadeMap for the current view.
   // lights: [{x,y}] screen centres of players carrying light; flags: the zone's.
   // flags: the darkness flags for a map without zones (the original 12x12 format).
@@ -110,9 +121,16 @@ export class Lighting {
       const [x0,y0,x1,y1]=cells(t);
       for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){const s=this.shade(t,cam,x*R+HALF,y*R+HALF,ambientAt(t.x,t.y),outdoorAlpha);if(s>=0)m[y*LW+x]=s;}
     }
-    const isSpecial=(tx,ty)=>tx>=tx0&&tx<=tx1&&ty>=ty0&&ty<=ty1&&opts[(ty-ty0)*cols+tx-tx0]===1;
-    for(const t of sources)this.addLight(m,map,cam,t.x*32+16-cam.x,t.y*32+16-cam.y,t.attData[0],t.attData[1]||darknessAt(t.x,t.y),ambientAt,outdoorAlpha,isSpecial);
-    for(const l of lights)this.addLight(m,map,cam,Math.round(l.x),Math.round(l.y),l.radius??PLAYER_RADIUS,darknessAt((Math.round(l.x)+cam.x)>>5,(Math.round(l.y)+cam.y)>>5),ambientAt,outdoorAlpha,isSpecial);
+    // Each cell's answer to a light (-1: it takes the light; else the alpha it keeps), worked
+    // out once for this view: lights then add with plain arithmetic (every light looked the tile
+    // up and shaded it again per cell - with many players carrying light, most of a frame).
+    const cellShade=this.cellShade??=new Int16Array(LW*LH);cellShade.fill(-1);
+    for(const t of special){
+      const [x0,y0,x1,y1]=cells(t);
+      for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++)cellShade[y*LW+x]=this.shade(t,cam,x*R+HALF,y*R+HALF,ambientAt(t.x,t.y),outdoorAlpha);
+    }
+    for(const t of sources)this.addCells(m,cellShade,t.x*32+16-cam.x,t.y*32+16-cam.y,t.attData[0],t.attData[1]||darknessAt(t.x,t.y));
+    for(const l of lights)this.addCells(m,cellShade,Math.round(l.x),Math.round(l.y),l.radius??PLAYER_RADIUS,darknessAt((Math.round(l.x)+cam.x)>>5,(Math.round(l.y)+cam.y)>>5));
     if(!this.canvas){this.canvas=document.createElement('canvas');this.canvas.width=LW;this.canvas.height=LH;this.image=this.canvas.getContext('2d').createImageData(LW,LH);}
     const px=this.image.data;let any=false;
     for(let i=0;i<m.length;i++){const a=255-m[i];px[i*4+3]=a;if(a)any=true;}

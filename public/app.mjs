@@ -106,7 +106,9 @@ function queueSync(){
   if(!syncState.loaded||!sessionId)return;clearTimeout(syncState.timer);
   // Too big with the explored map (a well-travelled character): the settings go without it.
   syncState.timer=setTimeout(()=>{let blob=syncBlob(),data=JSON.stringify(blob);if(data.length>200000){blob={...blob,explored:null};data=JSON.stringify(blob);}if(data.length>200000)return;
-    api('/api/prefs',{sessionId,data}).then(()=>storage(()=>localStorage.setItem(`${SYNC_AT}.${current?.identity?.name}`,String(Date.now())))).catch(()=>{});},3000);
+    // Unchanged since the last sent or loaded: nothing to send (every sign-in sent them back).
+    if(data===syncState.lastSent)return;
+    api('/api/prefs',{sessionId,data}).then(()=>{syncState.lastSent=data;}).then(()=>storage(()=>localStorage.setItem(`${SYNC_AT}.${current?.identity?.name}`,String(Date.now())))).catch(()=>{});},3000);
 }
 async function syncLoad(){
   const name=current?.identity?.name;if(!name||syncState.name===name)return;syncState={name,loaded:false,timer:null};
@@ -121,6 +123,7 @@ async function syncLoad(){
       storage(()=>localStorage.setItem(`${SYNC_AT}.${name}`,String(r.at)));
       explored={key:null,maps:new Map(),dirty:false,savedAt:0};
       renderOptions?.();renderLegend?.();$('chat-log').classList.toggle('times',!!prefs.chatTimes);retimeChat?.();setMinimapZoom?.(prefs.minimapZoom??1);
+      try{syncState.lastSent=JSON.stringify(syncBlob());}catch{}
     }
   }catch{}
   syncState.loaded=true;queueSync();maybeWelcome();showNews();
@@ -144,7 +147,8 @@ async function api(path,body,{cache='no-cache'}={}){
   }catch(error){if(error.name==='AbortError')throw new Error('The server took too long to respond.');throw error;}
   finally{clearTimeout(timer);}
 }
-function loadImage(src){return new Promise((resolve,reject)=>{const i=new Image();i.onload=()=>resolve(i);i.onerror=()=>reject(new Error(`Could not load ${src}`));i.src=src;});}
+// Decoded off the main thread before the first draw (a large sheet decoded on first use stalls a frame).
+function loadImage(src){return new Promise((resolve,reject)=>{const i=new Image();i.decoding='async';i.onload=()=>(i.decode?i.decode():Promise.resolve()).then(()=>resolve(i),()=>resolve(i));i.onerror=()=>reject(new Error(`Could not load ${src}`));i.src=src;});}
 function blackKey(image){
   const c=document.createElement('canvas');c.width=image.naturalWidth;c.height=image.naturalHeight;
   const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(image,0,0);
@@ -168,7 +172,8 @@ const sounds={},soundBuffers=new Map();let audioContext=null;
 function audio(){
   if(audioContext!==null)return audioContext||null;
   try{const Context=globalThis.AudioContext??globalThis.webkitAudioContext;audioContext=Context?new Context():false;}catch{audioContext=false;}
-  if(audioContext)for(let n=1;n<=9;n++)soundBuffer(n);
+  // The sounds are fetched when the page is idle (not competing with the art and map at start).
+  if(audioContext)(globalThis.requestIdleCallback??(f=>setTimeout(f,1500)))(()=>{for(let n=1;n<=9;n++)soundBuffer(n);});
   return audioContext||null;
 }
 // The original client's greeting, "Welcome to Odyssey Classic" (sound 7, PlayWav 7 as it
@@ -392,8 +397,12 @@ function accept(data){
     $('location').className=`location${zone.flags&1?' safe':zone.flags&64?' pk':''}`;
     updateMusic();
   }
-  refresh();
+  scheduleRefresh();
 }
+// Several updates in one frame (a crowd: dozens a second) share one refresh of the panels,
+// made before the next paint (each update refreshed them all and compared their contents).
+let refreshQueued=false;
+function scheduleRefresh(){if(refreshQueued)return;refreshQueued=true;requestAnimationFrame(()=>{refreshQueued=false;refresh();});}
 
 /* ------------------------------------------------------------------ rendering: viewport */
 function drawTile(tile,layer,opened,target=ctx,ox=0,oy=0){
@@ -682,13 +691,27 @@ function ownNameColor(status,guilded,frame){
 }
 // Names: outlined text; alpha fades names far from you; mark: a small sign before the name
 // ('guild' a diamond in the name's colour, 'staff' a star).
+// Name labels are drawn once into a small canvas (at the view's scale, so they stay sharp) and
+// copied each frame: outlined text for every name in view, every frame, was costly in a crowd.
+const labelCache=new Map();
+function drawLabel(c,text,x,y,color,mark){
+  c.font='bold 10px Verdana,Tahoma,sans-serif';c.textAlign='center';c.textBaseline='bottom';
+  const w=c.measureText(text).width,mx=x-w/2-6;
+  c.lineWidth=3;c.lineJoin='round';c.strokeStyle='rgba(0,0,0,0.8)';c.strokeText(text,x,y);c.fillStyle=color;c.fillText(text,x,y);
+  if(mark==='guild'){c.fillStyle=color;c.strokeStyle='#000';c.lineWidth=1;c.beginPath();c.moveTo(mx,y-9);c.lineTo(mx+3,y-6);c.lineTo(mx,y-3);c.lineTo(mx-3,y-6);c.closePath();c.fill();c.stroke();}
+  else if(mark==='staff'){c.font='bold 9px sans-serif';c.lineWidth=2;c.strokeText('★',mx,y-1);c.fillStyle='#ffd34d';c.fillText('★',mx,y-1);}
+  return w;
+}
 function label(text,x,y,color,alpha=1,mark=null){
-  ctx.save();ctx.globalAlpha=alpha;ctx.font='bold 10px Verdana,Tahoma,sans-serif';ctx.textAlign='center';ctx.textBaseline='bottom';
-  const w=ctx.measureText(text).width,mx=x-w/2-6;
-  ctx.lineWidth=3;ctx.lineJoin='round';ctx.strokeStyle='rgba(0,0,0,0.8)';ctx.strokeText(text,x,y);ctx.fillStyle=color;ctx.fillText(text,x,y);
-  if(mark==='guild'){ctx.fillStyle=color;ctx.strokeStyle='#000';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(mx,y-9);ctx.lineTo(mx+3,y-6);ctx.lineTo(mx,y-3);ctx.lineTo(mx-3,y-6);ctx.closePath();ctx.fill();ctx.stroke();}
-  else if(mark==='staff'){ctx.font='bold 9px sans-serif';ctx.lineWidth=2;ctx.strokeText('★',mx,y-1);ctx.fillStyle='#ffd34d';ctx.fillText('★',mx,y-1);}
-  ctx.restore();
+  const scale=Math.max(1,Math.abs(ctx.getTransform().a)),key=`${text}|${color}|${mark}|${scale}`;
+  let e=labelCache.get(key);
+  if(!e){
+    ctx.save();ctx.font='bold 10px Verdana,Tahoma,sans-serif';const w=ctx.measureText(text).width;ctx.restore();
+    const W=Math.ceil(w+24),H=18,c=document.createElement('canvas');c.width=Math.ceil(W*scale);c.height=Math.ceil(H*scale);
+    const x2=c.getContext('2d');x2.scale(scale,scale);drawLabel(x2,text,W/2,H-2,color,mark);
+    e={c,W,H};labelCache.set(key,e);if(labelCache.size>400)labelCache.delete(labelCache.keys().next().value);
+  }
+  ctx.save();ctx.globalAlpha=alpha;ctx.drawImage(e.c,x-e.W/2,y-e.H+2,e.W,e.H);ctx.restore();
 }
 // World maps scroll (docs/world-merge.md): the camera centres the player's sprite and
 // stops at the map's edges; only the tiles in view are drawn.
@@ -1007,7 +1030,7 @@ function showNetstats(){
   const el=$('netstats');if(!el||!current)return;
   // The round trip of the moves being sent anyway (notePing); a request of its own only after 15 s
   // without one (standing still).
-  if(performance.now()-pingAt>15000){pingAt=performance.now();const t0=performance.now();
+  if(!document.hidden&&performance.now()-pingAt>15000){pingAt=performance.now();const t0=performance.now();
     fetch('/api/health',{cache:'no-store'}).then(()=>{pingMs=Math.round(performance.now()-t0);}).catch(()=>{pingMs=null;});}
   const text=`${frameRate} fps${pingMs===null?'':` · ${pingMs} ms`}`;if(el.textContent!==text)el.textContent=text;
   el.classList.toggle('slow',pingMs!==null&&pingMs>250);
@@ -1191,7 +1214,7 @@ async function fetchRouteOnce(){
 }
 // No way yet: ask again, less often each time (2 s, 4 s, … up to 30 s; reset by a route).
 let routeRetries=0;
-function retryRoute(){clearTimeout(routeTimer);const wait=Math.min(30000,2000*2**Math.min(4,routeRetries++));routeTimer=setTimeout(()=>{if(quests.waypoint)fetchRoute();},wait);}
+function retryRoute(){clearTimeout(routeTimer);const wait=Math.min(30000,2000*2**Math.min(4,routeRetries++));routeTimer=setTimeout(()=>{if(document.hidden){retryRoute();return;}if(quests.waypoint)fetchRoute();},wait);} // a hidden tab asks again later, not now
 const questName=id=>quests.list?.find(q=>q.id===id)?.name??`quest ${id}`;
 async function setWaypoint(id,{quiet=false}={}){
   const r=await command('/api/quests',{waypoint:id});if(!r)return;
@@ -2285,7 +2308,8 @@ $('retry').addEventListener('click',()=>start());
 // Never keep sign-in fields in the address (a form sent before this script was ready put them there).
 if(/[?&](password|username)=/.test(location.search)){try{history.replaceState(null,'',location.pathname);}catch{}}
 $('account-form').addEventListener('submit',async e=>{
-  e.preventDefault();if(busy||startupRunning)return;
+  e.preventDefault();if(busy)return;
+  if(startupRunning){$('account-status').textContent='Loading…';await startupDone;if(busy||startupRunning)return;}
   const username=$('account-username').value,password=$('account-password').value,register=accountMode==='new';
   if(register&&password!==$('account-confirm').value){const st=$('account-status');st.textContent='The passwords don’t match.';st.classList.add('error');return;}
   const status=$('account-status');status.classList.remove('error');status.textContent=register?'Creating account…':'Logging in…';
@@ -2348,8 +2372,12 @@ async function loadStatic(){
   sheets=art;catalog=new Map(objects.objects.map(o=>[o.id,o]));setMoney(objects.moneyObjectId);characterConfig=config;mapIndex=maps;
   $('loading').hidden=true;
 }
+// The page's first load (art, maps, catalog): a login sent meanwhile waits for it (startupDone)
+// instead of being dropped without a word.
+let startupDone=Promise.resolve();
 async function start(){
   if(startupRunning)return;startupRunning=true;
+  let finished;startupDone=new Promise(r=>{finished=r;});
   try{
     await loadStatic();
     // Opened from a password-reset link: the reset form first, not a saved session's game.
@@ -2365,7 +2393,7 @@ async function start(){
     canvas.focus();
   }catch(error){
     showLogin(error.message||'Could not connect to the server.',true);
-  }finally{startupRunning=false;refresh();}
+  }finally{startupRunning=false;finished();refresh();}
 }
 
 /* ------------------------------------------------------------------ QA snapshot (read-only) */
