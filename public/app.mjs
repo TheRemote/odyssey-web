@@ -1809,8 +1809,7 @@ $('amount-form').addEventListener('submit',e=>{e.preventDefault();const n=Number
 $('amount-cancel').addEventListener('click',()=>{$('amount-prompt').hidden=true;amountCallback=null;canvas.focus();});
 
 /* ------------------------------------------------------------------ chat commands (frmMain Form_KeyPress) */
-// /help: every command, by group (/help <group> for one). Script commands (the World group)
-// are the server's own features; they run its COMMAND script.
+// /help: every command, by group (/help <group> for one).
 const HELP=[
   ['Talk',[['just type','say it to the map'],['/e text','emote'],['/y text','yell (this map and the maps around)'],['/b text  or  ; text','broadcast to everyone'],
     ['/t name text  or  \' name text','tell (a private message)'],['/r text','reply to the last tell'],['/p text','party chat'],['/guild chat text','guild chat'],['/ignore [name]','ignore a player (again to stop); alone, list them']]],
@@ -1818,10 +1817,8 @@ const HELP=[
     ['/party leader name  ·  /party boot name','pass the lead, remove a member (leader)'],['/party roll','roll 1-100 for everyone (leader)'],['/party who  ·  /party list','your party; every party'],
     ['Party tab','the same with buttons; click a player and choose Invite to party']]],
   ['Guild',[['/guild invite name · join · leave','membership'],['/guild pay amount · balance','the guild bank'],['/guild motd [text] · who · hallinfo · buy · sprite','more; /guild help'],['/guilds','the guild list']]],
-  ['Windows',[['/trade  /sell  /bank  /repair','an NPC\'s windows (near the NPC)'],['/stats','train your statistics'],['/options','settings, keys and password'],['/quests','the quest list and waypoint'],['/map  (M)','the map of this area'],['/events','world events: Carnage, ToF, bosses and their timers'],['/bounties','daily and weekly bounties and their rewards'],['/book','the monster book: what you have killed, where it lives, what it drops'],['/stats session','this session\'s experience per hour, kills, gold and damage']]],
-  ['Info',[['/who','who is online'],['/where','where you are'],['/desc text','your description (others see it when they click you)'],['/report  ·  /report name text  ·  /report bug text','report a player or a bug to the staff'],['/motd','the message of the day'],['/ping  ·  /framerate','connection and drawing speed'],['/rules','the rules of the game']]],
-  ['World',[['/carn','warp to Carnage (when it is on)'],['/tof','join the ToF run'],['/champ','Solo the Champ'],['/tourny','the Tournament Arena'],['/lottery','enter the lottery'],
-    ['/artifacts','who holds the Babylon Torch and the Dragonia Candle']]],
+  ['Windows',[['/trade  /sell  /bank  /repair','an NPC\'s windows (near the NPC)'],['/options','settings, keys and password'],['/events','world events: Carnage, ToF, bosses and their timers'],['/bounties','daily and weekly bounties and their rewards']]],
+  ['Info',[['/who','who is online'],['/where','where you are'],['/desc text','your description (others see it when they click you)'],['/report  ·  /report name text  ·  /report bug text','report a player or a bug to the staff'],['/motd','the message of the day'],['/rules','the rules of the game']]],
   ['Staff',[['/god …','staff commands (/god help)'],['/god edit…','the inspector'],['/boot name reason  ·  /ban name reason','remove a player'],['/jail name minutes  ·  /squelch name minutes','jail, mute']],true],
 ];
 function showHelp(topic){
@@ -1897,8 +1894,6 @@ async function submitChat(raw){
   if(cmd==='SELL')return showWindow('sell');
   if(cmd==='BANK')return showWindow('bank');
   if(['REPAIR','REP','REPAIROBJECT'].includes(cmd))return showWindow('repair');
-  if(['STATS','TRAIN'].includes(cmd)&&/^session$/i.test(suffix)){showWindow('session');return;}
-  if(['STATS','TRAIN'].includes(cmd)){document.querySelector('[data-menu="stats"]').click();return;}
   if(['OPTIONS','CHANGEPASSWORD'].includes(cmd))return showWindow('options');
   if(cmd==='GUILDS')return showWindow('guilds');
   // /god EDITMAP, EDITOBJECT, EDITNPC… opened the original's editors; here they live at /inspector.
@@ -1906,9 +1901,7 @@ async function submitChat(raw){
   if(cmd==='GOD')return suffix?command('/api/god',{text:suffix}):announce('Usage: /god <command> … (staff only)');
   if(['WHO','WH','W'].includes(cmd)){const r=await api('/api/info',{sessionId,topic:'who'}).catch(()=>null);if(!r)return;
     return chat(r.names.length?`There are ${r.names.length} other players online: ${r.names.join(', ')}`:'There are no other players online.',14);}
-  if(cmd==='PING'){const t=performance.now();if(await api('/api/info',{sessionId,topic:'ping'}).catch(()=>null))chat(`Ping: ${Math.round(performance.now()-t)} ms (milliseconds)`,14);return;}
   if(cmd==='MOTD'){const r=await api('/api/info',{sessionId,topic:'motd'}).catch(()=>null);if(r)chat(r.motd||'There is no message of the day.',15);return;}
-  if(startsWith(cmd,'FRAMERATE',1))return chat(`Current Frame Rate: ${frameRate}`,14);
   if(cmd==='IGNORE'){
     const ignored=prefs.ignored??=[];
     if(!suffix)return chat(ignored.length?`You are currently ignoring ${ignored.length} people: ${ignored.join(', ')}`:'You are not ignoring anybody!',14);
@@ -1922,9 +1915,6 @@ async function submitChat(raw){
   if(cmd==='HELP')return showHelp(suffix);
   // /p message: party chat; /party …: the party system (on the server).
   if(cmd==='P')return suffix?command('/api/party',{action:'chat',text:suffix}):announce('Usage: /p message');
-  if(['QUESTS','QUEST','Q'].includes(cmd)){document.querySelector('[data-menu="quests"]').click();return;}
-  if(cmd==='MAP'){toggleWorldMap();return;}
-  if(cmd==='BOOK'||cmd==='BESTIARY'){openBook();return;}
   if(cmd==='EVENTS'||cmd==='EVENT'){openEvents();return;}
   if(cmd==='BOUNTIES'||cmd==='BOUNTY'){openBounties();return;}
   if(cmd==='GUILD'){
