@@ -156,7 +156,7 @@ export class CombatFx {
   constructor(){this.hp=new Map();this.flash=new Map();this.last=new Map();this.fades=[];this.hurtAt=0;this.selfHp=null;this.mapId=null;this.php=new Map();this.knockAt=new Map();this.shakeAt=-1e9;this.shakePower=0;this.onDeath=null;}
   shake(now,power){if(now-this.shakeAt>250||power>this.shakePower){this.shakeAt=now;this.shakePower=power;}}
   // A player (or you, id 'player') losing health: a flash and a flinch; a big hit shakes the view.
-  notePlayer(id,hp,maxHp,now){const b=this.php.get(id);if(b!==undefined&&hp<b&&hp>0){this.flash.set(id,now+140);this.knockAt.set(id,now);if(maxHp>0&&b-hp>=maxHp*0.2)this.shake(now,id==='player'?2.5:1.5);}this.php.set(id,hp);}
+  notePlayer(id,hp,maxHp,now){const b=this.php.get(id);if(b!==undefined&&hp<b&&hp>0){this.flash.set(id,now+140);this.knockAt.set(id,now);if(id==='player'&&maxHp>0&&b-hp>=maxHp*0.2)this.shake(now,2.5);}this.php.set(id,hp);}
   // The flinch: a step of up to 2 px back from the way the figure faces, over 180 ms.
   knock(id,direction,now){const at=this.knockAt.get(id);if(at===undefined)return null;const t=(now-at)/180;if(t>=1){this.knockAt.delete(id);return null;}
     const d=Math.round(Math.sin(t*Math.PI)*2);return [[0,d],[0,-d],[d,0],[-d,0]][direction]??[0,0];}
@@ -169,7 +169,7 @@ export class CombatFx {
     if(mapId!==this.mapId){this.mapId=mapId;this.hp.clear();this.flash.clear();this.last.clear();this.fades=[];this.selfHp=null;this.knockAt.clear();const me=this.php.get('player');this.php.clear();if(me!==undefined)this.php.set('player',me);}
     const present=new Set();
     for(const m of monsters??[]){present.add(m.instanceId);const before=this.hp.get(m.instanceId);
-      if(before!==undefined&&m.hp<before){this.flash.set(m.instanceId,now+140);this.knockAt.set(m.instanceId,now);if(m.maxHp>0&&before-m.hp>=m.maxHp*0.25)this.shake(now,1.5);}this.hp.set(m.instanceId,m.hp);}
+      if(before!==undefined&&m.hp<before){this.flash.set(m.instanceId,now+140);this.knockAt.set(m.instanceId,now);}this.hp.set(m.instanceId,m.hp);}
     for(const [id,last] of this.last)if(!present.has(id)){if(last.hurt){this.fades.push({...last,start:now});this.onDeath?.(last.x+16,last.y+16);}this.last.delete(id);this.hp.delete(id);}
     if(state&&this.selfHp!==null&&state.maxHp>0&&this.selfHp-state.hp>=Math.max(3,state.maxHp*0.12))this.hurtAt=now;
     this.selfHp=state?.hp??null;
