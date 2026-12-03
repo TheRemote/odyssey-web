@@ -62,15 +62,31 @@ export function equipmentRow(items,catalog){
 export function drawObject(ctx,objects,sprite,x,y){
   if(Number.isInteger(sprite)&&sprite>0&&sprite*32<=objects.height)ctx.drawImage(objects,0,(sprite-1)*32,32,32,x,y,32,32);
 }
+// The bag's frame in the interface's Homeric style (not the original inventory.rsc): a panel
+// of dark fired clay, each slot a recessed well with a bronze rim, lit from the top left.
+function drawBagFrame(ctx,w=181,h=145){
+  const bg=ctx.createLinearGradient(0,0,0,h);bg.addColorStop(0,'#24160e');bg.addColorStop(1,'#160d07');
+  ctx.fillStyle=bg;ctx.fillRect(0,0,w,h);
+  for(let slot=1;slot<=20;slot++){const {x,y}=slotOrigin(slot);
+    // the rim: bronze, brighter on the top and left edges
+    ctx.fillStyle='#3d2715';ctx.fillRect(x-1,y-1,34,34);
+    ctx.fillStyle='#b08d57';ctx.fillRect(x-1,y-1,34,1);ctx.fillRect(x-1,y-1,1,34);
+    ctx.fillStyle='#5b3a21';ctx.fillRect(x-1,y+32,34,1);ctx.fillRect(x+32,y-1,1,34);
+    // the well: dark, a soft shadow under the top edge
+    const g=ctx.createLinearGradient(0,y,0,y+32);g.addColorStop(0,'#070402');g.addColorStop(0.25,'#120a05');g.addColorStop(1,'#1a100a');
+    ctx.fillStyle=g;ctx.fillRect(x,y,32,32);
+  }
+}
 export function drawInventory(ctx,{background,objects},inventory,catalog,selected){
   ctx.clearRect(0,0,181,181);
-  drawArt(ctx,background,181,181);
+  drawBagFrame(ctx);
   const items=inventory?.items??[];
   // Bag items (slots 1–20); a cyan backing marks a bag item that is in use (loaded ammo).
   for(const item of items){
     if(item.slot>20)continue;
     const {x,y}=slotOrigin(item.slot);
-    if(item.equipped){ctx.fillStyle='rgb(0,255,255)';ctx.fillRect(x+4,y+4,24,24);}
+    // in use (loaded ammo): a warm bronze glow in its well
+    if(item.equipped){const g=ctx.createRadialGradient(x+16,y+16,2,x+16,y+16,18);g.addColorStop(0,'rgba(233,196,106,0.55)');g.addColorStop(1,'rgba(233,196,106,0)');ctx.fillStyle=g;ctx.fillRect(x,y,32,32);}
     drawObject(ctx,objects,catalog.get(item.objectId)?.sprite,x,y);
     qualityFrame(ctx,item,catalog,x,y);
   }
@@ -82,8 +98,8 @@ export function drawInventory(ctx,{background,objects},inventory,catalog,selecte
     // modInterface.bas DrawSelection: the equipment row's square sits 1 px lower (the items
     // 2 px), so its bottom edge stays inside the 181 px inventory.
     const {x}=slotOrigin(selected),y=2+36*Math.floor((selected-1)/5)+(selected>20?1:0);
-    ctx.fillStyle='#fff';
-    ctx.fillRect(x-1,y-1,34,1);ctx.fillRect(x-1,y+33,34,1);ctx.fillRect(x-1,y-1,1,34);ctx.fillRect(x+33,y-1,1,34);
+    ctx.save();ctx.strokeStyle='#f0cf7a';ctx.lineWidth=1.5;ctx.shadowColor='rgba(233,196,106,0.8)';ctx.shadowBlur=4;
+    ctx.strokeRect(x-1.25,y-1.25,34.5,34.5);ctx.restore();
   }
 }
 // Resolve a 1–25 HUD slot to the bag item it shows.

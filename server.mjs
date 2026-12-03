@@ -5,6 +5,7 @@ import http from 'node:http';
 import { randomUUID,createHash } from 'node:crypto';
 import {LiveServer} from './game/live/live-server.mjs';
 import {sendMail} from './game/accounts/mail.mjs';
+import {Reports} from './game/reports/reports.mjs';
 import { readFile, stat } from 'node:fs/promises';
 import { readFileSync, createReadStream, existsSync, writeFileSync, mkdirSync, openSync, closeSync, fsyncSync, renameSync, unlinkSync, readdirSync, copyFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
@@ -888,6 +889,8 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
   // text in their own file (<save>-prefs.json), out of the saved sessions so the per-change
   // save checks stay small. Keyed by account and character name; written 2 s after a change.
   const recoveries=new Map(),PUBLIC_URL=(process.env.PUBLIC_URL||'https://odysseyclassic.com').replace(/\/+$/,'');
+  // Player and bug reports (/api/report), reviewed in the inspector.
+  const reports=new Reports(saveFile?saveFile.replace(/\.json$/,'-reports.json'):null);
   const PREFS_MAX=200000,prefsFile=saveFile?saveFile.replace(/\.json$/,'-prefs.json'):null,clientPrefs=new Map();
   if(prefsFile){try{const d=JSON.parse(readFileSync(prefsFile,'utf8'));for(const [k,v] of Object.entries(d?.prefs??{}))if(typeof v?.data==='string'&&v.data.length<=PREFS_MAX)clientPrefs.set(k,{data:v.data,at:Number(v.at)||0});}
     catch(error){if(error.code!=='ENOENT')console.error('Settings file not used:',error.message);}}
@@ -1488,10 +1491,17 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
         const canEdit=kind=>{const need=kind==='maps'?1:2;if((staff.access??0)<need)throw new HttpError(403,`Saving ${kind} needs access level ${need} or higher.`);};
         if(route==='content'&&!post)return json(200,inspectorContent(staff));
         // The staff dashboard: who is online and where, and the recent errors, deaths and items.
+        // Reports: the list (newest first) and setting a report's status and note.
+        if(route==='reports'&&!post)return json(200,{reports:reports.list(),open:reports.open()});
+        if(route==='reports'&&post){
+          if(Object.keys(data).some(k=>!['sessionId','id','status','note'].includes(k))||typeof data.id!=='string')throw new HttpError(400,'Invalid report change.');
+          const r=reports.update(data.id,{status:data.status,note:data.note},staff.name||staff.accountUsername);if(!r.ok)throw new HttpError(400,r.message);
+          return json(200,{ok:true,report:r.report,open:reports.open()});
+        }
         if(route==='dashboard'&&!post){
           const online=Object.entries(liveRuntime.players()).map(([slot,s])=>({slot:Number(slot),name:s.name,account:s.accountUsername,access:s.access??0,level:s.inventory?.level??0,
             map:s.state.mapId,mapName:maps.get(s.state.mapId)?.name??'',x:s.state.x,y:s.state.y,hp:s.state.hp,maxHp:s.state.maxHp,dead:!!s.death}));
-          return json(200,{online,errors:staffLog.errors,deaths:staffLog.deaths,items:staffLog.items,backups:backupList()});
+          return json(200,{online,errors:staffLog.errors,deaths:staffLog.deaths,items:staffLog.items,backups:backupList(),openReports:reports.open()});
         }
         // Backup now (access 2+): the world saved, then the save files copied to backups/manual-<time>.
         if(route==='backup'&&post){
@@ -1654,7 +1664,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
         }
         throw new HttpError(404,'Unknown inspector request.');
       }
-      if (req.method==='POST' && ['/api/quests','/api/bounties','/api/move','/api/jump','/api/inventory','/api/pickup','/api/trade','/api/bank','/api/character','/api/identity','/api/description','/api/look','/api/tell','/api/chat','/api/appearance','/api/combat','/api/command','/api/cast','/api/skill','/api/click','/api/repair','/api/sell','/api/guild','/api/god','/api/info','/api/npc','/api/party','/api/prefs'].includes(url.pathname)) {
+      if (req.method==='POST' && ['/api/quests','/api/report','/api/bounties','/api/move','/api/jump','/api/inventory','/api/pickup','/api/trade','/api/bank','/api/character','/api/identity','/api/description','/api/look','/api/tell','/api/chat','/api/appearance','/api/combat','/api/command','/api/cast','/api/skill','/api/click','/api/repair','/api/sell','/api/guild','/api/god','/api/info','/api/npc','/api/party','/api/prefs'].includes(url.pathname)) {
         if (req.headers.origin) {
           let host;
           try { host=new URL(req.headers.origin).host; } catch { throw new HttpError(403,'Invalid origin.'); }
@@ -1894,6 +1904,17 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
               charactersEngine.apply(session);}
             return {ok:true,event:'bounty',message:`Bounty claimed: ${r.reward.gold.toLocaleString()} gold${xp?` and ${xp.toLocaleString()} experience`:''}.`};
           }));
+        }
+        // Reporting a player or a bug: kept for staff (the inspector's Reports); staff online are told.
+        if(url.pathname==='/api/report'){
+          if(Object.keys(data).some(k=>!['sessionId','kind','target','text'].includes(k)))throw new HttpError(400,'Invalid report.');
+          if(!session.name)throw new HttpError(409,'Choose a name first.');
+          const s=session.state,r=reports.add({kind:data.kind,target:data.target??'',text:data.text},{account:session.accountUsername,name:session.name},{mapId:s.mapId,map:maps.get(s.mapId)?.name??'',x:s.x,y:s.y});
+          if(!r.ok)return reply({ok:false,event:'blocked',message:r.message});
+          const self=liveRuntime.slot(session),what=r.report.kind==='player'?`${session.name} reported ${r.report.target}`:`${session.name} reported a bug`;
+          const staffOnline=Object.entries(liveRuntime.players()).filter(([slot,p])=>(p.access??0)>=1&&Number(slot)!==self);
+          return reply(execute(()=>({ok:true,event:'report',message:'Thank you. Your report has been sent to the staff.',
+            deliveries:staffOnline.map(([slot])=>({player:Number(slot),text:`[Report] ${what} (see the inspector's Reports).`,color:13}))})));
         }
         if(url.pathname==='/api/party'){
           const actions=['invite','join','decline','leave','leader','boot','roll','chat','who','list','loot'];
@@ -2240,7 +2261,18 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
   });
   {const close=server.close.bind(server);server.close=(...args)=>{liveRuntime.stop();return close(...args);};server.on('listening',()=>{liveRuntime.start();if(warmQuestGuides)setTimeout(warmGuides,3000).unref?.();});server.on('close',()=>{liveRuntime.stop();if(guideSaveTimer){clearTimeout(guideSaveTimer);saveGuides();}});if(worldSaveInterval){server.on('close',()=>{if(worldSaveInterval){clearInterval(worldSaveInterval);worldSaveInterval=null;saveWorldNow();}});}}
   // Test/tooling only: never enabled by the production entry point.
-  if(exposeInternals)server.internals={eventSchedule,worldEvents,clock:{hour:()=>hourAt(),set:h=>{setClock(h);applyClock();},view:()=>worldClock()},scriptRows:()=>scriptRuntime.rows,questRoutes,parties,guideFor:id=>questGuide(id),combatEngine,sessions,skills:skillsEngine,bank:bankEngine,guildService:guildService,get liveRuntime(){return liveRuntime;},maps,catalog,commit,guildService,sharedAccounts,runMinuteTimer,saveWorldNow,guidesKept,saveGuides,saveContent,packMap:id=>packMap(maps.get(id))};
+  // For content tools: save a script edit as the inspector does (checked; an unchanged original
+  // drops the edit). Returns {ok, errors}.
+  function saveScriptEdit(name,source){
+    const key=String(name).toUpperCase();source=source.replace(/\r\n?/g,'\r\n');
+    const check=checkScript(source,{name:key,...scriptCheckOptions()});if(!check.ok)return {ok:false,errors:check.errors};
+    const edit=originalScripts.get(key)?.source===source?undefined:{name:key,source},before=contentEdits.scripts[key];
+    if(edit===undefined)delete contentEdits.scripts[key];else contentEdits.scripts[key]=edit;
+    try{contentStore.save();}catch(error){if(before===undefined)delete contentEdits.scripts[key];else contentEdits.scripts[key]=before;throw error;}
+    applyScript(key,edit);return {ok:true};
+  }
+  const scriptText=name=>scriptRuntime.rows.get(String(name).toUpperCase())?.source??null;
+  if(exposeInternals)server.internals={saveScriptEdit,scriptText,eventSchedule,worldEvents,clock:{hour:()=>hourAt(),set:h=>{setClock(h);applyClock();},view:()=>worldClock()},scriptRows:()=>scriptRuntime.rows,questRoutes,parties,guideFor:id=>questGuide(id),combatEngine,sessions,skills:skillsEngine,bank:bankEngine,guildService:guildService,get liveRuntime(){return liveRuntime;},maps,catalog,commit,guildService,sharedAccounts,runMinuteTimer,saveWorldNow,guidesKept,saveGuides,saveContent,packMap:id=>packMap(maps.get(id))};
   return server;
 }
 

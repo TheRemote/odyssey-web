@@ -68,6 +68,8 @@
           <button id="next-event" type="button" class="next-event" title="World events" hidden></button>
           <div class="topbar-buttons">
             <button id="open-map" type="button" class="topbar-button" title="World map (M)">Map</button>
+            <button id="open-book" type="button" class="topbar-button" title="Monster book: the monsters you have fought, where they live and what they drop">Monsters</button>
+            <button id="open-bounties" type="button" class="topbar-button" title="Bounties: monsters to hunt for gold and experience">Bounties</button>
             <button id="fullscreen" type="button" class="topbar-button" title="Toggle full screen" aria-label="Toggle full screen">⛶</button>
             <button id="account-logout" type="button" class="topbar-button" title="Log out" aria-label="Log out">⏻</button>
           </div>
@@ -120,7 +122,7 @@
           <div id="stats-panel" class="stats-panel" hidden>
           <p class="char-name" id="traveler-name">—</p>
           <dl class="stat-grid" id="stat-grid"></dl>
-          <div class="button-row"><button type="button" id="open-bounties">Bounties</button><button type="button" id="open-book">Monster book</button><button type="button" id="open-stats-session">Session stats</button></div>
+          <div class="button-row"><button type="button" id="open-stats-session">Session stats</button></div>
           <form id="description-form" class="stack">
             <label for="description-text">Description <span class="fine">(shown when others look at you)</span></label>
             <textarea id="description-text" maxlength="255" rows="3" required></textarea>
@@ -190,6 +192,20 @@
         <div class="window-body" id="levelup-body"></div>
       </section>
 
+      <section class="window" id="window-report" data-window="report" hidden aria-labelledby="report-title">
+        <header class="window-title"><h2 id="report-title">Report</h2><button class="window-close" aria-label="Close">×</button></header>
+        <form class="window-body stack" id="report-form">
+          <div class="button-row" role="radiogroup" aria-label="What are you reporting?">
+            <label class="check"><input type="radio" name="report-kind" value="player" checked> A player</label>
+            <label class="check"><input type="radio" name="report-kind" value="bug"> A bug</label>
+          </div>
+          <label for="report-target" id="report-target-label">Player's name</label><input id="report-target" maxlength="15" autocomplete="off">
+          <label for="report-text">What happened?</label>
+          <textarea id="report-text" rows="6" maxlength="1000" placeholder="Describe what happened. For a bug: what you did, what you expected and what happened instead."></textarea>
+          <p class="fine">Reports go to the staff, with where you are now. Thank you for helping keep the game fair and working.</p>
+          <div class="button-row"><button type="submit" class="primary" id="report-send">Send report</button></div>
+        </form>
+      </section>
       <section class="window" id="window-session" data-window="session" hidden aria-labelledby="session-title">
         <header class="window-title"><h2 id="session-title">Session stats</h2><button class="window-close" aria-label="Close">×</button></header>
         <div class="window-body" id="session-body"></div>
@@ -257,6 +273,11 @@
             <div id="key-list" class="key-list"></div>
             <p class="fine">Click a key, then press the new one (Esc cancels). The arrow keys always move; Shift runs, Ctrl attacks.</p>
             <div class="button-row"><button id="keys-reset" type="button">Reset keys</button></div>
+          </fieldset>
+          <fieldset>
+            <legend>Report a problem</legend>
+            <p class="fine">Tell the staff about a bug, or about a player breaking the rules (also /report).</p>
+            <div class="button-row"><button id="report-bug" type="button">Report a bug</button><button id="report-player" type="button">Report a player</button></div>
           </fieldset>
           <fieldset>
             <legend>Recovery email</legend>

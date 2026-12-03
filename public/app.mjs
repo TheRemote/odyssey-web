@@ -1819,9 +1819,9 @@ const HELP=[
     ['Party tab','the same with buttons; click a player and choose Invite to party']]],
   ['Guild',[['/guild invite name · join · leave','membership'],['/guild pay amount · balance','the guild bank'],['/guild motd [text] · who · hallinfo · buy · sprite','more; /guild help'],['/guilds','the guild list']]],
   ['Windows',[['/trade  /sell  /bank  /repair','an NPC\'s windows (near the NPC)'],['/stats','train your statistics'],['/options','settings, keys and password'],['/quests','the quest list and waypoint'],['/map  (M)','the map of this area'],['/events','world events: Carnage, ToF, bosses and their timers'],['/bounties','daily and weekly bounties and their rewards'],['/book','the monster book: what you have killed, where it lives, what it drops'],['/stats session','this session\'s experience per hour, kills, gold and damage']]],
-  ['Info',[['/who','who is online'],['/where','where you are'],['/desc text','your description (others see it when they click you)'],['/motd','the message of the day'],['/ping  ·  /framerate','connection and drawing speed'],['/rules','the rules of the game']]],
+  ['Info',[['/who','who is online'],['/where','where you are'],['/desc text','your description (others see it when they click you)'],['/report  ·  /report name text  ·  /report bug text','report a player or a bug to the staff'],['/motd','the message of the day'],['/ping  ·  /framerate','connection and drawing speed'],['/rules','the rules of the game']]],
   ['World',[['/carn','warp to Carnage (when it is on)'],['/tof','join the ToF run'],['/champ','Solo the Champ'],['/tourny','the Tournament Arena'],['/lottery','enter the lottery'],
-    ['/artifacts','who holds the Babylon Torch and the Dragonia Candle'],['/push  ·  /incognito  ·  /pkremove','store abilities (once bought)'],['/sprite n  ·  /status n','your sprite, your name colour (store abilities)']]],
+    ['/artifacts','who holds the Babylon Torch and the Dragonia Candle']]],
   ['Staff',[['/god …','staff commands (/god help)'],['/god edit…','the inspector'],['/boot name reason  ·  /ban name reason','remove a player'],['/jail name minutes  ·  /squelch name minutes','jail, mute']],true],
 ];
 function showHelp(topic){
@@ -1859,6 +1859,20 @@ function deathCountdown(){
   deathTimer??=setInterval(deathCountdown,250);
 }
 function lastTeller(){return tells.items.filter(m=>m.direction==='incoming').at(-1)?.sender?.name??null;}
+// The Report window: a player (named) or a bug, sent to the staff (/api/report).
+function openReport(kind='player',target=''){
+  for(const r of document.querySelectorAll('input[name="report-kind"]'))r.checked=r.value===kind;
+  $('report-target').value=target;$('report-text').value='';reportKind();showWindow('report');
+  setTimeout(()=>(kind==='player'&&!target?$('report-target'):$('report-text')).focus(),0);
+}
+function reportKind(){const player=document.querySelector('input[name="report-kind"]:checked')?.value==='player';$('report-target').hidden=!player;$('report-target-label').hidden=!player;}
+for(const r of document.querySelectorAll('input[name="report-kind"]'))r.addEventListener('change',reportKind);
+globalThis.odysseyReport=openReport;$('report-bug').addEventListener('click',()=>openReport('bug'));$('report-player').addEventListener('click',()=>openReport('player'));
+$('report-form').addEventListener('submit',async e=>{
+  e.preventDefault();const kind=document.querySelector('input[name="report-kind"]:checked')?.value??'bug';
+  const ok=await command('/api/report',{kind,target:kind==='player'?$('report-target').value.trim():'',text:$('report-text').value.trim()});
+  if(ok&&ok.ok!==false)closeWindow();
+});
 function startsWith(word,full,min=1){word=word.toUpperCase();return word.length>=min&&full.startsWith(word);}
 async function submitChat(raw){
   const text=raw.trim();if(!text)return;
@@ -1868,6 +1882,11 @@ async function submitChat(raw){
   const [cmdRaw,...rest]=text.slice(1).split(/\s+/);const cmd=cmdRaw.toUpperCase(),suffix=text.slice(1+cmdRaw.length).trim();
   // /r (or /reply) answers the last player who sent you a tell.
   if(cmd==='R'||cmd==='REPLY'){const target=lastTeller();if(!target)return announce('Nobody has sent you a tell yet.');if(!suffix)return announce('Usage: /r message');return command('/api/tell',{target,text:suffix});}
+  // /report: the Report window; /report bug text and /report name text send at once.
+  if(startsWith(cmd,'REPORT',3)){const [first,...more]=rest;
+    if(!first)return openReport('player');
+    if(first.toLowerCase()==='bug')return more.length?command('/api/report',{kind:'bug',target:'',text:more.join(' ')}):openReport('bug');
+    return more.length?command('/api/report',{kind:'player',target:first,text:more.join(' ')}):openReport('player',first);}
   if(startsWith(cmd,'SAY'))return say('say',suffix);
   if(startsWith(cmd,'BROADCAST'))return say('broadcast',suffix);
   if(startsWith(cmd,'EMOTE'))return say('emote',suffix);

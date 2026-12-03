@@ -208,7 +208,8 @@ export function renderInspect(root,i,{catalog,objects,act,busy,current}){
     ...(i.notices?.length?[h('h3',{},'Notes'),...i.notices.map(n=>h('p',{class:'inspect-text'},n.text))]:[]),
     h('div',{class:'inspect-actions'},
       current?.party?.members?.some(m=>m.id===i.id)?h('span',{class:'fine'},'In your party.'):h('button',{type:'button',disabled:busy,onclick:()=>act('/api/party',{action:'invite',playerId:i.id})},'Invite to party'),
-      h('button',{type:'button',onclick:()=>{const c=document.getElementById('chat-input');c.value=`/t ${i.name} `;c.focus();}},'Send a tell')));
+      h('button',{type:'button',onclick:()=>{const c=document.getElementById('chat-input');c.value=`/t ${i.name} `;c.focus();}},'Send a tell'),
+      h('button',{type:'button',onclick:()=>globalThis.odysseyReport?.('player',i.name)},'Report')));
 }
 
 // A progress bar (its width set from script: the page's style policy refuses style attributes).

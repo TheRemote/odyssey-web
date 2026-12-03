@@ -121,10 +121,11 @@ function switchTab(next){
   if(tab==='world'&&next!=='world'&&!leaveWorldEditor())return;
   script.dirty=false;tab=next;selected=null;draft=null;filter='';$('search').value='';
   for(const b of document.querySelectorAll('#tabs button'))b.setAttribute('aria-selected',String(b.dataset.tab===tab));
-  $('new-record').hidden=tab==='world'||tab==='dashboard';$('show-deleted').hidden=tab!=='maps';$('search').placeholder=tab==='world'?'Flag number or script name':tab==='maps'?'Name, map or original map number (#123)':'Search by name or number';worldView.dirty=false;
+  $('new-record').hidden=tab==='world'||tab==='dashboard'||tab==='reports';$('show-deleted').hidden=tab!=='maps';$('search').placeholder=tab==='world'?'Flag number or script name':tab==='maps'?'Name, map or original map number (#123)':'Search by name or number';worldView.dirty=false;
   $('editor').replaceChildren(h('p',{class:'muted'},tab==='scripts'?'Select a script to view or edit it, or create a new one.':tab==='world'?'Choose the world options, or a world flag to view or change it.':'Select a record on the left, or create a new one.'));
   clearInterval(flagView.timer);
   if(tab==='world'){selected='options';loadFlags();openWorldOptions();flagView.timer=setInterval(()=>{if(tab==='world')loadFlags();},5000);return;}
+  if(tab==='reports'){$('list').replaceChildren();loadReports();return;}
   if(tab==='dashboard'){$('list').replaceChildren();loadDashboard();flagView.timer=setInterval(()=>{if(tab==='dashboard')loadDashboard();},5000);return;}
   renderList();
 }
@@ -215,8 +216,35 @@ function leaveWorldEditor(){
 }
 // The staff dashboard: who is online and where, recent script errors, deaths and valuable
 // items picked up or dropped, and a backup button (refreshed every 5 seconds).
+// Reports from players (player reports and bug reports): newest first, open ones by default;
+// staff set each one's status and a note. The tab shows how many are open.
+const reportView={show:'open',search:''};
+async function loadReports(){
+  let d;try{d=await api('/api/inspector/reports'+q({}));}catch(e){toast(e.message,true);return;}
+  showOpenReports(d.open);if(tab!=='reports')return;
+  const ago=t=>{const s=Math.round((Date.now()-t)/1000);return s<60?`${s}s ago`:s<3600?`${Math.round(s/60)}m ago`:s<86400?`${Math.round(s/3600)}h ago`:new Date(t).toLocaleDateString();};
+  const f=reportView.search.toLowerCase();
+  const list=d.reports.filter(r=>(reportView.show==='all'||r.status===reportView.show)&&(!f||[r.text,r.target,r.by?.name,r.by?.account,r.where?.map].some(v=>String(v??'').toLowerCase().includes(f))));
+  const card=r=>{
+    const status=h('select',{},...['open','resolved','dismissed'].map(v=>h('option',{value:v,selected:r.status===v},v[0].toUpperCase()+v.slice(1))));
+    const note=h('textarea',{rows:2,maxlength:500,placeholder:'Staff note (what was done)',value:r.note??''});
+    const save=h('button',{onclick:async()=>{try{await api('/api/inspector/reports',{id:r.id,status:status.value,note:note.value});toast('Report updated.');loadReports();}catch(e){toast(e.message,true);}}},'Save');
+    const warp=r.where?h('button',{onclick:async()=>{try{await api('/api/god',{text:`warp ${r.where.mapId} ${r.where.x} ${r.where.y}`});toast('Warped there.');}catch(e){toast(`${e.message} (have the game open in another tab)`,true);}}},'Warp there'):null;
+    return h('article',{class:`report ${r.status}`},
+      h('header',{},h('b',{},r.kind==='player'?`Player report: ${r.target}`:'Bug report'),h('span',{class:'muted'},` · ${ago(r.at)} · from ${r.by?.name??'?'} (${r.by?.account??'?'})`),
+        h('span',{class:`report-status ${r.status}`},r.status)),
+      h('p',{class:'report-text'},r.text),
+      h('p',{class:'muted'},r.where?`Where: ${r.where.map||`map ${r.where.mapId}`} (${r.where.mapId}: ${r.where.x}, ${r.where.y})`:'',r.handledBy?` · last changed by ${r.handledBy} ${ago(r.handledAt)}`:''),
+      h('div',{class:'button-row'},status,note,save,warp));
+  };
+  const filterRow=h('div',{class:'button-row'},...[['open','Open'],['resolved','Resolved'],['dismissed','Dismissed'],['all','All']].map(([v,l])=>h('button',{'aria-pressed':String(reportView.show===v),onclick:()=>{reportView.show=v;loadReports();}},l)),
+    h('input',{type:'search',placeholder:'Search reports',value:reportView.search,oninput:e=>{reportView.search=e.target.value;clearTimeout(reportView.t);reportView.t=setTimeout(loadReports,250);}}));
+  $('editor').replaceChildren(h('h2',{},`Reports (${d.open} open)`),filterRow,...(list.length?list.map(card):[h('p',{class:'muted'},'No reports here.')]));
+}
+function showOpenReports(n){const b=$('reports-tab');if(b)b.textContent=n?`Reports (${n})`:'Reports';}
 async function loadDashboard(){
   let d;try{d=await api('/api/inspector/dashboard'+q({}));}catch(e){toast(e.message,true);return;}
+  showOpenReports(d.openReports??0);
   if(tab!=='dashboard')return;
   const ago=t=>{const s=Math.round((Date.now()-t)/1000);return s<60?`${s}s ago`:s<3600?`${Math.round(s/60)}m ago`:`${Math.round(s/3600)}h ago`;};
   const table=(head,rows)=>rows.length?h('table',{class:'dash'},h('tr',{},...head.map(x=>h('th',{},x))),...rows.map(r=>h('tr',{},...r.map(c=>h('td',{},c))))):h('p',{class:'muted'},'None.');
@@ -1019,5 +1047,7 @@ async function start(){
   }
   $('login').hidden=true;$('app').hidden=false;$('who').textContent=`Staff access ${content.access}`;
   switchTab('maps');
+  // How many reports are open, on the Reports tab (checked again each minute).
+  const count=()=>api('/api/inspector/reports'+q({})).then(d=>showOpenReports(d.open)).catch(()=>{});count();setInterval(count,60000);
 }
 start();
