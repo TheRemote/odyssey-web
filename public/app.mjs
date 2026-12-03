@@ -85,7 +85,10 @@ function loadPrefs(){
   if((saved.keysVersion??0)<3&&p.keys.pickup==='g')p.keys.pickup='enter';p.keysVersion=3;
   // Volumes are 0–100; the old on/off checkboxes become 0 (off) or the usual level.
   const level=(v,fallback)=>Number.isFinite(v)?Math.max(0,Math.min(100,Math.round(v))):fallback;
-  p.soundVolume=level(saved.soundVolume,saved.sound===false?0:80);if((saved.volVersion??0)<1&&p.soundVolume===100)p.soundVolume=80;p.volVersion=1; // the old default (100) moves to the new one, oncep.musicVolume=level(saved.musicVolume,saved.music===false?0:60);
+  // Defaults: sound 70%, music 50%. Players still on an earlier default (sound 100 or 80,
+  // music 60) move to the new ones once (volVersion 2); a level someone chose is kept.
+  p.soundVolume=level(saved.soundVolume,saved.sound===false?0:70);p.musicVolume=level(saved.musicVolume,saved.music===false?0:50);
+  if((saved.volVersion??0)<2){if([100,80].includes(p.soundVolume))p.soundVolume=70;if(p.musicVolume===60)p.musicVolume=50;}p.volVersion=2;
   delete p.sound;delete p.music;return p;
 }
 function savePrefs(){storage(()=>localStorage.setItem(PREFS_KEY,JSON.stringify(prefs)));queueSync();}
@@ -112,7 +115,7 @@ async function syncLoad(){
     if(r?.data&&r.at>local){const b=JSON.parse(r.data);
       if(b.prefs&&typeof b.prefs==='object'){Object.assign(prefs,b.prefs);prefs.fx=fxFrom(b.prefs);prefs.fxVersion=fxVersion();
         // keys: the new actions start at their defaults; an old default pick-up key moves to Enter
-        prefs.keys={...KEY_DEFAULTS,...(b.prefs.keys??{})};if((b.prefs.keysVersion??0)<3&&prefs.keys.pickup==='g')prefs.keys.pickup='enter';prefs.keysVersion=3;if((b.prefs.volVersion??0)<1&&prefs.soundVolume===100)prefs.soundVolume=80;prefs.volVersion=1;frameCache.clear();tileCache.images.clear();storage(()=>localStorage.setItem(PREFS_KEY,JSON.stringify(prefs)));}
+        prefs.keys={...KEY_DEFAULTS,...(b.prefs.keys??{})};if((b.prefs.keysVersion??0)<3&&prefs.keys.pickup==='g')prefs.keys.pickup='enter';prefs.keysVersion=3;if((b.prefs.volVersion??0)<2){if([100,80].includes(prefs.soundVolume))prefs.soundVolume=70;if(prefs.musicVolume===60)prefs.musicVolume=50;}prefs.volVersion=2;frameCache.clear();tileCache.images.clear();storage(()=>localStorage.setItem(PREFS_KEY,JSON.stringify(prefs)));}
       if(b.explored)storage(()=>localStorage.setItem(`odyssey.explored.${name}`,JSON.stringify(b.explored)));
       if(b.start)storage(()=>localStorage.setItem(`odyssey.start.${name}`,JSON.stringify(b.start)));
       storage(()=>localStorage.setItem(`${SYNC_AT}.${name}`,String(r.at)));
