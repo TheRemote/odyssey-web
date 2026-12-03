@@ -335,8 +335,8 @@ legend{color:var(--accent);padding:0 4px}
 .levelup .levelup-list{margin:2px 0 8px;padding-left:18px}
 .minimap-caption.next-step{color:var(--gold)}
 /* Login welcome. */
-.welcome{margin-top:10px;padding-top:8px;border-top:1px solid #2a2f45;font-size:12px}
-.welcome h2{font-size:12px;margin:8px 0 4px;color:var(--gold)}
+.login-news{margin-top:10px;padding-top:8px;border-top:1px solid #5b3a21;font-size:12px}
+.login-news h2{font-size:13px;margin:8px 0 4px;color:var(--gold);font-family:var(--serif);font-weight:normal}
 .welcome-online{color:#6cdc6c;margin:0 0 4px}.welcome-motd{color:#ffe066;margin:0 0 4px}
 .welcome-news{margin:0;padding-left:16px;max-height:110px;overflow:auto}.welcome-news time{color:var(--ink-dim);font-size:10px}
 /* Character creation. */
@@ -517,3 +517,10 @@ input[type=checkbox],input[type=radio],input[type=range]{accent-color:var(--terr
 /* Frames per second and ping, dim in the top bar. */
 .netstats{color:var(--ink-faint);font-size:10px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .netstats.slow{color:var(--danger)}
+
+/* Sign-in: the old interface picture behind it is gone (the sea and stars are the backdrop). */
+.login-screen::before{display:none}
+.login-screen{background:radial-gradient(ellipse at 50% 25%,#24467a 0%,#10244a 40%,#060d1b 85%)}
+.login-screen::after{background:linear-gradient(transparent,#06101e 60%),repeating-linear-gradient(172deg,#ffffff0a 0 1px,transparent 1px 11px)}
+.account-mode-title{margin:0 0 6px;font:normal 16px var(--serif);color:var(--gold);letter-spacing:.06em}
+.account-new-fields{display:grid;gap:4px}

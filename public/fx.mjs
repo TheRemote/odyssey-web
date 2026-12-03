@@ -108,17 +108,17 @@ export class AmbientWeather {
   // How much rain is falling (0-1; storms count as rain), for splashes and wet ground.
   rainLevel(){let v=0;for(const [k,l] of this.layers)if(k==='rain'||k==='storm')v=Math.max(v,l.level);return v;}
   drawLayer(ctx,kind,layer,fade,dt,now,w,h){
-    if(kind==='mist'){kind='fog';fade*=0.5;} // a light mist: half a fog
+    if(kind==='mist'){kind='fog';fade*=0.65;} // a light mist: half a fog
     ctx.save();
     if(kind==='fog'){
       // A veil whose thickness slowly breathes, then banks of fog of different sizes drifting at
       // their own speeds in two layers (far ones slower and fainter), each thickening and thinning.
       const breathe=0.85+0.15*Math.sin(now/7000)+0.08*Math.sin(now/2300);
-      ctx.fillStyle=`rgba(188,194,204,${(0.2*fade*breathe).toFixed(3)})`;ctx.fillRect(0,0,w,h);
-      for(let i=0;i<9;i++){
+      ctx.fillStyle=`rgba(190,196,206,${(0.32*fade*breathe).toFixed(3)})`;ctx.fillRect(0,0,w,h);
+      for(let i=0;i<12;i++){
         const far=i<4,speed=far?(110+i*37):(55+i*13),size=w*(far?0.55:0.35)*(0.8+0.5*((i*0.37)%1));
         const span=w+size*2,x=((now/speed+i*173)%span)-size,y=h*(((i*0.29)%1)*0.9+0.05)+Math.sin(now/(3000+i*400)+i)*h*0.04;
-        const a=(far?0.2:0.3)*fade*(0.65+0.35*Math.sin(now/(2600+i*530)+i*1.7));
+        const a=(far?0.32:0.48)*fade*(0.65+0.35*Math.sin(now/(2600+i*530)+i*1.7));
         const g=ctx.createRadialGradient(x,y,size*0.05,x,y,size);g.addColorStop(0,`rgba(214,219,228,${a.toFixed(3)})`);g.addColorStop(0.55,`rgba(205,210,220,${(a*0.55).toFixed(3)})`);g.addColorStop(1,'rgba(200,205,215,0)');
         ctx.fillStyle=g;ctx.fillRect(x-size,y-size,size*2,size*2);
       }

@@ -1,6 +1,38 @@
 [
-  {"date":"2026-12-01","text":"Parties: invite players from their Inspect window, share experience and chat with /p."},
-  {"date":"2026-12-01","text":"Hover a monster to see how dangerous it is for you."},
-  {"date":"2026-12-01","text":"Quests show their rewards; the map marks shops, banks and quest entrances."},
-  {"date":"2026-11-30","text":"New look: a bigger game view, zoom, minimap and click-to-walk on the map."}
+ {
+  "date": "2026-12-03",
+  "text": "A new look in the spirit of Homer’s Odyssey: the wine-dark sea, bronze and terracotta."
+ },
+ {
+  "date": "2026-12-03",
+  "text": "Enter picks things up; Space opens the chat and / starts a command."
+ },
+ {
+  "date": "2026-12-03",
+  "text": "Add a recovery email (Options) so you can reset a forgotten password."
+ },
+ {
+  "date": "2026-12-02",
+  "text": "Quest waypoints now guide you all the way through quests like the Garden Quest."
+ },
+ {
+  "date": "2026-12-02",
+  "text": "Smoother walking, livelier weather and fog, reflections, fireflies and falling leaves."
+ },
+ {
+  "date": "2026-12-01",
+  "text": "Parties: invite players from their Inspect window, share experience and chat with /p."
+ },
+ {
+  "date": "2026-12-01",
+  "text": "Hover a monster to see how dangerous it is for you."
+ },
+ {
+  "date": "2026-12-01",
+  "text": "Quests show their rewards; the map marks shops, banks and quest entrances."
+ },
+ {
+  "date": "2026-11-30",
+  "text": "New look: a bigger game view, zoom, minimap and click-to-walk on the map."
+ }
 ]

@@ -19,15 +19,20 @@
         <header class="dialog-title"><h1 id="login-title">Odyssey Classic</h1></header>
         <div class="dialog-body">
           <form id="account-form" method="post" action="/" autocomplete="on">
+            <h2 id="account-mode-title" class="account-mode-title" hidden>New account</h2>
             <label for="account-username">Name</label>
             <input id="account-username" name="username" minlength="3" maxlength="15" pattern="[A-Za-z][A-Za-z0-9_]{2,14}" autocomplete="username" required>
             <label for="account-password">Password</label>
             <input id="account-password" name="password" type="password" maxlength="15" autocomplete="current-password" required>
-            <label for="account-email">Email <span class="fine">(optional, new accounts only: for a forgotten password)</span></label>
-            <input id="account-email" name="email" type="email" maxlength="254" autocomplete="email">
+            <div id="account-new-fields" class="account-new-fields" hidden>
+              <label for="account-confirm">Confirm password</label>
+              <input id="account-confirm" name="confirm" type="password" maxlength="15" autocomplete="new-password">
+              <label for="account-email">Email <span class="fine">(optional: to reset a forgotten password)</span></label>
+              <input id="account-email" name="email" type="email" maxlength="254" autocomplete="email">
+            </div>
             <div class="button-row">
               <button id="account-login" type="submit" name="action" value="login" class="primary" disabled>Log in</button>
-              <button id="account-register" type="submit" name="action" value="register" disabled>New account</button>
+              <button id="account-register" type="button" disabled>New account</button>
             </div>
           </form>
           <p id="account-status" class="status" role="status" aria-live="polite"></p>
@@ -39,7 +44,7 @@
             <div class="button-row"><button id="reset-submit" type="submit" class="primary">Set new password</button></div>
           </form>
           <p class="fine">Account names are 3–15 letters, numbers or underscores. Use a password you don’t use anywhere else.</p>
-          <div id="welcome" class="welcome" hidden>
+          <div id="login-news" class="login-news" hidden>
             <p id="welcome-online" class="welcome-online"></p>
             <p id="welcome-motd" class="welcome-motd"></p>
             <h2>What’s new</h2>

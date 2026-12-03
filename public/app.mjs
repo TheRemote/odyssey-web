@@ -119,7 +119,7 @@ async function syncLoad(){
       renderOptions?.();renderLegend?.();$('chat-log').classList.toggle('times',!!prefs.chatTimes);retimeChat?.();setMinimapZoom?.(prefs.minimapZoom??1);
     }
   }catch{}
-  syncState.loaded=true;queueSync();maybeWelcome();
+  syncState.loaded=true;queueSync();maybeWelcome();showNews();
 }
 const saveSession=id=>storage(()=>localStorage.setItem(SESSION_KEY,id));
 const readSession=()=>storage(()=>localStorage.getItem(SESSION_KEY));
@@ -1524,7 +1524,16 @@ async function loadWelcome(){
     $('welcome-online').textContent=r.online===1?'1 player is online now.':`${r.online} players are online now.`;
     $('welcome-motd').textContent=r.motd||'';$('welcome-motd').hidden=!r.motd;
     $('welcome-news').replaceChildren(...(r.news??[]).map(n=>h('li',{},h('time',{},n.date),' ',n.text)));
-    $('welcome').hidden=false;}catch{}
+    $('login-news').hidden=false;newsItems=r.news??[];}catch{}
+}
+// News not seen yet, in the chat when entering the game (each item once; a saved session skips
+// the sign-in screen and its What's new list).
+let newsItems=[];
+function showNews(){
+  const unseen=newsItems.filter(n=>!(prefs.newsSeenList??[]).includes(`${n.date}|${n.text}`));
+  if(!unseen.length)return;
+  chat('What’s new:',14);for(const n of unseen.slice(0,6))chat(`• ${n.text}`,11);
+  prefs.newsSeenList=[...new Set([...(prefs.newsSeenList??[]),...newsItems.map(n=>`${n.date}|${n.text}`)])].slice(-50);savePrefs();
 }
 loadWelcome();
 // Character creation: each class's part, its starting and highest health/energy/mana, and a
@@ -2210,7 +2219,8 @@ $('retry').addEventListener('click',()=>start());
 if(/[?&](password|username)=/.test(location.search)){try{history.replaceState(null,'',location.pathname);}catch{}}
 $('account-form').addEventListener('submit',async e=>{
   e.preventDefault();if(busy||startupRunning)return;
-  const username=$('account-username').value,password=$('account-password').value,register=e.submitter?.value==='register';
+  const username=$('account-username').value,password=$('account-password').value,register=accountMode==='new';
+  if(register&&password!==$('account-confirm').value){const st=$('account-status');st.textContent='The passwords don’t match.';st.classList.add('error');return;}
   const status=$('account-status');status.classList.remove('error');status.textContent=register?'Creating account…':'Logging in…';
   for(const id of ['account-login','account-register'])$(id).disabled=true;
   try{
@@ -2221,6 +2231,16 @@ $('account-form').addEventListener('submit',async e=>{
   }catch(error){status.textContent=error.message;status.classList.add('error');}
   finally{for(const id of ['account-login','account-register'])$(id).disabled=false;}
 });
+// Log in, or New account: a screen of its own (confirm the password, an optional email).
+let accountMode='login';
+function setAccountMode(mode){
+  accountMode=mode;const isNew=mode==='new';
+  $('account-new-fields').hidden=!isNew;$('account-mode-title').hidden=!isNew;$('account-forgot').hidden=isNew;
+  $('account-confirm').required=isNew;$('account-password').autocomplete=isNew?'new-password':'current-password';
+  $('account-login').textContent=isNew?'Create account':'Log in';$('account-register').textContent=isNew?'Back to log in':'New account';
+  $('account-status').textContent='';$('account-status').classList.remove('error');$('account-username').focus();
+}
+$('account-register').addEventListener('click',()=>setAccountMode(accountMode==='new'?'login':'new'));
 // Forgotten password: the emailed one-time link (an hour). The reply never says whether the
 // account or its email exists.
 $('account-forgot').addEventListener('click',async()=>{
