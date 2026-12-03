@@ -43,9 +43,9 @@ const tells=new TellHistory(),publicChat=new MapChatHistory();
 // Keys the player can change (Options): movement besides the arrows, and single-key actions.
 // Hotbar slots 1-10 are keys 1-9 and 0 unless changed.
 const SLOTS=Array.from({length:10},(_,i)=>i+1);
-const KEY_DEFAULTS=Object.freeze({up:'w',down:'s',left:'a',right:'d',pickup:'g',reply:'r',tell:"'",broadcast:';',map:'m',minimap:'n',
+const KEY_DEFAULTS=Object.freeze({up:'w',down:'s',left:'a',right:'d',pickup:'enter',chat:' ',command:'/',reply:'r',tell:"'",broadcast:';',map:'m',minimap:'n',
   ...Object.fromEntries(SLOTS.map(n=>[`slot${n}`,String(n%10)]))});
-const KEY_LABELS={up:'Move up',down:'Move down',left:'Move left',right:'Move right',pickup:'Pick up',reply:'Reply to last tell',tell:'Tell',broadcast:'Broadcast',map:'World map',minimap:'Minimap zoom',
+const KEY_LABELS={up:'Move up',down:'Move down',left:'Move left',right:'Move right',pickup:'Pick up',chat:'Talk (open the chat)',command:'Chat command (types /)',reply:'Reply to last tell',tell:'Tell',broadcast:'Broadcast',map:'World map',minimap:'Minimap zoom',
   ...Object.fromEntries(SLOTS.map(n=>[`slot${n}`,`Hotbar ${n}`]))};
 const prefs=loadPrefs();
 const barAnim=new BarAnim(),life=new AmbientLife(),stepMarks=new StepMarks(),edgeSweep=new EdgeSweep(),indoorFade=new SkyFade();let levelUpAt=-1e9;
@@ -79,6 +79,9 @@ function loadPrefs(){
   // Hotbar bindings were F1-F10 before; they are slots 1-10 now.
   p.hotkeys=Object.fromEntries(Object.entries(p.hotkeys??{}).map(([k,v])=>[/^F(\d+)$/.exec(k)?.[1]??k,v]).filter(([k])=>/^([1-9]|10)$/.test(k)));
   p.keys={...KEY_DEFAULTS,...Object.fromEntries(Object.entries(saved.keys??{}).filter(([a,k])=>Object.hasOwn(KEY_DEFAULTS,a)&&typeof k==='string'&&k.length>=1&&k.length<=12))};
+  // Keys version 2: pick up moved from G to Enter, and Space / '/' open the chat. A saved pick-up
+  // key still on the old default moves too; one the player chose stays.
+  if((saved.keysVersion??0)<2&&p.keys.pickup==='g')p.keys.pickup='enter';p.keysVersion=2;
   // Volumes are 0–100; the old on/off checkboxes become 0 (off) or the usual level.
   const level=(v,fallback)=>Number.isFinite(v)?Math.max(0,Math.min(100,Math.round(v))):fallback;
   p.soundVolume=level(saved.soundVolume,saved.sound===false?0:100);p.musicVolume=level(saved.musicVolume,saved.music===false?0:60);
@@ -106,7 +109,9 @@ async function syncLoad(){
   try{
     const r=await api('/api/prefs');const local=Number(storage(()=>localStorage.getItem(`${SYNC_AT}.${name}`))??0)||0;
     if(r?.data&&r.at>local){const b=JSON.parse(r.data);
-      if(b.prefs&&typeof b.prefs==='object'){Object.assign(prefs,b.prefs);prefs.fx=fxFrom(b.prefs);prefs.fxVersion=fxVersion();frameCache.clear();tileCache.images.clear();storage(()=>localStorage.setItem(PREFS_KEY,JSON.stringify(prefs)));}
+      if(b.prefs&&typeof b.prefs==='object'){Object.assign(prefs,b.prefs);prefs.fx=fxFrom(b.prefs);prefs.fxVersion=fxVersion();
+        // keys: the new actions start at their defaults; an old default pick-up key moves to Enter
+        prefs.keys={...KEY_DEFAULTS,...(b.prefs.keys??{})};if((b.prefs.keysVersion??0)<2&&prefs.keys.pickup==='g')prefs.keys.pickup='enter';prefs.keysVersion=2;frameCache.clear();tileCache.images.clear();storage(()=>localStorage.setItem(PREFS_KEY,JSON.stringify(prefs)));}
       if(b.explored)storage(()=>localStorage.setItem(`odyssey.explored.${name}`,JSON.stringify(b.explored)));
       if(b.start)storage(()=>localStorage.setItem(`odyssey.start.${name}`,JSON.stringify(b.start)));
       storage(()=>localStorage.setItem(`${SYNC_AT}.${name}`,String(r.at)));
@@ -1028,7 +1033,7 @@ function helpPanel(){
     h('b',{},'Keys'),h('dl',{},
       ...row([`${k('up')}${k('left')}${k('down')}${k('right')}`,'Arrows'],'Move (Shift runs)'),
       ...row(['Ctrl'],'Attack what you face'),...row([k('pickup')],'Pick up'),
-      ...row(['1–0'],'Use a hotbar slot'),...row([k('map')],'Map'),...row(['Enter'],'Talk')),
+      ...row(['1–0'],'Use a hotbar slot'),...row([k('map')],'Map'),...row([k('chat'),k('command')],'Talk, or start a command')),
     h('b',{},'Mouse'),h('dl',{},
       ...row(['Map'],'Click a place to walk there'),...row(['Player'],'Click to inspect'),
       ...row(['Item'],'Double-click to use, drag to move, right-click to drop')));
@@ -1466,7 +1471,7 @@ function renderOptions(){
 // Key rebinding: click an action's key, then press the new one. A key already bound to
 // another action moves here (that action takes this one's old key).
 let rebinding=null;
-const keyName=k=>({' ':'Space',"'":"' (quote)",';':'; (semicolon)'})[k]??(k.length===1?k.toUpperCase():k);
+const keyName=k=>({' ':'Space',enter:'Enter',"'":"' (quote)",';':'; (semicolon)'})[k]??(k.length===1?k.toUpperCase():k);
 function renderKeys(){
   $('key-list').replaceChildren(...Object.keys(KEY_DEFAULTS).flatMap(a=>[h('span',{},KEY_LABELS[a]),
     h('button',{type:'button',class:`key-button${rebinding===a?' listening':''}`,'aria-label':`${KEY_LABELS[a]}: ${keyName(prefs.keys[a])}. Click to change.`,
@@ -1476,7 +1481,7 @@ addEventListener('keydown',e=>{
   if(!rebinding)return;e.preventDefault();e.stopImmediatePropagation();
   const action=rebinding;rebinding=null;
   if(e.key!=='Escape'){
-    const k=e.key.toLowerCase(),reserved=['arrowup','arrowdown','arrowleft','arrowright','enter','shift','control','alt','meta','tab','escape','pageup','pagedown'];
+    const k=e.key.toLowerCase(),reserved=['arrowup','arrowdown','arrowleft','arrowright','shift','control','alt','meta','tab','escape','pageup','pagedown'];
     if(reserved.includes(k)||/^f([1-9]|1[0-2])$/.test(k))announce(`${keyName(e.key)} is used by the game already.`,true);
     else{const other=Object.keys(prefs.keys).find(a=>a!==action&&prefs.keys[a]===k);if(other)prefs.keys[other]=prefs.keys[action];prefs.keys[action]=k;savePrefs();}
   }
@@ -1929,11 +1934,12 @@ document.addEventListener('keydown',e=>{
   // frmMain Form_KeyDown: PgUp/PgDn scroll the chat back and forth.
   if(e.key==='PageUp'||e.key==='PageDown'){e.preventDefault();const log=$('chat-log');log.scrollBy({top:(e.key==='PageUp'?-1:1)*Math.max(40,log.clientHeight*0.75)});return;}
   if(e.key==='Control'){ctrlHeld=true;attackFacing();return;}
-  if(e.key==='Enter'){e.preventDefault();$('chat-input').focus();return;}
   if((e.ctrlKey||e.metaKey||e.altKey)&&!/^F([1-9]|10)$/.test(e.key))return;
   // Single-key actions (Options → Keys); movement keys are handled by movement-input.mjs.
-  const action=['pickup','reply','tell','broadcast','map','minimap'].find(a=>prefs.keys[a]===e.key.toLowerCase());
+  const action=['pickup','chat','command','reply','tell','broadcast','map','minimap'].find(a=>prefs.keys[a]===e.key.toLowerCase());
   const typeInto=text=>{e.preventDefault();$('chat-input').value=text;$('chat-input').focus();};
+  if(action==='chat')return typeInto('');
+  if(action==='command')return typeInto('/');
   if(action==='broadcast')return typeInto('/broadcast ');
   if(action==='tell')return typeInto('/tell ');
   if(action==='reply'){const who=lastTeller();if(!who){e.preventDefault();announce('Nobody has sent you a tell yet.');return;}return typeInto('/r ');}
