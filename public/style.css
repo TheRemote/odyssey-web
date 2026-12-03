@@ -429,3 +429,88 @@ legend{color:var(--accent);padding:0 4px}
 .welcome button{width:100%;padding:8px;font-size:14px}
 /* A button that reads as a link (Forgot password?). */
 .link-button{background:none;border:none;padding:0;color:var(--gold,#e8c26a);text-decoration:underline;cursor:pointer;font:inherit;font-size:12px}
+
+/* ======================================================================================
+   THE ODYSSEY THEME. The interface as Homer's world: the wine-dark sea, black-figure
+   pottery (black ground, terracotta, bronze), classical serif lettering and a Greek key
+   band under every title. Only colours, borders and type change here; the layout and the
+   game's own pixel art are untouched. Everything above is the base this overrides.
+   ====================================================================================== */
+:root{
+  --ink:#f1e7d0;--ink-dim:#c9b893;--ink-faint:#94815f;
+  --panel:#24160e;--panel-2:#2f1d12;--panel-3:#5b3a21;
+  --edge-hi:#b08d57;--edge-lo:#120a05;
+  --accent:#e0875a;--gold:#e9c46a;--danger:#ff7a62;--ok:#9fd69a;
+  --sea-1:#0c1a2c;--sea-2:#13294a;--clay:#1d120b;--clay-2:#2a1a10;--terracotta:#b5532d;--bronze:#b08d57;--bronze-hi:#e0c48a;
+  --serif:"Palatino Linotype","Book Antiqua",Palatino,"URW Palladio L","P052",Georgia,serif;
+  /* The Greek key (meander), bronze on black, as a 24×12 tile repeated along a band. */
+  --meander:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='12' viewBox='0 0 24 12'%3E%3Crect width='24' height='12' fill='%23140b06'/%3E%3Cpath d='M0 11 H11 V1 H3 V8 H8 V4 H6' fill='none' stroke='%23c79a5a' stroke-width='1.4'/%3E%3Cpath d='M12 11 H23 V1 H15 V8 H20 V4 H18' fill='none' stroke='%23c79a5a' stroke-width='1.4'/%3E%3C/svg%3E");
+}
+html,body{background:#07101c}
+/* Buttons: bronze plaques; the primary a terracotta one. */
+button{background:linear-gradient(#6d4a2a,#3d2715);border-color:var(--bronze-hi) var(--edge-lo) var(--edge-lo) var(--bronze-hi);color:var(--ink);border-radius:2px;text-shadow:0 1px 0 #000}
+button:hover:not(:disabled){background:linear-gradient(#84593a,#4b301b)}
+button:active:not(:disabled){background:#33200f}
+button.primary{background:linear-gradient(#c66a3c,#8a3a1c);border-color:#f0b083 #3c160a #3c160a #f0b083}
+button.primary:hover:not(:disabled){background:linear-gradient(#d67a4a,#9a4524)}
+input,textarea,select{background:#120a05;border-color:#000 var(--bronze) var(--bronze) #000;color:var(--ink)}
+fieldset{border:1px solid #5b3a21;border-radius:2px}
+legend{color:var(--gold);font-family:var(--serif);font-size:13px;letter-spacing:.04em}
+
+/* Sign-in: night over the wine-dark sea. */
+.login-screen{background:radial-gradient(ellipse at 50% 30%,#1f3b63 0%,#0d1c33 45%,#050b15 85%)}
+.login-screen::before{opacity:.08}
+.login-screen::after{content:"";position:absolute;left:0;right:0;bottom:0;height:34%;background:linear-gradient(transparent,#06101e 60%),repeating-linear-gradient(170deg,#ffffff07 0 2px,transparent 2px 14px);pointer-events:none}
+.dialog,.window,.prompt{background:linear-gradient(var(--clay-2),var(--clay));border-color:var(--bronze-hi) var(--edge-lo) var(--edge-lo) var(--bronze-hi);box-shadow:0 0 0 1px #000,0 10px 34px #000c}
+.dialog{z-index:1}
+.dialog-title{background:linear-gradient(#3a2314,#1f130b);border-bottom:12px solid transparent;border-image:var(--meander) 0 0 12 0 / 0 0 12px 0 repeat;padding:9px 10px 6px}
+.dialog-title h1{font-family:var(--serif);font-size:21px;font-weight:normal;letter-spacing:.32em;color:var(--gold);text-shadow:0 2px 0 #000,0 0 12px #b5532d66}
+.login-dialog .dialog-title::after{content:"Tell me, O Muse, of the man of many ways\2026";display:block;margin-top:3px;text-align:center;font:italic 11px var(--serif);color:var(--ink-dim);letter-spacing:.05em}
+.status{color:var(--gold)}
+.link-button{color:var(--bronze-hi)}
+
+/* The game screen: the sea at night behind panels of fired clay with bronze rims. */
+.game-screen{background:radial-gradient(ellipse at 30% 15%,#163052 0%,#0a1628 55%,#050a13 90%)}
+.panel,.topbar{background:linear-gradient(#2a1a10,#1b110a);border-color:var(--bronze) #0a0603 #0a0603 var(--bronze);box-shadow:0 2px 12px #000a}
+.topbar{border-bottom:3px solid var(--terracotta)}
+.location{font-family:var(--serif);font-size:17px;font-weight:normal;letter-spacing:.08em;color:#f5e9cf}
+.view-frame{border-color:#0a0603 var(--bronze) var(--bronze) #0a0603;box-shadow:0 0 0 2px #120a05,0 0 18px #000}
+.hotkey{background:linear-gradient(#2c1b10,#1a100a);border-color:var(--bronze) #0a0603 #0a0603 var(--bronze)}
+.hotkey kbd{color:var(--gold)}
+.hotkey:hover:not(:disabled){background:linear-gradient(#3b2414,#24160d)}
+.hud-name,.char-name,.cur-object-name{font-family:var(--serif);font-weight:normal;letter-spacing:.03em}
+.hud-name{font-size:17px}
+.menu-button[aria-pressed="true"],.tab[aria-pressed="true"]{color:var(--gold);background:linear-gradient(#8a3a1c,#4e200e)}
+.minimap,.item-box,.equip-slot,.creator-preview canvas{background:#0d0805;border-color:#3d2715}
+/* Lists (magic, skills, quests, party, stats): a black-figure ground. */
+.spell-list,.stats-panel{background:#140c07;border-color:#000}
+.spell-list-title{background:linear-gradient(#8a3a1c,#5a2612);color:#f6dcc0;font-family:var(--serif);letter-spacing:.06em}
+.spell-list li:hover{background:#b5532d22}
+.spell-list li[aria-selected="true"]{background:#7a3518;color:#fff}
+.spell-hint{border-top-color:#3d2715}
+.quest-actions button,.quest-guide{background:#4e200e;border-color:#b5532d;color:#f6dcc0}
+.quest-actions button:hover:not(:disabled),.quest-guide:hover{background:#6e2e14}
+/* Chat: a dark scroll. */
+.chat{background:#0b0704}
+.chat-tabs{background:#120a05;border-bottom-color:#3d2715}
+.chat-tabs button{background:#1d120b;border-color:#3d2715;color:var(--ink-dim)}
+.chat-tabs button.active{background:#3d2715;color:var(--gold)}
+.chat-form{border-top-color:#3d2715}.chat-form input{background:#120a05}.chat-form input::placeholder{color:#6d5a3f}
+/* Windows over the view. */
+.window-title{background:linear-gradient(#3a2314,#1f130b);border-bottom:10px solid transparent;border-image:var(--meander) 0 0 12 0 / 0 0 10px 0 repeat;padding:4px 4px 3px 8px}
+.window-title h2{font-family:var(--serif);font-size:14px;font-weight:normal;letter-spacing:.14em;color:var(--gold)}
+.window h3{color:var(--accent);font-family:var(--serif);font-weight:normal;font-size:13px}
+.npc-talk,.npc-bar{background:#1d120b;border-left-color:var(--terracotta)}
+.list li{background:#22150d}.list li:nth-child(odd){background:#2a1a10}
+.list li.selected{outline-color:var(--gold)}
+.event-list li,.book-card,.inspect-gear li{background:#1d120b;border-color:#3d2715}
+.pill{background:#5b3a21}
+.item-tooltip,.monster-tooltip{background:#140c07f0;border-color:var(--bronze)}
+.next-event{border-color:#5b3a21}.next-event:hover{background:#2a1a10}
+.help-panel kbd{background:#2a1a10;border-color:var(--bronze);color:#f6e7c6}
+.welcome{background:linear-gradient(#2a1a10,#160d07);border:1px solid var(--bronze);border-top:12px solid transparent;border-image:none}
+.welcome h2{font-family:var(--serif);font-weight:normal;letter-spacing:.06em;color:var(--gold)}
+.update-banner{background:#3a2314;border-color:var(--bronze)}
+.connection-banner{background:#5a1f12e6}
+.death-banner{font-family:var(--serif);font-weight:normal;letter-spacing:.06em}
+input[type=checkbox],input[type=radio],input[type=range]{accent-color:var(--terracotta)}
