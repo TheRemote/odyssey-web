@@ -12,8 +12,10 @@ export class LiveServer {
     Object.assign(this,{view,advance,session,onLeave,onJoin,onResume,onEvict,onError,world,spriteFor,hpVisible,leaveGrace});
     this.clients=new Map();this.faults=new Set();this.revision=0;this.timer=null;this.heartbeat=null;
   }
-  players(){return Object.fromEntries([...this.clients].map(([id,c])=>[c.slot,this.session(id)]).filter(([,s])=>s));}
-  slot(session){for(const [id,c] of this.clients)if(this.session(id)===session)return c.slot;return null;}
+  // During a publish the roster is built once and reused (each client's view asked for it again:
+  // work that grew with the square of the players online).
+  players(){return this.roster??Object.fromEntries([...this.clients].map(([id,c])=>[c.slot,this.session(id)]).filter(([,s])=>s));}
+  slot(session){if(this.slots)return this.slots.get(session)??null;for(const [id,c] of this.clients)if(this.session(id)===session)return c.slot;return null;}
   peers(session){const own=this.slot(session);return Object.entries(this.players()).filter(([slot,s])=>Number(slot)!==own&&seen(session,s.state.mapId,s.state.x,s.state.y)).map(([slot,s])=>({id:Number(slot),mapId:s.state.mapId,x:s.state.x,y:s.state.y,direction:s.state.direction,sprite:s.spriteOverride||this.spriteFor(s)||s.sprite||1,name:s.name??null,dead:!!s.death,guild:s.guild>0?s.guild:0,status:s.status??0,...(this.hpVisible(session,s)?{hp:s.state.hp,maxHp:s.state.maxHp}:{})}));}
   effects(session,engine){return Object.values(this.players()).filter(s=>seen(session,s.state.mapId,s.state.x,s.state.y)).flatMap(s=>{const effect=engine.describe(s);return effect?[{...effect,owner:this.slot(s)}]:[];});}
   open(id,req,res){
@@ -56,6 +58,12 @@ export class LiveServer {
     stream.res.write(`event: ${type}\ndata: ${JSON.stringify(value)}\n\n`);
   }
   publish(owner=null,result={},updates=null,commandId=null){
+    if(this.roster)return this.publishNow(owner,result,updates,commandId); // nested: the outer one's roster stands
+    this.roster=Object.fromEntries([...this.clients].map(([id,c])=>[c.slot,this.session(id)]).filter(([,s])=>s));
+    this.slots=new Map(Object.entries(this.roster).map(([slot,s])=>[s,Number(slot)]));
+    try{return this.publishNow(owner,result,updates,commandId);}finally{this.roster=null;this.slots=null;}
+  }
+  publishNow(owner=null,result={},updates=null,commandId=null){
     const results=updates??new Map(owner!==null&&result&&!(result instanceof Map)?[[owner,result]]:[]);
     // One player's action changes what that player and those who can see them see, plus anyone a
     // result names (deliveries, tells; chat goes wider): only they are brought up to date now.
@@ -104,14 +112,18 @@ export class LiveServer {
           const actor=this.session(source);
           if(['player-hit-monster','player-skill'].includes(r.actorEvent)&&actor&&seen(me,actor.state.mapId,actor.state.x,actor.state.y))transient.push({type:'actor.attack',id:this.clients.get(source)?.slot,kind:r.actorEvent==='player-skill'?'skill':'melee'});
         }
+        // The view as text, once: unchanged since the last send (most clients on most ticks) means
+        // no diff and no copy; changed, the diff runs and the copy kept is parsed from that text
+        // (a structured clone of every view on every tick was most of the server's work).
+        let text=null;
         for(const stream of client.streams){
-          if(updates?.has(id)&&stream.fault){stream.fault=null;stream.last=null;}
-          if(!stream.last)this.write(stream,'snapshot',{sequence:++stream.sequence,revision:this.revision,snapshot:{...value,revision:this.revision}});
-          else{
-            const events=[...worldEvents(stream.last,value),...transient];
-            if(events.length)this.write(stream,'events',{sequence:++stream.sequence,revision:this.revision,events});
-          }
-          stream.last=structuredClone(value);
+          if(updates?.has(id)&&stream.fault){stream.fault=null;stream.last=null;stream.lastText=null;}
+          text??=JSON.stringify(value);
+          if(!stream.last){this.write(stream,'snapshot',{sequence:++stream.sequence,revision:this.revision,snapshot:{...value,revision:this.revision}});stream.last=JSON.parse(text);stream.lastText=text;continue;}
+          const same=stream.lastText===text;
+          const events=same?transient:[...worldEvents(stream.last,value),...transient];
+          if(events.length)this.write(stream,'events',{sequence:++stream.sequence,revision:this.revision,events});
+          if(!same){stream.last=JSON.parse(text);stream.lastText=text;}
         }
       }catch(error){this.onError(error);}
     }

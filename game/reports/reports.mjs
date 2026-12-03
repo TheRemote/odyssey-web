@@ -25,6 +25,8 @@ export class Reports {
     const now=this.now(),times=(this.recent.get(by.account)??[]).filter(t=>now-t<3600000);
     if(times.length>=PER_HOUR)return {ok:false,message:'You have sent several reports this hour. Please wait before sending more.'};
     times.push(now);this.recent.set(by.account,times);
+    // Accounts with no report in the last hour are forgotten (the map grew with every reporter).
+    if(this.recent.size>500)for(const [account,list] of this.recent)if(list.every(t=>now-t>=3600000))this.recent.delete(account);
     const report={id:randomUUID(),at:now,kind,target:kind==='player'?target:'',text,by,where,status:'open',note:'',handledBy:'',handledAt:0};
     this.items.unshift(report);if(this.items.length>KEEP)this.items.length=KEEP;this.saveSoon();
     return {ok:true,report};

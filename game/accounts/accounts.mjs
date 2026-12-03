@@ -1,6 +1,7 @@
 // Shared accounts engine: global account registry with authentication.
 // Original behavior: Server/modDatabase.bas Accounts table, modProcess.bas packet 0/1/3/4.
-import {randomBytes,scryptSync,timingSafeEqual,randomUUID,createHash} from 'node:crypto';
+import {randomBytes,scryptSync,scrypt,timingSafeEqual,randomUUID,createHash} from 'node:crypto';
+const scryptAsync=(password,salt,len)=>new Promise((ok,fail)=>scrypt(password,salt,len,(error,key)=>error?fail(error):ok(key)));
 const USERNAME_PATTERN=/^[A-Za-z][A-Za-z0-9_]{2,14}$/;
 const PASSWORD_MAX=15;
 const TTL=30*24*60*60*1000;
@@ -15,13 +16,31 @@ export class SharedAccounts {
     this.usernameToSessions=new Map(); // lowerUsername -> Set(sessionId)
     this.now=now;
   }
+  // Password hashing is slow by design (~50 ms of CPU). The server does it on the thread pool
+  // ahead of the synchronous account code (preverify / prehash), which then finds the answer
+  // ready instead of stopping the whole game for it; without one it is worked out here as before.
+  passKey(password){return sha256(String(password));}
+  async preverify(password,hash){
+    if(typeof password!=='string'||typeof hash!=='string')return;
+    const [,salt,key]=hash.split('$');if(!salt||!key)return;
+    try{const k=await scryptAsync(password.toUpperCase(),salt,32);if(timingSafeEqual(k,Buffer.from(key,'hex')))(this.verified??=new Map()).set(`${hash}:${this.passKey(password)}`,Date.now()+10000);}catch{}
+  }
+  async prehash(password){
+    if(typeof password!=='string')return;const salt=randomBytes(16).toString('hex');
+    try{const k=await scryptAsync(password.toUpperCase(),salt,32);(this.prehashed??=new Map()).set(this.passKey(password),{value:`scrypt$${salt}$${k.toString('hex')}`,until:Date.now()+10000});}catch{}
+  }
   hashPassword(password){
+    const key=this.passKey(password),ready=this.prehashed?.get(key);
+    if(ready){this.prehashed.delete(key);if(ready.until>Date.now())return ready.value;}
     const salt=randomBytes(16).toString('hex');
     return `scrypt$${salt}$${scryptSync(password.toUpperCase(),salt,32).toString('hex')}`;
   }
   verifyPassword(password,hash){
     const [,salt,key]=hash.split('$');
     if(!salt||!key)return false;
+    const memo=`${hash}:${this.passKey(password)}`,until=this.verified?.get(memo);
+    if(until!==undefined){if(until>Date.now())return true;this.verified.delete(memo);}
+    if(this.verified?.size>1000)for(const [k,t] of this.verified)if(t<=Date.now())this.verified.delete(k);
     return timingSafeEqual(scryptSync(password.toUpperCase(),salt,32),Buffer.from(key,'hex'));
   }
   validateUsername(username){

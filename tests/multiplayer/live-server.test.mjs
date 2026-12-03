@@ -102,8 +102,9 @@ test('live save corruption recovers state without leaking shared actor runtimes'
   const tmp=path.join(dir,'tmp');await rm(tmp,{recursive:true,force:true});await mkdir(tmp);const tempFile=path.join(tmp,'save.json');await writeFile(tempFile,'{}');await rename(tempFile,file);
   // Server overwrites corrupted save with current valid state
   const failed=await api.post('/api/move',{sessionId:a,direction:'right'});assert.equal(failed.status,200);
-  // Verify save file was repaired
-  const saved=JSON.parse(await readFile(file,'utf8'));assert.equal(saved.sessions.length,2);
+  // Verify save file was repaired (a plain step's save follows within half a second)
+  let saved=null;for(let i=0;i<40&&!(saved?.sessions?.length===2);i++){await new Promise(r=>setTimeout(r,50));try{saved=JSON.parse(await readFile(file,'utf8'));}catch{}}
+  assert.equal(saved.sessions.length,2);
   assert.ok(saved.sessions.every(([,s])=>!Object.hasOwn(s,'combat')),'shared actor runtimes must not leak into player saves');
   // Both players still have valid sessions
   const afterA=await get(a);const afterB=await get(b);

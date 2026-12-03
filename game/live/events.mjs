@@ -1,6 +1,8 @@
 // Browser transport adaptation of original entity/slot/resource messages.
 // Input is the sanitized recipient view, never sessions or runtime records.
-const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+// Numbers, strings and the like compare directly; only objects and arrays need their text (the
+// text of every field of every entity, both sides, on every tick was most of a busy server's work).
+const equal=(a,b)=>a===b||(a!==null&&b!==null&&typeof a==='object'&&typeof b==='object'&&JSON.stringify(a)===JSON.stringify(b));
 const omit=(v,key)=>v==null?v:Object.fromEntries(Object.entries(v).filter(([k])=>k!==key));
 function change(before={},after={}){
   const changes={},unset=[];

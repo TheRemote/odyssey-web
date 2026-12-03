@@ -29,7 +29,7 @@ import {MonsterSimulation} from './game/monsters/simulation.mjs';
 import {normalizeEquipment,giveObject} from './game/items/inventory.mjs';
 import {ContentStore,KINDS,overlay,sameShape,validateWorldMap,blankWorldMap,blankLike} from './game/editor/content.mjs';
 import {MapTable} from './game/world/map-table.mjs';
-import {expandMap,packMap,tileAt,inBounds,zoneAt,npcNear} from './game/world/map.mjs';
+import {expandMap,packMap,tileAt,inBounds,zoneAt,npcNear,edgeAt} from './game/world/map.mjs';
 import {inSight} from './public/viewport.mjs';
 import {WORLD_FIELDS,WORLD_GROUPS,validateWorldOptions,startLocations,startingObjects} from './game/world/options.mjs';
 import {checkScript,SCRIPT_NAME,MAX_SCRIPT_SOURCE} from './game/scripting/check.mjs';
@@ -180,8 +180,10 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
   // A map's version: the hash of its compact text (what players download), kept with that text
   // so the download needn't make it again (hashing the expanded map took ~30 ms on the world map).
   const mapTexts=new Map();
-  const mapHash=map=>{const text=JSON.stringify(packMap(map)),hash=createHash('sha256').update(text).digest('hex');mapTexts.set(hash,text);return hash;};
-  const mapVersions=new Map([...maps].map(([id,map])=>[id,mapHash(map)]));
+  // keep: hold the text for the download (an edited map, fetched by everyone at once); at startup
+  // only the hashes are kept (the texts of all 451 maps were held, most never asked for).
+  const mapHash=(map,keep=true)=>{const text=JSON.stringify(packMap(map)),hash=createHash('sha256').update(text).digest('hex');if(keep)mapTexts.set(hash,text);return hash;};
+  const mapVersions=new Map([...maps].map(([id,map])=>[id,mapHash(map,false)]));
   // Bumped by every map edit; the minimap's NPC marks (/api/landmarks) are kept until it changes.
   const landmarkCache=new Map();let mapEdits=0;const mapsVersion=()=>mapEdits;
   // Blank maps get their version the first time a player is there.
@@ -1011,7 +1013,15 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
   // are neither copied for rollback nor re-checked for saving on every change (that cost grew
   // with every character ever made). 'all' for the account actions that can reach offline
   // sessions (sign-in, logout, password, registration).
-  function commit(id,mutate,commandId=null,{scope}={}){
+  // Deferred saves of plain steps: one save of everything within half a second (and on shutdown).
+  let lazyTimer=null;
+  function scheduleLazySave(){
+    if(lazyTimer)return;
+    lazyTimer=setTimeout(()=>{lazyTimer=null;try{commit(null,()=>({ok:true,event:'save'}),null,{scope:'all'});}catch(error){console.error('Deferred save failed:',error.message);scheduleLazySave();}},500);
+    lazyTimer.unref?.();
+  }
+  function flushLazySave(){if(lazyTimer){clearTimeout(lazyTimer);lazyTimer=null;try{commit(null,()=>({ok:true,event:'save'}),null,{scope:'all'});}catch(error){console.error('Deferred save failed:',error.message);}}}
+  function commit(id,mutate,commandId=null,{scope,lazySave=false}={}){
     if(scope===undefined)scope=liveRuntime?[...liveRuntime.clients.keys()]:'all';
     if(scope==='all')scope=null;
     const inScope=scope?new Set([...scope,...(id===null?[]:[id])].filter(sid=>sessions.has(sid))):null;
@@ -1056,7 +1066,11 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
       for(const [sid,s] of sessions)if(!inScope||inScope.has(sid)){const json=JSON.stringify(stripRuntime(s));seen.sessions.set(sid,json);if(json!==durableCache.sessions.get(sid))changed=true;}
       for(const [lower,a] of sharedAccounts.accounts)if(!scopedAccounts||scopedAccounts.has(lower)){const json=accountJson(a);seen.accounts.set(lower,json);if(json!==durableCache.accounts.get(lower))changed=true;}
       if(!inScope&&(durableCache.sessions.size!==seen.sessions.size||durableCache.accounts.size!==seen.accounts.size))changed=true;
-      if(changed){
+      // A plain step (lazySave) only moves the player: its save waits up to half a second and goes
+      // with the next one (a write and fsync of the whole save for every step of every player).
+      // Its sessions stay "changed" until then, so any other commit saves them at once.
+      const deferred=changed&&lazySave;if(deferred)scheduleLazySave();
+      if(changed&&!deferred){
         // The save from the JSON the change check already has (this commit's, else the last), so
         // offline characters and untouched accounts are not serialised again on every change.
         const entries=[...sessions].map(([sid,s])=>[sid,seen.sessions.get(sid)??durableCache.sessions.get(sid)??JSON.stringify(stripRuntime(s))]);
@@ -1064,9 +1078,11 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
         const {accounts:_accounts,...rest}=store.metadata,base=JSON.stringify(rest);
         perf.timed('save players and accounts',()=>store.saveText(entries,base==='{}'?`{"accounts":${accountsText}}`:`${base.slice(0,-1)},"accounts":${accountsText}}`,rest));
       }
-      if(!inScope){durableCache.sessions=seen.sessions;durableCache.accounts=seen.accounts;}
-      else{for(const [k,v] of seen.sessions)durableCache.sessions.set(k,v);for(const [k,v] of seen.accounts)durableCache.accounts.set(k,v);}
-      durableCache.auth=seen.auth;durableCache.ids=seen.ids;
+      if(!deferred){
+        if(!inScope){durableCache.sessions=seen.sessions;durableCache.accounts=seen.accounts;}
+        else{for(const [k,v] of seen.sessions)durableCache.sessions.set(k,v);for(const [k,v] of seen.accounts)durableCache.accounts.set(k,v);}
+        durableCache.auth=seen.auth;durableCache.ids=seen.ids;
+      }
       randomDraws=null;
     }catch(error){randomReplay.unshift(...randomDraws);randomDraws=null;{if(inScope){for(const sid of inScope)sessions.delete(sid);}else sessions.clear();for(const [sid,s] of previous.sessions)sessions.set(sid,s);combatEngine.shared.maps=previous.shared.maps;combatEngine.shared.parameters=previous.shared.parameters;combatEngine.scriptFlags=previous.shared.scriptFlags;combatEngine.scriptIni=previous.shared.scriptIni;combatEngine.outdoorLight=previous.shared.outdoorLight;const guilds=new SharedGuilds({now:combatEngine.now});guilds.deserialize(previous.shared.guilds);combatEngine.shared.guilds=guilds;if(inScope){for(const [lower,a] of previous.shared.scopedAccounts)sharedAccounts.accounts.set(lower,a);}else sharedAccounts.deserialize(previous.shared.accounts);combatEngine.shared.accounts=sharedAccounts;combatEngine.shared.mapTicks=previous.shared.mapTicks;combatEngine.shared.ground.maps=previous.shared.ground.maps;combatEngine.shared.ground.now=previous.shared.ground.now;combatEngine.shared.ground.rng=previous.shared.ground.rng;combatEngine.shared.ground.resetTime=previous.shared.ground.resetTime;combatEngine.shared.doors.maps=previous.shared.doors.maps;combatEngine.shared.doors.now=previous.shared.doors.now;combatEngine.shared.doors.rng=previous.shared.doors.rng;
       // Re-alias every restored session's combat view onto the restored shared state.
@@ -1478,6 +1494,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
           // (Not for the machine itself: a local server and the tests see only loopback.)
           const ip=clientIp(req),now=Date.now(),made=(registrations.get(ip)??[]).filter(t=>now-t<3600000);
           if(made.length>=5&&!['127.0.0.1','::1'].includes(ip))throw new HttpError(429,'Too many new accounts from this address. Try again later.');
+          if(!sharedAccounts.validatePassword(data.password))await sharedAccounts.prehash(data.password); // hashed on the thread pool
           const result=commit(null,()=>{
             const created=sharedAccounts.create(data.username,data.password,data.email??'');if(!created.ok)throw new HttpError(400,created.message);
             return {username:created.account.username};
@@ -1490,6 +1507,8 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
         const now=Date.now(),throttleKeys=[[`user:${String(data.username).toLowerCase()}`,5],[`ip:${clientIp(req)}`,20]];
         if(throttleKeys.some(([k])=>(loginFailures.get(k)?.until??0)>now))throw new HttpError(429,'Too many failed sign-ins. Wait a minute and try again.');
         const existingAccount=sharedAccounts.accounts.get(String(data.username).toLowerCase());
+        // The password is checked on the thread pool first; the checks below then find it ready.
+        if(existingAccount)await sharedAccounts.preverify(data.password,existingAccount.passwordHash);
         if(!existingAccount||sharedAccounts.validatePassword(data.password)||!sharedAccounts.verifyPassword(data.password,existingAccount.passwordHash)){
           for(const [k,limit] of throttleKeys){const r=loginFailures.get(k),rec=!r||now-r.first>60000?{count:0,first:now,until:0}:r;if(++rec.count>=limit)rec.until=now+60000;loginFailures.set(k,rec);}
           if(loginFailures.size>10000)for(const [k,r] of loginFailures)if(now-r.first>60000&&r.until<now)loginFailures.delete(k);
@@ -1735,7 +1754,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
         const data=await body(req);
         const session=getSession(data.sessionId);
         const commandId=++commandSerial;let executed=false;
-        const execute=mutate=>{const result=commit(data.sessionId,mutate,commandId);executed=true;return result;};
+        const execute=(mutate,options)=>{const result=commit(data.sessionId,mutate,commandId,options);executed=true;return result;};
         function reply(result={}){
           if(!executed)execute(()=>result);
           // An NPC click's menu (world merge) rides on the ack: it is for the clicking player only.
@@ -2268,6 +2287,14 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
         // network stall can deliver all of them at once (three steps' grace refused the last one
         // when a little was already owed: a snap back). The average pace still holds.
         if(clock-now>interval*5) return reply({ok:false,event:'cooldown',message:''});
+        // A plain step (open ground on this map: no warp, door, plate, damage, script or click
+        // tile, no map edge) changes only the mover and the shared world, which commit copies
+        // anyway: its rollback copy needs only the mover's session (every online player's was
+        // copied for every step - work that grew with the square of the players online).
+        const plainStep=(()=>{const m=maps.get(session.state.mapId),[ddx,ddy]={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]}[data.direction];
+          if(!m||edgeAt(m,session.state.x,session.state.y,data.direction))return false;
+          const t=tileAt(m,session.state.x+ddx,session.state.y+ddy);
+          return !!t&&![2,3,4,8,9,11,12].includes(t.att)&&![2,3,4,8,9,11,12].includes(t.att2);})();
         // IsVacant (modServer.bas) counts live monsters as occupied, and the
         // aggro scan (modMovement.bas:76-104) runs only after a tile move.
         const result=execute(()=>{
@@ -2304,7 +2331,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
           }
           if(moved.ok){const greeting=npcGreeting(session);if(greeting)stepped={...stepped,notices:[...(stepped.notices??[]),greeting]};}
           return {...stepped,moveStep};
-        });
+        },plainStep?{scope:[data.sessionId],lazySave:true}:undefined);
         return reply(result);
       }
       if (req.method==='GET' || req.method==='HEAD') {
@@ -2347,7 +2374,10 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
       if (!error.status) console.error(error);
     }
   });
-  {const close=server.close.bind(server);server.close=(...args)=>{liveRuntime.stop();perf.stop();try{contentStore.flush();contentStore.background=false;}catch(error){console.error('Could not save content edits:',error.message);}return close(...args);};server.on('listening',()=>{contentStore.background=true;liveRuntime.start();if(warmQuestGuides)setTimeout(warmGuides,3000).unref?.();});server.on('close',()=>{liveRuntime.stop();if(guideSaveTimer){clearTimeout(guideSaveTimer);saveGuides();}});if(worldSaveInterval){server.on('close',()=>{if(worldSaveInterval){clearInterval(worldSaveInterval);perf.stop();worldSaveInterval=null;saveWorldNow();}});}}
+  // Keep idle connections (Apache's to this server, browsers' between moves) open a minute rather
+  // than Node's 5 s, so they are reused instead of set up again; headers must arrive within it.
+  server.keepAliveTimeout=65000;server.headersTimeout=66000;
+  {const close=server.close.bind(server);server.close=(...args)=>{flushLazySave();liveRuntime.stop();perf.stop();try{contentStore.flush();contentStore.background=false;}catch(error){console.error('Could not save content edits:',error.message);}return close(...args);};server.on('listening',()=>{contentStore.background=true;liveRuntime.start();if(warmQuestGuides)setTimeout(warmGuides,3000).unref?.();});server.on('close',()=>{liveRuntime.stop();if(guideSaveTimer){clearTimeout(guideSaveTimer);saveGuides();}});if(worldSaveInterval){server.on('close',()=>{if(worldSaveInterval){clearInterval(worldSaveInterval);perf.stop();worldSaveInterval=null;saveWorldNow();}});}}
   // Test/tooling only: never enabled by the production entry point.
   // For content tools: save a script edit as the inspector does (checked; an unchanged original
   // drops the edit). Returns {ok, errors}.
