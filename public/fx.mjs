@@ -14,9 +14,12 @@
 // Nothing here changes the game; it only draws on top of (or under) what the original draws.
 
 export const FX_DEFAULTS=Object.freeze({lights:true,tint:true,weather:true,shadows:true,combat:true,water:true,particles:true,transitions:true,life:true,steps:true,fade:true,hover:true,reflect:true,vignette:true});
-export const FX_LABELS=[['lights','Glowing, flickering lights; spells light the dark'],['tint','Dawn, dusk and night colours'],['weather','Weather (rain and splashes, storms, snow, fog, sand)'],
+// Always on (no switch in Options): the light glows follow the Lighting option instead.
+export const FX_ALWAYS=Object.freeze(['lights','particles','steps','fade']);
+export const FX_LABELS_ALL=[['lights','Glowing, flickering lights; spells light the dark'],['tint','Dawn, dusk and night colours'],['weather','Weather (rain and splashes, storms, snow, fog, sand)'],
   ['shadows','Shadows under figures'],['combat','Combat effects (hit flash and flinch, big-hit shake, death dissolve)'],['water','Shimmering water'],['particles','Spell sparks, fire embers, lava haze and glowing drops'],
   ['transitions','Fade on warps, sweep on map edges'],['life','Butterflies, fireflies and falling leaves'],['fade','See through tree tops and roofs near you'],['hover','Highlight what is under the mouse'],['reflect','Reflections in water'],['vignette','Darker screen edges at night and in caves'],['steps','Footstep dust and ripples']];
+export const FX_LABELS=FX_LABELS_ALL.filter(([k])=>!FX_ALWAYS.includes(k));
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const hash=text=>{let h=2166136261;for(const ch of String(text)){h^=ch.charCodeAt(0);h=Math.imul(h,16777619);}return h>>>0;};
@@ -108,9 +111,17 @@ export class AmbientWeather {
     if(kind==='mist'){kind='fog';fade*=0.5;} // a light mist: half a fog
     ctx.save();
     if(kind==='fog'){
-      for(let i=0;i<3;i++){const x=((now/(60+i*25))%(w*2))-w,y=h*(0.2+i*0.3);
-        const g=ctx.createRadialGradient(x+w/2,y,10,x+w/2,y,w*0.7);g.addColorStop(0,`rgba(200,205,215,${0.22*fade})`);g.addColorStop(1,'rgba(200,205,215,0)');ctx.fillStyle=g;ctx.fillRect(0,0,w,h);}
-      ctx.fillStyle=`rgba(190,195,205,${0.14*fade})`;ctx.fillRect(0,0,w,h);
+      // A veil whose thickness slowly breathes, then banks of fog of different sizes drifting at
+      // their own speeds in two layers (far ones slower and fainter), each thickening and thinning.
+      const breathe=0.85+0.15*Math.sin(now/7000)+0.08*Math.sin(now/2300);
+      ctx.fillStyle=`rgba(188,194,204,${(0.2*fade*breathe).toFixed(3)})`;ctx.fillRect(0,0,w,h);
+      for(let i=0;i<9;i++){
+        const far=i<4,speed=far?(110+i*37):(55+i*13),size=w*(far?0.55:0.35)*(0.8+0.5*((i*0.37)%1));
+        const span=w+size*2,x=((now/speed+i*173)%span)-size,y=h*(((i*0.29)%1)*0.9+0.05)+Math.sin(now/(3000+i*400)+i)*h*0.04;
+        const a=(far?0.2:0.3)*fade*(0.65+0.35*Math.sin(now/(2600+i*530)+i*1.7));
+        const g=ctx.createRadialGradient(x,y,size*0.05,x,y,size);g.addColorStop(0,`rgba(214,219,228,${a.toFixed(3)})`);g.addColorStop(0.55,`rgba(205,210,220,${(a*0.55).toFixed(3)})`);g.addColorStop(1,'rgba(200,205,215,0)');
+        ctx.fillStyle=g;ctx.fillRect(x-size,y-size,size*2,size*2);
+      }
     }else{
       const storm=kind==='storm';if(storm)kind='rain';
       const parts=layer.parts,want=storm?300:kind==='rain'?160:kind==='snow'?110:140;
@@ -406,15 +417,14 @@ export function groundKind(rgb){if(!rgb)return null;const [r,g,b]=rgb;return r>=
 export class EdgeSweep {
   constructor(){this.start=-1e9;this.dir=0;}
   begin(dir,now){this.start=now;this.dir=dir;}
+  // A short soft fade-in, a little darker on the side you came from (no band moving across:
+  // a moving edge read as a black line flying over the map).
   draw(ctx,now,w=384,h=384){
-    const t=(now-this.start)/350;if(t<0||t>=1)return;
-    // dir: 0 up, 1 down, 2 left, 3 right (you moved that way: the new map slides in from it)
-    const horiz=this.dir>=2,sign=this.dir===1||this.dir===3?1:-1,edge=(1-t)*(horiz?w:h);
-    ctx.save();
-    const g=horiz?ctx.createLinearGradient(sign>0?w-edge:edge,0,sign>0?w-edge+60:edge-60,0):ctx.createLinearGradient(0,sign>0?h-edge:edge,0,sign>0?h-edge+60:edge-60);
-    g.addColorStop(0,`rgba(0,0,0,${0.6*(1-t)})`);g.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=g;
-    if(horiz)ctx.fillRect(sign>0?w-edge:0,0,edge,h);else ctx.fillRect(0,sign>0?h-edge:0,w,edge);
-    ctx.restore();
+    const t=(now-this.start)/300;if(t<0||t>=1)return;
+    const k=(1-t)*(1-t),horiz=this.dir>=2,from=this.dir===1||this.dir===3?0:1; // 0: came in from the top/left edge
+    const g=horiz?ctx.createLinearGradient(0,0,w,0):ctx.createLinearGradient(0,0,0,h);
+    g.addColorStop(from?1:0,`rgba(0,0,0,${(0.55*k).toFixed(3)})`);g.addColorStop(from?0:1,`rgba(0,0,0,${(0.25*k).toFixed(3)})`);
+    ctx.save();ctx.fillStyle=g;ctx.fillRect(0,0,w,h);ctx.restore();
   }
 }
 

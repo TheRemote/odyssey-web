@@ -514,3 +514,6 @@ legend{color:var(--gold);font-family:var(--serif);font-size:13px;letter-spacing:
 .connection-banner{background:#5a1f12e6}
 .death-banner{font-family:var(--serif);font-weight:normal;letter-spacing:.06em}
 input[type=checkbox],input[type=radio],input[type=range]{accent-color:var(--terracotta)}
+/* Frames per second and ping, dim in the top bar. */
+.netstats{color:var(--ink-faint);font-size:10px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.netstats.slow{color:var(--danger)}

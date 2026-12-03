@@ -1,7 +1,7 @@
 // Graphical enhancements (public/fx.mjs): the parts that decide what to draw.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {skyTint,SkyFade,zoneWeather,overrideOf,WEATHER_OVERRIDES,CombatFx,Transition,FX_DEFAULTS,FX_LABELS,AmbientWeather} from '../../public/fx.mjs';
+import {skyTint,SkyFade,zoneWeather,overrideOf,WEATHER_OVERRIDES,CombatFx,Transition,FX_DEFAULTS,FX_LABELS,FX_ALWAYS,AmbientWeather} from '../../public/fx.mjs';
 
 test('the sky: amber at dawn, rosy at dusk, blue at night, clear at noon',()=>{
   assert.match(skyTint(6.5),/^rgba\(255,160,70,/);assert.match(skyTint(18.5),/^rgba\(255,95,90,/);
@@ -32,7 +32,7 @@ test('a warp or a new map starts a fade; walking does not',()=>{
 });
 
 test('every effect has an option, all on by default, and Scale2x smoothing is gone',()=>{
-  assert.deepEqual(FX_LABELS.map(([k])=>k).sort(),Object.keys(FX_DEFAULTS).sort());assert.ok(Object.values(FX_DEFAULTS).every(Boolean));assert.equal('smooth' in FX_DEFAULTS,false);
+  assert.deepEqual([...FX_LABELS.map(([k])=>k),...FX_ALWAYS].sort(),Object.keys(FX_DEFAULTS).sort());assert.ok(Object.values(FX_DEFAULTS).every(Boolean));assert.equal('smooth' in FX_DEFAULTS,false);
 });
 
 test('weather fades in over about 3 s and away over about 5 s when you leave it',()=>{

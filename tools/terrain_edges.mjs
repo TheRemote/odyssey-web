@@ -115,11 +115,27 @@ if(kind==='water'&&args.includes('--reconcile'))for(const [k,t] of T){const [x,y
 // overhang 732 (background), east 740, west 741 (foreground); two sides: east+south 710,
 // south+west 712, north+east 732+740, north+west 732+744; only a diagonal: north-east 743,
 // north-west 751 (background), south-east 740, south-west 741 (foreground).
+// --unbank (with rock): a water bank this tool laid earlier (the tile was water in the original
+// map) whose bank faces rock - a floor tile carrying rock overlays, or rock ground - goes back to
+// the original water tile first; the rock edges below then go on it.
+if(kind==='rock'&&args.includes('--unbank')){
+  const ROCKY=new Set([710,711,712,717,718,719,720,723,724,725,726,733,734,732,767,768,740,741,744,748,751,743]);
+  const FACE={3:[[0,-1]],17:[[0,1]],11:[[1,0]],9:[[-1,0]],2:[[0,-1],[-1,0]],4:[[0,-1],[1,0]],16:[[0,1],[-1,0]],18:[[0,1],[1,0]],563:[[-1,-1]],562:[[1,-1]],556:[[-1,1]],555:[[1,1]]};
+  let original=null;try{const o=JSON.parse(readFileSync(new URL(`../data/game/maps/map_${String(mapId).padStart(4,'0')}.json`,import.meta.url),'utf8'));original=new Map();for(const c of o.chunks??[])c.tiles.forEach((t,i)=>original.set(`${c.x*12+i%12},${c.y*12+Math.floor(i/12)}`,t));}catch{}
+  const rocky=u=>!!u&&(land.has(u[0])||[1,2,3,4,5].some(i=>ROCKY.has(u[i])));
+  const back=[];
+  if(original)for(const [k,t] of T){const [x,y]=k.split(',').map(Number),o=original.get(k);
+    if(!inRect(x,y)||!o||!BASE.has(o[0])||BASE.has(t[0])||!FACE[t[1]])continue;
+    if(FACE[t[1]].some(([dx,dy])=>rocky(at(x+dx,y+dy))))back.push([x,y,o]);}
+  for(const [x,y,o] of back){for(let L=0;L<=5;L++)if(at(x,y)[L]!==o[L])set(x,y,L,o[L]);undone++;}
+}
 if(kind==='rock'){
   const CREST=[711,711,712,710];
   for(const [k,t] of T){const [x,y]=k.split(',').map(Number);
     if(!inRect(x,y)||!BASE.has(t[0])||t[2]||t[3]||t[4]||t[5]||![0,1].includes(t[6])||(t[11]&&t[11]!==22))continue;
-    const r=(dx,dy)=>isLand(x+dx,y+dy),N=r(0,-1),E=r(1,0),S=r(0,1),Wd=r(-1,0),key=[N&&'N',E&&'E',S&&'S',Wd&&'W'].filter(Boolean).join('');
+    // rock: rock ground, or a floor tile drawn as rock (a rock body or crest piece over it)
+    const ROCKISH=new Set([710,711,712,717,718,719,720,723,724,725,726,733,734]);
+    const r=(dx,dy)=>{const u=at(x+dx,y+dy);return isLand(x+dx,y+dy)||(!!u&&!BASE.has(u[0])&&[2,4].some(i=>ROCKISH.has(u[i])));},N=r(0,-1),E=r(1,0),S=r(0,1),Wd=r(-1,0),key=[N&&'N',E&&'E',S&&'S',Wd&&'W'].filter(Boolean).join('');
     let bg=0,fg=0;
     switch(key){
       case 'S':fg=CREST[((x*7)^(y*13))%CREST.length];break;case 'N':bg=732;break;case 'E':fg=740;break;case 'W':fg=741;break;

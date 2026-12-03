@@ -172,6 +172,8 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
   const toWorld=p=>{const at=legacy[p.mapId];if(at&&p.mapId!==undefined){p.mapId=at.map;p.x+=at.x;p.y+=at.y;}return p;};
   const mapHash=map=>createHash('sha256').update(JSON.stringify(map)).digest('hex');
   const mapVersions=new Map([...maps].map(([id,map])=>[id,mapHash(map)]));
+  // Bumped by every map edit; the minimap's NPC marks (/api/landmarks) are kept until it changes.
+  const landmarkCache=new Map();let mapEdits=0;const mapsVersion=()=>mapEdits;
   // Blank maps get their version the first time a player is there.
   const versionOf=id=>{if(!mapVersions.has(id)&&maps.has(id))mapVersions.set(id,mapHash(maps.get(id)));return mapVersions.get(id);};
   const world=new World(maps);
@@ -638,7 +640,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
       maps.set(id,expandMap(record));
       const entry={id,name:record.name,width:record.width,height:record.height,sources:record.chunks.map(c=>c.source??0),sha256:record.sha256??null};
       const at=index.findIndex(e=>e.id===id);if(at>=0)index[at]=entry;else{index.push(entry);index.sort((a,b)=>a.id-b.id);}
-      mapVersions.set(id,createHash('sha256').update(JSON.stringify(maps.get(id))).digest('hex'));
+      mapVersions.set(id,createHash('sha256').update(JSON.stringify(maps.get(id))).digest('hex'));mapEdits++;
       questRoutes.index(id);guideChanged(id);
       if(liveRuntime){liveRuntime.revision++;liveRuntime.publish();}
       return 'live';
@@ -1284,15 +1286,21 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
           const offers=(d.offers??[]).filter(o=>o.giveObjectId>0),gold=o=>o.takeObjectId===bankEngine.money||o.giveObjectId===bankEngine.money;
           const services=[offers.some(gold)&&'shop',offers.length&&!offers.some(gold)&&'trade',d.flags&4&&'sell',d.flags&1&&'bank',d.flags&2&&'repair'].filter(Boolean);
           return {x:n.x,y:n.y,name:d.name,services};};
-        const npcs=(map?.npcs??[]).map(servicesOf).filter(Boolean);
-        // One warp away: what the NPCs behind each warp tile offer (a bank inside a building),
-        // marked at the warp (one mark per map it leads to, at its first warp tile).
-        const behind=new Map();
-        for(const t of map?.tiles??[]){if(!t||t.att!==2)continue;const to=t.attData[0]*256+t.attData[1];if(to===map.id||behind.has(to))continue;
-          const inside=maps.get(to);if(!inside)continue;
-          const offers=(inside.npcs??[]).map(servicesOf).filter(n=>n?.services.length);
-          if(offers.length)behind.set(to,{x:t.x,y:t.y,via:inside.name,name:offers.map(n=>n.name).join(', '),services:[...new Set(offers.flatMap(n=>n.services))]});}
-        npcs.push(...behind.values());
+        // The NPC marks change only with the map or the NPCs (an edit replaces those objects): kept
+        // per map, not worked out again (a scan of every tile of the overworld) on each map change.
+        let cached=landmarkCache.get(map?.id);
+        if(!cached||cached.map!==map||cached.catalog!==npcCatalog.npcs||cached.maps!==mapsVersion()){
+          const npcs=(map?.npcs??[]).map(servicesOf).filter(Boolean);
+          // One warp away: what the NPCs behind each warp tile offer (a bank inside a building),
+          // marked at the warp (one mark per map it leads to, at its first warp tile).
+          const behind=new Map();
+          for(const t of map?.tiles??[]){if(!t||t.att!==2)continue;const to=t.attData[0]*256+t.attData[1];if(to===map.id||behind.has(to))continue;
+            const inside=maps.get(to);if(!inside)continue;
+            const offers=(inside.npcs??[]).map(servicesOf).filter(n=>n?.services.length);
+            if(offers.length)behind.set(to,{x:t.x,y:t.y,via:inside.name,name:offers.map(n=>n.name).join(', '),services:[...new Set(offers.flatMap(n=>n.services))]});}
+          cached={map,catalog:npcCatalog.npcs,maps:mapsVersion(),npcs:[...npcs,...behind.values()]};landmarkCache.set(map?.id,cached);
+        }
+        const npcs=cached.npcs;
         const questStarts=[];
         // One mark per quest not yet completed: its first Quest tile on this map.
         const done=new Set(session.quests?.completed??[]);
@@ -2153,7 +2161,10 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
         // three steps ahead. The average speed is held to the game's, but steps the network
         // delivers bunched together aren't refused (a refused step snaps the client back a tile).
         // (It was 90 ms for everyone: a modified client could walk four times as fast.)
-        const now=Date.now(),interval=free?40:playerMovementStep(session.state,data.running)===4?195:395;
+        // A running request gets a run's pace even as the energy runs out: the client (which hears
+        // of the energy a moment late) keeps sending at a run, and refusing those steps snapped
+        // players back (rubber banding, also when a staff member let go of free movement).
+        const now=Date.now(),interval=free?40:data.running===true?195:395;
         if(!session.lastMove)session.moveClock=0; // lastMove 0: no wait owed (login, tests)
         const clock=Math.max(session.moveClock??0,now);
         if(clock-now>interval*3) return reply({ok:false,event:'cooldown',message:''});

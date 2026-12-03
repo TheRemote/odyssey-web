@@ -11,7 +11,7 @@ import {MapChatHistory,formatMapChat,CHANNEL_COLORS,TellHistory,formatTell} from
 import {validatePasswordChange} from './password-change.mjs';
 import {drawStats,drawInventory,slotAt,itemAtSlot,describeItem,drawObject,rarity,RARITY,compareItem,equipmentRow,durabilityPercent,nextLevelXp} from './hud.mjs';
 import {VisualEffects} from './visual-effects.mjs';
-import {drawOutline,drawTileHighlight,FallingLeaves,RainSplashes,drawWetSheen,drawVignette,drawReflection,drawHeatHaze,isWaterTile,dustTile,BarAnim,drawLevelFlash,AmbientLife,StepMarks,groundKind,EdgeSweep,FX_DEFAULTS,FX_LABELS,drawGlows,drawTint,SkyFade,zoneWeather,overrideOf,AmbientWeather,drawShadow,CombatFx,WaterShimmer,Particles,drawDropGlow,Transition} from './fx.mjs';
+import {drawOutline,drawTileHighlight,FallingLeaves,RainSplashes,drawWetSheen,drawVignette,drawReflection,drawHeatHaze,isWaterTile,dustTile,BarAnim,drawLevelFlash,AmbientLife,StepMarks,groundKind,EdgeSweep,FX_DEFAULTS,FX_LABELS,drawGlows,drawTint,SkyFade,zoneWeather,overrideOf,AmbientWeather,drawShadow,CombatFx,WaterShimmer,Particles,drawDropGlow,Transition,FX_ALWAYS} from './fx.mjs';
 import {Lighting,Weather,GLOWING_GROUND} from './lighting.mjs';
 import {tileAt,edgeAt,npcNear} from './world-map.mjs';
 import {TileColors,buildOverview,drawMinimap,drawWorldMap,drawCompass,routeTarget,heading} from './navigation.mjs';
@@ -71,7 +71,7 @@ function storage(fn,fallback=null){try{return fn();}catch{return fallback;}}
 // Graphics settings saved before fxVersion() are replaced by the defaults (everything on) once;
 // after that a saved choice is kept, and options added later start on.
 // (Functions, not constants: loadPrefs runs before this line is reached.)
-function fxFrom(saved){return (saved?.fxVersion??0)>=fxVersion()?{...FX_DEFAULTS,...(saved?.fx??{})}:{...FX_DEFAULTS};}
+function fxFrom(saved){const fx=(saved?.fxVersion??0)>=fxVersion()?{...FX_DEFAULTS,...(saved?.fx??{})}:{...FX_DEFAULTS};for(const k of FX_ALWAYS)fx[k]=true;return fx;}
 function fxVersion(){return 2;}
 function loadPrefs(){
   const saved=storage(()=>JSON.parse(localStorage.getItem(PREFS_KEY)||'{}'),{})??{};
@@ -81,10 +81,10 @@ function loadPrefs(){
   p.keys={...KEY_DEFAULTS,...Object.fromEntries(Object.entries(saved.keys??{}).filter(([a,k])=>Object.hasOwn(KEY_DEFAULTS,a)&&typeof k==='string'&&k.length>=1&&k.length<=12))};
   // Keys version 2: pick up moved from G to Enter, and Space / '/' open the chat. A saved pick-up
   // key still on the old default moves too; one the player chose stays.
-  if((saved.keysVersion??0)<2&&p.keys.pickup==='g')p.keys.pickup='enter';p.keysVersion=2;
+  if((saved.keysVersion??0)<3&&p.keys.pickup==='g')p.keys.pickup='enter';p.keysVersion=3;
   // Volumes are 0–100; the old on/off checkboxes become 0 (off) or the usual level.
   const level=(v,fallback)=>Number.isFinite(v)?Math.max(0,Math.min(100,Math.round(v))):fallback;
-  p.soundVolume=level(saved.soundVolume,saved.sound===false?0:100);p.musicVolume=level(saved.musicVolume,saved.music===false?0:60);
+  p.soundVolume=level(saved.soundVolume,saved.sound===false?0:80);if((saved.volVersion??0)<1&&p.soundVolume===100)p.soundVolume=80;p.volVersion=1; // the old default (100) moves to the new one, oncep.musicVolume=level(saved.musicVolume,saved.music===false?0:60);
   delete p.sound;delete p.music;return p;
 }
 function savePrefs(){storage(()=>localStorage.setItem(PREFS_KEY,JSON.stringify(prefs)));queueSync();}
@@ -111,7 +111,7 @@ async function syncLoad(){
     if(r?.data&&r.at>local){const b=JSON.parse(r.data);
       if(b.prefs&&typeof b.prefs==='object'){Object.assign(prefs,b.prefs);prefs.fx=fxFrom(b.prefs);prefs.fxVersion=fxVersion();
         // keys: the new actions start at their defaults; an old default pick-up key moves to Enter
-        prefs.keys={...KEY_DEFAULTS,...(b.prefs.keys??{})};if((b.prefs.keysVersion??0)<2&&prefs.keys.pickup==='g')prefs.keys.pickup='enter';prefs.keysVersion=2;frameCache.clear();tileCache.images.clear();storage(()=>localStorage.setItem(PREFS_KEY,JSON.stringify(prefs)));}
+        prefs.keys={...KEY_DEFAULTS,...(b.prefs.keys??{})};if((b.prefs.keysVersion??0)<3&&prefs.keys.pickup==='g')prefs.keys.pickup='enter';prefs.keysVersion=3;if((b.prefs.volVersion??0)<1&&prefs.soundVolume===100)prefs.soundVolume=80;prefs.volVersion=1;frameCache.clear();tileCache.images.clear();storage(()=>localStorage.setItem(PREFS_KEY,JSON.stringify(prefs)));}
       if(b.explored)storage(()=>localStorage.setItem(`odyssey.explored.${name}`,JSON.stringify(b.explored)));
       if(b.start)storage(()=>localStorage.setItem(`odyssey.start.${name}`,JSON.stringify(b.start)));
       storage(()=>localStorage.setItem(`${SYNC_AT}.${name}`,String(r.at)));
@@ -807,7 +807,7 @@ function setZoom(step){
   clearTimeout(zoomBadgeTimer);zoomBadgeTimer=setTimeout(()=>{b.hidden=true;},1200);
 }
 canvas.addEventListener('wheel',e=>{e.preventDefault();setZoom(e.deltaY<0?1:-1);},{passive:false});
-let overview={map:null,canvas:null,building:false},tileColors=null,worldMapDrawn=0,worldMapView=null;
+let tileColors=null,worldMapDrawn=0,worldMapView=null;
 // The minimap panel (its own canvas beside the view): 52×52 tiles around you.
 const minimapCtx=$('minimap').getContext('2d');
 function drawSideMinimap(map,centre){
@@ -826,11 +826,18 @@ function renderLegend(){for(const b of document.querySelectorAll('#map-legend [d
 for(const b of document.querySelectorAll('#map-legend [data-layer]'))b.addEventListener('click',()=>{const k=b.dataset.layer;prefs.mapLayers[k]=prefs.mapLayers[k]===false;savePrefs();renderLegend();if(openWindow==='worldmap')renderWindow();});
 renderLegend();
 // Landmarks (shops, banks, repairers, quest entrances) of the map you are on, from the server.
-let landmarks={mapId:0,data:null,asked:0};
+// A map's landmarks (shops, banks, quest entrances), kept per map: asked for as soon as a map
+// is entered (a failed ask is retried after 2 s), and asked again when the quests completed
+// change (a done quest's entrance mark goes).
+const landmarkCache=new Map();
 function landmarksFor(map){
-  if(landmarks.mapId!==map.id&&performance.now()-landmarks.asked>2000){landmarks={mapId:map.id,data:null,asked:performance.now()};
-    api('/api/landmarks').then(r=>{if(r?.mapId===map.id)landmarks.data=r;}).catch(()=>{});}
-  return landmarks.mapId===map.id?landmarks.data:null;
+  const done=current?.questState?.completed?.length??0,key=`${map.id}:${done}`;
+  let e=landmarkCache.get(map.id);
+  if(!e||e.key!==key&&!e.pending||!e.data&&!e.pending&&performance.now()-e.asked>2000){
+    const prev=e?.data??null;e={key,data:e?.key===key?e.data:prev,pending:true,asked:performance.now()};landmarkCache.set(map.id,e);
+    const entry=e;api('/api/landmarks').then(r=>{if(r?.mapId===map.id)entry.data=r;}).catch(()=>{}).finally(()=>{entry.pending=false;});
+  }
+  return e.data;
 }
 // Fog of war: the 12×12 blocks of each map this character has seen (kept in this browser).
 let explored={key:null,maps:new Map(),dirty:false,savedAt:0};
@@ -859,7 +866,7 @@ function markAt(t,r){
   const target=routeTarget(questRoute?.path,map.id),q=questRoute&&quests.list?.find(q=>q.id===questRoute.quest);
   if(target&&questRoute)add(target.x,target.y,`Waypoint: ${questName(questRoute.quest)}${q?` (level ${q.minLevel}${q.pk?', PK':''})`:''}${target&&questRoute.path.at(-1)?.[0]!==map.id?' — the way leaves this map here':''}`,0);
   add(current.state.x,current.state.y,'You',1);
-  const lm=landmarks.mapId===map.id?landmarks.data:null;
+  const lm=landmarkCache.get(map.id)?.data??null;
   for(const n of lm?.npcs??[])add(n.x,n.y,`${n.name}${n.services?.length?` — ${n.services.map(s=>SERVICE_NAMES[s]).join(', ')}`:''}${n.via?` (inside ${n.via})`:''}`,2);
   for(const x of lm?.quests??[])add(x.x,x.y,`Quest: ${x.name} (level ${x.minLevel})`,2);
   for(const p of mapPlayers())if(p.name&&!p.dead)add(p.x,p.y,`${p.name}${partyIds().has(p.id)?' (party)':''}`,3);
@@ -891,12 +898,16 @@ $('minimap-out').addEventListener('click',()=>{setMinimapZoom(prefs.minimapZoom+
 $('minimap').addEventListener('wheel',e=>{e.preventDefault();setMinimapZoom(prefs.minimapZoom+(e.deltaY>0?1:-1));},{passive:false});
 setMinimapZoom(prefs.minimapZoom??1);
 $('open-map').addEventListener('click',()=>{toggleWorldMap();canvas.focus();});
+// Kept for every map visited (by the map object: a new version of a map is a new object), so
+// coming back out of a shop shows the overworld's at once instead of drawing it again; each
+// build stores its own map's picture (a map change mid-build no longer loses the new one).
+const overviews=new WeakMap(),overviewBuilding=new WeakSet();
 function overviewFor(map){
-  if(overview.map===map)return overview.canvas;
-  if(!overview.building&&sheets){overview.building=true;
+  const done=overviews.get(map);if(done)return done;
+  if(!overviewBuilding.has(map)&&sheets){overviewBuilding.add(map);
     (globalThis.requestIdleCallback??(f=>setTimeout(f,30)))(()=>{tileColors??=new TileColors(sheets.tiles,sheets.overlays);
-      const canvas=buildOverview(map,tileColors);overview={map,canvas,building:false};});}
-  return overview.map&&overview.map.id===map.id?overview.canvas:null;
+      overviews.set(map,buildOverview(map,tileColors));overviewBuilding.delete(map);});}
+  return null;
 }
 // The map window's zoom (1 = the whole map) and centre; the wheel zooms about the pointer,
 // − and + about the centre, dragging moves it. Opening the map shows it whole, centred on you.
@@ -962,6 +973,16 @@ function stepWalk(){
   if(++walk.wait>90){const {target,tries}=walk;walk=null;if(tries<2)walkTo(target,tries+1);else announce('The way is blocked here; walk on yourself.');}
 }
 let frames=0,frameRate=0,frameWindow=0;
+// Frames per second and the round trip to the server (a small request every 5 s while in the
+// game), shown dimly in the top bar.
+let pingMs=null,pingAt=0;
+function showNetstats(){
+  const el=$('netstats');if(!el||!current)return;
+  if(performance.now()-pingAt>5000){pingAt=performance.now();const t0=performance.now();
+    fetch('/api/health',{cache:'no-store'}).then(()=>{pingMs=Math.round(performance.now()-t0);}).catch(()=>{pingMs=null;});}
+  const text=`${frameRate} fps${pingMs===null?'':` · ${pingMs} ms`}`;if(el.textContent!==text)el.textContent=text;
+  el.classList.toggle('slow',pingMs!==null&&pingMs>250);
+}
 function animate(now){
   movement.poll();stepWalk();if(touchDir)move(touchDir,{running:touchRun});
   if(ctrlHeld)attackFacing();
@@ -969,7 +990,7 @@ function animate(now){
   if(current){const t0=PERF?performance.now():0,built=PERF?.built??0;render();
     if(PERF){const ms=performance.now()-t0;PERF.sum=(PERF.sum??0)+ms;PERF.n=(PERF.n??0)+1;if(ms>16&&PERF.slow.length<200)PERF.slow.push({at:Math.round(t0),ms:Math.round(ms),blocksBuilt:PERF.built-built,lit:lighting.key});}}
   frames++;
-  if(now-frameWindow>=1000){frameRate=frames;frames=0;frameWindow=now;}
+  if(now-frameWindow>=1000){frameRate=frames;frames=0;frameWindow=now;showNetstats();}
   requestAnimationFrame(animate);
 }
 requestAnimationFrame(animate);
@@ -1004,8 +1025,7 @@ function renderDetails(){
   if(item){title=item.displayName||object?.name||'';body=describeItem(item,object,characterConfig?.classes).split('\n').slice(1).join('\n');
     const cmp=compareItem(item,object,current.inventory,catalog);if(cmp?.changes.length)body+=`\nCompared with ${cmp.worn?`your ${cmp.worn}`:'nothing worn'}: ${cmp.changes.map(([k,v])=>`${v>0?'+':''}${v} ${k}`).join(', ')}`;}
   else if(sidePanel!=='inventory'&&panelDetail){({title,body}=panelDetail);}
-  else{const ground=sidePanel==='inventory'&&current.groundItems?.find(i=>i.x===current.state.x&&i.y===current.state.y);
-    body=ground?`On the ground: ${catalog.get(ground.objectId)?.name??'an object'}${ground.quantity>1?` × ${ground.quantity}`:''}\nPress G to pick it up.`:helpText();}
+  else body=helpText();
   const box=document.querySelector('.item-box');box.classList.toggle('bare',!object);box.classList.toggle('titled',!!title);
   if($('cur-object-name').textContent!==title)$('cur-object-name').textContent=title;
   $('cur-object-name').style.color=item?RARITY[rarity(item,object)]:'';

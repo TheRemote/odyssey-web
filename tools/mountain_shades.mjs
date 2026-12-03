@@ -7,12 +7,12 @@
 //   2. Trim: every overhang trim (732/767/768, any layer) takes the shade of the body tile
 //      directly above it (the rock it hangs from); a trim under other rock is left alone.
 //
-//   node tools/mountain_shades.mjs --save <sessions.json> --map M [--map M2 ...] [--no-body] [--apply]
+//   node tools/mountain_shades.mjs --save <sessions.json> --map M [--map M2 ...] [--no-body] [--tops] [--apply]
 // Without --apply it only prints the plan. Run it with the game server stopped.
 import {createServer} from '../server.mjs';
 
 const args=process.argv.slice(2),flag=n=>{const i=args.indexOf(n);return i>=0?args[i+1]:null;};
-const saveFile=flag('--save'),apply=args.includes('--apply'),body=!args.includes('--no-body');
+const saveFile=flag('--save'),apply=args.includes('--apply'),body=!args.includes('--no-body'),tops=args.includes('--tops');
 const mapIds=args.flatMap((a,i)=>a==='--map'?[Number(args[i+1])]:[]);
 if(!saveFile||!mapIds.length||mapIds.some(n=>!Number.isInteger(n))){console.error('Usage: node tools/mountain_shades.mjs --save <sessions.json> --map M [--map M2 ...] [--no-body] [--apply]');process.exit(2);}
 
@@ -38,6 +38,14 @@ for(const mapId of mapIds){
       for(const n of area)if(BODY[T.get(n)[0]]!==main){set(n,0,BODY_OF[main]);bodies++;}
     }
   }
+  // --tops: a cliff face (a run of body tiles) set among the plain rock tops (717-726) takes the
+  // light shade they are drawn with nearly everywhere (dark cliff faces in light rock stood out).
+  if(tops){const TOPS=new Set([717,718,719,723,724,725,726]),seen=new Set();
+    for(const [k,t] of T){if(seen.has(k)||!BODY[t[0]]||BODY[t[0]]==='light')continue;
+      const run=[k],q=[k];seen.add(k);
+      while(q.length){const [x,y]=q.pop().split(',').map(Number);for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const n=`${x+dx},${y+dy}`,u=T.get(n);if(u&&BODY[u[0]]&&BODY[u[0]]!=='light'&&!seen.has(n)){seen.add(n);run.push(n);q.push(n);}}}
+      let touch=0,other=0;for(const n of run){const [x,y]=n.split(',').map(Number);for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){const u=T.get(`${x+dx},${y+dy}`);if(!u)continue;if(TOPS.has(u[0]))touch++;else if(u[0]===720)touch++;else if(!BODY[u[0]])other++;}}
+      if(!touch)continue;for(const n of run){set(n,0,720);bodies++;}areas++;}}
   for(const [k,t] of T){
     const [x,y]=k.split(',').map(Number),above=T.get(`${x},${y-1}`),shade=above&&BODY[above[0]];
     if(!shade)continue;
