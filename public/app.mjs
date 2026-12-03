@@ -1332,21 +1332,22 @@ function renderSpells(){
   const key=Object.fromEntries(Object.entries(prefs.hotkeys).map(([k,v])=>[v,slotKey(k)]));
   if(sidePanel==='skills'){list.replaceChildren(...(current?.skills??[]).map(s=>levelRow({id:`skill:${s.id}`,name:s.name,label:`${s.name} - Level ${s.level}`,level:s.level,experience:s.experience,next:s.next,title:s.description,
     info:`Level ${s.level}\n${s.description}\nSelect it, then press a hotbar key to put this skill on the hotbar.`,use:()=>useSkill(s.id)},key)));return;}
-  // DrawMagicList: "Name - Level: <magic level>"; the info line shows the required level.
-  list.replaceChildren(...(spells.length?spells.map(s=>levelRow({id:s.id,name:s.name,label:`${s.name} - Level: ${s.magicLevel??0}`,level:s.magicLevel??0,experience:s.experience??0,next:s.next??0,
+  // The spell's name only: magic levels (DrawMagicList's "Name - Level: n" and its bar) are never
+  // raised or used (no script gives magic experience), so they are not shown.
+  list.replaceChildren(...(spells.length?spells.map(s=>levelRow({id:s.id,name:s.name,label:s.name,bar:false,
     unsupported:!s.supported,title:`${s.description}${s.supported?'':' (this spell has no effect, as in the original)'}`,
-    info:`Level ${s.level}\n${s.description}${s.supported?'':'\nThis spell has no effect (it had no script in the original either).'}\nSelect it, then press a hotbar key to put this spell on the hotbar.`,use:()=>cast(s.id)},key))
+    info:`Needs character level ${s.level}\n${s.description}${s.supported?'':'\nThis spell has no effect (it had no script in the original either).'}\nSelect it, then press a hotbar key to put this spell on the hotbar.`,use:()=>cast(s.id)},key))
     :[h('li',{class:'unsupported'},current?.character?'No abilities yet.':'Choose a class first.')]));
 }
 // DrawSkillsList / DrawMagicList row: the label over the experience bar (stats
 // art, 150x12) with "percent% experience/next" on it. Skill hotkeys are "skill:<n>".
-function levelRow({id,label,name,level,experience,next,title,info,use,unsupported=false},key){
+function levelRow({id,label,name,level=0,experience=0,next=0,title,info,use,unsupported=false,bar=true},key){
   const percent=level>0&&next>0?Math.min(1,experience/next):0;
   const rest=h('span',{class:'skill-rest'});rest.style.width=`${(1-percent)*100}%`;
   return h('li',{class:unsupported?'skill unsupported':'skill','aria-selected':String(selectedSpell===id),title,
     onclick:()=>{selectedSpell=id;panelDetail={title:name??label,body:info};renderSpells();renderDetails();},ondblclick:use},
     h('span',{},label),key[id]?h('kbd',{},key[id]):null,
-    h('span',{class:'skill-bar'},rest,h('span',{class:'skill-text'},`${Math.floor(percent*100)}% ${experience}/${next}`)));
+    bar?h('span',{class:'skill-bar'},rest,h('span',{class:'skill-text'},`${Math.floor(percent*100)}% ${experience}/${next}`)):null);
 }
 function useSkill(n){if(current)command('/api/skill',{skillId:n});}
 function context(){return {current,catalog,objects:sheets?.objects,selected:selectedSlot,busy:!ready||busy,act:command,guildList,guildRanking,refreshList:refreshGuilds,sources:id=>sourcesOf(id,()=>{if(openWindow)renderWindow();})};}
