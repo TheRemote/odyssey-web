@@ -897,7 +897,6 @@ $('minimap-in').addEventListener('click',()=>{setMinimapZoom(prefs.minimapZoom-1
 $('minimap-out').addEventListener('click',()=>{setMinimapZoom(prefs.minimapZoom+1);canvas.focus();});
 $('minimap').addEventListener('wheel',e=>{e.preventDefault();setMinimapZoom(prefs.minimapZoom+(e.deltaY>0?1:-1));},{passive:false});
 setMinimapZoom(prefs.minimapZoom??1);
-$('open-map').addEventListener('click',()=>{toggleWorldMap();canvas.focus();});
 // Kept for every map visited (by the map object: a new version of a map is a new object), so
 // coming back out of a shop shows the overworld's at once instead of drawing it again; each
 // build stores its own map's picture (a map change mid-build no longer loses the new one).
@@ -1624,6 +1623,7 @@ for(const b of document.querySelectorAll('.menu-button'))b.addEventListener('cli
   if(['inventory','magic','skills','quests','party','stats'].includes(m)){if(sidePanel!==m){selectedSpell=null;panelDetail=null;}sidePanel=m;if(m==='quests')loadQuests();
     if(m==='stats')$('description-text').value=current?.identity?.description??'';refresh();if(m!=='stats')canvas.focus();return;}
   if(openWindow===m){closeWindow();return;}
+  if(m==='worldmap'){toggleWorldMap();canvas.focus();return;}
   if(m==='book')return openBook();if(m==='bounties')return openBounties();if(m==='report')return openReport('player');
   showWindow(m);
 });
