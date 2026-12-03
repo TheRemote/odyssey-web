@@ -1624,7 +1624,7 @@ for(const b of document.querySelectorAll('.menu-button'))b.addEventListener('cli
     if(m==='stats')$('description-text').value=current?.identity?.description??'';refresh();if(m!=='stats')canvas.focus();return;}
   if(openWindow===m){closeWindow();return;}
   if(m==='worldmap'){toggleWorldMap();canvas.focus();return;}
-  if(m==='book')return openBook();if(m==='bounties')return openBounties();if(m==='report')return openReport('player');
+  if(m==='book')return openBook();if(m==='bounties')return openBounties();if(m==='report')return openReport('bug');
   showWindow(m);
 });
 for(const b of document.querySelectorAll('.window-close'))b.addEventListener('click',()=>closeWindow());
@@ -1857,7 +1857,7 @@ function deathCountdown(){
 }
 function lastTeller(){return tells.items.filter(m=>m.direction==='incoming').at(-1)?.sender?.name??null;}
 // The Report window: a player (named) or a bug, sent to the staff (/api/report).
-function openReport(kind='player',target=''){
+function openReport(kind='bug',target=''){
   for(const r of document.querySelectorAll('input[name="report-kind"]'))r.checked=r.value===kind;
   $('report-target').value=target;$('report-text').value='';reportKind();showWindow('report');
   setTimeout(()=>(kind==='player'&&!target?$('report-target'):$('report-text')).focus(),0);
@@ -1881,7 +1881,7 @@ async function submitChat(raw){
   if(cmd==='R'||cmd==='REPLY'){const target=lastTeller();if(!target)return announce('Nobody has sent you a tell yet.');if(!suffix)return announce('Usage: /r message');return command('/api/tell',{target,text:suffix});}
   // /report: the Report window; /report bug text and /report name text send at once.
   if(startsWith(cmd,'REPORT',3)){const [first,...more]=rest;
-    if(!first)return openReport('player');
+    if(!first)return openReport('bug');
     if(first.toLowerCase()==='bug')return more.length?command('/api/report',{kind:'bug',target:'',text:more.join(' ')}):openReport('bug');
     return more.length?command('/api/report',{kind:'player',target:first,text:more.join(' ')}):openReport('player',first);}
   if(startsWith(cmd,'SAY'))return say('say',suffix);
