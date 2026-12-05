@@ -4,9 +4,19 @@
 odyssey-web/
   README.md  ROADMAP.md      Run instructions, status and history of work
   package.json               Start and recursive test entry points
-  server.mjs                 HTTP/API entry point and live world
+  server.mjs                 Entry point: createServer() builds the game systems, calls the setup
+                             modules below in order, and routes each request to server/routes/
+  server/                    The server, split by concern (each gets the server's bindings as ctx:
+                             getters onto createServer's own, so lets stay live)
+    common.mjs               Constants, the JSON body reader, HttpError, byte-range files
+    persistence.mjs          Loading saves, commit() (rollback, the save journal)
+    guides.mjs clock.mjs content.mjs events.mjs world-options.mjs parties.mjs players.mjs
+    views.mjs live.mjs static-files.mjs
+    routes/                  info (GETs), account, inspector, static, game (prologue and movement)
+      game/                  actions, staff (/god), social, items, character, combat
   game/                      Server engine code only (*.mjs), one folder per domain:
-    accounts/                accounts.mjs (accounts, logins, staff access), sessions.mjs (save file)
+    accounts/                accounts.mjs (accounts, logins, staff access), sessions.mjs (save
+                             base file and journal)
     chat/                    public.mjs (say, emote, yell, broadcast, guild chat), tells.mjs, flood.mjs
     players/                 identity, appearance, characters (stats/equipment), life (death and
                              resurrection), regeneration, skills, spells
