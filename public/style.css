@@ -2880,35 +2880,49 @@ html,
 body {
   background: #0a0510;
 }
-/* The character card: the equipped items across the card at full size, and damage, defense and
-   magic defense on their own line under them (the room above the menu was empty). */
-.character-panel .card-row {
+/* The character card, top to bottom: name and level; the bars with damage, defense and magic
+   defense beside them; the equipped items across the card at full size; what the NPC here
+   offers (when there is one); the menu. It all fits with the NPC row showing. */
+.character-panel .vitals {
+  grid-template-columns: 24px 196px 1fr;
+  gap: 6px;
+}
+.character-panel .stats {
+  width: 196px;
+  height: 58px;
+}
+.character-panel .hud-facts.card-facts {
+  flex: none;
   flex-direction: column;
-  align-items: stretch;
-  gap: 5px;
+  justify-content: center;
+  gap: 2px;
+  font-size: 11px;
+  min-width: 0;
+}
+.character-panel .hud-facts .facts-line {
+  display: contents;
+}
+.character-panel .hud-facts span {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  white-space: nowrap;
+}
+.character-panel .card-row {
+  display: block;
 }
 .character-panel .equip-strip {
   justify-content: space-between;
 }
 .character-panel .equip-slot {
   width: 58px;
-  height: 50px;
+  height: 48px;
   padding: 2px 0;
 }
 .character-panel .equip-icon {
-  width: 40px;
-  height: 40px;
+  width: 38px;
+  height: 38px;
 }
 .character-panel .equip-bar {
   width: 44px;
-}
-.character-panel .hud-facts.card-facts {
-  flex: none;
-  flex-direction: row;
-  justify-content: space-between;
-  font-size: 12px;
-  padding: 0 4px;
-}
-.character-panel .hud-facts .facts-line {
-  display: contents;
 }

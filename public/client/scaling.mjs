@@ -12,7 +12,7 @@ let pixelScale = 1;
 // store matches its on-screen size, and prepare() scales its drawing to fill it.
 const SHARP = [
   ['world', 384, 384, 666],
-  ['stats', 175, 45, 286],
+  ['stats', 175, 45, 196],
   ['inventory', 181, 145, 246],
   ['cur-object', 32, 32, 32],
   ['minimap', 240, 240, 234],
