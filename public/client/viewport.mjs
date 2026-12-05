@@ -884,6 +884,76 @@ function render() {
   }
   drawDisplays(map, cam);
   drawRoute(now);
+  drawMonsters({now});
+  if (prefs.fx.combat) combatFx.drawFades(ctx, now);
+  const names = [];
+  const drawn = new Map();
+  drawPlayers({drawn, frame, names, state});
+  // A guild uniform (guild sprite) replaces the class look, as in the original.
+  const me =
+    ui.current.state.hp <= 0 || ui.current.death
+      ? (drawBody(self.x, self.y), null)
+      : drawActor(self, 'player');
+  if (me && ui.current.identity?.name)
+    names.push([
+      ui.current.identity.name,
+      me,
+      ownNameColor(ui.current.identity.status ?? 0, !!ui.current.guild?.guild, frame),
+    ]);
+  for (const e of ui.current.projectiles ?? [])
+    if (e.owner !== ui.current.self) drawEffect(ctx, ui.sheets.effects, e, Date.now());
+  if (ui.current.projectileEffect)
+    drawEffect(ctx, ui.sheets.effects, ui.current.projectileEffect, Date.now());
+  drawVisualEffects({now, state});
+  drawParticles({now});
+  {
+    const covered = me && prefs.fx.fade && canopyOver(map, me);
+    ui.seeThrough = Math.max(0, Math.min(1, ui.seeThrough + (covered ? 1 : -1) * 0.08));
+    if (me && ui.seeThrough > 0.01)
+      drawAboveSeeThrough(map, cam, frame, opened, me.x + 16, me.y + 16, ui.seeThrough);
+    else drawBlocks(map, cam, 'above', frame, opened);
+  }
+  if (prefs.fx.life) {
+    leaves.update(now, {cam, trees: treesInView(map, cam)});
+    leaves.draw(ctx, now);
+  }
+  // NPCs have no sprite: their name marks the tile to click (world merge).
+  // NPCs have no sprite (player sprites, and so their names, sit 16 px above the tile).
+  // An NPC's name sits at the top of its figure: over a display sprite drawn 16 px up, at the
+  // sprite's top, as a player's name; otherwise at the top of its tile.
+  // An NPC's name sits over its figure (a Display sprite tile); one with no figure (a voice, or
+  // a boss whose body is a live monster) has no name floating over empty floor.
+  if (prefs.names)
+    for (const n of ui.current.npcs ?? []) {
+      const d = displayOf(tileAt(map, n.x, n.y));
+      if (d?.kind === 'sprite') label(n.name, n.x * 32 + 16, n.y * 32 + 2 - d.lift, '#ffff80');
+    }
+  if (prefs.names) for (const [n, b, c, a, mk] of names) label(n, b.x + 16, b.y + 2, c, a ?? 1, mk ?? null);
+  drawDevOverlay({cam, map});
+  floatTexts.draw(ctx, now, {numbers: prefs.damageNumbers, big: prefs.fx.combat});
+  ctx.restore();
+  // modOdyssey.bas DrawNextFrame: weather then the light map shade the finished
+  // frame (names and float text included); chat text is drawn after, unshaded.
+  drawLighting({cam, drawn, map, me, now, zoom});
+  // Screen overlays (fx.mjs): ambient weather and the sky outdoors, a red edge when hurt, warp fades.
+  drawWeatherAndScreen({cam, map, now, zoom});
+  // Getting around: the waypoint compass, the corner minimap, and the world map window when open.
+  const target = routeTarget(questRoute?.path, map.id);
+  if (target) drawCompass(ctx, {cam, state: ui.current.state, target, steps: questRoute.path.length, zoom});
+  // The minimap: every frame while you move (it scrolls with you), else ten times a second
+  // (monsters and others moving on it) - it costs as much as a third of a frame's work.
+  updateMinimap({map, now, pose});
+  animateStats(now);
+  if (ui.openWindow === 'worldmap' && now - ui.worldMapDrawn > 200) {
+    ui.worldMapDrawn = now;
+    drawWorld();
+  }
+}
+
+export {frameCache, nameColor, render, tileCache, view, water};
+
+// Each frame: the monsters, with their attack poses and health bars.
+function drawMonsters({now}) {
   for (const m of ui.current.combat?.monsters ?? []) {
     const b = drawActor(m, m.instanceId);
     if (b && prefs.fx.combat && lastFrame)
@@ -911,9 +981,10 @@ function render() {
       if (w > 0) ctx.drawImage(ui.sheets.hpbar, 0, 2, w, 2, x, y, w, 2);
     }
   }
-  if (prefs.fx.combat) combatFx.drawFades(ctx, now);
-  const names = [];
-  const drawn = new Map();
+}
+
+// Each frame: the other players, with names and status.
+function drawPlayers({drawn, frame, names, state}) {
   for (const p of ui.current.players ?? []) {
     if (p.status === 25) continue; // modOdyssey.bas: hidden staff are not drawn; 9 has no name
     if (p.dead) {
@@ -939,21 +1010,10 @@ function render() {
       if (lost > 0) ctx.drawImage(ui.sheets.hpbar, 2, 4, 2, lost, b.x + 3, b.y, 2, lost);
     }
   }
-  // A guild uniform (guild sprite) replaces the class look, as in the original.
-  const me =
-    ui.current.state.hp <= 0 || ui.current.death
-      ? (drawBody(self.x, self.y), null)
-      : drawActor(self, 'player');
-  if (me && ui.current.identity?.name)
-    names.push([
-      ui.current.identity.name,
-      me,
-      ownNameColor(ui.current.identity.status ?? 0, !!ui.current.guild?.guild, frame),
-    ]);
-  for (const e of ui.current.projectiles ?? [])
-    if (e.owner !== ui.current.self) drawEffect(ctx, ui.sheets.effects, e, Date.now());
-  if (ui.current.projectileEffect)
-    drawEffect(ctx, ui.sheets.effects, ui.current.projectileEffect, Date.now());
+}
+
+// Each frame: spell and tile effects.
+function drawVisualEffects({now, state}) {
   visualEffects.draw(
     ctx,
     ui.sheets.effects,
@@ -969,6 +1029,10 @@ function render() {
     },
     playSound,
   );
+}
+
+// Each frame: projectile trails and other particles.
+function drawParticles({now}) {
   if (prefs.fx.particles) {
     for (const e of [
       ...(ui.current.projectiles ?? []),
@@ -987,29 +1051,10 @@ function render() {
         particles.emit(e.x + 16, e.y + 16, {color: '150,200,255', spread: 22, rise: 0.03, life: 700});
     particles.draw(ctx, now);
   }
-  {
-    const covered = me && prefs.fx.fade && canopyOver(map, me);
-    ui.seeThrough = Math.max(0, Math.min(1, ui.seeThrough + (covered ? 1 : -1) * 0.08));
-    if (me && ui.seeThrough > 0.01)
-      drawAboveSeeThrough(map, cam, frame, opened, me.x + 16, me.y + 16, ui.seeThrough);
-    else drawBlocks(map, cam, 'above', frame, opened);
-  }
-  if (prefs.fx.life) {
-    leaves.update(now, {cam, trees: treesInView(map, cam)});
-    leaves.draw(ctx, now);
-  }
-  // NPCs have no sprite: their name marks the tile to click (world merge).
-  // NPCs have no sprite (player sprites, and so their names, sit 16 px above the tile).
-  // An NPC's name sits at the top of its figure: over a display sprite drawn 16 px up, at the
-  // sprite's top, as a player's name; otherwise at the top of its tile.
-  // An NPC's name sits over its figure (a Display sprite tile); one with no figure (a voice, or
-  // a boss whose body is a live monster) has no name floating over empty floor.
-  if (prefs.names)
-    for (const n of ui.current.npcs ?? []) {
-      const d = displayOf(tileAt(map, n.x, n.y));
-      if (d?.kind === 'sprite') label(n.name, n.x * 32 + 16, n.y * 32 + 2 - d.lift, '#ffff80');
-    }
-  if (prefs.names) for (const [n, b, c, a, mk] of names) label(n, b.x + 16, b.y + 2, c, a ?? 1, mk ?? null);
+}
+
+// Developer overlay: tile attributes over the view.
+function drawDevOverlay({cam, map}) {
   if (ui.DEV && $('overlay').checked)
     for (let ty = Math.floor(cam.y / 32); ty <= Math.floor((cam.y + 383) / 32); ty++)
       for (let tx = Math.floor(cam.x / 32); tx <= Math.floor((cam.x + 383) / 32); tx++) {
@@ -1024,10 +1069,10 @@ function render() {
         ctx.textBaseline = 'top';
         ctx.fillText(`${t.att}/${t.att2}`, t.x * 32 + 2, t.y * 32 + 2);
       }
-  floatTexts.draw(ctx, now, {numbers: prefs.damageNumbers, big: prefs.fx.combat});
-  ctx.restore();
-  // modOdyssey.bas DrawNextFrame: weather then the light map shade the finished
-  // frame (names and float text included); chat text is drawn after, unshaded.
+}
+
+// Each frame: darkness and lights (lighting.mjs).
+function drawLighting({cam, drawn, map, me, now, zoom}) {
   if (prefs.lighting) {
     ctx.save();
     ctx.scale(zoom, zoom);
@@ -1089,7 +1134,10 @@ function render() {
       }
     ctx.restore();
   }
-  // Screen overlays (fx.mjs): ambient weather and the sky outdoors, a red edge when hurt, warp fades.
+}
+
+// Each frame: weather, fog, vignette and screen effects over the world.
+function drawWeatherAndScreen({cam, map, now, zoom}) {
   {
     const zone = ui.current.zone ?? {flags: 0, flags2: 0},
       outdoors = !(zone.flags & 2) && !(zone.flags & 4),
@@ -1149,11 +1197,10 @@ function render() {
       edgeSweep.draw(ctx, now);
     }
   }
-  // Getting around: the waypoint compass, the corner minimap, and the world map window when open.
-  const target = routeTarget(questRoute?.path, map.id);
-  if (target) drawCompass(ctx, {cam, state: ui.current.state, target, steps: questRoute.path.length, zoom});
-  // The minimap: every frame while you move (it scrolls with you), else ten times a second
-  // (monsters and others moving on it) - it costs as much as a third of a frame's work.
+}
+
+// The minimap, redrawn when the view or zoom changes.
+function updateMinimap({map, now, pose}) {
   {
     const key = `${map.id},${pose?.x},${pose?.y},${prefs.minimapZoom}`;
     if (key !== ui.minimapKey || now - ui.minimapAt > 100) {
@@ -1162,11 +1209,4 @@ function render() {
       drawSideMinimap(map, pose ? {x: pose.x / 32, y: pose.y / 32} : null);
     }
   }
-  animateStats(now);
-  if (ui.openWindow === 'worldmap' && now - ui.worldMapDrawn > 200) {
-    ui.worldMapDrawn = now;
-    drawWorld();
-  }
 }
-
-export {frameCache, nameColor, render, tileCache, view, water};

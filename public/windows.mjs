@@ -728,320 +728,13 @@ export function renderGuilds(root, {current, guildList, guildRanking, act, busy,
       placeholder: 'Gold',
       'aria-label': 'Gold to pay',
     });
-    parts.push(
-      h('h3', {}, g.name),
-      h(
-        'p',
-        {},
-        `Your rank: ${g.rankName} · Guild bank: `,
-        h('span', {class: 'gold'}, g.bank.toLocaleString()),
-      ),
-      h(
-        'div',
-        {class: 'button-row'},
-        pay,
-        h(
-          'button',
-          {
-            type: 'button',
-            disabled: busy,
-            onclick: () => {
-              const n = Number(pay.value);
-              if (n > 0) act('/api/guild', {action: 'pay', amount: n});
-            },
-          },
-          'Pay to bank',
-        ),
-      ),
-      h('h3', {}, `Members (${g.members.length}/${rules.maxMembers})`),
-      h(
-        'ul',
-        {class: 'list'},
-        g.members.map(m =>
-          h(
-            'li',
-            {},
-            h('span', {class: 'grow'}, m.name),
-            h('span', {class: 'pill'}, m.rankName),
-            lord && m.rank <= g.rank && m.name.toUpperCase() !== (current.identity?.name ?? '').toUpperCase()
-              ? [
-                  m.rank < g.rank
-                    ? h(
-                        'button',
-                        {
-                          type: 'button',
-                          disabled: busy,
-                          title: 'Promote',
-                          onclick: () => act('/api/guild', {action: 'rank', slot: m.slot, rank: m.rank + 1}),
-                        },
-                        '▲',
-                      )
-                    : null,
-                  m.rank > 0
-                    ? h(
-                        'button',
-                        {
-                          type: 'button',
-                          disabled: busy,
-                          title: 'Demote',
-                          onclick: () => act('/api/guild', {action: 'rank', slot: m.slot, rank: m.rank - 1}),
-                        },
-                        '▼',
-                      )
-                    : null,
-                  h(
-                    'button',
-                    {
-                      type: 'button',
-                      class: 'danger',
-                      disabled: busy,
-                      title: 'Remove',
-                      onclick: () => act('/api/guild', {action: 'kick', slot: m.slot}),
-                    },
-                    '✕',
-                  ),
-                ]
-              : null,
-          ),
-        ),
-      ),
-      lord
-        ? h(
-            'div',
-            {class: 'button-row'},
-            invite,
-            h(
-              'button',
-              {
-                type: 'button',
-                disabled: busy,
-                onclick: () =>
-                  invite.value.trim() && act('/api/guild', {action: 'invite', target: invite.value.trim()}),
-              },
-              'Invite',
-            ),
-          )
-        : null,
-      ...guildGoals(guildRanking),
-      h('h3', {}, 'Declarations'),
-      g.declarations.length
-        ? h(
-            'ul',
-            {class: 'list'},
-            g.declarations.map(d =>
-              h(
-                'li',
-                {},
-                h('span', {class: 'grow'}, `${d.type === 1 ? 'War with' : 'Alliance with'} ${d.name}`),
-                lord
-                  ? h(
-                      'button',
-                      {
-                        type: 'button',
-                        disabled: busy,
-                        onclick: () => act('/api/guild', {action: 'undeclare', targetGuildId: d.guild}),
-                      },
-                      'Remove',
-                    )
-                  : null,
-              ),
-            ),
-          )
-        : empty('None.'),
-    );
-    if (lord) {
-      const others = (guildList ?? []).filter(x => x.id !== g.id);
-      const target = h(
-        'select',
-        {'aria-label': 'Guild'},
-        others.map(x => h('option', {value: x.id}, x.name)),
-      );
-      const type = h(
-        'select',
-        {'aria-label': 'Declaration type'},
-        h('option', {value: 0}, 'Alliance'),
-        h('option', {value: 1}, 'War'),
-      );
-      parts.push(
-        others.length
-          ? h(
-              'div',
-              {class: 'button-row'},
-              target,
-              type,
-              h(
-                'button',
-                {
-                  type: 'button',
-                  disabled: busy,
-                  onclick: () =>
-                    act('/api/guild', {
-                      action: 'declare',
-                      targetGuildId: Number(target.value),
-                      type: Number(type.value),
-                    }),
-                },
-                'Declare',
-              ),
-            )
-          : null,
-      );
-    }
+    guildSummary({act, busy, current, g, guildRanking, invite, lord, parts, pay, rules});
+    guildDiplomacy({act, busy, g, guildList, lord, parts});
     if (g.motd)
       parts.push(h('h3', {}, 'Message of the day'), h('p', {class: 'npc-talk'}, `${g.motd} — ${g.motdBy}`));
-    if (lord) {
-      const motd = h('input', {
-        maxlength: 255,
-        placeholder: 'New message of the day',
-        'aria-label': 'Guild message of the day',
-      });
-      const sprite = h('input', {
-        type: 'number',
-        min: 1,
-        max: 643,
-        placeholder: 'Sprite #',
-        'aria-label': 'Guild sprite number',
-      });
-      parts.push(
-        h(
-          'div',
-          {class: 'button-row'},
-          motd,
-          h(
-            'button',
-            {
-              type: 'button',
-              disabled: busy,
-              onclick: () =>
-                motd.value.trim().length > 1 && act('/api/guild', {action: 'motd', text: motd.value.trim()}),
-            },
-            'Set',
-          ),
-        ),
-        h(
-          'div',
-          {class: 'button-row'},
-          sprite,
-          h(
-            'button',
-            {
-              type: 'button',
-              disabled: busy,
-              onclick: () => {
-                const n = Number(sprite.value);
-                if (n > 0) act('/api/guild', {action: 'sprite', sprite: n});
-              },
-            },
-            `Uniform (${rules.spritePrice.toLocaleString()} gold)`,
-          ),
-          g.sprite > 0
-            ? confirmButton(
-                'Clear uniform',
-                "Click again: clear your guild's sprite?",
-                () => act('/api/guild', {action: 'clearSprite'}),
-                busy,
-              )
-            : null,
-        ),
-      );
-    }
-    parts.push(
-      h('h3', {}, 'Hall'),
-      h(
-        'p',
-        {},
-        g.hall
-          ? `Your guild owns ${g.hall.name}. Daily upkeep: ${g.upkeep.toLocaleString()} gold.`
-          : 'Your guild has no hall.',
-      ),
-    );
-    if (g.bank < 0)
-      parts.push(
-        h(
-          'p',
-          {class: 'status error'},
-          `The guild owes ${(-g.bank).toLocaleString()} gold. Pay it before the due date or the guild is disbanded.`,
-        ),
-      );
-    const here = view.hallHere;
-    if (here)
-      parts.push(
-        h(
-          'p',
-          {class: 'fine'},
-          `This is ${here.name}: ${here.price.toLocaleString()} gold, ${here.upkeep.toLocaleString()} upkeep per day${here.owner ? `, owned by ${here.owner.name}` : ''}.`,
-        ),
-      );
-    if (lord && here && !here.owner && !g.hall)
-      parts.push(
-        h(
-          'div',
-          {class: 'button-row'},
-          h(
-            'button',
-            {
-              type: 'button',
-              class: 'primary',
-              disabled: busy,
-              onclick: () => act('/api/guild', {action: 'buyHall'}),
-            },
-            `Buy ${here.name}`,
-          ),
-        ),
-      );
-    if (lord && g.hall)
-      parts.push(
-        h(
-          'div',
-          {class: 'button-row'},
-          h(
-            'button',
-            {type: 'button', disabled: busy, onclick: () => act('/api/guild', {action: 'leaveHall'})},
-            'Move out of hall',
-          ),
-        ),
-      );
-    parts.push(
-      h(
-        'p',
-        {class: 'fine'},
-        `Guild chat: /guild chat <message>. Kills ${g.kills} · Deaths ${g.deaths}. Guilds need three members each day or they disband.`,
-      ),
-      h(
-        'div',
-        {class: 'button-row'},
-        h(
-          'button',
-          {
-            type: 'button',
-            class: 'danger',
-            disabled: busy,
-            onclick: () => act('/api/guild', {action: 'leave'}),
-          },
-          'Leave guild',
-        ),
-        g.rank === 3
-          ? h(
-              'button',
-              {
-                type: 'button',
-                class: 'danger',
-                disabled: busy,
-                onclick: () => act('/api/guild', {action: 'disband'}),
-              },
-              'Disband guild',
-            )
-          : null,
-        g.rank === 3
-          ? confirmButton(
-              'Reset guild stats',
-              'Click again: reset kills and deaths? Personal stats are kept.',
-              () => act('/api/guild', {action: 'resetStats'}),
-              busy,
-            )
-          : null,
-      ),
-    );
+    guildManagement({act, busy, g, lord, parts, rules});
+    guildHall({act, busy, g, lord, parts, view});
+    guildFooter({act, busy, g, parts});
   } else {
     if (view?.invite)
       parts.push(
@@ -1115,4 +808,336 @@ export function renderGuilds(root, {current, guildList, guildRanking, act, busy,
     h('div', {class: 'button-row'}, h('button', {type: 'button', onclick: refreshList}, 'Refresh list')),
   );
   root.replaceChildren(...parts.filter(Boolean));
+}
+
+// The guild window: the guild, your rank, its members (with rank buttons for lords) and bank.
+function guildSummary({act, busy, current, g, guildRanking, invite, lord, parts, pay, rules}) {
+  parts.push(
+    h('h3', {}, g.name),
+    h(
+      'p',
+      {},
+      `Your rank: ${g.rankName} · Guild bank: `,
+      h('span', {class: 'gold'}, g.bank.toLocaleString()),
+    ),
+    h(
+      'div',
+      {class: 'button-row'},
+      pay,
+      h(
+        'button',
+        {
+          type: 'button',
+          disabled: busy,
+          onclick: () => {
+            const n = Number(pay.value);
+            if (n > 0) act('/api/guild', {action: 'pay', amount: n});
+          },
+        },
+        'Pay to bank',
+      ),
+    ),
+    h('h3', {}, `Members (${g.members.length}/${rules.maxMembers})`),
+    h(
+      'ul',
+      {class: 'list'},
+      g.members.map(m =>
+        h(
+          'li',
+          {},
+          h('span', {class: 'grow'}, m.name),
+          h('span', {class: 'pill'}, m.rankName),
+          lord && m.rank <= g.rank && m.name.toUpperCase() !== (current.identity?.name ?? '').toUpperCase()
+            ? [
+                m.rank < g.rank
+                  ? h(
+                      'button',
+                      {
+                        type: 'button',
+                        disabled: busy,
+                        title: 'Promote',
+                        onclick: () => act('/api/guild', {action: 'rank', slot: m.slot, rank: m.rank + 1}),
+                      },
+                      '▲',
+                    )
+                  : null,
+                m.rank > 0
+                  ? h(
+                      'button',
+                      {
+                        type: 'button',
+                        disabled: busy,
+                        title: 'Demote',
+                        onclick: () => act('/api/guild', {action: 'rank', slot: m.slot, rank: m.rank - 1}),
+                      },
+                      '▼',
+                    )
+                  : null,
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    class: 'danger',
+                    disabled: busy,
+                    title: 'Remove',
+                    onclick: () => act('/api/guild', {action: 'kick', slot: m.slot}),
+                  },
+                  '✕',
+                ),
+              ]
+            : null,
+        ),
+      ),
+    ),
+    lord
+      ? h(
+          'div',
+          {class: 'button-row'},
+          invite,
+          h(
+            'button',
+            {
+              type: 'button',
+              disabled: busy,
+              onclick: () =>
+                invite.value.trim() && act('/api/guild', {action: 'invite', target: invite.value.trim()}),
+            },
+            'Invite',
+          ),
+        )
+      : null,
+    ...guildGoals(guildRanking),
+    h('h3', {}, 'Declarations'),
+    g.declarations.length
+      ? h(
+          'ul',
+          {class: 'list'},
+          g.declarations.map(d =>
+            h(
+              'li',
+              {},
+              h('span', {class: 'grow'}, `${d.type === 1 ? 'War with' : 'Alliance with'} ${d.name}`),
+              lord
+                ? h(
+                    'button',
+                    {
+                      type: 'button',
+                      disabled: busy,
+                      onclick: () => act('/api/guild', {action: 'undeclare', targetGuildId: d.guild}),
+                    },
+                    'Remove',
+                  )
+                : null,
+            ),
+          ),
+        )
+      : empty('None.'),
+  );
+}
+
+// The guild window, lords: declaring war or alliance on other guilds.
+function guildDiplomacy({act, busy, g, guildList, lord, parts}) {
+  if (lord) {
+    const others = (guildList ?? []).filter(x => x.id !== g.id);
+    const target = h(
+      'select',
+      {'aria-label': 'Guild'},
+      others.map(x => h('option', {value: x.id}, x.name)),
+    );
+    const type = h(
+      'select',
+      {'aria-label': 'Declaration type'},
+      h('option', {value: 0}, 'Alliance'),
+      h('option', {value: 1}, 'War'),
+    );
+    parts.push(
+      others.length
+        ? h(
+            'div',
+            {class: 'button-row'},
+            target,
+            type,
+            h(
+              'button',
+              {
+                type: 'button',
+                disabled: busy,
+                onclick: () =>
+                  act('/api/guild', {
+                    action: 'declare',
+                    targetGuildId: Number(target.value),
+                    type: Number(type.value),
+                  }),
+              },
+              'Declare',
+            ),
+          )
+        : null,
+    );
+  }
+}
+
+// The guild window, lords: the message of the day, sprite, inviting and kicking.
+function guildManagement({act, busy, g, lord, parts, rules}) {
+  if (lord) {
+    const motd = h('input', {
+      maxlength: 255,
+      placeholder: 'New message of the day',
+      'aria-label': 'Guild message of the day',
+    });
+    const sprite = h('input', {
+      type: 'number',
+      min: 1,
+      max: 643,
+      placeholder: 'Sprite #',
+      'aria-label': 'Guild sprite number',
+    });
+    parts.push(
+      h(
+        'div',
+        {class: 'button-row'},
+        motd,
+        h(
+          'button',
+          {
+            type: 'button',
+            disabled: busy,
+            onclick: () =>
+              motd.value.trim().length > 1 && act('/api/guild', {action: 'motd', text: motd.value.trim()}),
+          },
+          'Set',
+        ),
+      ),
+      h(
+        'div',
+        {class: 'button-row'},
+        sprite,
+        h(
+          'button',
+          {
+            type: 'button',
+            disabled: busy,
+            onclick: () => {
+              const n = Number(sprite.value);
+              if (n > 0) act('/api/guild', {action: 'sprite', sprite: n});
+            },
+          },
+          `Uniform (${rules.spritePrice.toLocaleString()} gold)`,
+        ),
+        g.sprite > 0
+          ? confirmButton(
+              'Clear uniform',
+              "Click again: clear your guild's sprite?",
+              () => act('/api/guild', {action: 'clearSprite'}),
+              busy,
+            )
+          : null,
+      ),
+    );
+  }
+}
+
+// The guild window: the guild's hall (buying, upkeep, leaving it).
+function guildHall({act, busy, g, lord, parts, view}) {
+  parts.push(
+    h('h3', {}, 'Hall'),
+    h(
+      'p',
+      {},
+      g.hall
+        ? `Your guild owns ${g.hall.name}. Daily upkeep: ${g.upkeep.toLocaleString()} gold.`
+        : 'Your guild has no hall.',
+    ),
+  );
+  if (g.bank < 0)
+    parts.push(
+      h(
+        'p',
+        {class: 'status error'},
+        `The guild owes ${(-g.bank).toLocaleString()} gold. Pay it before the due date or the guild is disbanded.`,
+      ),
+    );
+  const here = view.hallHere;
+  if (here)
+    parts.push(
+      h(
+        'p',
+        {class: 'fine'},
+        `This is ${here.name}: ${here.price.toLocaleString()} gold, ${here.upkeep.toLocaleString()} upkeep per day${here.owner ? `, owned by ${here.owner.name}` : ''}.`,
+      ),
+    );
+  if (lord && here && !here.owner && !g.hall)
+    parts.push(
+      h(
+        'div',
+        {class: 'button-row'},
+        h(
+          'button',
+          {
+            type: 'button',
+            class: 'primary',
+            disabled: busy,
+            onclick: () => act('/api/guild', {action: 'buyHall'}),
+          },
+          `Buy ${here.name}`,
+        ),
+      ),
+    );
+  if (lord && g.hall)
+    parts.push(
+      h(
+        'div',
+        {class: 'button-row'},
+        h(
+          'button',
+          {type: 'button', disabled: busy, onclick: () => act('/api/guild', {action: 'leaveHall'})},
+          'Move out of hall',
+        ),
+      ),
+    );
+}
+
+// The guild window: chat and command help, leaving the guild.
+function guildFooter({act, busy, g, parts}) {
+  parts.push(
+    h(
+      'p',
+      {class: 'fine'},
+      `Guild chat: /guild chat <message>. Kills ${g.kills} · Deaths ${g.deaths}. Guilds need three members each day or they disband.`,
+    ),
+    h(
+      'div',
+      {class: 'button-row'},
+      h(
+        'button',
+        {
+          type: 'button',
+          class: 'danger',
+          disabled: busy,
+          onclick: () => act('/api/guild', {action: 'leave'}),
+        },
+        'Leave guild',
+      ),
+      g.rank === 3
+        ? h(
+            'button',
+            {
+              type: 'button',
+              class: 'danger',
+              disabled: busy,
+              onclick: () => act('/api/guild', {action: 'disband'}),
+            },
+            'Disband guild',
+          )
+        : null,
+      g.rank === 3
+        ? confirmButton(
+            'Reset guild stats',
+            'Click again: reset kills and deaths? Personal stats are kept.',
+            () => act('/api/guild', {action: 'resetStats'}),
+            busy,
+          )
+        : null,
+    ),
+  );
 }
