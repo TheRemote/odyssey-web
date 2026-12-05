@@ -37,8 +37,8 @@ export function setupGuides(ctx) {
   self.guideAll = 0;
   // The guides are kept on disk (<save>-guides.json) so a restart uses them as they were. Each is
   // kept with what it was made from: the route and guide code, the quests, scripts, objects, NPCs
-  // and monsters, and the versions of the maps its way crosses (every map, for a quest with no
-  // way yet). At start a guide is used again only when all of that is unchanged; an edit while
+  // and monsters, and the versions of the maps its way crosses and its notes name for keys (every
+  // map, for a quest with no way yet). At start a guide is used again only when all of that is unchanged; an edit while
   // the server runs makes it again as before, and the new one replaces it on disk.
   self.guideFile = saveFile ? saveFile.replace(/\.json$/, '-guides.json') : null;
   self.GUIDE_CODE = createHash('sha256').update(JSON.stringify(self.GUIDE_START));
@@ -60,8 +60,9 @@ export function setupGuides(ctx) {
     {label: 'the quest guides'},
   );
   // The guides' routing rules: saved guides made under other rules are worked out again.
-  // (2: key doors need an object of type Key; guild-only script tiles are no way through.)
-  self.GUIDE_RULES = 3;
+  // (2: key doors need an object of type Key; guild-only script tiles are no way through.
+  // 4: a guide also depends on the maps its notes name for keys; those saved before are redone.)
+  self.GUIDE_RULES = 4;
   self.warming = null;
   // After edits the guides are worked out again once the editing pauses (20 s).
   self.warmTimer = null;
@@ -144,8 +145,10 @@ async function questGuide(self, id) {
       maps: Object.fromEntries([...new Set(steps.map(s => s.mapId))].map(m => [m, versionOf(m)])),
       raw: found,
     };
-    // The maps its way uses: an edit to one of them makes the guide again.
+    // The maps its way uses, and those its notes send players to for a key (an NPC that trades
+    // it, monsters that drop it): an edit to one of them, or deleting it, makes the guide again.
     for (const [m] of found?.path ?? []) entry.maps.add(m);
+    for (const n of found?.notes ?? []) for (const s of n.sources ?? []) entry.maps.add(s.mapId);
     entry.saved = {
       id,
       base: basis,

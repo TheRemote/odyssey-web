@@ -232,6 +232,55 @@ test('new maps can be created and object edits reach the live engines', async t 
   );
 });
 
+test('deleting a map takes it out of the quest guides, also where a guide only sent players there for a key', async t => {
+  const api = await start(t, path.join(dir(t), 'sessions.json'));
+  const gm = await staff(api, 2);
+  // The Norax quest (number 2, as on the live server; its end is in the maps).
+  for (;;) {
+    const {record} = (await api.call('/api/inspector/new', {sessionId: gm, kind: 'quests'})).data;
+    if (record.id > 2) break;
+    Object.assign(record, {name: `Quest ${record.id}`, description: 'A quest.', minLevel: 1, pk: false});
+    await api.call('/api/inspector/save', {sessionId: gm, kind: 'quests', id: record.id, record});
+    if (record.id === 2) break;
+  }
+  // Its end: a Quest tile just past the hammer door, in Gates of Kair-Norax (map 931, (18, 31)).
+  const m = (await api.call(`/api/inspector/map?sessionId=${gm}&id=931`)).data.map,
+    c = m.chunks.find(k => k.x === 1 && k.y === 2),
+    q = c.tiles[(31 - 24) * 12 + (18 - 12)];
+  q[6] = 23;
+  q[7] = 2;
+  q[8] = q[9] = q[10] = 0;
+  // As on the live server: no Lost Miners (they drop the hammer) in Lava Gorge.
+  const spawns = m.spawns.filter(sp => !sp.monsters.some(e => e?.monster === 87));
+  const {zones, npcs, edges, name, width, height} = m;
+  const saved = await api.call('/api/inspector/save', {
+    sessionId: gm,
+    kind: 'maps',
+    id: 931,
+    record: {id: 931, name, width, height, zones, npcs, spawns, edges, chunks: m.chunks},
+  });
+  assert.equal(saved.status, 200, JSON.stringify(saved.data));
+  const hammer = async () => {
+    const r = await fetch(api.origin + '/api/quest-guide?id=2');
+    const guide = await r.json();
+    if (!guide.steps) throw new Error(JSON.stringify(guide).slice(0, 300));
+    console.log(
+      'GUIDE',
+      guide.found,
+      guide.steps.length,
+      JSON.stringify(guide.needs),
+      guide.steps.map(s => s.mapName).join('>'),
+    );
+    return guide.steps.find(s => s.text.includes('Sledge Hammer'))?.text ?? '';
+  };
+  // The Norax quest's hammer door: Hurdi Ari on NEW TUT (map 555) trades the hammer. The way
+  // never crosses that map, so the guide did not depend on it.
+  assert.match(await hammer(), /NEW TUT/);
+  const r = await api.call('/api/inspector/delete', {sessionId: gm, kind: 'maps', id: 555});
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.doesNotMatch(await hammer(), /NEW TUT/);
+});
+
 test('deleting a map blanks its number, persists, and reverting restores the original', async t => {
   const saveFile = path.join(dir(t), 'sessions.json');
   let api = await start(t, saveFile);

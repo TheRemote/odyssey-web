@@ -533,6 +533,7 @@ function deleteRecord(ctx, {canEdit, data, json, staff}) {
   const at = index.findIndex(e => e.id === id);
   if (at >= 0) index.splice(at, 1);
   mapVersions.delete(id);
+  forgetMapInGuides(ctx, id);
   if (ctx.liveRuntime) {
     ctx.liveRuntime.revision++;
     ctx.liveRuntime.publish();
@@ -542,6 +543,14 @@ function deleteRecord(ctx, {canEdit, data, json, staff}) {
     ok: true,
     message: `Map ${id} deleted; its number is blank. Revert it to bring the original back.`,
   });
+}
+
+// A map is gone (deleted, or one made here reverted): its ways, key sources and quest ends leave
+// the route index, and the guides that used it (or sent players there for a key) are made again.
+function forgetMapInGuides(ctx, id) {
+  ctx.questRoutes.index(id);
+  ctx.guideChanged(id);
+  ctx.itemSourceCache = null;
 }
 
 // POST revert: a record back to the original.
@@ -572,6 +581,7 @@ function revertRecord(ctx, {canEdit, data, json}) {
     const at = index.findIndex(e => e.id === data.id);
     if (at >= 0) index.splice(at, 1);
     mapVersions.delete(data.id);
+    forgetMapInGuides(ctx, data.id);
     if (ctx.liveRuntime) {
       ctx.liveRuntime.revision++;
       ctx.liveRuntime.publish();
