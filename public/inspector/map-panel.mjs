@@ -37,244 +37,18 @@ function attFields() {
       }),
       label,
     );
-  switch (ed.att) {
-    // Warps and touch plates point at world positions (any map size).
-    case 2:
-      return [
-        field('Map', d[0] * 256 + d[1], 3000, v => {
-          d[0] = (v >> 8) & 255;
-          d[1] = v & 255;
-          renderSide();
-        }),
-        field('X', d[2], 65535, v => set(2, v, 65535)),
-        field('Y', d[3], 65535, v => set(3, v, 65535)),
-      ];
-    case 3:
-      return [
-        field('Key object', d[0] + d[1] * 256, 65535, v => {
-          d[0] = v & 255;
-          d[1] = (v >> 8) & 255;
-          renderSide();
-        }),
-      ];
-    // Quest: where a quest takes place; the players' waypoint GPS leads here.
-    case 23: {
-      const n = d[0] + d[1] * 256,
-        list = ui.content.quests ?? [];
-      return [
-        h(
-          'label',
-          {class: 'field wide'},
-          'Quest',
+  {
+    const command = ATT_FIELDS.get(ed.att);
+    if (command) return command({bit, d, field, set});
+    return ed.att === 0
+      ? []
+      : [
           h(
-            'select',
-            {
-              onchange: e => {
-                const v = Number(e.target.value);
-                d[0] = v & 255;
-                d[1] = (v >> 8) & 255;
-                d[2] = 0;
-                d[3] = 0;
-                renderSide();
-              },
-            },
-            [[0, '(choose a quest)'], ...list.map(x => [x.id, `${x.id} · ${x.name}`])].map(([v, t]) =>
-              h('option', {value: v, selected: v === n}, t),
-            ),
+            'div',
+            {class: 'checks'},
+            [0, 1, 2, 3].map(i => field(`Data ${i + 1}`, d[i], 255, v => set(i, v))),
           ),
-        ),
-        h(
-          'p',
-          {class: 'muted'},
-          list.length
-            ? 'Players who set this quest as their waypoint are guided here.'
-            : 'Make a quest in the Quests tab first.',
-        ),
-      ];
-    }
-    // Display object: the object's picture, never a real object (nothing to pick up).
-    case 21: {
-      const n = d[0] + d[1] * 256,
-        o = ui.content.objects.find(o => o.id === n);
-      return [
-        h(
-          'label',
-          {class: 'field wide'},
-          'Object (shown only)',
-          h(
-            'select',
-            {
-              onchange: e => {
-                const v = Number(e.target.value);
-                d[0] = v & 255;
-                d[1] = (v >> 8) & 255;
-                renderSide();
-              },
-            },
-            objectOptions().map(([v, t]) => h('option', {value: v, selected: v === n}, t)),
-          ),
-        ),
-        h(
-          'div',
-          {class: 'swatch'},
-          icon('object', o?.sprite ?? 0, 32),
-          h('span', {}, o ? `${o.name} — drawn on the tile, nothing spawns` : 'Choose an object'),
-        ),
-      ];
-    }
-    // Display sprite: a character/monster picture with a facing and pose, no actor.
-    case 18: {
-      const n = d[0] + d[1] * 256,
-        preview = h('canvas', {width: 32, height: 32});
-      preview.style.cssText =
-        'width:64px;height:64px;image-rendering:pixelated;background:#000;border:1px solid var(--line)';
-      const pc = preview.getContext('2d');
-      if (n > 0 && n * 32 <= sheets.sprites.height)
-        pc.drawImage(
-          sheets.sprites,
-          ((d[2] & 3) * 3 + Math.min(2, d[3] & 3)) * 32,
-          (n - 1) * 32,
-          32,
-          32,
-          0,
-          0,
-          32,
-          32,
-        );
-      // Pose is byte 3's low bits; +128 draws the sprite on its tile, not 16 px up (figures
-      // painted to fill a tile, such as sprites 645-653, the NPCs that were map tiles).
-      const choose = (label, i, options, get = v => v, put = v => v) =>
-        h(
-          'label',
-          {class: 'field'},
-          label,
-          h(
-            'select',
-            {
-              onchange: e => {
-                d[i] = put(Number(e.target.value));
-                renderSide();
-              },
-            },
-            options.map(([v, t]) => h('option', {value: v, selected: v === get(d[i])}, t)),
-          ),
-        );
-      const rows = Math.floor(sheets.sprites.height / 32);
-      return [
-        field(`Sprite (1–${rows})`, n, rows, v => {
-          d[0] = v & 255;
-          d[1] = (v >> 8) & 255;
-          renderSide();
-        }),
-        choose('Facing', 2, [
-          [0, 'Up'],
-          [1, 'Down'],
-          [2, 'Left'],
-          [3, 'Right'],
-        ]),
-        choose(
-          'Pose',
-          3,
-          [
-            [0, 'Standing'],
-            [1, 'Walking'],
-            [2, 'Attacking'],
-          ],
-          v => v & 3,
-          v => (d[3] & 128) | v,
-        ),
-        h(
-          'label',
-          {class: 'check'},
-          h('input', {
-            type: 'checkbox',
-            checked: !!(d[3] & 128),
-            onchange: e => {
-              d[3] = (d[3] & 3) | (e.target.checked ? 128 : 0);
-              renderSide();
-            },
-          }),
-          'Stands on its tile (no 16 px lift)',
-        ),
-        h(
-          'div',
-          {class: 'swatch'},
-          preview,
-          h('span', {}, 'Drawn on the tile like a monster or player; nothing spawns.'),
-        ),
-      ];
-    }
-    case 7:
-      return [
-        field('Object', d[0] + d[1] * 256, 65535, v => {
-          d[0] = v & 255;
-          d[1] = (v >> 8) & 255;
-          renderSide();
-        }),
-        field('Value', d[2] * 256 + d[3], 65535, v => {
-          d[2] = (v >> 8) & 255;
-          d[3] = v & 255;
-          renderSide();
-        }),
-      ];
-    case 8:
-      return [
-        field('Opens X', d[0], 65535, v => set(0, v, 65535)),
-        field('Opens Y', d[1], 65535, v => set(1, v, 65535)),
-        field('Hall (0 = anyone)', d[2], 255, v => set(2, v)),
-      ];
-    case 9:
-      return [field('Damage', d[0], 255, v => set(0, v))];
-    case 17:
-      return [
-        h(
-          'div',
-          {class: 'checks'},
-          [0, 1, 2, 3, 4, 5, 6, 7].map(b => bit(`Direction bit ${b}`, 0, b)),
-          bit('Keep', 1, 0),
-          bit('No monster', 2, 0),
-        ),
-      ];
-    // Glow colour (AttData 4, a web-port addition: the coloured glow over the light; 0 = by the graphic).
-    case 19:
-      return [
-        field('Radius', d[0], 255, v => set(0, v)),
-        field('Intensity', d[1], 255, v => set(1, v)),
-        h('div', {class: 'checks'}, bit('Blocks movement', 2, 0)),
-        h(
-          'label',
-          {class: 'field'},
-          'Glow colour',
-          h(
-            'select',
-            {onchange: e => set(3, Number(e.target.value))},
-            LIGHT_COLOURS.map((t, i) => h('option', {value: i, selected: (d[3] ?? 0) === i}, t)),
-          ),
-        ),
-      ];
-    case 20:
-      return [
-        h(
-          'div',
-          {class: 'checks'},
-          [0, 1, 2, 3].map(b => bit(`Direction ${b}`, 0, b)),
-          bit('Wall', 3, 0),
-          bit('Outdoor', 3, 1),
-          bit('Indoor', 3, 2),
-        ),
-        field('X', d[1], 255, v => set(1, v)),
-        field('Y', d[2], 255, v => set(2, v)),
-      ];
-    default:
-      return ed.att === 0
-        ? []
-        : [
-            h(
-              'div',
-              {class: 'checks'},
-              [0, 1, 2, 3].map(i => field(`Data ${i + 1}`, d[i], 255, v => set(i, v))),
-            ),
-          ];
+        ];
   }
 }
 
@@ -519,3 +293,259 @@ function bitBoxes(obj, prop, names, allowed = 0xff) {
 }
 
 export {bitBoxes, inheritable, numField, rectFields, tileTools};
+
+// The attribute editor: each attribute and the function that makes its fields.
+const ATT_FIELDS = new Map([
+  [2, warpFields],
+  [3, keyDoorFields],
+  [23, questFields],
+  [21, displayObjectFields],
+  [18, displaySpriteFields],
+  [7, objectFields],
+  [8, touchPlateFields],
+  [9, damageFields],
+  [17, directionalWallFields],
+  [19, lightFields],
+  [20, lightDampeningFields],
+]);
+
+function warpFields({d, field, set}) {
+  return [
+    field('Map', d[0] * 256 + d[1], 3000, v => {
+      d[0] = (v >> 8) & 255;
+      d[1] = v & 255;
+      renderSide();
+    }),
+    field('X', d[2], 65535, v => set(2, v, 65535)),
+    field('Y', d[3], 65535, v => set(3, v, 65535)),
+  ];
+}
+
+function keyDoorFields({d, field}) {
+  return [
+    field('Key object', d[0] + d[1] * 256, 65535, v => {
+      d[0] = v & 255;
+      d[1] = (v >> 8) & 255;
+      renderSide();
+    }),
+  ];
+}
+
+function questFields({d}) {
+  const n = d[0] + d[1] * 256,
+    list = ui.content.quests ?? [];
+  return [
+    h(
+      'label',
+      {class: 'field wide'},
+      'Quest',
+      h(
+        'select',
+        {
+          onchange: e => {
+            const v = Number(e.target.value);
+            d[0] = v & 255;
+            d[1] = (v >> 8) & 255;
+            d[2] = 0;
+            d[3] = 0;
+            renderSide();
+          },
+        },
+        [[0, '(choose a quest)'], ...list.map(x => [x.id, `${x.id} · ${x.name}`])].map(([v, t]) =>
+          h('option', {value: v, selected: v === n}, t),
+        ),
+      ),
+    ),
+    h(
+      'p',
+      {class: 'muted'},
+      list.length
+        ? 'Players who set this quest as their waypoint are guided here.'
+        : 'Make a quest in the Quests tab first.',
+    ),
+  ];
+}
+
+function displayObjectFields({d}) {
+  const n = d[0] + d[1] * 256,
+    o = ui.content.objects.find(o => o.id === n);
+  return [
+    h(
+      'label',
+      {class: 'field wide'},
+      'Object (shown only)',
+      h(
+        'select',
+        {
+          onchange: e => {
+            const v = Number(e.target.value);
+            d[0] = v & 255;
+            d[1] = (v >> 8) & 255;
+            renderSide();
+          },
+        },
+        objectOptions().map(([v, t]) => h('option', {value: v, selected: v === n}, t)),
+      ),
+    ),
+    h(
+      'div',
+      {class: 'swatch'},
+      icon('object', o?.sprite ?? 0, 32),
+      h('span', {}, o ? `${o.name} — drawn on the tile, nothing spawns` : 'Choose an object'),
+    ),
+  ];
+}
+
+function displaySpriteFields({d, field}) {
+  const n = d[0] + d[1] * 256,
+    preview = h('canvas', {width: 32, height: 32});
+  preview.style.cssText =
+    'width:64px;height:64px;image-rendering:pixelated;background:#000;border:1px solid var(--line)';
+  const pc = preview.getContext('2d');
+  if (n > 0 && n * 32 <= sheets.sprites.height)
+    pc.drawImage(
+      sheets.sprites,
+      ((d[2] & 3) * 3 + Math.min(2, d[3] & 3)) * 32,
+      (n - 1) * 32,
+      32,
+      32,
+      0,
+      0,
+      32,
+      32,
+    );
+  // Pose is byte 3's low bits; +128 draws the sprite on its tile, not 16 px up (figures
+  // painted to fill a tile, such as sprites 645-653, the NPCs that were map tiles).
+  const choose = (label, i, options, get = v => v, put = v => v) =>
+    h(
+      'label',
+      {class: 'field'},
+      label,
+      h(
+        'select',
+        {
+          onchange: e => {
+            d[i] = put(Number(e.target.value));
+            renderSide();
+          },
+        },
+        options.map(([v, t]) => h('option', {value: v, selected: v === get(d[i])}, t)),
+      ),
+    );
+  const rows = Math.floor(sheets.sprites.height / 32);
+  return [
+    field(`Sprite (1–${rows})`, n, rows, v => {
+      d[0] = v & 255;
+      d[1] = (v >> 8) & 255;
+      renderSide();
+    }),
+    choose('Facing', 2, [
+      [0, 'Up'],
+      [1, 'Down'],
+      [2, 'Left'],
+      [3, 'Right'],
+    ]),
+    choose(
+      'Pose',
+      3,
+      [
+        [0, 'Standing'],
+        [1, 'Walking'],
+        [2, 'Attacking'],
+      ],
+      v => v & 3,
+      v => (d[3] & 128) | v,
+    ),
+    h(
+      'label',
+      {class: 'check'},
+      h('input', {
+        type: 'checkbox',
+        checked: !!(d[3] & 128),
+        onchange: e => {
+          d[3] = (d[3] & 3) | (e.target.checked ? 128 : 0);
+          renderSide();
+        },
+      }),
+      'Stands on its tile (no 16 px lift)',
+    ),
+    h(
+      'div',
+      {class: 'swatch'},
+      preview,
+      h('span', {}, 'Drawn on the tile like a monster or player; nothing spawns.'),
+    ),
+  ];
+}
+
+function objectFields({d, field}) {
+  return [
+    field('Object', d[0] + d[1] * 256, 65535, v => {
+      d[0] = v & 255;
+      d[1] = (v >> 8) & 255;
+      renderSide();
+    }),
+    field('Value', d[2] * 256 + d[3], 65535, v => {
+      d[2] = (v >> 8) & 255;
+      d[3] = v & 255;
+      renderSide();
+    }),
+  ];
+}
+
+function touchPlateFields({d, field, set}) {
+  return [
+    field('Opens X', d[0], 65535, v => set(0, v, 65535)),
+    field('Opens Y', d[1], 65535, v => set(1, v, 65535)),
+    field('Hall (0 = anyone)', d[2], 255, v => set(2, v)),
+  ];
+}
+
+function damageFields({d, field, set}) {
+  return [field('Damage', d[0], 255, v => set(0, v))];
+}
+
+function directionalWallFields({bit}) {
+  return [
+    h(
+      'div',
+      {class: 'checks'},
+      [0, 1, 2, 3, 4, 5, 6, 7].map(b => bit(`Direction bit ${b}`, 0, b)),
+      bit('Keep', 1, 0),
+      bit('No monster', 2, 0),
+    ),
+  ];
+}
+
+function lightFields({bit, d, field, set}) {
+  return [
+    field('Radius', d[0], 255, v => set(0, v)),
+    field('Intensity', d[1], 255, v => set(1, v)),
+    h('div', {class: 'checks'}, bit('Blocks movement', 2, 0)),
+    h(
+      'label',
+      {class: 'field'},
+      'Glow colour',
+      h(
+        'select',
+        {onchange: e => set(3, Number(e.target.value))},
+        LIGHT_COLOURS.map((t, i) => h('option', {value: i, selected: (d[3] ?? 0) === i}, t)),
+      ),
+    ),
+  ];
+}
+
+function lightDampeningFields({bit, d, field, set}) {
+  return [
+    h(
+      'div',
+      {class: 'checks'},
+      [0, 1, 2, 3].map(b => bit(`Direction ${b}`, 0, b)),
+      bit('Wall', 3, 0),
+      bit('Outdoor', 3, 1),
+      bit('Indoor', 3, 2),
+    ),
+    field('X', d[1], 255, v => set(1, v)),
+    field('Y', d[2], 255, v => set(2, v)),
+  ];
+}

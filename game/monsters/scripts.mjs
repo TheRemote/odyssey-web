@@ -20,27 +20,6 @@ const STRING_RESULT = new Set(
 export class MonsterScripts {
   constructor(registry, {rng = Math.random, simulation = null, maps = null, services = null} = {}) {
     const bindings = new Map(registry);
-    // These need the live world (combat, deaths, warps, effects, guild banks): the live services
-    // (game/monsters/services.mjs install) replace every one of them. Without that world (unit
-    // tests of the bare runtime) they fail loudly rather than pretend to work.
-    for (const name of [
-      'GETGUILDBANK',
-      'SETGUILDBANK',
-      'ATTACKMONSTER',
-      'MAGICATTACKMONSTER',
-      'ATTACKPLAYER',
-      'MONSTERATTACKPLAYER',
-      'MONSTERMAGICATTACKPLAYER',
-      'RESETMAP',
-      'PLAYERWARP',
-      'SETPLAYERHP',
-      'CREATECHARACTEREFFECT',
-      'CREATETILEEFFECT',
-      'CREATEMONSTEREFFECT',
-    ])
-      bindings.set(name, () => {
-        throw new Error(`Monster native context unavailable: ${name}`);
-      });
     // Draw lazily in source call order, never pre-fill a guessed random tape.
     // The outer game transaction owns RNG replay on a failed durable commit.
     const draw = () => {
@@ -50,38 +29,12 @@ export class MonsterScripts {
       return value;
     };
     const spawnSimulation = simulation ? Object.assign(Object.create(simulation), {rng: draw}) : null;
-    bindings.set('RANDOM', ([choices]) => {
-      // Int(Rnd * NumChoices): a zero bound yields 0, as in the original.
-      if (!Number.isInteger(choices)) throw new Error('Invalid Random bound');
-      return Math.floor(draw() * choices);
-    });
     const validPlayer = p => Number.isInteger(p) && p >= 1 && p <= 80;
     const playerAt = (c, p) => c.players?.[p] ?? (p === c.playerId ? c.session : undefined);
     // Authority is the provided isolated world roster, not a global session
     // lookup. Unoccupied VB player slots have zero fields, not fake players.
     const getPlayerFlag = bindings.get('GETPLAYERFLAG');
-    bindings.set('GETPLAYERFLAG', ([p, index], c, vm) => {
-      if (!validPlayer(p) || index < 0 || index > 1000) return 0;
-      const session = playerAt(c, p) ?? c.inactivePlayers?.[p];
-      if (!session) return 0;
-      return getPlayerFlag([1, index], {...c, playerId: 1, session}, vm);
-    });
     const setPlayerFlag = bindings.get('SETPLAYERFLAG');
-    bindings.set('SETPLAYERFLAG', ([p, index, value], c, vm) => {
-      if (!validPlayer(p) || index < 0 || index > 1000) return 0;
-      const session = playerAt(c, p) ?? c.inactivePlayers?.[p];
-      if (!session) throw new Error('Inactive player flag context unavailable');
-      return setPlayerFlag([1, index, value], {...c, playerId: 1, session}, vm);
-    });
-    bindings.set('GETPLAYERMAP', ([p], c) => (validPlayer(p) ? (playerAt(c, p)?.state.mapId ?? 0) : 0));
-    for (const name of ['GETPLAYERX', 'GETPLAYERY', 'GETPLAYERUSER', 'GETPLAYERNAME', 'GETPLAYERLEVEL']) {
-      const original = bindings.get(name);
-      bindings.set(name, ([p, ...args], c, vm) => {
-        const session = validPlayer(p) ? playerAt(c, p) : undefined;
-        if (!session) return ['GETPLAYERUSER', 'GETPLAYERNAME'].includes(name) ? '' : 0;
-        return original([1, ...args], {...c, playerId: 1, mapId: session.state.mapId, session}, vm);
-      });
-    }
     const queueMessage = (vm, player, text, color) => {
       if (
         typeof text !== 'string' ||
@@ -96,61 +49,6 @@ export class MonsterScripts {
       if (vm.messages.length >= 100) return 0; // output cap: the script carries on
       vm.messages.push({player, text, color: color % 16});
     };
-    bindings.set('MAPMESSAGE', ([id, text, color], c, vm) => {
-      if (id < 1 || id > 3000) return 0;
-      for (let p = 1; p <= 80; p++) if (playerAt(c, p)?.state.mapId === id) queueMessage(vm, p, text, color);
-      return 0;
-    });
-    bindings.set('MAPMESSAGEALLBUT', ([id, except, text, color], c, vm) => {
-      if (id < 1 || id > 3000) return 0;
-      for (let p = 1; p <= 80; p++)
-        if (p !== except && playerAt(c, p)?.state.mapId === id) queueMessage(vm, p, text, color);
-      return 0;
-    });
-    // modScript.bas NPCSay -> client opcode 88: "<NPC> says, "text"" in grey to the map.
-    bindings.set('NPCSAY', ([id, text], c, vm) => {
-      const npc = NPCS.get((maps?.get(id) ?? services?.mapSlots.get(id))?.npc);
-      if (!npc) return 0;
-      for (let p = 1; p <= 80; p++)
-        if (playerAt(c, p)?.state.mapId === id) queueMessage(vm, p, `${npc.name} says, "${text}"`, 7);
-      return 0;
-    });
-    bindings.set('GLOBALMESSAGE', ([text, color], c, vm) => {
-      for (let p = 1; p <= 80; p++) if (playerAt(c, p)) queueMessage(vm, p, text, color);
-      return 0;
-    });
-    // Source per-player timers:20 slots, first-free, inclusive dispatch.
-    // Overflow silently loses the new timer; it does not roll back a kill.
-    bindings.set('TIMER', ([p, seconds, name], c, vm) => {
-      if (!validPlayer(p) || !playerAt(c, p)) return 0;
-      if (!Number.isSafeInteger(c.now) || c.now < 1) throw new Error('Timer lifecycle context unavailable');
-      const table =
-        p === c.playerId ? c.runtimeTimers : ((c.playerTimers ??= {})[p] ??= Array(20).fill(null));
-      if (!Array.isArray(table) || table.length !== 20)
-        throw new Error('Timer lifecycle context unavailable');
-      const slot = table.findIndex(t => t === null);
-      if (slot < 0) return 0;
-      table[slot] = {due: c.now + Math.max(0, Math.min(86400, seconds)) * 1000, name, player: p};
-      if (slot >= 15)
-        for (let recipient = 1; recipient <= 80; recipient++)
-          if ((playerAt(c, recipient)?.access ?? 0) > 0) {
-            if (vm.messages.length >= 100) break;
-            vm.messages.push({
-              player: recipient,
-              color: 7,
-              text: `WARNING:  ${playerAt(c, p).name ?? ''} has ${slot + 1} timers running`,
-            });
-          }
-      return 0;
-    });
-    for (const name of ['GIVEPLAYEREXP', 'GIVEPLAYERELITEEXP']) {
-      const giveExp = bindings.get(name);
-      bindings.set(name, ([p, amount], c, vm) => {
-        const session = validPlayer(p) ? playerAt(c, p) : undefined;
-        if (!session) return 0;
-        return giveExp([1, amount], {...c, playerId: 1, mapId: session.state.mapId, session}, vm);
-      });
-    }
     // These capabilities address actual source map runtimes, not array
     // positions or a fabricated current-map-only actor list.
     // Monster state is per area (docs/world-merge.md); ids here are area ids.
@@ -177,58 +75,33 @@ export class MonsterScripts {
         state.monsters.find(m => m.index === at.slot) ?? (state.remnants[at.slot] ??= emptyRemnant(at.slot))
       );
     }; // a script may set a target on it
-    for (const [native, field] of [
-      ['GETMONSTERTYPE', 'monsterId'],
-      ['GETMONSTERHP', 'hp'],
-      ['GETMONSTERX', 'x'],
-      ['GETMONSTERY', 'y'],
-      ['GETMONSTERDIRECTION', 'direction'],
-    ])
-      bindings.set(native, ([id, index], c) => (validActor(id, index) ? actorAt(c, id, index)[field] : 0));
-    bindings.set('SETMONSTERTARGET', ([id, index, p], c) => {
-      if (validActor(id, index) && Number.isInteger(p) && p >= 1 && p <= 80) {
-        const m = actorAt(c, id, index);
-        m.target = p;
-        m.targetIsMonster = false;
-      }
-      return 0;
-    });
-    bindings.set('SETMONSTERHP', ([id, index, hp], c) => {
-      if (validActor(id, index) && hp >= 1 && hp <= 32000) {
-        const m = actorAt(c, id, index);
-        if (m.monsterId) m.hp = Math.min(hp, simulation.definitions.get(m.monsterId).hp);
-      }
-      return 0;
-    });
-    bindings.set('DESPAWNMONSTER', ([id, index], c) => {
-      const at = resolve(id, index);
-      if (!at) return 0;
-      const {map, state} = stateAt(c, at.area);
-      return simulation.remove(map, state, at.slot);
-    });
-    // SpawnMonster: into the area at (x, y) of the world map.
-    bindings.set('SPAWNMONSTER', ([id, type, x, y], c) => {
-      if (
-        !Number.isInteger(id) ||
-        id < 1 ||
-        id > 3000 ||
-        !Number.isInteger(type) ||
-        type < 1 ||
-        type > 1000 ||
-        ![x, y].every(Number.isInteger)
-      )
-        return 0;
-      const area = services ? services.mapSlots.at(id, x, y) : {id};
-      if (!area) return 0;
-      const {map, state} = stateAt(c, area.id),
-        index = Array.from({length: 21}, (_, i) => i).find(i => !state.monsters.some(m => m.index === i));
-      if (index === undefined) return 0;
-      spawnSimulation.spawn(map, state, index, type, x, y);
-      return 1;
-    });
     services?.install(bindings, {stateAt, playerAt, draw});
     // Base single-owner bindings are adapted to the actual authoritative roster.
     // World/multi-actor services installed above keep their own routing.
+    // The natives by theme (below the class); each gets the helpers above that it uses.
+    const helpers = {
+      actorAt,
+      bindings,
+      draw,
+      getPlayerFlag,
+      maps,
+      playerAt,
+      queueMessage,
+      resolve,
+      services,
+      setPlayerFlag,
+      simulation,
+      spawnSimulation,
+      stateAt,
+      validActor,
+      validPlayer,
+    };
+    bindUnavailableNatives(this, helpers);
+    bindRandomAndFlagNatives(this, helpers);
+    bindPlayerNatives(this, helpers);
+    bindMessageNatives(this, helpers);
+    bindTimerNatives(this, helpers);
+    bindMonsterNatives(this, helpers);
     for (const [name, original] of registry) {
       if (
         bindings.get(name) !== original ||
@@ -348,4 +221,183 @@ export class MonsterScripts {
     commitScriptContext(context, staged);
     return results;
   }
+}
+
+// Natives that need the live world (combat, warps, effects, guild banks) fail loudly until game/monsters/services.mjs install replaces them.
+function bindUnavailableNatives(self, {bindings}) {
+  // These need the live world (combat, deaths, warps, effects, guild banks): the live services
+  // (game/monsters/services.mjs install) replace every one of them. Without that world (unit
+  // tests of the bare runtime) they fail loudly rather than pretend to work.
+  for (const name of [
+    'GETGUILDBANK',
+    'SETGUILDBANK',
+    'ATTACKMONSTER',
+    'MAGICATTACKMONSTER',
+    'ATTACKPLAYER',
+    'MONSTERATTACKPLAYER',
+    'MONSTERMAGICATTACKPLAYER',
+    'RESETMAP',
+    'PLAYERWARP',
+    'SETPLAYERHP',
+    'CREATECHARACTEREFFECT',
+    'CREATETILEEFFECT',
+    'CREATEMONSTEREFFECT',
+  ])
+    bindings.set(name, () => {
+      throw new Error(`Monster native context unavailable: ${name}`);
+    });
+}
+
+// Random numbers (drawn lazily, in call order) and player flags.
+function bindRandomAndFlagNatives(
+  self,
+  {bindings, draw, getPlayerFlag, playerAt, setPlayerFlag, validPlayer},
+) {
+  bindings.set('RANDOM', ([choices]) => {
+    // Int(Rnd * NumChoices): a zero bound yields 0, as in the original.
+    if (!Number.isInteger(choices)) throw new Error('Invalid Random bound');
+    return Math.floor(draw() * choices);
+  });
+  bindings.set('GETPLAYERFLAG', ([p, index], c, vm) => {
+    if (!validPlayer(p) || index < 0 || index > 1000) return 0;
+    const session = playerAt(c, p) ?? c.inactivePlayers?.[p];
+    if (!session) return 0;
+    return getPlayerFlag([1, index], {...c, playerId: 1, session}, vm);
+  });
+  bindings.set('SETPLAYERFLAG', ([p, index, value], c, vm) => {
+    if (!validPlayer(p) || index < 0 || index > 1000) return 0;
+    const session = playerAt(c, p) ?? c.inactivePlayers?.[p];
+    if (!session) throw new Error('Inactive player flag context unavailable');
+    return setPlayerFlag([1, index, value], {...c, playerId: 1, session}, vm);
+  });
+}
+
+// Players: positions, names, levels, experience.
+function bindPlayerNatives(self, {bindings, playerAt, validPlayer}) {
+  bindings.set('GETPLAYERMAP', ([p], c) => (validPlayer(p) ? (playerAt(c, p)?.state.mapId ?? 0) : 0));
+  for (const name of ['GETPLAYERX', 'GETPLAYERY', 'GETPLAYERUSER', 'GETPLAYERNAME', 'GETPLAYERLEVEL']) {
+    const original = bindings.get(name);
+    bindings.set(name, ([p, ...args], c, vm) => {
+      const session = validPlayer(p) ? playerAt(c, p) : undefined;
+      if (!session) return ['GETPLAYERUSER', 'GETPLAYERNAME'].includes(name) ? '' : 0;
+      return original([1, ...args], {...c, playerId: 1, mapId: session.state.mapId, session}, vm);
+    });
+  }
+  for (const name of ['GIVEPLAYEREXP', 'GIVEPLAYERELITEEXP']) {
+    const giveExp = bindings.get(name);
+    bindings.set(name, ([p, amount], c, vm) => {
+      const session = validPlayer(p) ? playerAt(c, p) : undefined;
+      if (!session) return 0;
+      return giveExp([1, amount], {...c, playerId: 1, mapId: session.state.mapId, session}, vm);
+    });
+  }
+}
+
+// Messages to a map, everyone, or through an NPC.
+function bindMessageNatives(self, {bindings, maps, playerAt, queueMessage, services}) {
+  bindings.set('MAPMESSAGE', ([id, text, color], c, vm) => {
+    if (id < 1 || id > 3000) return 0;
+    for (let p = 1; p <= 80; p++) if (playerAt(c, p)?.state.mapId === id) queueMessage(vm, p, text, color);
+    return 0;
+  });
+  bindings.set('MAPMESSAGEALLBUT', ([id, except, text, color], c, vm) => {
+    if (id < 1 || id > 3000) return 0;
+    for (let p = 1; p <= 80; p++)
+      if (p !== except && playerAt(c, p)?.state.mapId === id) queueMessage(vm, p, text, color);
+    return 0;
+  });
+  // modScript.bas NPCSay -> client opcode 88: "<NPC> says, "text"" in grey to the map.
+  bindings.set('NPCSAY', ([id, text], c, vm) => {
+    const npc = NPCS.get((maps?.get(id) ?? services?.mapSlots.get(id))?.npc);
+    if (!npc) return 0;
+    for (let p = 1; p <= 80; p++)
+      if (playerAt(c, p)?.state.mapId === id) queueMessage(vm, p, `${npc.name} says, "${text}"`, 7);
+    return 0;
+  });
+  bindings.set('GLOBALMESSAGE', ([text, color], c, vm) => {
+    for (let p = 1; p <= 80; p++) if (playerAt(c, p)) queueMessage(vm, p, text, color);
+    return 0;
+  });
+}
+
+// Script timers.
+function bindTimerNatives(self, {bindings, playerAt, validPlayer}) {
+  // Source per-player timers:20 slots, first-free, inclusive dispatch.
+  // Overflow silently loses the new timer; it does not roll back a kill.
+  bindings.set('TIMER', ([p, seconds, name], c, vm) => {
+    if (!validPlayer(p) || !playerAt(c, p)) return 0;
+    if (!Number.isSafeInteger(c.now) || c.now < 1) throw new Error('Timer lifecycle context unavailable');
+    const table = p === c.playerId ? c.runtimeTimers : ((c.playerTimers ??= {})[p] ??= Array(20).fill(null));
+    if (!Array.isArray(table) || table.length !== 20) throw new Error('Timer lifecycle context unavailable');
+    const slot = table.findIndex(t => t === null);
+    if (slot < 0) return 0;
+    table[slot] = {due: c.now + Math.max(0, Math.min(86400, seconds)) * 1000, name, player: p};
+    if (slot >= 15)
+      for (let recipient = 1; recipient <= 80; recipient++)
+        if ((playerAt(c, recipient)?.access ?? 0) > 0) {
+          if (vm.messages.length >= 100) break;
+          vm.messages.push({
+            player: recipient,
+            color: 7,
+            text: `WARNING:  ${playerAt(c, p).name ?? ''} has ${slot + 1} timers running`,
+          });
+        }
+    return 0;
+  });
+}
+
+// Monsters in an area: reading, targeting, HP, despawning and spawning.
+function bindMonsterNatives(
+  self,
+  {actorAt, bindings, resolve, services, simulation, spawnSimulation, stateAt, validActor},
+) {
+  for (const [native, field] of [
+    ['GETMONSTERTYPE', 'monsterId'],
+    ['GETMONSTERHP', 'hp'],
+    ['GETMONSTERX', 'x'],
+    ['GETMONSTERY', 'y'],
+    ['GETMONSTERDIRECTION', 'direction'],
+  ])
+    bindings.set(native, ([id, index], c) => (validActor(id, index) ? actorAt(c, id, index)[field] : 0));
+  bindings.set('SETMONSTERTARGET', ([id, index, p], c) => {
+    if (validActor(id, index) && Number.isInteger(p) && p >= 1 && p <= 80) {
+      const m = actorAt(c, id, index);
+      m.target = p;
+      m.targetIsMonster = false;
+    }
+    return 0;
+  });
+  bindings.set('SETMONSTERHP', ([id, index, hp], c) => {
+    if (validActor(id, index) && hp >= 1 && hp <= 32000) {
+      const m = actorAt(c, id, index);
+      if (m.monsterId) m.hp = Math.min(hp, simulation.definitions.get(m.monsterId).hp);
+    }
+    return 0;
+  });
+  bindings.set('DESPAWNMONSTER', ([id, index], c) => {
+    const at = resolve(id, index);
+    if (!at) return 0;
+    const {map, state} = stateAt(c, at.area);
+    return simulation.remove(map, state, at.slot);
+  });
+  // SpawnMonster: into the area at (x, y) of the world map.
+  bindings.set('SPAWNMONSTER', ([id, type, x, y], c) => {
+    if (
+      !Number.isInteger(id) ||
+      id < 1 ||
+      id > 3000 ||
+      !Number.isInteger(type) ||
+      type < 1 ||
+      type > 1000 ||
+      ![x, y].every(Number.isInteger)
+    )
+      return 0;
+    const area = services ? services.mapSlots.at(id, x, y) : {id};
+    if (!area) return 0;
+    const {map, state} = stateAt(c, area.id),
+      index = Array.from({length: 21}, (_, i) => i).find(i => !state.monsters.some(m => m.index === i));
+    if (index === undefined) return 0;
+    spawnSimulation.spawn(map, state, index, type, x, y);
+    return 1;
+  });
 }

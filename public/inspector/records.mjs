@@ -116,299 +116,13 @@ function renderRecord(isNew = false) {
       .filter(([k]) => !done.has(k))
       .map(([k, v]) => inferred([k], v));
   let body;
-  if (ui.tab === 'objects') {
-    mark(
-      'id',
-      'name',
-      'description',
-      'sprite',
-      'type',
-      'data',
-      'classRestrictionMask',
-      'levelRequired',
-      'sellPrice',
-      'flags',
-    );
-    const labels = OBJECT_DATA[ui.draft.type] ?? [];
-    const dataField = i =>
-      ui.draft.type === 5 && i === 0
-        ? pick(
-            ['data', 0],
-            POTION.map((n, j) => [j, n]),
-            {label: labels[0]},
-          )
-        : ui.draft.type === 8 && i === 0
-          ? pick(
-              ['data', 0],
-              RING.map((n, j) => [j, n]),
-              {label: labels[0]},
-            )
-          : ui.draft.type === 10 && i > 0
-            ? pick(['data', i], objectOptions(), {label: labels[i]})
-            : num(['data', i], {max: 255, label: labels[i] ?? `Data ${i + 1} (unused)`});
-    const preview = h(
-      'div',
-      {class: 'swatch'},
-      icon('object', ui.draft.sprite, 32),
-      h('span', {class: 'muted'}, 'Picture'),
-    );
-    body = [
-      h(
-        'div',
-        {class: 'form'},
-        txt(['name'], {label: 'Name', max: 30}),
-        num(['sprite'], {
-          label: 'Picture',
-          min: 0,
-          max: 997,
-          onchange: () => preview.replaceChildren(icon('object', ui.draft.sprite, 32)),
-        }),
-        pick(
-          ['type'],
-          OBJECT_TYPES.map((n, i) => [i, n]),
-          {label: 'Type', onchange: () => renderRecord(isNew)},
-        ),
-        num(['levelRequired'], {label: 'Level required', max: 255}),
-        num(['sellPrice'], {label: 'Sell price'}),
-        txt(['description'], {label: 'Description', area: true}),
-      ),
-      preview,
-      h('h3', {}, 'Data'),
-      h('div', {class: 'form'}, [0, 1, 2, 3].map(dataField)),
-      h('h3', {}, 'Flags'),
-      h(
-        'div',
-        {class: 'form'},
-        bits(['flags'], OBJECT_FLAGS, {label: 'Flags'}),
-        bits(['classRestrictionMask'], CLASSES, {label: 'Cannot be used by'}),
-      ),
-    ];
-  } else if (ui.tab === 'monsters') {
-    mark(
-      'id',
-      'name',
-      'description',
-      'sprite',
-      'hp',
-      'strength',
-      'armor',
-      'speed',
-      'sight',
-      'agility',
-      'magicDefense',
-      'experience',
-      'flags',
-      'loot',
-      'version',
-    );
-    const preview = h('div', {class: 'swatch'}, icon('sprite', ui.draft.sprite, 32));
-    body = [
-      h(
-        'div',
-        {class: 'form'},
-        txt(['name'], {label: 'Name', max: 30}),
-        num(['sprite'], {
-          label: 'Sprite',
-          min: 0,
-          max: 643,
-          onchange: () => preview.replaceChildren(icon('sprite', ui.draft.sprite, 32)),
-        }),
-        ...[
-          ['hp', 'HP'],
-          ['strength', 'Strength'],
-          ['armor', 'Armor'],
-          ['magicDefense', 'Magic defense'],
-          ['speed', 'Speed'],
-          ['sight', 'Sight'],
-          ['agility', 'Agility'],
-          ['experience', 'Experience'],
-        ].map(([k, l]) => num([k], {label: l})),
-        txt(['description'], {label: 'Description', area: true}),
-      ),
-      preview,
-      h('h3', {}, 'Flags'),
-      bits(['flags'], MONSTER_FLAGS, {label: 'Flags'}),
-      h('h3', {}, 'Loot (one roll per slot)'),
-      h(
-        'div',
-        {class: 'rows'},
-        ui.draft.loot.map((l, i) =>
-          h(
-            'div',
-            {class: 'row'},
-            `Slot ${l.slot}`,
-            pick(['loot', i, 'objectId'], objectOptions(), {label: 'Object'}),
-            num(['loot', i, 'value'], {label: 'Value / amount'}),
-          ),
-        ),
-      ),
-    ];
-  } else if (ui.tab === 'npcs') {
-    mark('id', 'name', 'greeting', 'farewell', 'sayings', 'flags', 'offers');
-    body = [
-      h(
-        'div',
-        {class: 'form'},
-        txt(['name'], {label: 'Name', max: 30}),
-        bits(['flags'], NPC_FLAGS, {label: 'Services'}),
-        txt(['greeting'], {label: 'Join text', area: true}),
-        txt(['farewell'], {label: 'Leave text', area: true}),
-      ),
-      h('h3', {}, 'Say texts (spoken after players talk)'),
-      h(
-        'div',
-        {class: 'form'},
-        ui.draft.sayings.map((_, i) => txt(['sayings', i], {label: `Say text ${i + 1}`, wide: true})),
-      ),
-      h('h3', {}, 'Sale items'),
-      h(
-        'div',
-        {class: 'rows'},
-        ui.draft.offers.map((o, i) =>
-          h(
-            'div',
-            {class: 'row'},
-            `#${o.index}`,
-            pick(['offers', i, 'giveObjectId'], objectOptions(), {label: 'Gives'}),
-            num(['offers', i, 'giveValue'], {label: 'Amount'}),
-            pick(['offers', i, 'takeObjectId'], objectOptions(), {label: 'For'}),
-            num(['offers', i, 'takeValue'], {label: 'Amount'}),
-            ...Object.keys(o)
-              .filter(k => !['index', 'giveObjectId', 'giveValue', 'takeObjectId', 'takeValue'].includes(k))
-              .map(k => inferred(['offers', i, k], o[k])),
-          ),
-        ),
-      ),
-    ];
-  } else if (ui.tab === 'magic') {
-    mark('Number', 'Name', 'Level', 'Class', 'Description', 'CastTimer', 'Icon', 'IconType', 'Version');
-    body = [
-      h(
-        'div',
-        {class: 'form'},
-        txt(['Name'], {label: 'Name', max: 30}),
-        num(['Level'], {label: 'Level', max: 255}),
-        num(['CastTimer'], {label: 'Cast timer'}),
-        num(['Icon'], {label: 'Icon'}),
-        num(['IconType'], {label: 'Icon type', max: 255}),
-        txt(['Description'], {label: 'Description', area: true}),
-      ),
-      bits(['Class'], CLASSES, {label: 'Classes that can cast'}),
-      h(
-        'p',
-        {class: 'muted'},
-        'The spell itself is the original script ',
-        h(
-          'a',
-          {
-            href: '#',
-            class: 'link',
-            onclick: e => {
-              e.preventDefault();
-              switchTab('scripts');
-              openScript(`SPELL${id}`);
-            },
-          },
-          `SPELL${id}`,
-        ),
-        '.',
-      ),
-    ];
-  } else if (ui.tab === 'prefix' || ui.tab === 'suffix') {
-    mark('Number', 'Name', 'ModificationType', 'ModificationValue');
-    body = [
-      h(
-        'div',
-        {class: 'form'},
-        txt(['Name'], {label: 'Name', max: 30}),
-        pick(
-          ['ModificationType'],
-          [...new Set([ui.draft.ModificationType, ...Object.keys(MOD_TYPES).map(Number)])].map(t => [
-            t,
-            MOD_TYPES[t] ?? `Type ${t}`,
-          ]),
-          {label: 'Modifies'},
-        ),
-        num(['ModificationValue'], {label: 'By', min: -2147483648}),
-      ),
-    ];
-  } else if (ui.tab === 'quests') {
-    // Quests (game/quests/quests.mjs): placed on maps with the Quest attribute (23).
-    mark('id', 'name', 'description', 'minLevel', 'pk', 'located');
-    const located = ui.content.quests.find(x => x.id === id)?.located ?? [];
-    const pk = h('input', {
-      type: 'checkbox',
-      checked: ui.draft.pk,
-      onchange: e => {
-        ui.draft.pk = e.target.checked;
-      },
-    });
-    body = [
-      h(
-        'div',
-        {class: 'form'},
-        txt(['name'], {label: 'Name', max: 60}),
-        num(['minLevel'], {label: 'Minimum recommended level', min: 1, max: 255}),
-        h('label', {class: 'field check'}, pk, ' The quest area is a PK area'),
-        txt(['description'], {label: 'Description', area: true, max: 2000}),
-      ),
-      h('h3', {}, 'Location (waypoint)'),
-      located.length
-        ? h(
-            'ul',
-            {class: 'plain'},
-            located.map(l =>
-              h(
-                'li',
-                {},
-                h(
-                  'a',
-                  {
-                    href: '#',
-                    class: 'link',
-                    onclick: e => {
-                      e.preventDefault();
-                      switchTab('maps');
-                      openRecord(l.mapId);
-                    },
-                  },
-                  `Map ${l.mapId}`,
-                ),
-                ` at ${l.x}, ${l.y}`,
-              ),
-            ),
-          )
-        : h(
-            'p',
-            {class: 'muted'},
-            `Not placed yet: put a Quest tile (attribute 23, quest ${id}) on a map where the quest takes place.`,
-          ),
-      h(
-        'p',
-        {class: 'muted'},
-        `Mark it complete for a player at the end of the quest's script with CompleteQuest(Player, ${id}); QuestCompleted(Player, ${id}) is -1 once they have.`,
-      ),
-    ];
-  } else if (ui.tab === 'halls') {
-    mark('id', 'name', 'price', 'upkeep', 'start');
-    body = [
-      h(
-        'div',
-        {class: 'form'},
-        txt(['name'], {label: 'Name', max: 15}),
-        num(['price'], {label: 'Price (guild bank)'}),
-        num(['upkeep'], {label: 'Daily upkeep'}),
-        num(['start', 'map'], {label: 'Start map', max: 3000}),
-        num(['start', 'x'], {label: 'Start X', max: 11}),
-        num(['start', 'y'], {label: 'Start Y', max: 11}),
-      ),
-      h(
-        'p',
-        {class: 'muted'},
-        'A map belongs to a hall when it has a touch plate whose third value is this hall number.',
-      ),
-    ];
-  }
+  if (ui.tab === 'objects') body = objectForm({isNew, mark});
+  else if (ui.tab === 'monsters') body = monsterForm({mark});
+  else if (ui.tab === 'npcs') body = npcForm({mark});
+  else if (ui.tab === 'magic') body = spellForm({id, mark});
+  else if (ui.tab === 'prefix' || ui.tab === 'suffix') body = affixForm({mark});
+  else if (ui.tab === 'quests') body = questForm({id, mark});
+  else if (ui.tab === 'halls') body = hallForm({mark});
   const extras = rest().filter(Boolean);
   const usage =
     (ui.tab === 'objects' || ui.tab === 'monsters' || ui.tab === 'npcs') && !isNew
@@ -566,3 +280,329 @@ async function showUsage(box, kind, id) {
 }
 
 export {goToTile, openRecord, renderRecord};
+
+// The object editor's fields (original frmObject).
+function objectForm({isNew, mark}) {
+  let body;
+  mark(
+    'id',
+    'name',
+    'description',
+    'sprite',
+    'type',
+    'data',
+    'classRestrictionMask',
+    'levelRequired',
+    'sellPrice',
+    'flags',
+  );
+  const labels = OBJECT_DATA[ui.draft.type] ?? [];
+  const dataField = i =>
+    ui.draft.type === 5 && i === 0
+      ? pick(
+          ['data', 0],
+          POTION.map((n, j) => [j, n]),
+          {label: labels[0]},
+        )
+      : ui.draft.type === 8 && i === 0
+        ? pick(
+            ['data', 0],
+            RING.map((n, j) => [j, n]),
+            {label: labels[0]},
+          )
+        : ui.draft.type === 10 && i > 0
+          ? pick(['data', i], objectOptions(), {label: labels[i]})
+          : num(['data', i], {max: 255, label: labels[i] ?? `Data ${i + 1} (unused)`});
+  const preview = h(
+    'div',
+    {class: 'swatch'},
+    icon('object', ui.draft.sprite, 32),
+    h('span', {class: 'muted'}, 'Picture'),
+  );
+  body = [
+    h(
+      'div',
+      {class: 'form'},
+      txt(['name'], {label: 'Name', max: 30}),
+      num(['sprite'], {
+        label: 'Picture',
+        min: 0,
+        max: 997,
+        onchange: () => preview.replaceChildren(icon('object', ui.draft.sprite, 32)),
+      }),
+      pick(
+        ['type'],
+        OBJECT_TYPES.map((n, i) => [i, n]),
+        {label: 'Type', onchange: () => renderRecord(isNew)},
+      ),
+      num(['levelRequired'], {label: 'Level required', max: 255}),
+      num(['sellPrice'], {label: 'Sell price'}),
+      txt(['description'], {label: 'Description', area: true}),
+    ),
+    preview,
+    h('h3', {}, 'Data'),
+    h('div', {class: 'form'}, [0, 1, 2, 3].map(dataField)),
+    h('h3', {}, 'Flags'),
+    h(
+      'div',
+      {class: 'form'},
+      bits(['flags'], OBJECT_FLAGS, {label: 'Flags'}),
+      bits(['classRestrictionMask'], CLASSES, {label: 'Cannot be used by'}),
+    ),
+  ];
+  return body;
+}
+
+// The monster editor's fields (original frmMonster).
+function monsterForm({mark}) {
+  let body;
+  mark(
+    'id',
+    'name',
+    'description',
+    'sprite',
+    'hp',
+    'strength',
+    'armor',
+    'speed',
+    'sight',
+    'agility',
+    'magicDefense',
+    'experience',
+    'flags',
+    'loot',
+    'version',
+  );
+  const preview = h('div', {class: 'swatch'}, icon('sprite', ui.draft.sprite, 32));
+  body = [
+    h(
+      'div',
+      {class: 'form'},
+      txt(['name'], {label: 'Name', max: 30}),
+      num(['sprite'], {
+        label: 'Sprite',
+        min: 0,
+        max: 643,
+        onchange: () => preview.replaceChildren(icon('sprite', ui.draft.sprite, 32)),
+      }),
+      ...[
+        ['hp', 'HP'],
+        ['strength', 'Strength'],
+        ['armor', 'Armor'],
+        ['magicDefense', 'Magic defense'],
+        ['speed', 'Speed'],
+        ['sight', 'Sight'],
+        ['agility', 'Agility'],
+        ['experience', 'Experience'],
+      ].map(([k, l]) => num([k], {label: l})),
+      txt(['description'], {label: 'Description', area: true}),
+    ),
+    preview,
+    h('h3', {}, 'Flags'),
+    bits(['flags'], MONSTER_FLAGS, {label: 'Flags'}),
+    h('h3', {}, 'Loot (one roll per slot)'),
+    h(
+      'div',
+      {class: 'rows'},
+      ui.draft.loot.map((l, i) =>
+        h(
+          'div',
+          {class: 'row'},
+          `Slot ${l.slot}`,
+          pick(['loot', i, 'objectId'], objectOptions(), {label: 'Object'}),
+          num(['loot', i, 'value'], {label: 'Value / amount'}),
+        ),
+      ),
+    ),
+  ];
+  return body;
+}
+
+// The NPC editor's fields (original frmNPC).
+function npcForm({mark}) {
+  let body;
+  mark('id', 'name', 'greeting', 'farewell', 'sayings', 'flags', 'offers');
+  body = [
+    h(
+      'div',
+      {class: 'form'},
+      txt(['name'], {label: 'Name', max: 30}),
+      bits(['flags'], NPC_FLAGS, {label: 'Services'}),
+      txt(['greeting'], {label: 'Join text', area: true}),
+      txt(['farewell'], {label: 'Leave text', area: true}),
+    ),
+    h('h3', {}, 'Say texts (spoken after players talk)'),
+    h(
+      'div',
+      {class: 'form'},
+      ui.draft.sayings.map((_, i) => txt(['sayings', i], {label: `Say text ${i + 1}`, wide: true})),
+    ),
+    h('h3', {}, 'Sale items'),
+    h(
+      'div',
+      {class: 'rows'},
+      ui.draft.offers.map((o, i) =>
+        h(
+          'div',
+          {class: 'row'},
+          `#${o.index}`,
+          pick(['offers', i, 'giveObjectId'], objectOptions(), {label: 'Gives'}),
+          num(['offers', i, 'giveValue'], {label: 'Amount'}),
+          pick(['offers', i, 'takeObjectId'], objectOptions(), {label: 'For'}),
+          num(['offers', i, 'takeValue'], {label: 'Amount'}),
+          ...Object.keys(o)
+            .filter(k => !['index', 'giveObjectId', 'giveValue', 'takeObjectId', 'takeValue'].includes(k))
+            .map(k => inferred(['offers', i, k], o[k])),
+        ),
+      ),
+    ),
+  ];
+  return body;
+}
+
+// The spell editor's fields (original frmMagic).
+function spellForm({id, mark}) {
+  let body;
+  mark('Number', 'Name', 'Level', 'Class', 'Description', 'CastTimer', 'Icon', 'IconType', 'Version');
+  body = [
+    h(
+      'div',
+      {class: 'form'},
+      txt(['Name'], {label: 'Name', max: 30}),
+      num(['Level'], {label: 'Level', max: 255}),
+      num(['CastTimer'], {label: 'Cast timer'}),
+      num(['Icon'], {label: 'Icon'}),
+      num(['IconType'], {label: 'Icon type', max: 255}),
+      txt(['Description'], {label: 'Description', area: true}),
+    ),
+    bits(['Class'], CLASSES, {label: 'Classes that can cast'}),
+    h(
+      'p',
+      {class: 'muted'},
+      'The spell itself is the original script ',
+      h(
+        'a',
+        {
+          href: '#',
+          class: 'link',
+          onclick: e => {
+            e.preventDefault();
+            switchTab('scripts');
+            openScript(`SPELL${id}`);
+          },
+        },
+        `SPELL${id}`,
+      ),
+      '.',
+    ),
+  ];
+  return body;
+}
+
+// The prefix / suffix editor's fields.
+function affixForm({mark}) {
+  let body;
+  mark('Number', 'Name', 'ModificationType', 'ModificationValue');
+  body = [
+    h(
+      'div',
+      {class: 'form'},
+      txt(['Name'], {label: 'Name', max: 30}),
+      pick(
+        ['ModificationType'],
+        [...new Set([ui.draft.ModificationType, ...Object.keys(MOD_TYPES).map(Number)])].map(t => [
+          t,
+          MOD_TYPES[t] ?? `Type ${t}`,
+        ]),
+        {label: 'Modifies'},
+      ),
+      num(['ModificationValue'], {label: 'By', min: -2147483648}),
+    ),
+  ];
+  return body;
+}
+
+// The quest editor's fields (a web-port addition).
+function questForm({id, mark}) {
+  let body;
+  mark('id', 'name', 'description', 'minLevel', 'pk', 'located');
+  const located = ui.content.quests.find(x => x.id === id)?.located ?? [];
+  const pk = h('input', {
+    type: 'checkbox',
+    checked: ui.draft.pk,
+    onchange: e => {
+      ui.draft.pk = e.target.checked;
+    },
+  });
+  body = [
+    h(
+      'div',
+      {class: 'form'},
+      txt(['name'], {label: 'Name', max: 60}),
+      num(['minLevel'], {label: 'Minimum recommended level', min: 1, max: 255}),
+      h('label', {class: 'field check'}, pk, ' The quest area is a PK area'),
+      txt(['description'], {label: 'Description', area: true, max: 2000}),
+    ),
+    h('h3', {}, 'Location (waypoint)'),
+    located.length
+      ? h(
+          'ul',
+          {class: 'plain'},
+          located.map(l =>
+            h(
+              'li',
+              {},
+              h(
+                'a',
+                {
+                  href: '#',
+                  class: 'link',
+                  onclick: e => {
+                    e.preventDefault();
+                    switchTab('maps');
+                    openRecord(l.mapId);
+                  },
+                },
+                `Map ${l.mapId}`,
+              ),
+              ` at ${l.x}, ${l.y}`,
+            ),
+          ),
+        )
+      : h(
+          'p',
+          {class: 'muted'},
+          `Not placed yet: put a Quest tile (attribute 23, quest ${id}) on a map where the quest takes place.`,
+        ),
+    h(
+      'p',
+      {class: 'muted'},
+      `Mark it complete for a player at the end of the quest's script with CompleteQuest(Player, ${id}); QuestCompleted(Player, ${id}) is -1 once they have.`,
+    ),
+  ];
+  return body;
+}
+
+// The guild hall editor's fields (original frmHall).
+function hallForm({mark}) {
+  let body;
+  mark('id', 'name', 'price', 'upkeep', 'start');
+  body = [
+    h(
+      'div',
+      {class: 'form'},
+      txt(['name'], {label: 'Name', max: 15}),
+      num(['price'], {label: 'Price (guild bank)'}),
+      num(['upkeep'], {label: 'Daily upkeep'}),
+      num(['start', 'map'], {label: 'Start map', max: 3000}),
+      num(['start', 'x'], {label: 'Start X', max: 11}),
+      num(['start', 'y'], {label: 'Start Y', max: 11}),
+    ),
+    h(
+      'p',
+      {class: 'muted'},
+      'A map belongs to a hall when it has a touch plate whose third value is this hall number.',
+    ),
+  ];
+  return body;
+}
