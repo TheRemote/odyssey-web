@@ -285,7 +285,40 @@ function levelTick() {
       .map(q => `${q.name} (level ${q.minLevel})`),
   };
   if (!ui.quests.list) loadQuests();
-  calls.showWindow('levelup');
+  showLevelUp(levelUp);
+}
+
+// Level up: a banner over the game view that fades away by itself (nothing to dismiss); what
+// is new (gear, spells, quests) also goes to the chat, to read later.
+let levelUpTimer = null;
+function showLevelUp(u) {
+  const banner = $('levelup-banner'),
+    news = [
+      u.gear.length ? `You can now use: ${u.gear.join(', ')}` : '',
+      u.spells.length ? `New spells to learn: ${u.spells.join(', ')}` : '',
+      u.quests.length ? `Quests now at your level: ${u.quests.join(', ')}` : '',
+    ].filter(Boolean);
+  banner.replaceChildren(
+    ...[
+      h('div', {class: 'levelup-title'}, `Level ${u.level}!`),
+      u.gains.length
+        ? h(
+            'div',
+            {class: 'levelup-gains'},
+            ...u.gains.map(([k, v]) => h('span', {}, h('b', {}, `+${v}`), ` ${k}`)),
+          )
+        : null,
+      ...news.map(t => h('div', {class: 'levelup-news'}, t)),
+    ].filter(Boolean),
+  );
+  banner.hidden = false;
+  banner.classList.remove('fading');
+  void banner.offsetWidth; // restart the fade for a second level in a row
+  banner.classList.add('fading');
+  clearTimeout(levelUpTimer);
+  levelUpTimer = setTimeout(() => (banner.hidden = true), 6500);
+  chat(`You are now level ${u.level}!`, 14);
+  for (const t of news) chat(t, 15);
 }
 
 function renderLevelUp(root) {
