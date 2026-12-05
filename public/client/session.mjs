@@ -3,7 +3,7 @@ import {$, animations, canvas, music, publicChat, shown, tells, updateMusic} fro
 import {api, clearSession, loadArtwork, readSession} from './utils.mjs';
 import {closeWindow} from './window-control.mjs';
 import {createConnection} from './connection.mjs';
-import {h, setMoney} from '../windows.mjs';
+import {setMoney} from '../windows.mjs';
 import {refresh, renderOptions} from './window-render.mjs';
 import {ui} from './state.mjs';
 import {welcomeVoice} from './sound.mjs';

@@ -176,10 +176,11 @@ export class Lighting {
     // The same tiles, light level and map as last frame (the view moved within a tile): the darkness
     // grid, spill included, is the same - kept rather than worked out again every frame.
     const darkKey = `${tx0},${ty0},${outdoor},${flags}`;
+    let dark;
     if (this.darkCache?.map === map && this.darkCache.key === darkKey) {
-      var dark = this.darkCache.dark;
+      dark = this.darkCache.dark;
     } else {
-      var dark = new Int16Array(cols * (ty1 - ty0 + 1));
+      dark = new Int16Array(cols * (ty1 - ty0 + 1));
       for (let ty = ty0; ty <= ty1; ty++)
         for (let tx = tx0; tx <= tx1; tx++)
           dark[(ty - ty0) * cols + tx - tx0] = this.darkness(

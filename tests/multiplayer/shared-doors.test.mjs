@@ -112,7 +112,7 @@ test('shared doors: expiry removes door for all sessions', async () => {
   let now = 1000;
   const doors = new SharedDoors({now: () => now});
   const sessionA = {state: {mapId: 5, x: 4, y: 5, direction: 1}};
-  const sessionB = {state: {mapId: 5, x: 4, y: 5, direction: 1}};
+
   const map = makeMap(4);
   doors.tryOpenOrdinary(sessionA, map, 5, 5);
   assert.equal(doors.listOpen(5).length, 1);

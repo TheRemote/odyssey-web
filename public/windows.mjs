@@ -48,7 +48,7 @@ function icon(objects, sprite) {
 const empty = text => h('p', {class: 'empty'}, text);
 const npcTalk = text => h('p', {class: 'npc-talk'}, text);
 
-export function renderStats(root, {current, config}) {
+export function renderStats(root, {current}) {
   const c = current?.character,
     s = current?.state,
     id = current?.identity;
@@ -125,8 +125,7 @@ export function renderTrade(root, {current, catalog, objects, act, busy, sources
         ),
         // A swap: what you carry of the object it wants, and where to get more.
         ...(() => {
-          const pay = catalog.get(offer.takeObjectId),
-            gold = offer.takeObjectId === MONEY,
+          const gold = offer.takeObjectId === MONEY,
             have = carried(current, catalog, offer.takeObjectId),
             enough = have >= offer.takeQuantity;
           if (gold) return [];

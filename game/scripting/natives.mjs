@@ -19,7 +19,6 @@ export function registerExpansion(
     characters = null,
     monsterCatalog = null,
     bank = null,
-    ground = null,
     guilds = null,
     magicName = () => '',
   } = {},
@@ -1410,7 +1409,7 @@ function registerPlayerIdentityNatives({
     if (y === undefined) throw new Error('Invalid position context');
     return y;
   });
-  add('GetGuildBank', ([guild], c) => {
+  add('GetGuildBank', ([guild]) => {
     if (guild < 1 || guild > 100) throw new Error('Guild context');
     return 0;
   });

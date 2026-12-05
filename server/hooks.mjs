@@ -3,7 +3,6 @@
 // Called once by createServer (server.mjs).
 export function setupHooks(ctx) {
   const self = {ctx};
-  const {combatEngine, maps, presentHooks, projectiles} = ctx;
   self.NO_HOOK = Object.freeze({
     present: false,
     value: 0,

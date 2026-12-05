@@ -1,31 +1,12 @@
-import http from 'node:http';
 import {randomUUID, createHash} from 'node:crypto';
 import {Reports} from './game/reports/reports.mjs';
-import {PerfTrace} from './game/live/perf.mjs';
 import {readFile} from 'node:fs/promises';
 import {readFileSync} from 'node:fs';
-import {gzip as gzipAsync, brotliCompress, constants as zlibConstants} from 'node:zlib';
 import {fileURLToPath} from 'node:url';
-import {ROOT, PUBLIC, body, acceptsBr, HttpError} from './server/common.mjs';
+import {ROOT, PUBLIC} from './server/common.mjs';
 import path from 'node:path';
-import {QuestRoutes} from './game/quests/quests.mjs';
-import {Appearance} from './game/players/appearance.mjs';
-import {CharacterIdentity} from './game/players/identity.mjs';
-import {PrivateTells} from './game/chat/tells.mjs';
-import {MapChat} from './game/chat/public.mjs';
-import {ChatSystem} from './game/chat/public.mjs';
-import {GuildChatSystem} from './game/chat/public.mjs';
-import {GuildService} from './game/guilds/guilds.mjs';
-import {ContentStore, overlay} from './game/editor/content.mjs';
-import {MapTable} from './game/world/map-table.mjs';
-import {expandMap, packMap} from './game/world/map.mjs';
+import {packMap} from './game/world/map.mjs';
 import {checkScript} from './game/scripting/check.mjs';
-import {infoRoutes} from './server/routes/info.mjs';
-import {accountRoutes} from './server/routes/account.mjs';
-import {inspectorRoutes} from './server/routes/inspector.mjs';
-import {gameRoutes} from './server/routes/game.mjs';
-import {staticRoutes} from './server/routes/static.mjs';
-import {NEXT} from './server/context.mjs';
 import {setupGuides} from './server/guides.mjs';
 import {setupClock} from './server/clock.mjs';
 import {setupContent} from './server/content.mjs';
@@ -321,7 +302,6 @@ export async function createServer({
       maps: ctx.maps,
       catalog: ctx.catalog,
       commit: ctx.commit,
-      guildService: ctx.guildService,
       sharedAccounts: ctx.sharedAccounts,
       runMinuteTimer: ctx.runMinuteTimer,
       saveWorldNow: ctx.saveWorldNow,

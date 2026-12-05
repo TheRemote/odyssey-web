@@ -1,4 +1,4 @@
-import {mkdirSync, readFileSync, writeFileSync, chmodSync} from 'node:fs';
+import {mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {lex, parse} from '../game/scripting/language.mjs';
 const corpus = JSON.parse(readFileSync(new URL('../data/game/scripts.json', import.meta.url)));
 const usage = new Map(),

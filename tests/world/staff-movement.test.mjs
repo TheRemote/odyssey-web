@@ -3,7 +3,6 @@
 // players (the original's key was Alt, the browser's Back shortcut). Players can't.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
 import {start, player, settle} from '../helpers/live-world.mjs';
 import {tileAt} from '../../game/world/map.mjs';
 import {createMotion, sampleMotion} from '../../public/animation.mjs';

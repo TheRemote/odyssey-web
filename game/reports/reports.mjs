@@ -34,6 +34,7 @@ export class Reports {
     if (!REPORT_KINDS.includes(kind)) return {ok: false, message: 'Choose a player report or a bug report.'};
     if (typeof text !== 'string' || typeof target !== 'string')
       return {ok: false, message: 'Invalid report.'};
+    // eslint-disable-next-line no-control-regex -- strips control characters from report text
     text = text.replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').trim();
     target = target.trim();
     if (text.length < 5) return {ok: false, message: 'Please describe what happened (a few words at least).'};

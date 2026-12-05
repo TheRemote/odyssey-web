@@ -400,7 +400,7 @@ test('real melee kill executes unchanged MONSTERDIE1 and RareDrop through the ge
       rng,
       characters,
       sharedGround: ground,
-      hook: (name, parameters, {state}) => {
+      hook: (name, parameters) => {
         const context = {playerId: 1, mapId: 30, session, parameters: [0, 0, 0, 0, 0, 0], now: 1000};
         parameters.forEach((v, i) => (context.parameters[i] = v));
         const receipt = scripts.execute(name, context);

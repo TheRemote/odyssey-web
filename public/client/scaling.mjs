@@ -1,6 +1,5 @@
 // The browser client's scaling (split from public/app.mjs; app.mjs wires the page).
 import {$, shown} from '../app.mjs';
-import {h} from '../windows.mjs';
 import {refresh} from './window-render.mjs';
 import {ui} from './state.mjs';
 

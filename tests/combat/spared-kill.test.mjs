@@ -57,7 +57,7 @@ test('a player saved alive at 0 HP gets 1 HP back when the server loads', async 
   const dir = mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), 'spared-'));
   const saveFile = path.join(dir, 's.json');
   let api = await start(t, {saveFile});
-  const p = await player(t, api, 'Stuck', {username: 'stuckacct'});
+  await player(t, api, 'Stuck', {username: 'stuckacct'});
   await api.stop();
   const save = JSON.parse(readFileSync(saveFile, 'utf8'));
   const sessions = Array.isArray(save.sessions)

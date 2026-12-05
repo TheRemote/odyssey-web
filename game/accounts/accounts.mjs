@@ -16,7 +16,7 @@ const hashInput = (password, tag) => (tag === LEGACY ? password.toUpperCase() : 
 const DUMMY_HASH = `${CURRENT}$${'0'.repeat(32)}$${'0'.repeat(64)}`;
 const TTL = 30 * 24 * 60 * 60 * 1000;
 // An optional email for account recovery (a web-port addition): plain address form, 254 at most.
-const EMAIL_PATTERN = /^[^\s@<>()\[\],;:"]+@[^\s@<>()\[\],;:"]+\.[A-Za-z]{2,}$/;
+const EMAIL_PATTERN = /^[^\s@<>()[\],;:"]+@[^\s@<>()[\],;:"]+\.[A-Za-z]{2,}$/;
 const RESET_TTL = 60 * 60 * 1000;
 const sha256 = t => createHash('sha256').update(t).digest('hex');
 export class SharedAccounts {

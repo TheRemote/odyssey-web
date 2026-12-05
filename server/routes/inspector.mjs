@@ -13,45 +13,8 @@ import {packMap} from '../../game/world/map.mjs';
 // /api/inspector/*; NEXT for any other request.
 export async function inspectorRoutes(ctx, h) {
   const {json, req, sessionParam, url} = h;
-  const {
-    applyContent,
-    applyScript,
-    backupList,
-    busy,
-    catalog,
-    combatEngine,
-    contentEdits,
-    contentList,
-    contentStore,
-    getSession,
-    guideChanged,
-    index,
-    inspectorContent,
-    inventoryEngine,
-    mapVersions,
-    maps,
-    monsterCatalog,
-    npcCatalog,
-    originalRecord,
-    originalScripts,
-    perf,
-    questRoutes,
-    quests,
-    reachOf,
-    reports,
-    saveContent,
-    saveFile,
-    saveWorldNow,
-    saveWorldOptions,
-    scriptCheckOptions,
-    scriptRuntime,
-    scriptSource,
-    sessions,
-    staffLog,
-    worldDefaults,
-    worldOptions,
-    worldReach,
-  } = ctx;
+  const {busy, contentEdits, getSession, inspectorContent, reports, sessions, worldDefaults, worldOptions} =
+    ctx;
   if (url.pathname.startsWith('/api/inspector/')) {
     const post = req.method === 'POST';
     if (post) checkOrigin(req);

@@ -8,22 +8,7 @@ import {validateWorldOptions, startLocations, startingObjects} from '../game/wor
 // Called once by createServer (server.mjs).
 export async function setupWorldOptions(ctx) {
   const self = {ctx};
-  const {
-    bankEngine,
-    characterConfig,
-    charactersEngine,
-    combatEngine,
-    contentEdits,
-    contentStore,
-    groundItems,
-    guildService,
-    inventoryEngine,
-    regeneration,
-    repairs,
-    shops,
-    skillsEngine,
-    worldData,
-  } = ctx;
+  const {combatEngine, contentEdits, guildService, inventoryEngine, worldData} = ctx;
   self.worldDefaults = JSON.parse(
     await readFile(path.join(ROOT, 'data/game/world-options.json'), 'utf8'),
   ).options;

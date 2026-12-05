@@ -40,6 +40,7 @@ export class MonsterScripts {
         typeof text !== 'string' ||
         text.length > 4096 ||
         text.includes('\0') ||
+        // eslint-disable-next-line no-control-regex -- the Windows-1252 characters, NUL excluded
         /[^\x01-\xff\u0152\u0153\u0160\u0161\u0178\u017d\u017e\u0192\u02c6\u02dc\u2013\u2014\u2018-\u201e\u2020-\u2022\u2026\u2030\u2039\u203a\u20ac\u2122]/.test(
           text,
         )

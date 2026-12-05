@@ -10,7 +10,6 @@ import {tmpdir} from 'node:os';
 import {start, player, settle, at} from '../helpers/live-world.mjs';
 
 const CRLF = lines => lines.join('\r\n');
-const lines = r => (r.notices ?? []).map(n => n.text);
 
 test('clicking a tile describes it as the original did, and attribute-12 tiles run MAPCLICK', async t => {
   const api = await start(t);

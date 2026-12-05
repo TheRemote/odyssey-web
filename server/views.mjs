@@ -8,37 +8,6 @@ import {npcNear, zoneAt} from '../game/world/map.mjs';
 // Called once by createServer (server.mjs).
 export function setupViews(ctx) {
   const self = {ctx};
-  const {
-    affixes,
-    appearance,
-    bankEngine,
-    charactersEngine,
-    combatEngine,
-    commit,
-    guildService,
-    guildVaultView,
-    identity,
-    inventoryEngine,
-    leaveGame,
-    maps,
-    npcDef,
-    parties,
-    projectiles,
-    regeneration,
-    repairs,
-    saveFile,
-    sessions,
-    sharedAccounts,
-    shops,
-    skillsEngine,
-    spells,
-    stripRuntime,
-    versionOf,
-    worldClock,
-    worldEpoch,
-    worldEvents,
-    worldOptions,
-  } = ctx;
   return {
     advanceSession: (...a) => advanceSession(self, ...a),
     getSession: id => getSession(self, id),

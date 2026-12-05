@@ -8,7 +8,6 @@ import {stat, readFile} from 'node:fs/promises';
 // Called once by createServer (server.mjs).
 export function setupStaticFiles(ctx) {
   const self = {ctx};
-  const {publicBundle} = ctx;
   self.staticFiles = new Map();
   return {
     staticEntry: (urlPath, file) => staticEntry(self, urlPath, file),

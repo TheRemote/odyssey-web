@@ -162,6 +162,7 @@ export function createGameRegistry(
   // mbsc.inc:5 / FunctionTable174 -> modScript.bas:1815-1819.
   // Original decodes ANSI bytes before Len; only non-NUL ASCII is evidenced here.
   add('StrLen', ([text]) => {
+    // eslint-disable-next-line no-control-regex -- ASCII without NUL
     if (/[^\x01-\x7f]/.test(text)) throw new Error('StrLen ANSI context unavailable outside non-NUL ASCII');
     return text.length;
   });
@@ -827,7 +828,7 @@ export class ScriptRuntime {
                 return !Number.isFinite(p) || t > LONG_MAX || t < LONG_MIN ? LONG_MIN : t;
               }
               default:
-                error(`Operator '${node.op}' has no MBSC codegen; parse-only`, node);
+                return error(`Operator '${node.op}' has no MBSC codegen; parse-only`, node); // (throws)
             }
           }
           case 'call': {
@@ -1101,6 +1102,7 @@ export class ScriptRuntime {
     function run(scriptName, parameters) {
       if (typeof scriptName !== 'string') error('Invalid script name');
       // modScript.bas RunScript: a name with no script (empty, too long) runs nothing and returns 0.
+      // eslint-disable-next-line no-control-regex -- script names may not hold control characters
       if (scriptName.length < 1 || scriptName.length > 25 || /[\x00-\x1f]/.test(scriptName)) return 0;
       const row = runtime.rows.get(upper(scriptName));
       if (!row) return 0;
@@ -1132,7 +1134,8 @@ export class ScriptRuntime {
       // Hooks such as MAPSAY/BROADCAST receive Parameter(1) as a BSTR (modProcess.bas Case 6/15).
       context.parameters.forEach(v =>
         typeof v === 'string'
-          ? (v.length <= 1024 && !/[^\x00-\x7f]/.test(v)) || error('Invalid string parameter')
+          ? // eslint-disable-next-line no-control-regex -- ASCII, NUL included
+            (v.length <= 1024 && !/[^\x00-\x7f]/.test(v)) || error('Invalid string parameter')
           : long(v),
       );
       const result = run(name, context.parameters);

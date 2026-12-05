@@ -6,27 +6,6 @@ import {NEXT} from '../../context.mjs';
 // NEXT if the request is none of these.
 export async function characterRoutes(ctx, l) {
   const {data, execute, reply, session, url} = l;
-  const {
-    appearance,
-    characterConfig,
-    charactersEngine,
-    chatSystem,
-    combatEngine,
-    createdCharacters,
-    devJump,
-    enterGame,
-    guildChat,
-    guildService,
-    identity,
-    legacy,
-    mapChat,
-    maps,
-    privateTells,
-    sessions,
-    sharedAccounts,
-    startCharacter,
-    world,
-  } = ctx;
   if (url.pathname === '/api/jump') return handleJump(ctx, {data, execute, reply, session});
   if (url.pathname === '/api/chat') return handleChat(ctx, {data, execute, reply, session});
   if (url.pathname === '/api/tell') return handleTell(ctx, {data, execute, reply, session});

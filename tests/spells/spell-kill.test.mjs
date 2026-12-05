@@ -2,7 +2,7 @@
 // projectile, or by a script calling MagicAttackMonster / AttackMonster (game/monsters/services.mjs).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {start, player, settle, at} from '../helpers/live-world.mjs';
+import {start, player, settle} from '../helpers/live-world.mjs';
 const CRLF = lines => lines.join('\r\n');
 const view = (api, p) =>
   fetch(`${api.origin}/api/state`, {headers: {'X-Session-Id': p.id}}).then(r => r.json());

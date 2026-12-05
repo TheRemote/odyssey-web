@@ -3,7 +3,6 @@
 // Called once by createServer (server.mjs).
 export function setupWorldSave(ctx) {
   const self = {ctx};
-  const {combatEngine, hourAt, saveFile, worldOptions, worldStore} = ctx;
   return {
     saveWorldNow: () => saveWorldNow(self),
   };

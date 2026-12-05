@@ -1,7 +1,7 @@
 import {tmpdir as osTmpdir} from 'node:os';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp, rm, readFile, rename, mkdir, writeFile} from 'node:fs/promises';
+import {mkdtemp, rm, rename, mkdir, writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import {createServer} from '../../server.mjs';
 import {savedText} from '../helpers/save-files.mjs';

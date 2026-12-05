@@ -191,11 +191,11 @@ export function parse(source, sourceName = 'script') {
         take();
         const args = [];
         if (!at(')')) {
-          do {
+          for (;;) {
             args.push(expr());
             if (!at(',')) break;
             take();
-          } while (true);
+          }
         }
         expect(')');
         left = {kind: 'call', name, args, loc};
@@ -226,7 +226,7 @@ export function parse(source, sourceName = 'script') {
     if (at('DIM')) {
       take();
       const declarations = [];
-      do {
+      for (;;) {
         const name = id();
         expect('AS');
         const type = id().toUpperCase();
@@ -234,7 +234,7 @@ export function parse(source, sourceName = 'script') {
         declarations.push({name, type});
         if (!at(',')) break;
         take();
-      } while (true);
+      }
       endline();
       return {kind: 'dim', declarations, loc};
     }
@@ -287,11 +287,11 @@ export function parse(source, sourceName = 'script') {
         if (at('ELSE')) take();
         else {
           values = [];
-          do {
+          for (;;) {
             values.push(expr());
             if (!at(',')) break;
             take();
-          } while (true);
+          }
         }
         endline();
         const body = block(() => at('CASE') || at('END'));
@@ -377,14 +377,14 @@ export function parse(source, sourceName = 'script') {
     expect('(');
     const params = [];
     if (!at(')')) {
-      do {
+      for (;;) {
         const name = id();
         expect('AS');
         const type = id().toUpperCase();
         params.push({name, type});
         if (!at(',')) break;
         take();
-      } while (true);
+      }
     }
     expect(')');
     let result = 'VOID';

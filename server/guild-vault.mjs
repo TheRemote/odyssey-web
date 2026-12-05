@@ -3,7 +3,6 @@
 // Called once by createServer (server.mjs).
 export function setupGuildVault(ctx) {
   const self = {ctx};
-  const {bankEngine, guildService} = ctx;
   return {
     guildVaultAction: (...a) => guildVaultAction(self, ...a),
     guildVaultView: (session, bank) => guildVaultView(self, session, bank),

@@ -1,7 +1,7 @@
-import {ScriptRuntime, createGameRegistry} from '../../game/scripting/runtime.mjs';
+import {createGameRegistry} from '../../game/scripting/runtime.mjs';
 import {readFileSync} from 'node:fs';
 
-const corpus = JSON.parse(readFileSync('data/game/scripts.json'));
+JSON.parse(readFileSync('data/game/scripts.json'));
 const catalog = JSON.parse(readFileSync('data/game/catalog.json'));
 const world = JSON.parse(readFileSync('data/game/character-config.json')).world;
 const registry = createGameRegistry(catalog, {world});

@@ -1,11 +1,11 @@
 import {tmpdir as osTmpdir} from 'node:os';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp, rm, readFile, rename, mkdir, writeFile} from 'node:fs/promises';
+import {mkdtemp, rm, rename, mkdir, writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import {createServer} from '../../server.mjs';
 import {reduceWorldEvents} from '../../public/world-protocol.mjs';
-import {breakSave, readSave, savedText} from '../helpers/save-files.mjs';
+import {savedText} from '../helpers/save-files.mjs';
 
 async function start(t, saveFile = null) {
   const server = await createServer({devJump: true, saveFile, random: () => 0.99, joinGame: false});

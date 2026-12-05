@@ -28,7 +28,6 @@ while (pos < content.length) {
 
   // Find the closing ); for this add call
   let parenDepth = 0;
-  let braceDepth = 0;
   let inString = false;
   let stringChar = '';
   let endPos = -1;
@@ -57,10 +56,6 @@ while (pos < content.length) {
           break;
         }
       }
-    } else if (ch === '{') {
-      braceDepth++;
-    } else if (ch === '}') {
-      braceDepth--;
     }
   }
 
@@ -89,7 +84,7 @@ for (const n of corpus.natives) {
     const impl = match.impl;
     // Check if it's a stub - returns 0/empty string/throws without real logic
     const isStub =
-      (impl.includes('return 0;') || impl.includes('return 0 }') || impl.match(/return\s+0[;\}]/)) &&
+      (impl.includes('return 0;') || impl.includes('return 0 }') || impl.match(/return\s+0[;}]/)) &&
       !impl.includes('Math.') &&
       !impl.includes('c.session') &&
       !impl.includes('object') &&

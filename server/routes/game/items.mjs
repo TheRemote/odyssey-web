@@ -7,20 +7,6 @@ import {progressOf} from '../../../game/quests/quests.mjs';
 // NEXT if the request is none of these.
 export async function itemRoutes(ctx, l) {
   const {data, execute, reply, session, url} = l;
-  const {
-    catalog,
-    charactersEngine,
-    combatEngine,
-    inventoryEngine,
-    logItem,
-    maps,
-    parties,
-    placeOf,
-    quests,
-    shops,
-    testGrants,
-    useObject,
-  } = ctx;
   if (url.pathname === '/api/sell') return handleSell(ctx, {data, execute, reply, session});
   if (url.pathname === '/api/quests') return handleQuests(ctx, {data, execute, reply, session});
   if (url.pathname === '/api/pickup') return handlePickup(ctx, {data, execute, reply, session});

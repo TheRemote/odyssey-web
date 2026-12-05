@@ -47,7 +47,6 @@ import {ZOOMS, drawSideMinimap, drawWorld, viewCamera} from './getting-around.mj
 import {animateStats} from './hud.mjs';
 import {drawEffect, sampleEffect} from '../projectile-effects.mjs';
 import {footsteps, playSound} from './sound.mjs';
-import {h} from '../windows.mjs';
 import {playerSprite} from '../character.mjs';
 import {prepare} from './scaling.mjs';
 import {questRoute} from './quests.mjs';
@@ -1140,8 +1139,7 @@ function drawLighting({cam, drawn, map, me, now, zoom}) {
 function drawWeatherAndScreen({cam, map, now, zoom}) {
   {
     const zone = ui.current.zone ?? {flags: 0, flags2: 0},
-      outdoors = !(zone.flags & 2) && !(zone.flags & 4),
-      ownWeather = (zone.flags2 & 3) !== 0;
+      outdoors = !(zone.flags & 2) && !(zone.flags & 4);
     if (!prefs.lighting) drawAmbient(now, 384, cam);
     {
       const sky = skyFade.step(outdoors, now);

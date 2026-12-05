@@ -167,7 +167,7 @@ test('creating another session never publishes raw saved records to an existing 
   const reading = (async () => {
     try {
       for (;;) {
-        const e = await events.next();
+        await events.next();
         if (events.state.character)
           assert.ok(events.state.character.stats, 'stream must retain the sanitized character view');
         assert.equal(
@@ -236,12 +236,11 @@ test('stream admission rejects unknown sessions and foreign origins without star
 });
 
 test('live save corruption recovers state without leaking shared actor runtimes', async t => {
-  const {mkdtemp, readFile, rename, mkdir, rm, writeFile} = await import('node:fs/promises');
+  const {mkdtemp, rename, mkdir, rm, writeFile} = await import('node:fs/promises');
   const path = await import('node:path');
   const dir = await mkdtemp(path.join(osTmpdir(), 'shared-rollback-'));
   t.after(() => rm(dir, {recursive: true, force: true}));
-  const file = path.join(dir, 'save.json'),
-    backup = path.join(dir, 'old.json');
+  const file = path.join(dir, 'save.json');
   let draw = 0;
   const api = await start(t, {saveFile: file, random: () => [0, 0.7, 0.7][draw++] ?? 0.9});
   async function player(api) {
@@ -260,7 +259,7 @@ test('live save corruption recovers state without leaking shared actor runtimes'
   const a = await player(api),
     b = await player(api),
     sa = await stream(t, api.origin, a),
-    sb = await stream(t, api.origin, b);
+    _sb = await stream(t, api.origin, b); // b is connected too
   await until(sa, s => s.combat?.monsters.length > 0);
   const get = async id => (await fetch(api.origin + `/api/state`, {headers: {'X-Session-Id': id}})).json();
   let beforeA = await get(a);
@@ -310,12 +309,11 @@ test('live save corruption recovers state without leaking shared actor runtimes'
 
 test('unchanged rare-drop helper publishes with ordinary loot only after a durable source kill commit', async t => {
   const {SourceCombat} = await import('../../game/combat/combat.mjs');
-  const {mkdtemp, rename, mkdir, rm} = await import('node:fs/promises'),
+  const {mkdtemp, rm} = await import('node:fs/promises'),
     path = await import('node:path');
   const dir = await mkdtemp(path.join(osTmpdir(), 'scripted-loot-'));
   t.after(() => rm(dir, {recursive: true, force: true}));
-  const file = path.join(dir, 'save.json'),
-    backup = path.join(dir, 'backup.json');
+  const file = path.join(dir, 'save.json');
   let draw = 0,
     rolls = [],
     force = false;
@@ -401,12 +399,11 @@ test('unchanged rare-drop helper publishes with ordinary loot only after a durab
 });
 
 test('ordinary kill loot publishes to both peers, rolls back on save failure, and has one durable pickup winner', async t => {
-  const {mkdtemp, readFile, rename, mkdir, rm} = await import('node:fs/promises');
+  const {mkdtemp, rm} = await import('node:fs/promises');
   const path = await import('node:path');
   const dir = await mkdtemp(path.join(osTmpdir(), 'ordinary-monster-loot-'));
   t.after(() => rm(dir, {recursive: true, force: true}));
-  const file = path.join(dir, 'save.json'),
-    backup = path.join(dir, 'backup.json');
+  const file = path.join(dir, 'save.json');
   let draw = 0;
   const expectedErrors = [],
     originalLog = console.error;
@@ -493,12 +490,11 @@ test('ordinary kill loot publishes to both peers, rolls back on save failure, an
 });
 
 test('a failed durable shared kill rolls back both observers and succeeds on retry', async t => {
-  const {mkdtemp, readFile, rename, mkdir, rm} = await import('node:fs/promises');
+  const {mkdtemp, rm} = await import('node:fs/promises');
   const path = await import('node:path');
   const dir = await mkdtemp(path.join(osTmpdir(), 'shared-monster-kill-'));
   t.after(() => rm(dir, {recursive: true, force: true}));
-  const file = path.join(dir, 'save.json'),
-    backup = path.join(dir, 'backup.json');
+  const file = path.join(dir, 'save.json');
   let draw = 0;
   const api = await start(t, {saveFile: file, random: () => [0, 0.7, 0.7][draw++] ?? 0.99});
   const ids = [];
@@ -629,7 +625,7 @@ test('live clock advances monsters without client ticks and streams changes with
   while (!(state.combat?.monsters.length > 0) && frames++ < 20) {
     event = await events.next();
     assert.equal(Object.hasOwn(event, 'snapshot'), false);
-    assert.equal(JSON.stringify(event).includes('\"tiles\"'), false);
+    assert.equal(JSON.stringify(event).includes('"tiles"'), false);
     state = events.state;
   }
   assert.ok(state.combat.monsters.length > 0, 'server must populate the map without POST /api/tick');
@@ -694,7 +690,7 @@ test('shared ordinary doors: opened by one player is visible and openable by ano
   }
   const mapId = 746; // Vault Room has ordinary door at (5,4)
   const {id: a, stream: sa} = await joiner(mapId);
-  const {id: b, stream: sb} = await joiner(mapId);
+  const {stream: sb} = await joiner(mapId);
   const initialA = sa.state.ordinaryDoors || [];
   const initialB = sb.state.ordinaryDoors || [];
   assert.deepEqual(initialA, initialB, 'both see same initial doors');
@@ -723,7 +719,7 @@ test('shared doors: expiry removes door for all sessions', async t => {
   }
   const mapId = 746;
   const {id: a, stream: sa} = await joiner(mapId);
-  const {id: b, stream: sb} = await joiner(mapId);
+  const {stream: sb} = await joiner(mapId);
   await api.post('/api/move', {sessionId: a, direction: 'up'});
   await new Promise(r => setTimeout(r, 150));
   const opened = await until(sa, s => s.ordinaryDoors?.some(d => d === '746:5:4'));
@@ -746,7 +742,7 @@ test('shared doors: map reset clears doors on that map only', async t => {
     return {id, stream: streamObj};
   }
   const {id: a, stream: sa} = await joiner(746);
-  const {id: b, stream: sb} = await joiner(746);
+  const {stream: sb} = await joiner(746);
   await api.post('/api/move', {sessionId: a, direction: 'up'});
   await new Promise(r => setTimeout(r, 150));
   const openedA = await until(sa, s => s.ordinaryDoors?.some(d => d === '746:5:4'));
@@ -771,7 +767,7 @@ test('shared key doors: opened by one player with key is visible and openable by
   }
   const mapId = 426; // Final Battle has key door at (5,1) with key=73 (Blood Key)
   const {id: a, stream: sa} = await joiner(mapId, 5000);
-  const {id: b, stream: sb} = await joiner(mapId, 5000);
+  const {stream: sb} = await joiner(mapId, 5000);
   // Give player A a Blood Key (object 73)
   await api.post('/api/inventory', {sessionId: a, action: 'give', objectId: 73, quantity: 1, slot: 1});
   await new Promise(r => setTimeout(r, 150));

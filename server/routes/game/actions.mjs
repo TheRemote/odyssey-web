@@ -8,28 +8,6 @@ import {inSight} from '../../../public/viewport.mjs';
 // NEXT if the request is none of these.
 export async function actionRoutes(ctx, l) {
   const {data, execute, reply, session, url} = l;
-  const {
-    KEYWORDS,
-    affixes,
-    bankEngine,
-    charactersEngine,
-    combatEngine,
-    durabilityText,
-    guildService,
-    guildVaultAction,
-    inventoryEngine,
-    maps,
-    npcCatalog,
-    parties,
-    placeOf,
-    repairs,
-    rng,
-    runLiveHook,
-    shops,
-    skillsEngine,
-    spells,
-    withHook,
-  } = ctx;
   if (url.pathname === '/api/repair') return handleRepair(ctx, {data, execute, reply, session});
   if (url.pathname === '/api/cast') return handleCast(ctx, {data, execute, reply, session});
   if (url.pathname === '/api/click') return handleClick(ctx, {data, execute, reply, session});

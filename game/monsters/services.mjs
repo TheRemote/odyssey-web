@@ -107,7 +107,7 @@ export class MonsterServices {
     if (!same && toMap !== null) invoke(`JOINMAP${toMap}`, [p]);
     for (const z of zones) if (!same || !fromZones.includes(z)) invoke(`JOINZONE${z}`, [p]);
   }
-  resetMap(c, map, state, draw) {
+  resetMap(c, map, state, _draw) {
     this.simulation.reset(map, state);
     // Ground items and doors are shared by every player in the area.
     const ground = c.sharedGroundMaps[map.id];
@@ -502,7 +502,7 @@ function installEffectServices(self, {bindings, emitEffect, playerAt}) {
       });
     },
   );
-  bindings.set('CREATEMONSTEREFFECT', ([id, player, index, sprite, speed, totalFrames, endSound], c) => {
+  bindings.set('CREATEMONSTEREFFECT', ([id, player, index, sprite, speed, _totalFrames, endSound], c) => {
     if (!playerIndex(player) || !self.mapSlots.monster(id, index))
       throw new Error('Invalid monster effect target');
     const source = playerAt(c, player)?.state;

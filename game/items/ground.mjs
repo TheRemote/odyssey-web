@@ -421,7 +421,7 @@ export class SharedGroundItems {
   }
   serializeAll() {
     const out = {};
-    for (const [mapId, map] of this.maps) out[mapId] = this.serialize(mapId);
+    for (const mapId of this.maps.keys()) out[mapId] = this.serialize(mapId);
     return out;
   }
 }

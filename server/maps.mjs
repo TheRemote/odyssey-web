@@ -7,7 +7,7 @@ import {packMap} from '../game/world/map.mjs';
 // Called once by createServer (server.mjs).
 export function setupMaps(ctx) {
   const self = {ctx};
-  const {World, legacy, maps, npcCatalog} = ctx;
+  const {World, maps} = ctx;
   // A map's version: the hash of its compact text (what players download), kept with that text
   // so the download needn't make it again (hashing the expanded map took ~30 ms on the world map).
   self.mapTexts = new Map();

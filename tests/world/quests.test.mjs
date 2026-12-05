@@ -7,7 +7,7 @@ import path from 'node:path';
 import os from 'node:os';
 import {createServer} from '../../server.mjs';
 import {QuestRoutes, validateQuest, validProgress} from '../../game/quests/quests.mjs';
-import {start as startLive, player as livePlayer, settle} from '../helpers/live-world.mjs';
+import {player as livePlayer, settle} from '../helpers/live-world.mjs';
 import {sessionPath, sessionHeaders} from '../helpers/http.mjs';
 
 async function start(t, saveFile) {
@@ -160,7 +160,7 @@ test('quests: edited in the inspector, waypoint route, CompleteQuest, saved prog
   });
   assert.equal(saved.status, 200, JSON.stringify(saved.data));
   // A connected player: waypoint, route and a script that completes the quest.
-  const live = api.internals.sessions.get(player);
+  api.internals.sessions.get(player);
   const pc = await livePlayer(t, {origin: api.origin, post: api.call, internals: api.internals}, 'Errand');
   const s = pc.session;
   api.internals.commit(pc.id, () => {

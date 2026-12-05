@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
-import {readFileSync, existsSync} from 'node:fs';
+import {readFileSync} from 'node:fs';
 const read = path => JSON.parse(readFileSync(new URL(`../../${path}`, import.meta.url)));
 const catalog = read('data/game/catalog.json'),
   npcs = read('data/game/npcs.json'),

@@ -380,7 +380,7 @@ test('a monster without fast attack waits 800 ms; a map reset with "Monsters sta
   const sim = new MonsterSimulation(defs, {rng: () => 0, hook: () => 0}),
     s = sim.create(map);
   const a = sim.spawn(map, s, 20, 1, 4, 5),
-    b = sim.spawn(map, s, 1, 2, 5, 5);
+    _b = sim.spawn(map, s, 1, 2, 5, 5); // a second monster beside it
   a.target = 1;
   a.targetIsMonster = true;
   sim.attack(map, s, [], a, 100, []);

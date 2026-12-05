@@ -4,7 +4,6 @@ import {eventBoard, carnageGame, runSchedule, WAITING_ROOM} from '../game/world/
 // Called once by createServer (server.mjs).
 export function setupEvents(ctx) {
   const self = {ctx};
-  const {applyClock, combatEngine, hourAt, runLiveHook} = ctx;
   self.eventSchedule = {carnageAt: null, warned: null};
   self.eventHour = null;
   self.boardCache = null;

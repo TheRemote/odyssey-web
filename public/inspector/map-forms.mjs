@@ -257,7 +257,7 @@ function regionTools() {
     list = regionList(mode),
     r = selectedRegion(),
     label = {zones: 'zone', spawns: 'spawn area', npcs: 'NPC placement', edges: 'edge'}[mode];
-  const name = (x, i) =>
+  const name = x =>
     mode === 'zones'
       ? `${x.id} · ${x.name ?? '(inherits name)'}`
       : mode === 'spawns'

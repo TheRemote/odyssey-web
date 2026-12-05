@@ -114,7 +114,7 @@ function drawBagFrame(ctx, w = 181, h = 145) {
     ctx.fillRect(x, y, 32, 32);
   }
 }
-export function drawInventory(ctx, {background, objects}, inventory, catalog, selected) {
+export function drawInventory(ctx, {objects}, inventory, catalog, selected) {
   ctx.clearRect(0, 0, 181, 181);
   drawBagFrame(ctx);
   const items = inventory?.items ?? [];

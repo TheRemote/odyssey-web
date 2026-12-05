@@ -5,7 +5,7 @@ import {reduceWorldEvents} from '../../public/world-protocol.mjs';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import {breakSave, readSave, savedText} from '../helpers/save-files.mjs';
+import {breakSave, savedText} from '../helpers/save-files.mjs';
 
 async function start(t, saveFile = null) {
   const server = await createServer({devJump: true, saveFile, random: () => 0.99, joinGame: false});

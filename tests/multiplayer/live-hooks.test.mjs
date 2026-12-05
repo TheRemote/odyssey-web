@@ -323,7 +323,7 @@ test('/who lists everyone online, /guild balance and motd report from the guild 
   assert.ok(
     a
       .notices()
-      .some(n => /^Your guild has 500 gold in the bank\.  Your guild upkeep is \d+ per day\.$/.test(n)),
+      .some(n => /^Your guild has 500 gold in the bank\. {2}Your guild upkeep is \d+ per day\.$/.test(n)),
     JSON.stringify(a.notices()),
   );
   assert.ok(a.notices().some(n => /does not currently have a message of the day/.test(n)));

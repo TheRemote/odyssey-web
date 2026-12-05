@@ -4,10 +4,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import {mkdtempSync, chmodSync} from 'node:fs';
+import {mkdtempSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {start, player, settle, at} from '../helpers/live-world.mjs';
-import {breakSave, readSave, savedText} from '../helpers/save-files.mjs';
+import {breakSave} from '../helpers/save-files.mjs';
 
 const tempSave = () => path.join(mkdtempSync(path.join(tmpdir(), 'odyssey-live-')), 'sessions.json');
 const gold = value => ({slot: 1, objectId: 6, quantity: value, value, durability: null, equipped: false});

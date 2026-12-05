@@ -42,13 +42,7 @@ function makeMap(tilesOverrides = {}) {
 
 test('shared ground: drop by one player is visible and pickable by another on same map', async () => {
   const ground = makeGround();
-  const sessionA = {
-    state: {mapId: 5, x: 5, y: 5, hp: 20, maxHp: 20},
-    inventory: {items: [], level: 1, capacity: 20},
-    death: null,
-    gender: 0,
-    sprite: 1,
-  };
+
   const sessionB = {
     state: {mapId: 5, x: 5, y: 5, hp: 20, maxHp: 20},
     inventory: {items: [], level: 1, capacity: 20},
@@ -97,13 +91,7 @@ test('shared ground: player drop transfers inventory item to ground with origina
 
 test('shared ground: drop fails when ground slots exhausted (80)', async () => {
   const ground = makeGround();
-  const session = {
-    state: {mapId: 5, x: 5, y: 5, hp: 20, maxHp: 20},
-    inventory: {items: [], level: 1, capacity: 20},
-    death: null,
-    gender: 0,
-    sprite: 1,
-  };
+
   const map = makeMap({[5 * 12 + 5]: {x: 5, y: 5, att: 0, attData: [0, 0, 0, 0], att2: 0}});
   for (let i = 0; i < 80; i++) {
     const r = ground.drop(map, {objectId: 6, value: 1, x: 5, y: 5});
@@ -116,13 +104,7 @@ test('shared ground: drop fails when ground slots exhausted (80)', async () => {
 
 test('shared ground: map tiles with att=7 provide persistent ground objects independent of drops', async () => {
   const ground = makeGround();
-  const session = {
-    state: {mapId: 5, x: 9, y: 1, hp: 20, maxHp: 20},
-    inventory: {items: [], level: 1, capacity: 20},
-    death: null,
-    gender: 0,
-    sprite: 1,
-  };
+
   // Map 5 has att=7 at (9,1) with Gold Coins (objectId 6), value 5
   const map = makeMap({[9 * 12 + 1]: {x: 9, y: 1, att: 7, attData: [6, 0, 0, 5], att2: 0}});
   const list = ground.list(map);
@@ -135,13 +117,7 @@ test('shared ground: map tiles with att=7 provide persistent ground objects inde
 
 test('shared ground: separate maps have independent loot pools (each map starts nextId at 1)', async () => {
   const ground = makeGround();
-  const session = {
-    state: {mapId: 5, x: 5, y: 5, hp: 20, maxHp: 20},
-    inventory: {items: [], level: 1, capacity: 20},
-    death: null,
-    gender: 0,
-    sprite: 1,
-  };
+
   const map5 = makeMap({[5 * 12 + 5]: {x: 5, y: 5, att: 0, attData: [0, 0, 0, 0], att2: 0}});
   const tiles6 = Array(144)
     .fill(null)
@@ -194,13 +170,7 @@ test('shared ground: expired loot is cleaned up automatically', async () => {
     hooks: {present: new Set(), run: () => ({ok: true, message: ''})},
     affixes: new Affixes(extendedCatalog),
   });
-  const session = {
-    state: {mapId: 5, x: 5, y: 5, hp: 20, maxHp: 20},
-    inventory: {items: [], level: 1, capacity: 20},
-    death: null,
-    gender: 0,
-    sprite: 1,
-  };
+
   const map = makeMap({[5 * 12 + 5]: {x: 5, y: 5, att: 0, attData: [0, 0, 0, 0], att2: 0}});
   ground.drop(map, {objectId: 6, value: 1, x: 5, y: 5});
   assert.equal(ground.list(map).length, 1);
@@ -273,13 +243,7 @@ test('shared ground: persistent map ground (att=7) never expires', async () => {
     hooks: {present: new Set(), run: () => ({ok: true, message: ''})},
     affixes: new Affixes(extendedCatalog),
   });
-  const session = {
-    state: {mapId: 5, x: 9, y: 1, hp: 20, maxHp: 20},
-    inventory: {items: [], level: 1, capacity: 20},
-    death: null,
-    gender: 0,
-    sprite: 1,
-  };
+
   const map = makeMap({[9 * 12 + 1]: {x: 9, y: 1, att: 7, attData: [6, 0, 0, 5], att2: 0}});
   assert.equal(ground.list(map).length, 1);
   now += 400000;

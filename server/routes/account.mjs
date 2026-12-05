@@ -18,24 +18,19 @@ const ACCOUNT_FIELDS = new Map([
 export async function accountRoutes(ctx, h) {
   const {json, req, url} = h;
   const {
-    PUBLIC_URL,
     admins,
     bankEngine,
     charactersEngine,
     clientIp,
     combatEngine,
     commit,
-    getSession,
     inventoryEngine,
     leaveGame,
     legacy,
     loginFailures,
-    recoveries,
-    registrations,
     sessions,
     sharedAccounts,
     stripRuntime,
-    trustProxy,
     world,
   } = ctx;
   if (req.method === 'POST' && url.pathname === '/api/account') {

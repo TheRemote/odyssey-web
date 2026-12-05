@@ -7,22 +7,7 @@ import {readdirSync} from 'node:fs';
 // Called once by createServer (server.mjs).
 export function setupPlayers(ctx) {
   const self = {ctx};
-  const {
-    catalog,
-    charactersEngine,
-    combatEngine,
-    createdCharacters,
-    guildService,
-    inventoryEngine,
-    joinGame,
-    keys,
-    maps,
-    npcDef,
-    otherSlots,
-    parties,
-    runLiveHook,
-    saveFile,
-  } = ctx;
+  const {combatEngine, guildService, maps, runLiveHook} = ctx;
   // The staff dashboard's recent events (newest first, kept in memory): script errors, deaths,
   // and valuable items picked up or dropped.
   self.staffLog = {errors: [], deaths: [], items: []};

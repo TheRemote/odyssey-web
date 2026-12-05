@@ -28,7 +28,7 @@ function rig() {
   });
   const music = new MapMusic({
     now: () => t,
-    every: (f, ms) => {
+    every: f => {
       timers.set(++id, f);
       return id;
     },

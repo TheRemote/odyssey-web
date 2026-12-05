@@ -119,8 +119,7 @@ for (const mapId of mapIds) {
           }
         }
       }
-      let touch = 0,
-        other = 0;
+      let touch = 0;
       for (const n of run) {
         const [x, y] = n.split(',').map(Number);
         for (const [dx, dy] of [
@@ -133,7 +132,6 @@ for (const mapId of mapIds) {
           if (!u) continue;
           if (TOPS.has(u[0])) touch++;
           else if (u[0] === 720) touch++;
-          else if (!BODY[u[0]]) other++;
         }
       }
       if (!touch) continue;

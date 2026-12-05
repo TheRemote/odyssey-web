@@ -84,7 +84,7 @@ test('MvM see flag (bit 6=64): moving monster triggers hunter acquisition', () =
     rng,
     hook: () => 0,
   });
-  const actors = [{index: 1, session: makeSession(), playing: true}];
+  [{index: 1, session: makeSession(), playing: true}];
   const hunter = sim.spawn(map119, state, 0, 2, 5, 4);
   const moving = sim.spawn(map119, state, 1, 3, 7, 4);
   moving.target = 1;
@@ -208,7 +208,7 @@ test('MvM attack hook (MVMATTACK): veto prevents damage', () => {
   });
   const actors = [{index: 1, session: makeSession(), playing: true}];
   const attacker = sim.spawn(map119, state, 0, 2, 5, 4);
-  const victim = sim.spawn(map119, state, 1, 2, 6, 4);
+  sim.spawn(map119, state, 1, 2, 6, 4);
   attacker.target = 1;
   attacker.targetIsMonster = true;
   const events = [];
@@ -301,7 +301,7 @@ test('player death context: playerDied callback invoked on lethal attack', () =>
   });
   let playerDied = false;
   const forked = Object.assign(Object.create(sim), {
-    playerDied: (player, killer, ctx) => {
+    playerDied: () => {
       playerDied = true;
     },
   });

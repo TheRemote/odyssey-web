@@ -11,21 +11,7 @@ import {zoneAt} from '../game/world/map.mjs';
 // Called once by createServer (server.mjs); returns what the rest of the server uses.
 export function setupGuides(ctx) {
   const self = {ctx};
-  const {
-    catalog,
-    inventoryEngine,
-    mapVersions,
-    maps,
-    monsterCatalog,
-    npcCatalog,
-    perf,
-    questRoutes,
-    quests,
-    saveFile,
-    scriptRuntime,
-    versionOf,
-    warmQuestGuides,
-  } = ctx;
+  const {inventoryEngine, maps, monsterCatalog, npcCatalog, quests, saveFile} = ctx;
   self.guideNames = {
     map: id => maps.get(id)?.name || `map ${id}`,
     object: id => inventoryEngine.objects.get(id)?.name ?? `object ${id}`,

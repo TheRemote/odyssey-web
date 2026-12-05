@@ -12,47 +12,7 @@ import {readFileSync} from 'node:fs';
 // GET routes; NEXT if the request is none of them.
 export async function infoRoutes(ctx, h) {
   const {json, req, res, sessionParam, url} = h;
-  const {
-    BUILD,
-    bankEngine,
-    bounties,
-    catalog,
-    characterConfig,
-    charactersEngine,
-    clientIp,
-    prefs,
-    combatEngine,
-    describeNotes,
-    devJump,
-    getSession,
-    guildService,
-    index,
-    inventoryEngine,
-    itemSources,
-    landmarkCache,
-    lastKilled,
-    mapBody,
-    maps,
-    mapsVersion,
-    monsterCatalog,
-    npcCatalog,
-    npcDef,
-    parties,
-    playerRoute,
-    questGuide,
-    questRoutes,
-    quests,
-    rewardsFor,
-    saveFile,
-    sharedAccounts,
-    shops,
-    snapshot,
-    streamTickets,
-    versionOf,
-    worldClock,
-    worldEvents,
-    worldOptions,
-  } = ctx;
+  const {BUILD, bankEngine, catalog, devJump, guildService, index, maps, questRoutes, quests, saveFile} = ctx;
   if (req.method === 'GET' && url.pathname === '/api/catalog')
     return json(200, {...catalog, moneyObjectId: bankEngine.money});
   if (req.method === 'GET' && url.pathname === '/api/maps') return json(200, index);

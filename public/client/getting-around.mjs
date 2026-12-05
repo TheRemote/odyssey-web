@@ -5,7 +5,6 @@ import {api, queueSync, savePrefs, storage} from './utils.mjs';
 import {attackFacing, move} from './commands.mjs';
 import {closeWindow, showWindow} from './window-control.mjs';
 import {drawMinimap, routeTarget, TileColors, buildOverview, heading, drawWorldMap} from '../navigation.mjs';
-import {h} from '../windows.mjs';
 import {mapPlayers, nextStep, partyIds, questName, questRoute, quests} from './quests.mjs';
 import {prepare} from './scaling.mjs';
 import {renderWindow} from './window-render.mjs';
@@ -68,8 +67,7 @@ function drawSideMinimap(map, centre) {
     minimapCtx.textAlign = 'center';
     minimapCtx.fillText('Drawing the map…', 120, 120);
   }
-  const s = ui.current.state,
-    zone = ui.current.zone?.name;
+  const zone = ui.current.zone?.name;
   // With a waypoint: the quest's next step (its guide's note ahead on the way) instead.
   const next = nextStep(),
     cap = $('minimap-caption'),

@@ -12,15 +12,7 @@ test('live move returns only a compact commit acknowledgement, not a world snaps
     server.closeAllConnections();
     return new Promise(resolve => server.close(resolve));
   });
-  const post = async (route, body) => {
-    const r = await fetch(origin + route, {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify(body),
-    });
-    assert.equal(r.status, 200);
-    return r.json();
-  };
+
   const username = `t${Date.now().toString(36)}${Math.floor(Math.random() * 1000)}`;
   const register = await fetch(origin + '/api/account', {
     method: 'POST',

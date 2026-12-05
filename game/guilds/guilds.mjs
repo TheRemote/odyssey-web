@@ -37,7 +37,7 @@ export class GuildService {
       typeof name === 'string' &&
       /^[A-Za-z0-9_ ]{1,15}$/.test(name) &&
       name.trim() === name &&
-      !/  /.test(name)
+      !/ {2}/.test(name) // no double spaces
     );
   }
   rankName(rank) {

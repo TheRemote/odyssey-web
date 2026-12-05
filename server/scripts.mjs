@@ -5,18 +5,7 @@ import {createHash} from 'node:crypto';
 // Called once by createServer (server.mjs).
 export function setupScripts(ctx) {
   const self = {ctx};
-  const {
-    catalog,
-    combatEngine,
-    contentEdits,
-    extendedCatalog,
-    halls,
-    monsterCatalog,
-    npcCatalog,
-    presentHooks,
-    questRoutes,
-    quests,
-  } = ctx;
+  const {combatEngine, contentEdits, questRoutes} = ctx;
   // ---- Scripts (original EDITSCRIPT / opcode 59–60) -----------------------------
   // The live runtime's rows are what runs; staff edits overlay the original corpus.
   self.scriptRuntime = combatEngine.scripts.runtime;

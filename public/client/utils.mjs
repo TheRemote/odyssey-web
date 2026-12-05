@@ -33,7 +33,6 @@ function fxVersion() {
 function loadPrefs() {
   const saved = storage(() => JSON.parse(localStorage.getItem(PREFS_KEY) || '{}'), {}) ?? {};
   const p = {
-    fx: {...FX_DEFAULTS, ...(saved?.fx ?? {})},
     footsteps: true,
     broadcasts: true,
     names: true,

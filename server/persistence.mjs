@@ -12,31 +12,17 @@ import {validateScriptFlags} from '../game/scripting/flags.mjs';
 export function setupPersistence(ctx) {
   const self = {ctx};
   const {
-    SharedGuilds,
-    appearance,
     applyClock,
-    bankEngine,
-    characterConfig,
     charactersEngine,
-    clampLevel,
     combatEngine,
     exposeInternals,
     hourAt,
     hourFor,
-    identity,
     inventoryEngine,
-    maps,
-    objects,
-    perf,
-    randomReplay,
     saveFile,
     setClock,
     sharedAccounts,
-    spells,
     store,
-    toWorld,
-    validMagic,
-    validSkills,
     worldData,
   } = ctx;
   self.sessions = store.load((...a) => validatePlayer(self, ...a));

@@ -1,5 +1,5 @@
 import {SharedDoors} from './doors.mjs';
-import {tileAt, inBounds, edgeAt, zoneAt, areaAt} from './map.mjs';
+import {tileAt, inBounds, edgeAt, zoneAt} from './map.mjs';
 const DIRECTIONS = Object.freeze({
   up: {number: 0, dx: 0, dy: -1, enterBit: 3, leaveBit: 1},
   down: {number: 1, dx: 0, dy: 1, enterBit: 0, leaveBit: 2},

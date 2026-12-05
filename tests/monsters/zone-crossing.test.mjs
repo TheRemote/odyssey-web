@@ -28,7 +28,7 @@ test('a chasing monster follows a player across an area border, and gives up pas
     }
   }
   assert.ok(spot, 'two neighbouring areas with an open border row');
-  const {A, B, y} = spot;
+  const {A, y} = spot;
   commit(a.id, () => {
     Object.assign(a.session.state, {mapId: 1, x: A.x2, y, direction: 3, hp: 5000, maxHp: 5000});
     return {ok: true};

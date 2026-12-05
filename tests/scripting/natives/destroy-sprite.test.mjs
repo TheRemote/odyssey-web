@@ -3,7 +3,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {ScriptRuntime, createGameRegistry} from '../../../game/scripting/runtime.mjs';
-import {scriptRuntime} from '../../../game/scripting/library.mjs';
 import {GroundItems} from '../../../game/items/ground-rules.mjs';
 const load = p => JSON.parse(readFileSync(p)),
   corpus = load('data/game/scripts.json'),

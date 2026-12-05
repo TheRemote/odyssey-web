@@ -23,7 +23,7 @@ const bank = new Bank(
   new Affixes(JSON.parse(readFileSync(new URL('../../data/game/extended-catalog.json', import.meta.url)))),
 );
 const ground = new GroundItems(catalog, {affixes, resetTime: 300000});
-const combat = new SourceCombat(monsters, new Map([[30, map30]]), {
+new SourceCombat(monsters, new Map([[30, map30]]), {
   now: () => 1000,
   rng: () => 0.99,
   characters,
@@ -33,7 +33,7 @@ const combat = new SourceCombat(monsters, new Map([[30, map30]]), {
   catalog,
 });
 
-test('shared ground items: monster drops are visible to all players on the map', async t => {
+test('shared ground items: monster drops are visible to all players on the map', async () => {
   const shared = new SharedGroundItems(catalog, {
     now: () => 1000,
     rng: () => 0.5,
@@ -43,9 +43,6 @@ test('shared ground items: monster drops are visible to all players on the map',
   const map = maps.get(30);
   const result = shared.drop(map, {objectId: 1, value: 1, x: 5, y: 5});
   assert.equal(result.ok, true);
-
-  const session1 = {state: {mapId: 30, x: 5, y: 5, hp: 50}, inventory: {items: []}};
-  const session2 = {state: {mapId: 30, x: 5, y: 5, hp: 50}, inventory: {items: []}};
 
   const items1 = shared.list(map);
   const dropped = items1.find(i => !i.mapGround);
@@ -57,7 +54,7 @@ test('shared ground items: monster drops are visible to all players on the map',
   assert.equal(dropped2.id, dropped.id);
 });
 
-test('shared ground items: pickup race - only one player gets the item', async t => {
+test('shared ground items: pickup race - only one player gets the item', async () => {
   const affixes2 = new Affixes(
     JSON.parse(readFileSync(new URL('../../data/game/extended-catalog.json', import.meta.url))),
   );
@@ -84,7 +81,7 @@ test('shared ground items: pickup race - only one player gets the item', async t
   assert.ok(gold, 'winner should have the gold in inventory');
 });
 
-test('shared ground items: expired items are cleaned up', async t => {
+test('shared ground items: expired items are cleaned up', async () => {
   const affixes2 = new Affixes(
     JSON.parse(readFileSync(new URL('../../data/game/extended-catalog.json', import.meta.url))),
   );
@@ -103,7 +100,7 @@ test('shared ground items: expired items are cleaned up', async t => {
   assert.ok(!dropped, 'expired drop should be cleaned up');
 });
 
-test('shared ground items: map reset clears dynamic drops', async t => {
+test('shared ground items: map reset clears dynamic drops', async () => {
   const affixes2 = new Affixes(
     JSON.parse(readFileSync(new URL('../../data/game/extended-catalog.json', import.meta.url))),
   );
@@ -123,7 +120,7 @@ test('shared ground items: map reset clears dynamic drops', async t => {
   assert.ok(!dropped, 'map reset should clear dynamic drops');
 });
 
-test('shared ground items: persistent map-ground objects survive reset', async t => {
+test('shared ground items: persistent map-ground objects survive reset', async () => {
   const affixes2 = new Affixes(
     JSON.parse(readFileSync(new URL('../../data/game/extended-catalog.json', import.meta.url))),
   );

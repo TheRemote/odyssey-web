@@ -1,10 +1,10 @@
 import {tmpdir as osTmpdir} from 'node:os';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp, rm, readFile, rename, mkdir} from 'node:fs/promises';
+import {mkdtemp, rm} from 'node:fs/promises';
 import path from 'node:path';
 import {createServer} from '../../server.mjs';
-import {breakSave, readSave, savedText} from '../helpers/save-files.mjs';
+import {breakSave, readSave} from '../helpers/save-files.mjs';
 
 async function start(t, saveFile, options = {}) {
   const server = await createServer({devJump: true, saveFile, random: () => 0.99, ...options});

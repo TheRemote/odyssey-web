@@ -12,41 +12,7 @@ import {validateQuest} from '../game/quests/quests.mjs';
 // Called once by createServer (server.mjs).
 export function setupContent(ctx) {
   const self = {ctx};
-  const {
-    bankEngine,
-    catalog,
-    characterConfig,
-    charactersEngine,
-    combatEngine,
-    contentEdits,
-    contentKey,
-    contentList,
-    contentStore,
-    extendedCatalog,
-    groundItems,
-    guideCache,
-    guideChanged,
-    guideKey,
-    guildService,
-    halls,
-    index,
-    inventoryEngine,
-    keys,
-    mapHash,
-    mapTexts,
-    mapVersions,
-    maps,
-    monsterCatalog,
-    npcCatalog,
-    perf,
-    presentHooks,
-    questRoutes,
-    quests,
-    repairs,
-    scriptRuntime,
-    shops,
-    spells,
-  } = ctx;
+  const {monsterCatalog} = ctx;
   self.bounties = new Bounties({monsters: monsterCatalog.monsters, wild: wildMonsters(self)});
   // When each kind of monster was last defeated by anyone (the monster book; in memory).
   self.lastKilled = new Map();
@@ -82,8 +48,7 @@ function wildMonsters(self) {
 // half second with a 1-in-rate chance while someone is in its area (MapTimer), so about
 // rate/2 seconds. null: only scripts and events bring it.
 function itemSources(self, id) {
-  const {bankEngine, inventoryEngine, maps, monsterCatalog, npcCatalog, scriptRuntime} = self.ctx;
-
+  const {bankEngine, maps, monsterCatalog, npcCatalog, scriptRuntime} = self.ctx;
   if (!self.ctx.itemSourceCache) {
     const idx = new Map(),
       add = (o, kind, text) => {
@@ -106,13 +71,11 @@ function itemSources(self, id) {
         if (l.objectId > 0)
           add(l.objectId, 'drop', `dropped by ${/^[aeiou]/i.test(mon.name) ? 'an' : 'a'} ${mon.name}`);
     const npcMaps = new Map();
-    for (const [mid, m] of maps)
+    for (const m of maps.values())
       for (const n of m.npcs ?? []) if (!npcMaps.has(n.npc)) npcMaps.set(n.npc, m.name);
     for (const d of npcCatalog.npcs)
       for (const o of d.offers ?? [])
         if (o.giveObjectId > 0) {
-          const pay = inventoryEngine.objects.get(o.takeObjectId);
-          const gives = inventoryEngine.objects.get(o.giveObjectId);
           add(
             o.giveObjectId,
             'npc',
@@ -248,7 +211,7 @@ function rewardsFor(self) {
     }
     // Objects along many quests' ways are the towns' and starting areas' (flowers, the
     // starting kit), not this quest's: left out when on four or more ways.
-    for (const [q, treasure, along, own, spots] of found) {
+    for (const [q, treasure, along] of found) {
       const r = value.get(q.id) ?? {objects: [], text: []},
         given = new Set(r.objects.map(o => o.name));
       for (const [id, n] of treasure) if (given.has(n)) treasure.delete(id);
@@ -320,7 +283,7 @@ function inspectorContent(self, staff) {
   };
 }
 
-function tileCount(self) {
+function tileCount(_self) {
   return (31904 / 32) * 7;
 }
 

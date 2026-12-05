@@ -74,7 +74,7 @@ test('a hit shows its damage over the monster to everyone on the map, even a one
 });
 
 test('a miss shows "Miss!" in yellow over the monster', async t => {
-  const {watcher, rat, attack, home} = await arena(t, {random: () => 0});
+  const {watcher, attack, home} = await arena(t, {random: () => 0});
   const r = await attack();
   assert.equal(r.data.event, 'miss');
   await settle();
@@ -222,7 +222,7 @@ test('a monster its script will not let you attack says so, unless the script sp
 });
 
 test('a real kill in a party: the killer and a member nearby each get a share of the experience', async t => {
-  const {api, hitter, watcher, rat, attack, home} = await arena(t);
+  const {api, hitter, watcher, attack, home} = await arena(t);
   const slot = p => api.internals.liveRuntime.slot(p.session);
   await api.post('/api/party', {sessionId: hitter.id, action: 'invite', playerId: slot(watcher)});
   await api.post('/api/party', {sessionId: watcher.id, action: 'join'});

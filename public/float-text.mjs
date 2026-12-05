@@ -42,6 +42,7 @@ export class FloatTexts {
         typeof e.text !== 'string' ||
         (!number && e.text.length <= 1) ||
         e.text.length > 4096 ||
+        // eslint-disable-next-line no-control-regex -- non-ASCII test (the whole 0-127 range is allowed)
         /[^\x00-\x7f]/.test(e.text)
       )
         continue;

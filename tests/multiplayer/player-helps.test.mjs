@@ -115,7 +115,7 @@ test('the staff dashboard lists who is online; backups need access 2', async t =
   t.after(() => fs.rm(dir, {recursive: true, force: true}));
   const api = await start(t, {saveFile: path.join(dir, 'save.json')});
   const gm = await player(t, api, 'Overseer'),
-    pc = await player(t, api, 'Visitor');
+    _pc = await player(t, api, 'Visitor'); // a player who is not staff
   assert.equal((await get(api, gm, '/api/inspector/dashboard')).status, 403);
   gm.session.access = 1;
   const d = (await get(api, gm, '/api/inspector/dashboard')).data;

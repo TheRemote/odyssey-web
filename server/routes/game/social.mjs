@@ -7,24 +7,6 @@ import {giveObject} from '../../../game/items/inventory.mjs';
 // NEXT if the request is none of these.
 export async function socialRoutes(ctx, l) {
   const {data, execute, json, reply, session, url} = l;
-  const {
-    PREFS_MAX,
-    bounties,
-    characterConfig,
-    charactersEngine,
-    prefs,
-    guildService,
-    inventoryEngine,
-    maps,
-    npcTalk,
-    parties,
-    reports,
-    rng,
-    sessions,
-    sharedAccounts,
-    withHook,
-    worldOptions,
-  } = ctx;
   if (url.pathname === '/api/bounties') return handleBounties(ctx, {data, execute, reply, session});
   // Reporting a player or a bug: kept for staff (the inspector's Reports); staff online are told.
   if (url.pathname === '/api/report') return handleReport(ctx, {data, execute, reply, session});

@@ -138,7 +138,7 @@ test('shared accounts: character data persistence per account', async () => {
 
 test('shared accounts: access level (admin/god) stored on account', async () => {
   const accounts = makeAccounts();
-  const created = accounts.create('AdminUser', 'pass-secret');
+  accounts.create('AdminUser', 'pass-secret');
   // Access level must be set on the actual account in the map
   const account = accounts.accounts.get('adminuser');
   account.access = 1;

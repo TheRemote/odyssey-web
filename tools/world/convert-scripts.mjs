@@ -714,7 +714,7 @@ export function convertSource(row, {legacy, single, spawnBase, monsterHomes = ne
       }
     }
   }
-  function walkExpr(n, context, isCondition = false) {
+  function walkExpr(n, context, _isCondition = false) {
     visit(n, x => {
       if (x.kind === 'call') convertCall(x, context);
     });

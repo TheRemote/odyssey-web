@@ -10,16 +10,7 @@ import {LEASH} from '../monsters/motion.mjs';
 import {MonsterScripts} from '../monsters/scripts.mjs';
 import {MonsterServices, pvpRefusal} from '../monsters/services.mjs';
 import {createGameRegistry} from '../scripting/runtime.mjs';
-import {
-  tileAt,
-  zoneAt,
-  inBounds,
-  areas,
-  areaAt,
-  monsterIndex,
-  objectIndex,
-  monsterSlot,
-} from '../world/map.mjs';
+import {tileAt, zoneAt, inBounds, areas, monsterIndex, objectIndex} from '../world/map.mjs';
 import {inSight, SIGHT} from '../../public/viewport.mjs';
 // World merge (docs/world-merge.md): positions are world coordinates on world maps;
 // monster, ground-item and door state is per area (shared.maps is keyed by area id).
@@ -609,7 +600,7 @@ export class SourceCombat {
     return null;
   }
   // /god resetmap (modProcess.bas opcode 18 Case 8 → modServer.bas ResetMap).
-  resetMap(session, map) {
+  resetMap(session, _map) {
     const c = this.context(session);
     this.enter(c);
     const area = this.services.mapSlots.of(session);

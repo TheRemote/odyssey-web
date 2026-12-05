@@ -165,7 +165,7 @@ test('an area left empty resets out of sight; one a player can see keeps its mon
     return {ok: true};
   });
   await settle(1500);
-  const areas = () => Object.entries(ce.shared.maps);
+
   // An area in sight with monsters, nobody inside, its reset long due: it is left alone.
   const inSight = new Set(ce.areasInSight(1, 125, 89, 0).map(a => a.id));
   const here = ce.services.mapSlots.of(pc.session)?.id,

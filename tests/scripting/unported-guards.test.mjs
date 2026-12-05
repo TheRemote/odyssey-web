@@ -4,7 +4,7 @@
 // (GainExp adds it as given; a saved character's experience stops at 0).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {start, player, settle} from '../helpers/live-world.mjs';
+import {start, player} from '../helpers/live-world.mjs';
 
 async function staffScript(t, api, name, source) {
   const gm = await player(t, api, 'Scripter');

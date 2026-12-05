@@ -4,7 +4,6 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {ScriptRuntime, createGameRegistry} from '../../../game/scripting/runtime.mjs';
 import {GroundItems} from '../../../game/items/ground-rules.mjs';
-import {scriptRuntime} from '../../../game/scripting/library.mjs';
 const load = p => JSON.parse(readFileSync(p)),
   catalog = load('data/game/catalog.json'),
   monsterCatalog = load('data/game/monsters.json');

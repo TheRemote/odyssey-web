@@ -3,7 +3,6 @@
 // Called once by createServer (server.mjs).
 export function setupClock(ctx) {
   const self = {ctx};
-  const {combatEngine} = ctx;
   // ctx.clockEpoch: when hour 0 was (the server sets it from the save, /god time moves it).
   self.DAY_MS = 48 * 60000;
   // The world's weather (a web-port addition): one for the whole world each quarter of a world day

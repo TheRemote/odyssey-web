@@ -2,7 +2,7 @@
 // with realistic arguments (no target, yourself, another online player) and lists the ones
 // that fail. Usage: node tools/command_sweep.mjs
 import {readFileSync} from 'node:fs';
-import {start, player, settle} from '../tests/helpers/live-world.mjs';
+import {start, player} from '../tests/helpers/live-world.mjs';
 const corpus = JSON.parse(readFileSync(new URL('../data/game/scripts.json', import.meta.url), 'utf8'));
 const src = corpus.rows
   .filter(r => ['COMMAND', 'COMMAND2', 'COMMAND3'].includes(r.name.toUpperCase()))

@@ -27,7 +27,7 @@ export const objectsIn = src => [
 // sources: [[name, source], ...]; object(id) -> {name, type}. Gives Map(questId -> rewards).
 // GiveObj's amount is a count only for money and ammunition (types 6 and 11); for anything
 // else it is the object's value (durability), so one is given.
-export function questRewards(sources, object = id => null) {
+export function questRewards(sources, object = () => null) {
   const runs = new Map();
   for (const [, src] of sources) {
     if (typeof src !== 'string' || !/CompleteQuest/i.test(src)) continue;

@@ -3,11 +3,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtemp, rm, readFile, rename, mkdir, writeFile} from 'node:fs/promises';
 import path from 'node:path';
-import * as fs from 'node:fs/promises';
 import {createServer} from '../../server.mjs';
 import {createGameRegistry} from '../../game/scripting/runtime.mjs';
 import {reduceWorldEvents} from '../../public/world-protocol.mjs';
-import {breakSave, readSave, savedText} from '../helpers/save-files.mjs';
+import {readSave} from '../helpers/save-files.mjs';
 
 async function start(t, saveFile = null, options = {}) {
   const server = await createServer({saveFile, random: () => 0.99, ...options});

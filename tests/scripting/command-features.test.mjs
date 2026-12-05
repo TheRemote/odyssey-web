@@ -3,7 +3,6 @@
 // Windows-1252 text (accented map names) is handled.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
 import {start, player} from '../helpers/live-world.mjs';
 
 const run = (api, a, words) => {

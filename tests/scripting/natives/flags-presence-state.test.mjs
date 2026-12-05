@@ -6,8 +6,6 @@ import {ScriptRuntime, createGameRegistry} from '../../../game/scripting/runtime
 import {scriptRuntime} from '../../../game/scripting/library.mjs';
 import {Bank} from '../../../game/npcs/bank.mjs';
 import {Affixes} from '../../../game/items/affixes.mjs';
-import {World} from '../../../game/world/movement.mjs';
-import {Keys} from '../../../game/items/keys.mjs';
 const load = p => JSON.parse(readFileSync(p));
 const corpus = load('data/game/scripts.json'),
   catalog = load('data/game/catalog.json'),
