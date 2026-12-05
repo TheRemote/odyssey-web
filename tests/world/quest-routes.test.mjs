@@ -215,3 +215,11 @@ test('a warp tile a touch plate opens: closed it warps away; the way steps on th
   assert.ok(plate>=0&&gate>plate,'the plate first, then over the opened warp tile');
   assert.ok(d.notes.some(n=>n.kind==='key'&&n.from==='plate'));
 });
+
+test('a town gate that only holds back injured guild members is no wall for a guide',async()=>{
+  const {healthRuleOnly}=await import('../../game/quests/quests.mjs');
+  assert.equal(healthRuleOnly('Sub Main(Player as Long) If GetPlayerGuild(Player) > 0 Then If GetPlayerHP(Player) <> GetPlayerMaxHP(Player) Then PlayerWarp(Player, 1, 124, 97) End If End If End Sub'),true,'Crendale south gate');
+  assert.equal(healthRuleOnly('SUB Main(Player AS LONG) If GetPlayerGuild(Player) <> 0 Then IF GETPLAYERHP(PLAYER) <> GETPLAYERMAXHP(PLAYER) THEN PLAYERWARP(PLAYER,1,2,3) End If END IF END SUB'),true);
+  assert.equal(healthRuleOnly('Function Main(Player as Long) AS LONG If GetPlayerGuild(Player) > 0 Then If GetPlayerHP(Player) <> GetPlayerMaxHP(Player) Then PlayerWarp(Player, 1, 2, 3) else if getplayerguild(player) = getflag(5) then PlayerWarp(Player, 1,1,1) end if end if End Function'),false,'a guild fort gate stays shut');
+  assert.equal(healthRuleOnly('Sub Main(Player as Long) If GetPlayerGuild(Player) > 0 Then If GetGuildHall(GetPlayerGuild(Player)) = 3 Then OpenDoor(1, 2, 3) End If End If End Sub'),false,'a guild vault switch');
+});

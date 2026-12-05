@@ -48,7 +48,20 @@ const literals=(source,re)=>[...String(source??'').matchAll(re)];
 export const scriptWarps=source=>literals(source,/PlayerWarp\s*\(\s*\w+\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)/gi).map(m=>({mapId:+m[1],x:+m[2],y:+m[3]}));
 export const scriptCompletes=source=>literals(source,/CompleteQuest\s*\(\s*\w+\s*,\s*(\d+)\s*\)/gi).map(m=>+m[1]);
 // A script that checks the player's guild (only for guild members, or one guild).
-const guildOnly=source=>/GetPlayerGuild\s*\(/i.test(String(source??''));
+// The towns' gates and walls (Crendale's, and others): "If GetPlayerGuild(Player) > 0 Then
+// If GetPlayerHP(Player) <> GetPlayerMaxHP(Player) Then PlayerWarp(<the next tile out>)". A guild
+// member must be at full health to pass; nobody else is stopped. Such a script is plain floor
+// for a guide (treated as guild-only, it shut both of Crendale's gates and sent every way out of
+// town through Lord Bob's basement, the sewers and the Keep).
+const HEALTH_RULE=/If\s+GetPlayerHP\s*\(\s*\w+\s*\)\s*<>\s*GetPlayerMaxHP\s*\(\s*\w+\s*\)\s*Then\s+PlayerWarp\s*\([^()]*\)\s*(?:PlayerMessage\s*\((?:[^()]|\([^()]*\))*\)\s*)?(?:End\s+If)?/gi;
+export const healthRuleOnly=source=>{
+  const s=String(source??'');if(!/GetPlayerGuild\s*\(/i.test(s)||!HEALTH_RULE.test(s))return false;HEALTH_RULE.lastIndex=0;
+  const rest=s.replace(HEALTH_RULE,' ').replace(/'[^\n]*/g,' ')
+    .replace(/(?:Sub|Function)\s+Main\s*\([^)]*\)(?:\s*As\s+Long)?/i,' ').replace(/End\s+(?:Sub|Function)/i,' ')
+    .replace(/If\s+GetPlayerGuild\s*\(\s*\w+\s*\)\s*(?:>|<>)\s*0\s*Then/gi,' ').replace(/End\s+If/gi,' ');
+  return rest.trim()==='';
+};
+const guildOnly=source=>/GetPlayerGuild\s*\(/i.test(String(source??''))&&!healthRuleOnly(source);
 const scriptOpens=source=>literals(source,/OpenDoor\s*\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)/gi).map(m=>({mapId:+m[1],x:+m[2],y:+m[3]}));
 // A wall that a trigger opens (a script's OpenDoor, a touch plate) is handled like a key door:
 // the "key" is having passed the trigger.
@@ -122,6 +135,7 @@ export class QuestRoutes {
         for(const q of scriptCompletes(src))add(this.goals,q,{mapId,x:t.x,y:t.y,kind:'tile'});
         // A script that asks for the player's guild (a guild fort's gates and levers, a guild
         // room) lets guild members by and turns everyone else back: no way through.
+        if(healthRuleOnly(src))continue;
         if(guildOnly(src)){info.shut.add(idx(t.x,t.y));continue;}
         const to=scriptWarps(src).filter(d=>d.mapId!==mapId||d.x!==t.x||d.y!==t.y);
         if(to.length)info.steps.set(idx(t.x,t.y),{to,always:always(src),requires:scriptRequires(src),name});

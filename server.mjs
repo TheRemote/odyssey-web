@@ -395,7 +395,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
   }
   // The guides' routing rules: saved guides made under other rules are worked out again.
   // (2: key doors need an object of type Key; guild-only script tiles are no way through.)
-  const GUIDE_RULES=2;
+  const GUIDE_RULES=3; // 3: town gates with only the full-health rule for guild members are open
   function loadGuides(){
     if(!guideFile)return 0;
     let data;try{data=JSON.parse(readFileSync(guideFile,'utf8'));}catch(error){if(error.code!=='ENOENT')console.error('Quest guides on disk not used:',error.message);return 0;}
