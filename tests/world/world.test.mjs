@@ -304,3 +304,25 @@ test('the fallback respawn is original map 1 (5, 5): its world position on the s
     `respawned at ${s.mapId}:${s.x},${s.y}, expected near ${home.x},${home.y}`,
   );
 });
+
+test('a damage tile hurts a walking player but not staff moving freely (a plain step for them)', async t => {
+  const {start, player} = await import('../helpers/live-world.mjs');
+  const api = await start(t);
+  const walker = await player(t, api, 'Walker'),
+    gm = await player(t, api, 'Freemover');
+  gm.session.access = 4;
+  // Map 1 (137, 139) -> (138, 139): a damage tile (6) in Tal von Ubel.
+  for (const p of [walker, gm])
+    api.internals.commit(p.id, () => {
+      Object.assign(p.session.state, {mapId: 1, x: 137, y: 139, hp: 50});
+      return {ok: true};
+    });
+  const step = (p, free) =>
+    api.post('/api/move', {sessionId: p.id, direction: 'right', ...(free ? {free} : {})});
+  const hurt = await step(walker, false);
+  assert.equal(walker.session.state.x, 138);
+  assert.equal(walker.session.state.hp, 44, `took 6 damage (${JSON.stringify(hurt.data).slice(0, 120)})`);
+  await step(gm, true);
+  assert.equal(gm.session.state.x, 138);
+  assert.equal(gm.session.state.hp, 50, 'staff moving freely take no damage');
+});

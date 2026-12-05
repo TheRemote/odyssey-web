@@ -101,8 +101,8 @@ const MOVES_AHEAD = 4;
 
 ui.pendingMoves = [];
 
-// free: a staff move, which walls and monsters don't block (warps, scripts and damage
-// tiles still wait for the server).
+// free: a staff move, which walls and monsters don't block (warps, doors and plates still
+// wait for the server; damage tiles don't hurt a free move).
 function predictedStep(direction, free = false) {
   const s = ui.current.state,
     map = ui.current.map,
@@ -115,7 +115,7 @@ function predictedStep(direction, free = false) {
   if (!from || !to) return null;
   // Free movement doesn't trigger step scripts (server.mjs), so script tiles needn't wait.
   if (free) {
-    if ([2, 8, 9, 12].includes(to.att)) return null;
+    if ([2, 8, 12].includes(to.att)) return null;
   } else {
     // A directional wall blocks only the directions its bits name (game/world/movement.mjs:
     // leaving by bit 1/2/4/7, entering by 3/0/6/5 for up/down/left/right); any other way is a
@@ -128,8 +128,13 @@ function predictedStep(direction, free = false) {
       return null;
     // Lights (19) and light dampening (20) are walked over unless their wall flag is set, as on
     // the server (each one waited for the server before: a pause at every lamp).
+    // A damage tile (9) that won't kill is walked onto at once too (the server takes the HP; a
+    // step onto one used to wait for its answer: a pause at every such tile).
     const open = t =>
-      WALKABLE.has(t.att) || (t.att === 19 && !(t.attData[2] & 1)) || (t.att === 20 && !(t.attData[3] & 1));
+      WALKABLE.has(t.att) ||
+      (t.att === 19 && !(t.attData[2] & 1)) ||
+      (t.att === 20 && !(t.attData[3] & 1)) ||
+      (t.att === 9 && t.attData[0] < s.hp);
     if (from.att2 === 17 || to.att2 === 17 || !open(to) || !WALKABLE.has(to.att2)) return null;
     if (ui.current.combat?.monsters?.some(m => m.x === x && m.y === y)) return null;
   }

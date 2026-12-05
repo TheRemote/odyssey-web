@@ -146,7 +146,9 @@ export async function gameRoutes(ctx, h) {
         [ddx, ddy] = {up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0]}[data.direction];
       if (!m || edgeAt(m, session.state.x, session.state.y, data.direction)) return false;
       const t = tileAt(m, session.state.x + ddx, session.state.y + ddy);
-      return !!t && ![2, 3, 4, 8, 9, 11, 12].includes(t.att) && ![2, 3, 4, 8, 9, 11, 12].includes(t.att2);
+      // (A damage tile does nothing to staff moving freely: a plain step for them.)
+      const special = free ? [2, 3, 4, 8, 11, 12] : [2, 3, 4, 8, 9, 11, 12];
+      return !!t && !special.includes(t.att) && !special.includes(t.att2);
     })();
     // IsVacant (modServer.bas) counts live monsters as occupied, and the
     // aggro scan (modMovement.bas:76-104) runs only after a tile move.

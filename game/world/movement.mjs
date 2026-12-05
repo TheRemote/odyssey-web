@@ -99,7 +99,7 @@ export class World {
 
   // free: a staff member's normal move (DirectXClient/modOdyssey.bas CheckKeys, IsVacant and
   // NoDirectionalWalls skip their checks for staff): walls and directional walls don't
-  // block; map edges, warps and the other arrival effects still apply.
+  // block, damage tiles don't hurt; map edges, warps and the other arrival effects still apply.
   move(state, direction, {onLethal, doors = this.doors, running = false, free = false} = {}) {
     const d = Object.hasOwn(DIRECTIONS, direction) && DIRECTIONS[direction];
     if (!d) return result(false, 'Unknown direction.', 'blocked');
@@ -165,7 +165,8 @@ export class World {
       Object.assign(state, {mapId: target, x: wx, y: wy});
       return result(true, `Warped to ${this.maps.get(target).name || `map ${target}`}.`, 'warp');
     }
-    if (to.att === 9 && to.attData[0] >= state.hp && onLethal) {
+    // Damage tiles don't hurt staff moving freely (free movement skips step scripts too).
+    if (to.att === 9 && !free && to.attData[0] >= state.hp && onLethal) {
       state.direction = previousDirection;
       const energy = state.energy;
       spend();
@@ -180,7 +181,7 @@ export class World {
     // Respawn is explicitly simplified: immediate full HP at a safe death,
     // boot, map-1 or current-map position. VB PlayerDied instead runs scripts,
     // a death timer, equipment drops and other combat/account logic.
-    if (to.att === 9) {
+    if (to.att === 9 && !free) {
       const damage = to.attData[0];
       state.hp = Math.max(0, state.hp - damage);
       if (state.hp > 0) return result(true, `You take ${damage} damage.`, 'damage');
