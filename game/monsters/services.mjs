@@ -115,78 +115,7 @@ export class MonsterServices {
     this.resetDoors?.(map);
   }
   install(bindings, {stateAt, playerAt, draw}) {
-    for (const [name, field] of [
-      ['GETOBJNUM', 'objectId'],
-      ['GETOBJX', 'x'],
-      ['GETOBJY', 'y'],
-      ['GETOBJVAL', 'value'],
-    ]) {
-      bindings.set(name, ([id, index], c) => {
-        const at = this.mapSlots.object(id, index);
-        if (!at) return 0;
-        const ground = this.groundFor(c, draw);
-        const {map} = stateAt(c, at.area.id);
-        return ground.slot(map, at.slot)[field];
-      });
-    }
-    // GetPlayerArmor / GetPlayerMagicArmor (modScript.bas): the damage left after the player's
-    // armour, through the same PlayerArmor / MagicArmor rolls combat uses; 0 outside 1-255.
-    for (const [name, magic] of [
-      ['GETPLAYERARMOR', false],
-      ['GETPLAYERMAGICARMOR', true],
-    ])
-      bindings.set(name, ([p, damage], c) => {
-        if (!Number.isInteger(damage) || damage < 1 || damage > 255) return 0;
-        const session = playerAt(c, p);
-        if (!session) return 0;
-        return magic
-          ? this.characters.magicArmor(session, damage, draw)
-          : this.characters.playerArmor(session, damage, draw);
-      });
-    // GetMapObjVal / SetMapObjVal (modScript.bas 1791-1814): the Value of the object in a map's
-    // object slot, read or set only when an object lies there.
-    bindings.set('GETMAPOBJVAL', ([id, index], c) => {
-      const at = this.mapSlots.object(id, index);
-      if (!at) return 0;
-      const ground = this.groundFor(c, draw),
-        {map} = stateAt(c, at.area.id),
-        item = ground.slot(map, at.slot);
-      return item.objectId > 0 ? item.value : 0;
-    });
-    bindings.set('SETMAPOBJVAL', ([id, index, value], c) => {
-      const at = this.mapSlots.object(id, index);
-      if (!at) return 0;
-      const ground = this.groundFor(c, draw),
-        {map} = stateAt(c, at.area.id);
-      ground.setValue(map, at.slot, value);
-      return 0;
-    });
-    bindings.set('DESTROYOBJECT', ([id, index], c) => {
-      const at = this.mapSlots.object(id, index);
-      if (!at) return 0;
-      const ground = this.groundFor(c, draw);
-      const {map} = stateAt(c, at.area.id);
-      return ground.destroy(map, at.slot);
-    });
     const guildAt = (c, id) => c.guilds?.[id] ?? this.worldConfig.guilds.find(g => g.id === id);
-    bindings.set('GETGUILDBANK', ([id], c) => {
-      if (id < 1 || id > 255) return 0;
-      const guild = guildAt(c, id);
-      if (!guild) return 0;
-      if (!Number.isInteger(guild.bank) || guild.bank < -2147483648 || guild.bank > 2147483647)
-        throw new Error('Invalid source guild bank');
-      return guild.bank;
-    });
-    bindings.set('SETGUILDBANK', ([id, bank], c) => {
-      if (id < 1 || id > 255) return 0;
-      const guild = guildAt(c, id);
-      if (!guild?.name) return 0;
-      if (!Number.isInteger(bank) || bank < -2147483648 || bank > 2147483647)
-        throw new Error('Guild bank LONG overflow');
-      ((c.guilds ??= {})[id] ??= structuredClone(guild)).bank = bank;
-      return 0;
-    });
-    bindings.set('GETGUILDSPRITE', ([id], c) => (id >= 1 && id <= 255 ? (guildAt(c, id)?.sprite ?? 0) : 0));
     const emitEffect = (c, effect) => {
       if (effect.mapId < 1 || effect.mapId > 3000) return 0;
       if (
@@ -204,66 +133,6 @@ export class MonsterServices {
       c.visualEffects.push({id: randomUUID(), at: c.now, ...effect});
       return 0;
     };
-    bindings.set('CREATETILEEFFECT', ([id, x, y, sprite, speed, totalFrames, loopCount, endSound], c) => {
-      const map = this.maps.get(id);
-      if (!map) return 0;
-      return emitEffect(c, {
-        kind: 'tile',
-        mapId: id,
-        x: Math.max(0, Math.min(map.width - 1, x)),
-        y: Math.max(0, Math.min(map.height - 1, y)),
-        sprite,
-        speed,
-        totalFrames,
-        loopCount,
-        endSound,
-      });
-    });
-    bindings.set(
-      'CREATECHARACTEREFFECT',
-      ([id, player, sprite, speed, totalFrames, loopCount, endSound], c) => {
-        if (!playerIndex(player)) return 0; // Chr$(Player) of a bad index draws nothing
-        return emitEffect(c, {
-          kind: 'character',
-          mapId: id,
-          player,
-          sprite,
-          speed,
-          totalFrames,
-          loopCount,
-          endSound,
-        });
-      },
-    );
-    bindings.set('CREATEMONSTEREFFECT', ([id, player, index, sprite, speed, totalFrames, endSound], c) => {
-      if (!playerIndex(player) || !this.mapSlots.monster(id, index))
-        throw new Error('Invalid monster effect target');
-      const source = playerAt(c, player)?.state;
-      if (!source) throw new Error('Unavailable monster effect source');
-      // Opcode99 subtype3 reads total frames from speed's LOW BYTE, not its
-      // transmitted frame-count byte (DirectXClient/modProcess.bas:1895).
-      return emitEffect(c, {
-        kind: 'monster',
-        mapId: id,
-        index,
-        x: source.x,
-        y: source.y,
-        sprite,
-        speed,
-        totalFrames: speed & 255,
-        loopCount: 0,
-        endSound,
-      });
-    });
-    bindings.set('SPAWNOBJECT', ([id, objectId, value, x, y], c) => {
-      const world = this.maps.get(id),
-        area = world && inBounds(world, x, y) ? this.mapSlots.at(id, x, y) : null;
-      if (!area || objectId < 1 || objectId > 1000 || value < 0) return 0;
-      const {map} = stateAt(c, area.id),
-        result = this.groundFor(c, draw).drop(map, {objectId, value, x, y});
-      if (!result.ok && !/full/i.test(result.message)) throw new Error(result.message);
-      return result.ok ? -1 : 0;
-    });
     // ResetMap: every area of the world map. ResetMapArea: the areas overlapping a
     // rectangle (an original map converted to world coordinates is exactly one area).
     const resetAreas = (c, list) => {
@@ -273,36 +142,6 @@ export class MonsterServices {
       }
       return 0;
     };
-    bindings.set('RESETMAP', ([id], c) => resetAreas(c, this.mapSlots.all(id)));
-    bindings.set('RESETMAPAREA', ([id, x1, y1, x2, y2], c) =>
-      resetAreas(
-        c,
-        this.mapSlots.all(id).filter(a => a.x1 <= x2 && a.x2 >= x1 && a.y1 <= y2 && a.y2 >= y1),
-      ),
-    );
-    bindings.set('PLAYERWARP', ([p, id, x, y], c, vm) => {
-      if (!playerIndex(p) || !Number.isInteger(id) || id < 1 || id > 3000) return 0;
-      const destination = this.maps.get(id);
-      if (!destination) throw new Error('Unavailable original warp map');
-      if (!inBounds(destination, x, y)) return 0;
-      const session = playerAt(c, p);
-      if (!session) return 0;
-      const caps = {
-        stateAt: id => stateAt(c, id),
-        playerAt,
-        draw,
-        invoke: (name, args) => this.call(vm, c, name, args),
-      };
-      const from = this.mapSlots.of(session);
-      if (from) this.part(c, p, caps, from);
-      Object.assign(session.state, {mapId: id, x, y});
-      if (p === c.playerId) c.mapId = id;
-      const to = this.mapSlots.of(session);
-      if (to) this.join(c, p, caps, to);
-      if (session.combat) session.combat.areaId = to?.id ?? null;
-      this.transition(c, p, caps, {mapId: id, x, y});
-      return 0;
-    });
     // modCombat.bas CombatAttackPlayer (melee: LagHitDistance, PlayerArmor) and
     // MagicAttackPlayer (no range limit; damage + StatConcentration, MagicArmor).
     const playerAttack =
@@ -386,8 +225,6 @@ export class MonsterServices {
         });
         return -1;
       };
-    bindings.set('ATTACKPLAYER', playerAttack(false));
-    bindings.set('MAGICATTACKPLAYER', playerAttack(true));
     const monsterHit =
       magic =>
       ([id, index, p, raw], c, vm) => {
@@ -444,78 +281,279 @@ export class MonsterServices {
         });
         return 0;
       };
-    bindings.set('MONSTERATTACKPLAYER', monsterHit(false));
-    bindings.set('MONSTERMAGICATTACKPLAYER', monsterHit(true));
-    bindings.set('SETPLAYERHP', ([p, hp], c) => {
-      if (!playerIndex(p)) return 0;
-      const session = playerAt(c, p);
-      if (!session) return 0;
-      const value = Math.max(1, Math.min(255, hp));
-      if (session.death) session.death.sourceHp = value;
-      else session.state.hp = value;
-      return 0;
-    });
-    bindings.set('GETPLAYERHP', ([p], c) =>
-      playerIndex(p) ? (playerAt(c, p)?.death?.sourceHp ?? playerAt(c, p)?.state.hp ?? 0) : 0,
-    );
-    bindings.set('GETPLAYERISDEAD', ([p], c) => (playerIndex(p) && playerAt(c, p)?.death ? -1 : 0));
-    bindings.set('MAGICATTACKMONSTER', ([p, index, rawDamage], c, vm) => {
-      if (!playerIndex(p) || !Number.isInteger(index)) return 0;
-      const session = playerAt(c, p);
-      if (!session) return 0;
-      const at = this.mapSlots.monster(session.state.mapId, index);
+
+    // The natives by theme (below the class); each gets the helpers above that it uses.
+    const helpers = {
+      bindings,
+      draw,
+      emitEffect,
+      guildAt,
+      monsterHit,
+      playerAt,
+      playerAttack,
+      resetAreas,
+      stateAt,
+    };
+    installObjectServices(this, helpers);
+    installCombatServices(this, helpers);
+    installGuildServices(this, helpers);
+    installEffectServices(this, helpers);
+    installMapServices(this, helpers);
+  }
+}
+
+// Objects on the ground: reading, changing, destroying and spawning them.
+function installObjectServices(self, {bindings, draw, stateAt}) {
+  for (const [name, field] of [
+    ['GETOBJNUM', 'objectId'],
+    ['GETOBJX', 'x'],
+    ['GETOBJY', 'y'],
+    ['GETOBJVAL', 'value'],
+  ]) {
+    bindings.set(name, ([id, index], c) => {
+      const at = self.mapSlots.object(id, index);
       if (!at) return 0;
-      const {map, state} = stateAt(c, at.area.id),
-        actor = state.monsters.find(m => m.index === at.slot);
-      if (!actor) return 0;
-      if (session.death || zoneAt(map, session.state.x, session.state.y).flags & 32) return -1;
-      if (this.call(vm, c, `ATTACKMONSTER${actor.monsterId}`, [p]) !== 0) return -1;
-      const def = this.simulation.definitions.get(actor.monsterId),
-        damage = Math.max(
-          0,
-          Math.min(
-            255,
-            Math.max(0, Math.min(255, rawDamage)) +
-              this.characters.config.world.StatConcentration -
-              def.magicDefense,
-          ),
-        );
-      const sim = Object.assign(Object.create(this.simulation), {
-        rng: draw,
-        sharedGround: this.groundFor(c, draw),
-        hook: (name, args) => this.call(vm, c, name, args),
-      });
-      const f = hitFloat(
-        map.mapId,
-        actor.x,
-        actor.y,
-        sim.playerHit(map, state, {index: p, session}, actor, damage),
-      );
-      if (f) (c.floatTexts ??= []).push(f);
-      return -1;
-    });
-    bindings.set('ATTACKMONSTER', ([p, index, rawDamage], c, vm) => {
-      if (!playerIndex(p) || !Number.isInteger(index)) return 0;
-      const session = playerAt(c, p);
-      if (!session) return 0;
-      const at = this.mapSlots.monster(session.state.mapId, index);
-      if (!at) return 0;
-      const {map, state} = stateAt(c, at.area.id),
-        actor = state.monsters.find(m => m.index === at.slot);
-      if (!actor) return 0;
-      if (this.call(vm, c, `ATTACKMONSTER${actor.monsterId}`, [p]) !== 0) return 0;
-      const def = this.simulation.definitions.get(actor.monsterId),
-        damage = Math.max(0, Math.min(255, rawDamage)) - def.armor;
-      const sim = Object.assign(Object.create(this.simulation), {
-        rng: draw,
-        sharedGround: this.groundFor(c, draw),
-        hook: (name, args) => this.call(vm, c, name, args),
-      });
-      const where = {x: actor.x, y: actor.y},
-        result = sim.playerHit(map, state, {index: p, session}, actor, Math.max(0, damage));
-      const f = hitFloat(map.mapId, where.x, where.y, result);
-      if (f) (c.floatTexts ??= []).push(f);
-      return result.event === 'kill' ? -1 : 0;
+      const ground = self.groundFor(c, draw);
+      const {map} = stateAt(c, at.area.id);
+      return ground.slot(map, at.slot)[field];
     });
   }
+  // GetMapObjVal / SetMapObjVal (modScript.bas 1791-1814): the Value of the object in a map's
+  // object slot, read or set only when an object lies there.
+  bindings.set('GETMAPOBJVAL', ([id, index], c) => {
+    const at = self.mapSlots.object(id, index);
+    if (!at) return 0;
+    const ground = self.groundFor(c, draw),
+      {map} = stateAt(c, at.area.id),
+      item = ground.slot(map, at.slot);
+    return item.objectId > 0 ? item.value : 0;
+  });
+  bindings.set('SETMAPOBJVAL', ([id, index, value], c) => {
+    const at = self.mapSlots.object(id, index);
+    if (!at) return 0;
+    const ground = self.groundFor(c, draw),
+      {map} = stateAt(c, at.area.id);
+    ground.setValue(map, at.slot, value);
+    return 0;
+  });
+  bindings.set('DESTROYOBJECT', ([id, index], c) => {
+    const at = self.mapSlots.object(id, index);
+    if (!at) return 0;
+    const ground = self.groundFor(c, draw);
+    const {map} = stateAt(c, at.area.id);
+    return ground.destroy(map, at.slot);
+  });
+  bindings.set('SPAWNOBJECT', ([id, objectId, value, x, y], c) => {
+    const world = self.maps.get(id),
+      area = world && inBounds(world, x, y) ? self.mapSlots.at(id, x, y) : null;
+    if (!area || objectId < 1 || objectId > 1000 || value < 0) return 0;
+    const {map} = stateAt(c, area.id),
+      result = self.groundFor(c, draw).drop(map, {objectId, value, x, y});
+    if (!result.ok && !/full/i.test(result.message)) throw new Error(result.message);
+    return result.ok ? -1 : 0;
+  });
+}
+
+// Attacks between players and monsters, armor, HP and death.
+function installCombatServices(self, {bindings, draw, monsterHit, playerAt, playerAttack, stateAt}) {
+  // GetPlayerArmor / GetPlayerMagicArmor (modScript.bas): the damage left after the player's
+  // armour, through the same PlayerArmor / MagicArmor rolls combat uses; 0 outside 1-255.
+  for (const [name, magic] of [
+    ['GETPLAYERARMOR', false],
+    ['GETPLAYERMAGICARMOR', true],
+  ])
+    bindings.set(name, ([p, damage], c) => {
+      if (!Number.isInteger(damage) || damage < 1 || damage > 255) return 0;
+      const session = playerAt(c, p);
+      if (!session) return 0;
+      return magic
+        ? self.characters.magicArmor(session, damage, draw)
+        : self.characters.playerArmor(session, damage, draw);
+    });
+  bindings.set('ATTACKPLAYER', playerAttack(false));
+  bindings.set('MAGICATTACKPLAYER', playerAttack(true));
+  bindings.set('MONSTERATTACKPLAYER', monsterHit(false));
+  bindings.set('MONSTERMAGICATTACKPLAYER', monsterHit(true));
+  bindings.set('SETPLAYERHP', ([p, hp], c) => {
+    if (!playerIndex(p)) return 0;
+    const session = playerAt(c, p);
+    if (!session) return 0;
+    const value = Math.max(1, Math.min(255, hp));
+    if (session.death) session.death.sourceHp = value;
+    else session.state.hp = value;
+    return 0;
+  });
+  bindings.set('GETPLAYERHP', ([p], c) =>
+    playerIndex(p) ? (playerAt(c, p)?.death?.sourceHp ?? playerAt(c, p)?.state.hp ?? 0) : 0,
+  );
+  bindings.set('GETPLAYERISDEAD', ([p], c) => (playerIndex(p) && playerAt(c, p)?.death ? -1 : 0));
+  bindings.set('MAGICATTACKMONSTER', ([p, index, rawDamage], c, vm) => {
+    if (!playerIndex(p) || !Number.isInteger(index)) return 0;
+    const session = playerAt(c, p);
+    if (!session) return 0;
+    const at = self.mapSlots.monster(session.state.mapId, index);
+    if (!at) return 0;
+    const {map, state} = stateAt(c, at.area.id),
+      actor = state.monsters.find(m => m.index === at.slot);
+    if (!actor) return 0;
+    if (session.death || zoneAt(map, session.state.x, session.state.y).flags & 32) return -1;
+    if (self.call(vm, c, `ATTACKMONSTER${actor.monsterId}`, [p]) !== 0) return -1;
+    const def = self.simulation.definitions.get(actor.monsterId),
+      damage = Math.max(
+        0,
+        Math.min(
+          255,
+          Math.max(0, Math.min(255, rawDamage)) +
+            self.characters.config.world.StatConcentration -
+            def.magicDefense,
+        ),
+      );
+    const sim = Object.assign(Object.create(self.simulation), {
+      rng: draw,
+      sharedGround: self.groundFor(c, draw),
+      hook: (name, args) => self.call(vm, c, name, args),
+    });
+    const f = hitFloat(
+      map.mapId,
+      actor.x,
+      actor.y,
+      sim.playerHit(map, state, {index: p, session}, actor, damage),
+    );
+    if (f) (c.floatTexts ??= []).push(f);
+    return -1;
+  });
+  bindings.set('ATTACKMONSTER', ([p, index, rawDamage], c, vm) => {
+    if (!playerIndex(p) || !Number.isInteger(index)) return 0;
+    const session = playerAt(c, p);
+    if (!session) return 0;
+    const at = self.mapSlots.monster(session.state.mapId, index);
+    if (!at) return 0;
+    const {map, state} = stateAt(c, at.area.id),
+      actor = state.monsters.find(m => m.index === at.slot);
+    if (!actor) return 0;
+    if (self.call(vm, c, `ATTACKMONSTER${actor.monsterId}`, [p]) !== 0) return 0;
+    const def = self.simulation.definitions.get(actor.monsterId),
+      damage = Math.max(0, Math.min(255, rawDamage)) - def.armor;
+    const sim = Object.assign(Object.create(self.simulation), {
+      rng: draw,
+      sharedGround: self.groundFor(c, draw),
+      hook: (name, args) => self.call(vm, c, name, args),
+    });
+    const where = {x: actor.x, y: actor.y},
+      result = sim.playerHit(map, state, {index: p, session}, actor, Math.max(0, damage));
+    const f = hitFloat(map.mapId, where.x, where.y, result);
+    if (f) (c.floatTexts ??= []).push(f);
+    return result.event === 'kill' ? -1 : 0;
+  });
+}
+
+// Guild banks and sprites.
+function installGuildServices(self, {bindings, guildAt}) {
+  bindings.set('GETGUILDBANK', ([id], c) => {
+    if (id < 1 || id > 255) return 0;
+    const guild = guildAt(c, id);
+    if (!guild) return 0;
+    if (!Number.isInteger(guild.bank) || guild.bank < -2147483648 || guild.bank > 2147483647)
+      throw new Error('Invalid source guild bank');
+    return guild.bank;
+  });
+  bindings.set('SETGUILDBANK', ([id, bank], c) => {
+    if (id < 1 || id > 255) return 0;
+    const guild = guildAt(c, id);
+    if (!guild?.name) return 0;
+    if (!Number.isInteger(bank) || bank < -2147483648 || bank > 2147483647)
+      throw new Error('Guild bank LONG overflow');
+    ((c.guilds ??= {})[id] ??= structuredClone(guild)).bank = bank;
+    return 0;
+  });
+  bindings.set('GETGUILDSPRITE', ([id], c) => (id >= 1 && id <= 255 ? (guildAt(c, id)?.sprite ?? 0) : 0));
+}
+
+// Tile, character and monster effects.
+function installEffectServices(self, {bindings, emitEffect, playerAt}) {
+  bindings.set('CREATETILEEFFECT', ([id, x, y, sprite, speed, totalFrames, loopCount, endSound], c) => {
+    const map = self.maps.get(id);
+    if (!map) return 0;
+    return emitEffect(c, {
+      kind: 'tile',
+      mapId: id,
+      x: Math.max(0, Math.min(map.width - 1, x)),
+      y: Math.max(0, Math.min(map.height - 1, y)),
+      sprite,
+      speed,
+      totalFrames,
+      loopCount,
+      endSound,
+    });
+  });
+  bindings.set(
+    'CREATECHARACTEREFFECT',
+    ([id, player, sprite, speed, totalFrames, loopCount, endSound], c) => {
+      if (!playerIndex(player)) return 0; // Chr$(Player) of a bad index draws nothing
+      return emitEffect(c, {
+        kind: 'character',
+        mapId: id,
+        player,
+        sprite,
+        speed,
+        totalFrames,
+        loopCount,
+        endSound,
+      });
+    },
+  );
+  bindings.set('CREATEMONSTEREFFECT', ([id, player, index, sprite, speed, totalFrames, endSound], c) => {
+    if (!playerIndex(player) || !self.mapSlots.monster(id, index))
+      throw new Error('Invalid monster effect target');
+    const source = playerAt(c, player)?.state;
+    if (!source) throw new Error('Unavailable monster effect source');
+    // Opcode99 subtype3 reads total frames from speed's LOW BYTE, not its
+    // transmitted frame-count byte (DirectXClient/modProcess.bas:1895).
+    return emitEffect(c, {
+      kind: 'monster',
+      mapId: id,
+      index,
+      x: source.x,
+      y: source.y,
+      sprite,
+      speed,
+      totalFrames: speed & 255,
+      loopCount: 0,
+      endSound,
+    });
+  });
+}
+
+// Resetting maps and areas, warping players.
+function installMapServices(self, {bindings, draw, playerAt, resetAreas, stateAt}) {
+  bindings.set('RESETMAP', ([id], c) => resetAreas(c, self.mapSlots.all(id)));
+  bindings.set('RESETMAPAREA', ([id, x1, y1, x2, y2], c) =>
+    resetAreas(
+      c,
+      self.mapSlots.all(id).filter(a => a.x1 <= x2 && a.x2 >= x1 && a.y1 <= y2 && a.y2 >= y1),
+    ),
+  );
+  bindings.set('PLAYERWARP', ([p, id, x, y], c, vm) => {
+    if (!playerIndex(p) || !Number.isInteger(id) || id < 1 || id > 3000) return 0;
+    const destination = self.maps.get(id);
+    if (!destination) throw new Error('Unavailable original warp map');
+    if (!inBounds(destination, x, y)) return 0;
+    const session = playerAt(c, p);
+    if (!session) return 0;
+    const caps = {
+      stateAt: id => stateAt(c, id),
+      playerAt,
+      draw,
+      invoke: (name, args) => self.call(vm, c, name, args),
+    };
+    const from = self.mapSlots.of(session);
+    if (from) self.part(c, p, caps, from);
+    Object.assign(session.state, {mapId: id, x, y});
+    if (p === c.playerId) c.mapId = id;
+    const to = self.mapSlots.of(session);
+    if (to) self.join(c, p, caps, to);
+    if (session.combat) session.combat.areaId = to?.id ?? null;
+    self.transition(c, p, caps, {mapId: id, x, y});
+    return 0;
+  });
 }

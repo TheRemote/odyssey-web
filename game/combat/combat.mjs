@@ -369,27 +369,6 @@ export class SourceCombat {
     const registry = this.scripts.runtime.registry;
     // World.Flag(0–255) is one server-wide table (modScript.bas GetFlag/SetFlag), not per player.
     this.scriptFlags ??= {};
-    registry.set(
-      'GETFLAG',
-      Object.assign(
-        ([index]) =>
-          Number.isInteger(index) && index >= 0 && index <= 255 ? (this.scriptFlags[index] ?? 0) : 0,
-        {routesPlayers: true},
-      ),
-    );
-    registry.set(
-      'SETFLAG',
-      Object.assign(
-        ([index, value]) => {
-          if (Number.isInteger(index) && index >= 0 && index <= 255 && Number.isInteger(value)) {
-            if (value === 0) delete this.scriptFlags[index];
-            else this.scriptFlags[index] = value;
-          }
-          return 0;
-        },
-        {routesPlayers: true},
-      ),
-    );
     // modScript.bas SetOutdoorLight: one server-wide light level sent to every client.
     this.outdoorLight ??= 0;
     // World-wide output: GlobalMessage/MapMessage (SendAll/SendToMap) and
@@ -402,21 +381,6 @@ export class SourceCombat {
       if (typeof v !== 'string') throw new Error('ANSI context');
       return v;
     };
-    // CreateMapFloatText (SendToMap): any map, not only the host's.
-    registry.set(
-      'CREATEMAPFLOATTEXT',
-      Object.assign(
-        ([id, x, y, message, color], c) => {
-          const map = this.maps.get(id);
-          if (!map || !inBounds(map, x, y)) return 0;
-          const list = (c.floatTexts ??= []);
-          if (list.length >= 100) return 0;
-          list.push({mapId: id, x, y, text: text(message), color: ((color % 16) + 16) % 16});
-          return 0;
-        },
-        {routesPlayers: true},
-      ),
-    );
     // Map(m).Monster(i) on any map, from the shared monster table (empty slot = zeros).
     // A script's monster index is area ordinal * 21 + slot on the world map.
     const liveMonster = (c, id, index) => {
@@ -426,264 +390,9 @@ export class SourceCombat {
         ? ((c.monsterMaps?.[at.area.id]?.monsters ?? []).find(m => m.index === at.slot) ?? null)
         : null;
     };
-    registry.set(
-      'GETMONSTERTARGET',
-      Object.assign(
-        ([id, index], c) => {
-          const m = liveMonster(c, id, index);
-          if (!Number.isInteger(m?.target)) return 0;
-          if (!m.targetIsMonster) return m.target;
-          const at = this.services.mapSlots.monster(id, index);
-          return monsterIndex(at.area, m.target);
-        },
-        {routesPlayers: true},
-      ),
-    );
-    registry.set(
-      'SETMONSTERTARGET',
-      Object.assign(
-        ([id, index, p], c) => {
-          const m = liveMonster(c, id, index);
-          if (m && Number.isInteger(p) && p >= 1 && p <= 80) {
-            m.target = p;
-            m.targetIsMonster = false;
-          }
-          return 0;
-        },
-        {routesPlayers: true},
-      ),
-    );
-    for (const [name, field] of [
-      ['GETMONSTERTYPE', 'monsterId'],
-      ['GETMONSTERX', 'x'],
-      ['GETMONSTERY', 'y'],
-      ['GETMONSTERHP', 'hp'],
-    ]) {
-      const own = registry.get(name);
-      if (!own) continue;
-      registry.set(
-        name,
-        Object.assign(
-          (args, c) => {
-            const [id, index] = args;
-            const m = liveMonster(c, id, index);
-            return Number.isInteger(m?.[field]) ? m[field] : 0;
-          },
-          {routesPlayers: true},
-        ),
-      );
-    }
-    registry.set(
-      'GETGUILDHALL',
-      Object.assign(([id]) => guild(id)?.hall ?? 0, {routesPlayers: true}),
-    );
-    // modScript.bas CanAttackPlayer: same map, both alive, not a friendly map, guilds or a PK map.
-    registry.set(
-      'CANATTACKPLAYER',
-      Object.assign(
-        ([p1, p2], c) => {
-          const a = c.players?.[p1],
-            b = c.players?.[p2];
-          if (!a || !b) return 0;
-          const map = this.maps.get(a.state.mapId);
-          if (!map || a.state.mapId !== b.state.mapId || a.death || b.death) return 0;
-          const fa = zoneAt(map, a.state.x, a.state.y).flags,
-            fb = zoneAt(map, b.state.x, b.state.y).flags;
-          if (fa & 1 || fb & 1) return 0;
-          const pk = (fa & 64) !== 0 && (fb & 64) !== 0;
-          return (a.guild > 0 || pk) && (b.guild > 0 || pk) ? -1 : 0;
-        },
-        {routesPlayers: true},
-      ),
-    );
-    // CreatePlayerEffect (opcode 99 subtype 4): an effect travelling from one player to another.
-    registry.set(
-      'CREATEPLAYEREFFECT',
-      Object.assign(
-        ([id, from, to, sprite, speed, totalFrames, endSound], c) => {
-          const source = c.players?.[from],
-            target = c.players?.[to];
-          if (!(id >= 1 && id <= 3000) || !source || !target) return 0;
-          if (
-            ![sprite, totalFrames, endSound].every(v => Number.isInteger(v) && v >= 0 && v <= 255) ||
-            !Number.isInteger(speed) ||
-            speed < 0 ||
-            speed > 65535
-          )
-            return 0;
-          if (!Object.values(c.players).some(s => s.state.mapId === id)) return 0;
-          const list = (c.visualEffects ??= []);
-          if (list.length >= 100) return 0;
-          list.push({
-            id: randomUUID(),
-            at: c.now,
-            kind: 'player',
-            mapId: id,
-            player: to,
-            x: source.state.x,
-            y: source.state.y,
-            sprite,
-            speed,
-            totalFrames,
-            loopCount: 0,
-            endSound,
-          });
-          return 0;
-        },
-        {routesPlayers: true},
-      ),
-    );
-    registry.set(
-      'GLOBALMESSAGE',
-      Object.assign(
-        ([message, color], c) => {
-          broadcast(c, {map: null, text: text(message), color: ((color % 16) + 16) % 16});
-          return 0;
-        },
-        {routesPlayers: true},
-      ),
-    );
-    registry.set(
-      'MAPMESSAGE',
-      Object.assign(
-        ([id, message, color], c) => {
-          if (id >= 1 && id <= 3000)
-            broadcast(c, {map: id, text: text(message), color: ((color % 16) + 16) % 16});
-          return 0;
-        },
-        {routesPlayers: true},
-      ),
-    );
-    registry.set(
-      'PLAYCUSTOMWAV',
-      Object.assign(
-        ([p, sound], c) => {
-          if (c.players?.[p] && sound >= 1 && sound <= 255) broadcast(c, {map: null, player: p, sound});
-          return 0;
-        },
-        {routesPlayers: true},
-      ),
-    );
-    // Map(Index).NumPlayers / FindPlayer over the live roster.
-    registry.set(
-      'GETMAPPLAYERCOUNT',
-      Object.assign(([id], c) => Object.values(c.players ?? {}).filter(s => s.state?.mapId === id).length, {
-        routesPlayers: true,
-      }),
-    );
-    registry.set(
-      'FINDPLAYER',
-      Object.assign(
-        ([name], c) => {
-          const n = text(name).toUpperCase();
-          const hit = Object.entries(c.players ?? {}).find(
-            ([, s]) => String(s.name ?? '').toUpperCase() === n,
-          );
-          return hit ? Number(hit[0]) : 0;
-        },
-        {routesPlayers: true},
-      ),
-    );
     // Guild(1–255) record getters/setters on the shared guild table.
     const guild = id =>
       Number.isInteger(id) && id >= 1 && id <= 255 ? (this.shared.guilds.guilds.get(id) ?? null) : null;
-    registry.set(
-      'GETGUILDNAME',
-      Object.assign(([id]) => guild(id)?.name ?? '', {routesPlayers: true}),
-    );
-    registry.set(
-      'GETGUILDSPRITE',
-      Object.assign(([id]) => guild(id)?.sprite ?? 0, {routesPlayers: true}),
-    );
-    registry.set(
-      'GETGUILDBANK',
-      Object.assign(([id]) => guild(id)?.bank ?? 0, {routesPlayers: true}),
-    );
-    registry.set(
-      'SETGUILDBANK',
-      Object.assign(
-        ([id, bank]) => {
-          const g = guild(id);
-          if (g?.name && Number.isInteger(bank)) g.bank = bank | 0;
-          return 0;
-        },
-        {routesPlayers: true},
-      ),
-    );
-    registry.set(
-      'GETGUILDMEMBERCOUNT',
-      Object.assign(
-        ([id]) => {
-          const g = guild(id);
-          return g ? Object.keys(g.members ?? {}).length : 0;
-        },
-        {routesPlayers: true},
-      ),
-    );
-    // modSecurity.bas BanPlayer via the script wrapper: banner "Script Ban"; gods are exempt.
-    registry.set(
-      'BANPLAYER',
-      Object.assign(
-        ([p, days, reason], c) => {
-          const target = c.players?.[p];
-          if (!target || (target.access ?? 0) >= 4 || !Number.isInteger(days) || days < 0) return 0;
-          const acc = this.shared.accounts?.accounts?.get(target.accountUsername);
-          if (!acc) return 0;
-          const today = new Date(c.now ?? this.now());
-          today.setHours(0, 0, 0, 0);
-          acc.ban = {
-            until: today.getTime() + Math.min(days, 36500) * 86400000,
-            reason: text(reason),
-            by: 'Script Ban',
-          };
-          broadcast(c, {
-            map: null,
-            text: `${target.name} has been banned${reason ? `: ${reason}` : ''}`,
-            color: 15,
-          });
-          const id = [...(this.live?.clients ?? [])].find(([, client]) => client.slot === p)?.[0];
-          if (id)
-            setImmediate(() => {
-              try {
-                if (acc.ban) this.live.evict(id, `You have been banned${reason ? `: ${reason}` : '.'}`);
-              } catch (error) {
-                console.error('Could not disconnect a banned player:', error);
-              }
-            });
-          return 0;
-        },
-        {routesPlayers: true},
-      ),
-    );
-    // modScript.bas BootPlayer → modSecurity.bas BootPlayer (booter 0, the script):
-    // everyone else sees "<name> has been booted: <reason>"; access 4 cannot be booted.
-    registry.set(
-      'BOOTPLAYER',
-      Object.assign(
-        ([p, reason], c) => {
-          const target = c.players?.[p];
-          if (!target || (target.access ?? 0) >= 4) return 0;
-          const why = text(reason);
-          broadcast(c, {
-            map: null,
-            text: `${target.name} has been booted${why ? `: ${why}` : '!'}`,
-            color: 15,
-            except: [p],
-          });
-          const id = [...(this.live?.clients ?? [])].find(([, client]) => client.slot === p)?.[0];
-          if (id)
-            setImmediate(() => {
-              try {
-                this.live.evict(id, `You have been booted from The Odyssey${why ? `: ${why}` : '!'}`);
-              } catch (error) {
-                console.error('Could not disconnect a booted player:', error);
-              }
-            });
-          return 0;
-        },
-        {routesPlayers: true},
-      ),
-    );
     // ReadIniStr/WriteIniStr (modScript.bas ReadStrScript/WriteStrScript): the
     // original kept these in scriptini\<file>.ini. The player market (MARS*) and
     // guild boards depend on them; here they live in the persisted world save.
@@ -693,58 +402,6 @@ export class SourceCombat {
       if (file.length >= 16) return null;
       return [file.toUpperCase(), text(heading).toUpperCase(), text(name).toUpperCase()];
     };
-    registry.set(
-      'READINISTR',
-      Object.assign(
-        ([file, heading, name, fallback]) => {
-          const k = iniKey(file, heading, name);
-          if (!k) return '';
-          const v = this.scriptIni[k[0]]?.[k[1]]?.[k[2]];
-          return typeof v === 'string' ? v : text(fallback);
-        },
-        {routesPlayers: true},
-      ),
-    );
-    registry.set(
-      'WRITEINISTR',
-      Object.assign(
-        ([file, heading, name, data]) => {
-          const k = iniKey(file, heading, name);
-          if (!k) return 0;
-          const value = text(data).slice(0, 254);
-          const section = ((this.scriptIni[k[0]] ??= {})[k[1]] ??= {});
-          if (value === '') delete section[k[2]];
-          else section[k[2]] = value;
-          return 0;
-        },
-        {routesPlayers: true},
-      ),
-    );
-    registry.set(
-      'READINIINT',
-      Object.assign(
-        ([file, heading, name, fallback]) => {
-          // GetPrivateProfileInt: the value's leading integer; default when absent.
-          const k = iniKey(file, heading, name);
-          if (!k) return 0;
-          const v = this.scriptIni[k[0]]?.[k[1]]?.[k[2]];
-          if (typeof v !== 'string') return fallback | 0;
-          const m = /^\s*[-+]?\d+/.exec(v);
-          return m ? Number(m[0]) | 0 : 0;
-        },
-        {routesPlayers: true},
-      ),
-    );
-    registry.set(
-      'GETPLAYERIP',
-      Object.assign(
-        ([p], c) => {
-          const ip = c.players?.[p]?.ip;
-          return typeof ip === 'string' && /^[\x20-\x7e]*$/.test(ip) ? ip : '';
-        },
-        {routesPlayers: true},
-      ),
-    );
     // World-merge natives (docs/world-merge.md): converted scripts use these where an
     // original map is now part of a bigger one.
     const inRect = (s, id, x1, y1, x2, y2) =>
@@ -753,191 +410,40 @@ export class SourceCombat {
       Object.entries(c.players ?? {})
         .filter(([, s]) => inRect(s, id, x1, y1, x2, y2))
         .map(([slot]) => Number(slot));
-    registry.set(
-      'PLAYERINAREA',
-      Object.assign(
-        ([p, id, x1, y1, x2, y2], c) =>
-          inRect(c.players?.[p] ?? (p === c.playerId ? c.session : null), id, x1, y1, x2, y2) ? -1 : 0,
-        {routesPlayers: true},
-      ),
-    );
-    registry.set(
-      'GETAREAPLAYERCOUNT',
-      Object.assign(([id, x1, y1, x2, y2], c) => slotsIn(c, id, x1, y1, x2, y2).length, {
-        routesPlayers: true,
-      }),
-    );
-    registry.set(
-      'MAPAREAMESSAGE',
-      Object.assign(
-        ([id, x1, y1, x2, y2, message, color], c) => {
-          for (const p of slotsIn(c, id, x1, y1, x2, y2))
-            broadcast(c, {map: null, player: p, text: text(message), color: ((color % 16) + 16) % 16});
-          return 0;
-        },
-        {routesPlayers: true},
-      ),
-    );
-    registry.set(
-      'MAPAREAMESSAGEALLBUT',
-      Object.assign(
-        ([id, x1, y1, x2, y2, but, message, color], c) => {
-          for (const p of slotsIn(c, id, x1, y1, x2, y2))
-            if (p !== but)
-              broadcast(c, {map: null, player: p, text: text(message), color: ((color % 16) + 16) % 16});
-          return 0;
-        },
-        {routesPlayers: true},
-      ),
-    );
     const nearby = (c, p) => {
       const s = c.players?.[p];
       return s ? {mapId: s.state.mapId, x: s.state.x, y: s.state.y} : null;
     };
-    registry.set(
-      'NEARBYMESSAGE',
-      Object.assign(
-        ([p, message, color], c) => {
-          const near = nearby(c, p);
-          if (near) broadcast(c, {map: null, near, text: text(message), color: ((color % 16) + 16) % 16});
-          return 0;
-        },
-        {routesPlayers: true},
-      ),
-    );
-    registry.set(
-      'NEARBYMESSAGEALLBUT',
-      Object.assign(
-        ([p, but, message, color], c) => {
-          const near = nearby(c, p);
-          if (near)
-            broadcast(c, {
-              map: null,
-              near,
-              text: text(message),
-              color: ((color % 16) + 16) % 16,
-              except: [but],
-            });
-          return 0;
-        },
-        {routesPlayers: true},
-      ),
-    );
     const zone = (id, x, y) => {
       const map = this.maps.get(id);
       return map && inBounds(map, x, y) ? zoneAt(map, x, y) : null;
     };
-    registry.set(
-      'GETZONENAME',
-      Object.assign(([id, x, y]) => zone(id, x, y)?.name ?? '', {routesPlayers: true}),
-    );
-    registry.set(
-      'GETZONEISFRIENDLY',
-      Object.assign(([id, x, y]) => (zone(id, x, y)?.flags & 1 ? -1 : 0), {routesPlayers: true}),
-    );
-    registry.set(
-      'GETZONEISPK',
-      Object.assign(([id, x, y]) => (zone(id, x, y)?.flags & 64 ? -1 : 0), {routesPlayers: true}),
-    );
     // Quests (game/quests/quests.mjs): CompleteQuest(Player, Quest) marks it complete for the
     // player (once; it clears a waypoint to it) and tells them; QuestCompleted(Player, Quest)
     // is -1 when they have completed it.
     const questPlayer = (c, p) => c.players?.[p] ?? (p === c.playerId ? c.session : null);
-    registry.set(
-      'COMPLETEQUEST',
-      Object.assign(
-        ([p, id], c) => {
-          const s = questPlayer(c, p),
-            quest = this.quests?.find(q => q.id === id);
-          if (!s || !quest) return 0;
-          const progress = s.quests ?? (s.quests = {completed: [], waypoint: 0});
-          if (progress.completed.includes(id)) return 0;
-          progress.completed.push(id);
-          if (progress.waypoint === id) progress.waypoint = 0;
-          broadcast(c, {map: null, player: p, text: text(`Quest complete: ${quest.name}!`), color: 14});
-          return 0;
-        },
-        {routesPlayers: true},
-      ),
-    );
-    registry.set(
-      'QUESTCOMPLETED',
-      Object.assign(([p, id], c) => (questPlayer(c, p)?.quests?.completed.includes(id) ? -1 : 0), {
-        routesPlayers: true,
-      }),
-    );
-    registry.set(
-      'GETZONEISARENA',
-      Object.assign(([id, x, y]) => (zone(id, x, y)?.flags & 128 ? -1 : 0), {routesPlayers: true}),
-    );
-    // The first script monster/object index of the area at (x, y): an original map's
-    // slot k on a merged map is GetMonsterBase(...) + k.
-    // The area a player stands in: its id is the original map number of that block.
-    registry.set(
-      'GETPLAYERAREA',
-      Object.assign(
-        ([p], c) => {
-          const s = c.players?.[p] ?? (p === c.playerId ? c.session : null);
-          return s ? (this.services.mapSlots.of(s)?.id ?? 0) : 0;
-        },
-        {routesPlayers: true},
-      ),
-    );
-    registry.set(
-      'GETMONSTERBASE',
-      Object.assign(
-        ([id, x, y]) => {
-          const a = this.services.mapSlots.at(id, x, y);
-          return a ? monsterIndex(a, 0) : 0;
-        },
-        {routesPlayers: true},
-      ),
-    );
-    registry.set(
-      'GETOBJECTBASE',
-      Object.assign(
-        ([id, x, y]) => {
-          const a = this.services.mapSlots.at(id, x, y);
-          return a ? objectIndex(a, 0) : 0;
-        },
-        {routesPlayers: true},
-      ),
-    );
-    registry.set(
-      'GETMAPWIDTH',
-      Object.assign(([id]) => this.maps.get(id)?.width ?? 0, {routesPlayers: true}),
-    );
-    registry.set(
-      'GETMAPHEIGHT',
-      Object.assign(([id]) => this.maps.get(id)?.height ?? 0, {routesPlayers: true}),
-    );
-    // The light follows the world clock (server.mjs): onSetLight moves the clock to that light
-    // (a GM's /light); without it (tests, the bare engine) the level is set as before.
-    registry.set(
-      'SETOUTDOORLIGHT',
-      Object.assign(
-        ([light]) => {
-          if (!Number.isInteger(light)) return 0;
-          if (this.onSetLight) this.onSetLight(light & 255);
-          else this.outdoorLight = light & 255;
-          return 0;
-        },
-        {routesPlayers: true},
-      ),
-    );
-    // modScript.bas OpenDoor: any tile becomes passable for ten seconds for everyone on the map.
-    registry.set(
-      'OPENDOOR',
-      Object.assign(
-        ([id, x, y], c) => {
-          const map = Number.isInteger(id) ? this.maps.get(id) : null;
-          if (!map || !inBounds(map, x, y)) return 0;
-          const r = this.shared.doors.openOrdinaryDoor(id, x, y, c.now ?? this.now());
-          return r.ok ? 1 : 0;
-        },
-        {routesPlayers: true},
-      ),
-    );
+
+    // The natives by theme (below the class); each gets the helpers above that it uses.
+    const helpers = {
+      broadcast,
+      guild,
+      inRect,
+      iniKey,
+      liveMonster,
+      nearby,
+      questPlayer,
+      registry,
+      slotsIn,
+      text,
+      zone,
+    };
+    installLiveFlagNatives(this, helpers);
+    installLiveMessageNatives(this, helpers);
+    installLiveMonsterNatives(this, helpers);
+    installLiveGuildNatives(this, helpers);
+    installLivePlayerNatives(this, helpers);
+    installLiveWorldNatives(this, helpers);
+    installLiveQuestNatives(this, helpers);
   }
   // Run one unchanged original hook (e.g. MAPSAY<map>, BROADCAST) for a live
   // player. Returns the script's Main value (0 = continue, nonzero = Stop) and
@@ -1493,4 +999,546 @@ export class SourceCombat {
       : [];
     return {supported, message: 'Original data-driven monster spawning, AI and script contexts.', monsters};
   }
+}
+
+// World flags and INI values (one server-wide table each).
+function installLiveFlagNatives(self, {iniKey, registry, text}) {
+  registry.set(
+    'GETFLAG',
+    Object.assign(
+      ([index]) =>
+        Number.isInteger(index) && index >= 0 && index <= 255 ? (self.scriptFlags[index] ?? 0) : 0,
+      {routesPlayers: true},
+    ),
+  );
+  registry.set(
+    'SETFLAG',
+    Object.assign(
+      ([index, value]) => {
+        if (Number.isInteger(index) && index >= 0 && index <= 255 && Number.isInteger(value)) {
+          if (value === 0) delete self.scriptFlags[index];
+          else self.scriptFlags[index] = value;
+        }
+        return 0;
+      },
+      {routesPlayers: true},
+    ),
+  );
+  registry.set(
+    'READINISTR',
+    Object.assign(
+      ([file, heading, name, fallback]) => {
+        const k = iniKey(file, heading, name);
+        if (!k) return '';
+        const v = self.scriptIni[k[0]]?.[k[1]]?.[k[2]];
+        return typeof v === 'string' ? v : text(fallback);
+      },
+      {routesPlayers: true},
+    ),
+  );
+  registry.set(
+    'WRITEINISTR',
+    Object.assign(
+      ([file, heading, name, data]) => {
+        const k = iniKey(file, heading, name);
+        if (!k) return 0;
+        const value = text(data).slice(0, 254);
+        const section = ((self.scriptIni[k[0]] ??= {})[k[1]] ??= {});
+        if (value === '') delete section[k[2]];
+        else section[k[2]] = value;
+        return 0;
+      },
+      {routesPlayers: true},
+    ),
+  );
+  registry.set(
+    'READINIINT',
+    Object.assign(
+      ([file, heading, name, fallback]) => {
+        // GetPrivateProfileInt: the value's leading integer; default when absent.
+        const k = iniKey(file, heading, name);
+        if (!k) return 0;
+        const v = self.scriptIni[k[0]]?.[k[1]]?.[k[2]];
+        if (typeof v !== 'string') return fallback | 0;
+        const m = /^\s*[-+]?\d+/.exec(v);
+        return m ? Number(m[0]) | 0 : 0;
+      },
+      {routesPlayers: true},
+    ),
+  );
+}
+
+// Messages and effects to players, a map or an area.
+function installLiveMessageNatives(self, {broadcast, nearby, registry, slotsIn, text}) {
+  // CreateMapFloatText (SendToMap): any map, not only the host's.
+  registry.set(
+    'CREATEMAPFLOATTEXT',
+    Object.assign(
+      ([id, x, y, message, color], c) => {
+        const map = self.maps.get(id);
+        if (!map || !inBounds(map, x, y)) return 0;
+        const list = (c.floatTexts ??= []);
+        if (list.length >= 100) return 0;
+        list.push({mapId: id, x, y, text: text(message), color: ((color % 16) + 16) % 16});
+        return 0;
+      },
+      {routesPlayers: true},
+    ),
+  );
+  // CreatePlayerEffect (opcode 99 subtype 4): an effect travelling from one player to another.
+  registry.set(
+    'CREATEPLAYEREFFECT',
+    Object.assign(
+      ([id, from, to, sprite, speed, totalFrames, endSound], c) => {
+        const source = c.players?.[from],
+          target = c.players?.[to];
+        if (!(id >= 1 && id <= 3000) || !source || !target) return 0;
+        if (
+          ![sprite, totalFrames, endSound].every(v => Number.isInteger(v) && v >= 0 && v <= 255) ||
+          !Number.isInteger(speed) ||
+          speed < 0 ||
+          speed > 65535
+        )
+          return 0;
+        if (!Object.values(c.players).some(s => s.state.mapId === id)) return 0;
+        const list = (c.visualEffects ??= []);
+        if (list.length >= 100) return 0;
+        list.push({
+          id: randomUUID(),
+          at: c.now,
+          kind: 'player',
+          mapId: id,
+          player: to,
+          x: source.state.x,
+          y: source.state.y,
+          sprite,
+          speed,
+          totalFrames,
+          loopCount: 0,
+          endSound,
+        });
+        return 0;
+      },
+      {routesPlayers: true},
+    ),
+  );
+  registry.set(
+    'GLOBALMESSAGE',
+    Object.assign(
+      ([message, color], c) => {
+        broadcast(c, {map: null, text: text(message), color: ((color % 16) + 16) % 16});
+        return 0;
+      },
+      {routesPlayers: true},
+    ),
+  );
+  registry.set(
+    'MAPMESSAGE',
+    Object.assign(
+      ([id, message, color], c) => {
+        if (id >= 1 && id <= 3000)
+          broadcast(c, {map: id, text: text(message), color: ((color % 16) + 16) % 16});
+        return 0;
+      },
+      {routesPlayers: true},
+    ),
+  );
+  registry.set(
+    'PLAYCUSTOMWAV',
+    Object.assign(
+      ([p, sound], c) => {
+        if (c.players?.[p] && sound >= 1 && sound <= 255) broadcast(c, {map: null, player: p, sound});
+        return 0;
+      },
+      {routesPlayers: true},
+    ),
+  );
+  registry.set(
+    'MAPAREAMESSAGE',
+    Object.assign(
+      ([id, x1, y1, x2, y2, message, color], c) => {
+        for (const p of slotsIn(c, id, x1, y1, x2, y2))
+          broadcast(c, {map: null, player: p, text: text(message), color: ((color % 16) + 16) % 16});
+        return 0;
+      },
+      {routesPlayers: true},
+    ),
+  );
+  registry.set(
+    'MAPAREAMESSAGEALLBUT',
+    Object.assign(
+      ([id, x1, y1, x2, y2, but, message, color], c) => {
+        for (const p of slotsIn(c, id, x1, y1, x2, y2))
+          if (p !== but)
+            broadcast(c, {map: null, player: p, text: text(message), color: ((color % 16) + 16) % 16});
+        return 0;
+      },
+      {routesPlayers: true},
+    ),
+  );
+  registry.set(
+    'NEARBYMESSAGE',
+    Object.assign(
+      ([p, message, color], c) => {
+        const near = nearby(c, p);
+        if (near) broadcast(c, {map: null, near, text: text(message), color: ((color % 16) + 16) % 16});
+        return 0;
+      },
+      {routesPlayers: true},
+    ),
+  );
+  registry.set(
+    'NEARBYMESSAGEALLBUT',
+    Object.assign(
+      ([p, but, message, color], c) => {
+        const near = nearby(c, p);
+        if (near)
+          broadcast(c, {
+            map: null,
+            near,
+            text: text(message),
+            color: ((color % 16) + 16) % 16,
+            except: [but],
+          });
+        return 0;
+      },
+      {routesPlayers: true},
+    ),
+  );
+}
+
+// Monsters in the live world: targets, base records.
+function installLiveMonsterNatives(self, {liveMonster, registry}) {
+  registry.set(
+    'GETMONSTERTARGET',
+    Object.assign(
+      ([id, index], c) => {
+        const m = liveMonster(c, id, index);
+        if (!Number.isInteger(m?.target)) return 0;
+        if (!m.targetIsMonster) return m.target;
+        const at = self.services.mapSlots.monster(id, index);
+        return monsterIndex(at.area, m.target);
+      },
+      {routesPlayers: true},
+    ),
+  );
+  registry.set(
+    'SETMONSTERTARGET',
+    Object.assign(
+      ([id, index, p], c) => {
+        const m = liveMonster(c, id, index);
+        if (m && Number.isInteger(p) && p >= 1 && p <= 80) {
+          m.target = p;
+          m.targetIsMonster = false;
+        }
+        return 0;
+      },
+      {routesPlayers: true},
+    ),
+  );
+  for (const [name, field] of [
+    ['GETMONSTERTYPE', 'monsterId'],
+    ['GETMONSTERX', 'x'],
+    ['GETMONSTERY', 'y'],
+    ['GETMONSTERHP', 'hp'],
+  ]) {
+    const own = registry.get(name);
+    if (!own) continue;
+    registry.set(
+      name,
+      Object.assign(
+        (args, c) => {
+          const [id, index] = args;
+          const m = liveMonster(c, id, index);
+          return Number.isInteger(m?.[field]) ? m[field] : 0;
+        },
+        {routesPlayers: true},
+      ),
+    );
+  }
+  registry.set(
+    'GETMONSTERBASE',
+    Object.assign(
+      ([id, x, y]) => {
+        const a = self.services.mapSlots.at(id, x, y);
+        return a ? monsterIndex(a, 0) : 0;
+      },
+      {routesPlayers: true},
+    ),
+  );
+}
+
+// Guilds: names, sprites, banks, halls, members.
+function installLiveGuildNatives(self, {guild, registry}) {
+  registry.set(
+    'GETGUILDHALL',
+    Object.assign(([id]) => guild(id)?.hall ?? 0, {routesPlayers: true}),
+  );
+  registry.set(
+    'GETGUILDNAME',
+    Object.assign(([id]) => guild(id)?.name ?? '', {routesPlayers: true}),
+  );
+  registry.set(
+    'GETGUILDSPRITE',
+    Object.assign(([id]) => guild(id)?.sprite ?? 0, {routesPlayers: true}),
+  );
+  registry.set(
+    'GETGUILDBANK',
+    Object.assign(([id]) => guild(id)?.bank ?? 0, {routesPlayers: true}),
+  );
+  registry.set(
+    'SETGUILDBANK',
+    Object.assign(
+      ([id, bank]) => {
+        const g = guild(id);
+        if (g?.name && Number.isInteger(bank)) g.bank = bank | 0;
+        return 0;
+      },
+      {routesPlayers: true},
+    ),
+  );
+  registry.set(
+    'GETGUILDMEMBERCOUNT',
+    Object.assign(
+      ([id]) => {
+        const g = guild(id);
+        return g ? Object.keys(g.members ?? {}).length : 0;
+      },
+      {routesPlayers: true},
+    ),
+  );
+}
+
+// Players in the live world: finding, counting, areas, banning and booting.
+function installLivePlayerNatives(self, {broadcast, inRect, registry, slotsIn, text}) {
+  // modScript.bas CanAttackPlayer: same map, both alive, not a friendly map, guilds or a PK map.
+  registry.set(
+    'CANATTACKPLAYER',
+    Object.assign(
+      ([p1, p2], c) => {
+        const a = c.players?.[p1],
+          b = c.players?.[p2];
+        if (!a || !b) return 0;
+        const map = self.maps.get(a.state.mapId);
+        if (!map || a.state.mapId !== b.state.mapId || a.death || b.death) return 0;
+        const fa = zoneAt(map, a.state.x, a.state.y).flags,
+          fb = zoneAt(map, b.state.x, b.state.y).flags;
+        if (fa & 1 || fb & 1) return 0;
+        const pk = (fa & 64) !== 0 && (fb & 64) !== 0;
+        return (a.guild > 0 || pk) && (b.guild > 0 || pk) ? -1 : 0;
+      },
+      {routesPlayers: true},
+    ),
+  );
+  // Map(Index).NumPlayers / FindPlayer over the live roster.
+  registry.set(
+    'GETMAPPLAYERCOUNT',
+    Object.assign(([id], c) => Object.values(c.players ?? {}).filter(s => s.state?.mapId === id).length, {
+      routesPlayers: true,
+    }),
+  );
+  registry.set(
+    'FINDPLAYER',
+    Object.assign(
+      ([name], c) => {
+        const n = text(name).toUpperCase();
+        const hit = Object.entries(c.players ?? {}).find(([, s]) => String(s.name ?? '').toUpperCase() === n);
+        return hit ? Number(hit[0]) : 0;
+      },
+      {routesPlayers: true},
+    ),
+  );
+  // modSecurity.bas BanPlayer via the script wrapper: banner "Script Ban"; gods are exempt.
+  registry.set(
+    'BANPLAYER',
+    Object.assign(
+      ([p, days, reason], c) => {
+        const target = c.players?.[p];
+        if (!target || (target.access ?? 0) >= 4 || !Number.isInteger(days) || days < 0) return 0;
+        const acc = self.shared.accounts?.accounts?.get(target.accountUsername);
+        if (!acc) return 0;
+        const today = new Date(c.now ?? self.now());
+        today.setHours(0, 0, 0, 0);
+        acc.ban = {
+          until: today.getTime() + Math.min(days, 36500) * 86400000,
+          reason: text(reason),
+          by: 'Script Ban',
+        };
+        broadcast(c, {
+          map: null,
+          text: `${target.name} has been banned${reason ? `: ${reason}` : ''}`,
+          color: 15,
+        });
+        const id = [...(self.live?.clients ?? [])].find(([, client]) => client.slot === p)?.[0];
+        if (id)
+          setImmediate(() => {
+            try {
+              if (acc.ban) self.live.evict(id, `You have been banned${reason ? `: ${reason}` : '.'}`);
+            } catch (error) {
+              console.error('Could not disconnect a banned player:', error);
+            }
+          });
+        return 0;
+      },
+      {routesPlayers: true},
+    ),
+  );
+  // modScript.bas BootPlayer → modSecurity.bas BootPlayer (booter 0, the script):
+  // everyone else sees "<name> has been booted: <reason>"; access 4 cannot be booted.
+  registry.set(
+    'BOOTPLAYER',
+    Object.assign(
+      ([p, reason], c) => {
+        const target = c.players?.[p];
+        if (!target || (target.access ?? 0) >= 4) return 0;
+        const why = text(reason);
+        broadcast(c, {
+          map: null,
+          text: `${target.name} has been booted${why ? `: ${why}` : '!'}`,
+          color: 15,
+          except: [p],
+        });
+        const id = [...(self.live?.clients ?? [])].find(([, client]) => client.slot === p)?.[0];
+        if (id)
+          setImmediate(() => {
+            try {
+              self.live.evict(id, `You have been booted from The Odyssey${why ? `: ${why}` : '!'}`);
+            } catch (error) {
+              console.error('Could not disconnect a booted player:', error);
+            }
+          });
+        return 0;
+      },
+      {routesPlayers: true},
+    ),
+  );
+  registry.set(
+    'GETPLAYERIP',
+    Object.assign(
+      ([p], c) => {
+        const ip = c.players?.[p]?.ip;
+        return typeof ip === 'string' && /^[\x20-\x7e]*$/.test(ip) ? ip : '';
+      },
+      {routesPlayers: true},
+    ),
+  );
+  registry.set(
+    'PLAYERINAREA',
+    Object.assign(
+      ([p, id, x1, y1, x2, y2], c) =>
+        inRect(c.players?.[p] ?? (p === c.playerId ? c.session : null), id, x1, y1, x2, y2) ? -1 : 0,
+      {routesPlayers: true},
+    ),
+  );
+  registry.set(
+    'GETAREAPLAYERCOUNT',
+    Object.assign(([id, x1, y1, x2, y2], c) => slotsIn(c, id, x1, y1, x2, y2).length, {
+      routesPlayers: true,
+    }),
+  );
+  // The first script monster/object index of the area at (x, y): an original map's
+  // slot k on a merged map is GetMonsterBase(...) + k.
+  // The area a player stands in: its id is the original map number of that block.
+  registry.set(
+    'GETPLAYERAREA',
+    Object.assign(
+      ([p], c) => {
+        const s = c.players?.[p] ?? (p === c.playerId ? c.session : null);
+        return s ? (self.services.mapSlots.of(s)?.id ?? 0) : 0;
+      },
+      {routesPlayers: true},
+    ),
+  );
+}
+
+// Zones, map sizes, the outdoor light, doors, object records.
+function installLiveWorldNatives(self, {registry, zone}) {
+  registry.set(
+    'GETZONENAME',
+    Object.assign(([id, x, y]) => zone(id, x, y)?.name ?? '', {routesPlayers: true}),
+  );
+  registry.set(
+    'GETZONEISFRIENDLY',
+    Object.assign(([id, x, y]) => (zone(id, x, y)?.flags & 1 ? -1 : 0), {routesPlayers: true}),
+  );
+  registry.set(
+    'GETZONEISPK',
+    Object.assign(([id, x, y]) => (zone(id, x, y)?.flags & 64 ? -1 : 0), {routesPlayers: true}),
+  );
+  registry.set(
+    'GETZONEISARENA',
+    Object.assign(([id, x, y]) => (zone(id, x, y)?.flags & 128 ? -1 : 0), {routesPlayers: true}),
+  );
+  registry.set(
+    'GETOBJECTBASE',
+    Object.assign(
+      ([id, x, y]) => {
+        const a = self.services.mapSlots.at(id, x, y);
+        return a ? objectIndex(a, 0) : 0;
+      },
+      {routesPlayers: true},
+    ),
+  );
+  registry.set(
+    'GETMAPWIDTH',
+    Object.assign(([id]) => self.maps.get(id)?.width ?? 0, {routesPlayers: true}),
+  );
+  registry.set(
+    'GETMAPHEIGHT',
+    Object.assign(([id]) => self.maps.get(id)?.height ?? 0, {routesPlayers: true}),
+  );
+  // The light follows the world clock (server.mjs): onSetLight moves the clock to that light
+  // (a GM's /light); without it (tests, the bare engine) the level is set as before.
+  registry.set(
+    'SETOUTDOORLIGHT',
+    Object.assign(
+      ([light]) => {
+        if (!Number.isInteger(light)) return 0;
+        if (self.onSetLight) self.onSetLight(light & 255);
+        else self.outdoorLight = light & 255;
+        return 0;
+      },
+      {routesPlayers: true},
+    ),
+  );
+  // modScript.bas OpenDoor: any tile becomes passable for ten seconds for everyone on the map.
+  registry.set(
+    'OPENDOOR',
+    Object.assign(
+      ([id, x, y], c) => {
+        const map = Number.isInteger(id) ? self.maps.get(id) : null;
+        if (!map || !inBounds(map, x, y)) return 0;
+        const r = self.shared.doors.openOrdinaryDoor(id, x, y, c.now ?? self.now());
+        return r.ok ? 1 : 0;
+      },
+      {routesPlayers: true},
+    ),
+  );
+}
+
+// Quests (a web-port addition).
+function installLiveQuestNatives(self, {broadcast, questPlayer, registry, text}) {
+  registry.set(
+    'COMPLETEQUEST',
+    Object.assign(
+      ([p, id], c) => {
+        const s = questPlayer(c, p),
+          quest = self.quests?.find(q => q.id === id);
+        if (!s || !quest) return 0;
+        const progress = s.quests ?? (s.quests = {completed: [], waypoint: 0});
+        if (progress.completed.includes(id)) return 0;
+        progress.completed.push(id);
+        if (progress.waypoint === id) progress.waypoint = 0;
+        broadcast(c, {map: null, player: p, text: text(`Quest complete: ${quest.name}!`), color: 14});
+        return 0;
+      },
+      {routesPlayers: true},
+    ),
+  );
+  registry.set(
+    'QUESTCOMPLETED',
+    Object.assign(([p, id], c) => (questPlayer(c, p)?.quests?.completed.includes(id) ? -1 : 0), {
+      routesPlayers: true,
+    }),
+  );
 }
