@@ -2676,9 +2676,6 @@ input[type='range'] {
   width: 6px;
   height: 6px;
 }
-.menu-more-button {
-  grid-column: span 2;
-}
 .menu-more-button[aria-expanded='true'] {
   color: var(--gold);
 }

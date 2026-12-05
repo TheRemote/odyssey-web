@@ -409,7 +409,7 @@ function renderLights() {
   setLight('skills', ui.sidePanel === 'skills' ? 'active' : 'dim');
   setLight('quests', ui.sidePanel === 'quests' ? 'active' : 'dim');
   // More lights up for what is behind it: a guild invitation, or one of its windows open.
-  const behind = ['stats', 'guilds', 'book', 'bounties', 'report', 'options'];
+  const behind = ['stats', 'guilds', 'book', 'bounties', 'report'];
   setLight(
     'more',
     ui.current?.guild?.invite
