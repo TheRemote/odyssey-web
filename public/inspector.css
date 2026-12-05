@@ -1,12 +1,12 @@
 :root {
-  --bg: #12151d;
-  --panel: #1b1f2b;
-  --panel2: #242a39;
-  --line: #323a50;
+  --bg: #1d1711;
+  --panel: #2b2219;
+  --panel2: #392d22;
+  --line: #503e2f;
   --ink: #e6e9f2;
-  --dim: #9aa3bb;
-  --faint: #6b7390;
-  --accent: #8fa8ff;
+  --dim: #bba998;
+  --faint: #a8927e;
+  --accent: #ffc089;
   --gold: #f2d37b;
   --bad: #ff7b7b;
   --ok: #7fe0a0;
@@ -35,35 +35,35 @@ textarea {
   color: inherit;
 }
 button {
-  background: linear-gradient(#4d5675, #353c55);
-  border: 1px solid #5b6584;
+  background: linear-gradient(#755e49, #554232);
+  border: 1px solid #846d59;
   border-radius: 3px;
   padding: 4px 10px;
   cursor: pointer;
 }
 button:hover:not(:disabled) {
-  background: linear-gradient(#5d6890, #424a68);
+  background: linear-gradient(#90735a, #68523e);
 }
 button:disabled {
   opacity: 0.45;
   cursor: default;
 }
 button.primary {
-  background: linear-gradient(#6c7fc0, #3f4f8a);
-  border-color: #7f92d6;
+  background: linear-gradient(#c09168, #8a603b);
+  border-color: #d6a57b;
 }
 button.danger {
   background: linear-gradient(#9a4f4f, #6a3030);
   border-color: #b06060;
 }
 button[aria-pressed='true'] {
-  background: linear-gradient(#7c8fd6, #4a5aa0);
-  border-color: #9fb0f0;
+  background: linear-gradient(#d6a477, #a07046);
+  border-color: #f0c39b;
 }
 input,
 select,
 textarea {
-  background: #0d1017;
+  background: #17110c;
   border: 1px solid var(--line);
   border-radius: 3px;
   padding: 3px 6px;
@@ -100,7 +100,7 @@ label {
   align-items: center;
   gap: 16px;
   padding: 6px 14px;
-  background: linear-gradient(#2d3448, #1d2231);
+  background: linear-gradient(#48382a, #31251b);
   border-bottom: 1px solid var(--line);
   flex-wrap: wrap;
 }
@@ -197,13 +197,13 @@ label {
   align-items: center;
   padding: 4px 10px;
   cursor: pointer;
-  border-bottom: 1px solid #1f2433;
+  border-bottom: 1px solid #33271d;
 }
 .list li:hover {
   background: #ffffff0c;
 }
 .list li[aria-current='true'] {
-  background: #3a4470;
+  background: #705035;
 }
 .list li .id {
   color: var(--faint);
@@ -241,7 +241,7 @@ label {
   font-weight: bold;
 }
 .world-group {
-  border: 1px solid #2a3044;
+  border: 1px solid #443527;
   border-radius: 4px;
   margin: 0 0 12px;
   padding: 8px 12px;
@@ -351,7 +351,7 @@ label {
   border: 1px solid var(--line);
 }
 .code {
-  background: #0b0d13;
+  background: #130e0a;
   border: 1px solid var(--line);
   padding: 10px;
   white-space: pre;
@@ -367,8 +367,8 @@ label {
   position: fixed;
   right: 16px;
   bottom: 16px;
-  background: #26304a;
-  border: 1px solid #4a5a88;
+  background: #4a3522;
+  border: 1px solid #886547;
   padding: 8px 12px;
   border-radius: 5px;
   max-width: 420px;
@@ -473,7 +473,7 @@ label {
   grid-template-columns: auto 1fr;
   border: 1px solid var(--line);
   border-radius: 3px;
-  background: #0b0d13;
+  background: #130e0a;
   height: calc(100vh - 250px);
   min-height: 240px;
   overflow: hidden;
@@ -484,7 +484,7 @@ label {
   overflow: hidden;
   text-align: right;
   color: var(--faint);
-  background: #10131b;
+  background: #1b150f;
   border-right: 1px solid var(--line);
   font:
     12px/1.45 ui-monospace,
@@ -569,7 +569,7 @@ button.link:hover:not(:disabled) {
   height: calc(100vh - 290px);
   min-height: 320px;
   border: 1px solid var(--line);
-  background: #07080c;
+  background: #0c0906;
   cursor: crosshair;
   outline: none;
 }
@@ -639,7 +639,7 @@ ul.plain li {
 }
 .dash th,
 .dash td {
-  border-bottom: 1px solid #2a2f45;
+  border-bottom: 1px solid #453527;
   padding: 3px 6px;
   text-align: left;
   vertical-align: top;
@@ -649,11 +649,11 @@ ul.plain li {
 }
 /* Reports */
 .report {
-  border: 1px solid #3a3f55;
+  border: 1px solid #554537;
   border-radius: 4px;
   padding: 8px 10px;
   margin: 8px 0;
-  background: #1c2030;
+  background: #30241a;
 }
 .report.resolved,
 .report.dismissed {
@@ -674,7 +674,7 @@ ul.plain li {
   font-size: 11px;
   padding: 1px 6px;
   border-radius: 8px;
-  background: #55405a;
+  background: #5a4b3d;
 }
 .report-status.open {
   background: #7a3a2a;
@@ -700,4 +700,10 @@ ul.plain li {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* The brand is the page's heading (h1): no heading margins or size of its own. */
+h1.brand {
+  margin: 0;
+  font-size: inherit;
 }

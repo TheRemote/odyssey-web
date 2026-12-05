@@ -91,7 +91,7 @@ export function buildOverview(map, colors) {
 const SERVICE = {
   shop: ['$', '#ffd34d'],
   trade: ['T', '#c79bff'],
-  bank: ['B', '#5fd3ff'],
+  bank: ['B', '#d9a066'],
   repair: ['R', '#c0c0c0'],
 };
 function glyph(x, cx, cy, text, color, size = 10) {
@@ -175,7 +175,7 @@ function drawFog(x, map, explored, bx0, by0, bx1, by1, rect) {
 const MARK = {
   self: '#ffffff',
   party: '#7dff6a',
-  player: '#5fd3ff',
+  player: '#e8d8b0',
   monster: '#ff5a4f',
   npc: '#ffe066',
   route: '#ffd64d',

@@ -666,7 +666,7 @@ legend {
 }
 .spell-list li.quest.waypoint span:first-child::before {
   content: '\25C6 ';
-  color: #4da3ff;
+  color: var(--gold);
 }
 
 /* spell list (replaces the inventory grid in the side panel) */
@@ -1205,7 +1205,7 @@ legend {
   background: #fff;
 }
 .legend .key.player {
-  background: #5fd3ff;
+  background: #e8d8b0;
 }
 .legend .key.party {
   background: #7dff6a;
@@ -1695,7 +1695,7 @@ legend {
   color: #c79bff;
 }
 .legend .glyph.bank {
-  color: #5fd3ff;
+  color: #d9a066;
 }
 .legend .glyph.repair {
   color: #c0c0c0;
@@ -2834,4 +2834,49 @@ input[type='range'] {
 }
 .window.options .tab-hidden {
   display: none;
+}
+
+/* ---------- the last of the old blue (2026-12): the classical palette everywhere ----------
+   The sea behind the panels is Homer's wine-dark one (violet into black), not navy; safe and PK
+   places keep their meaning in laurel and terracotta; small leftovers are clay and bronze. */
+.game-screen {
+  background: radial-gradient(ellipse at 30% 15%, #2a1430 0%, #160a1c 55%, #07040a 90%);
+}
+.login-screen {
+  background: radial-gradient(ellipse at 50% 25%, #3a1c3e 0%, #200f26 40%, #0a0510 85%);
+}
+.login-screen::after {
+  background:
+    linear-gradient(transparent, #0d0612 60%),
+    repeating-linear-gradient(172deg, #ffffff0a 0 1px, transparent 1px 11px);
+}
+.location {
+  color: #f5e9cf;
+}
+.location.safe {
+  color: #b5cf8a;
+}
+.location.pk {
+  color: #e8784e;
+}
+.minimap-zoom button {
+  background: #2a1a10cc;
+  border-color: var(--bronze);
+  color: #f6e7c6;
+}
+.spell-list li.start-list {
+  background: #22150d;
+  border-bottom-color: #3d2715;
+}
+.spell-list li.quest .quest-meta {
+  color: #b8a27a;
+}
+.book-sprite,
+.goal-bar {
+  background: #140c07;
+  border-color: #3d2715;
+}
+html,
+body {
+  background: #0a0510;
 }

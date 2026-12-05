@@ -166,7 +166,7 @@ function picture(map, step) {
     ctx.strokeStyle = 'rgba(0,0,0,0.6)';
     ctx.lineWidth = 9;
     line();
-    ctx.strokeStyle = '#4da3ff';
+    ctx.strokeStyle = '#f0ba50';
     ctx.lineWidth = 4;
     ctx.setLineDash([3, 7]);
     line();
@@ -304,8 +304,8 @@ async function guide(id) {
       'On each map: ',
       h('b', {}, 'green'),
       ' is where the step starts, the ',
-      h('b', {}, 'blue'),
-      ' dots are the way, a ',
+      h('b', {}, 'dashed gold line'),
+      ' is the way, a ',
       h('b', {}, 'gold ring'),
       ' marks something to do and the ',
       h('b', {}, 'gold diamond'),

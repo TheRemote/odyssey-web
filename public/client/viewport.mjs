@@ -509,7 +509,7 @@ function drawRoute(now) {
   ctx.moveTo(px, py);
   for (const [, x, y] of steps) ctx.lineTo(x * 32 + 16, y * 32 + 16);
   ctx.stroke();
-  ctx.strokeStyle = 'rgba(77,163,255,0.9)';
+  ctx.strokeStyle = 'rgba(240,186,80,0.95)';
   ctx.lineWidth = 3;
   ctx.setLineDash([2, 6]);
   ctx.lineDashOffset = -phase;
@@ -533,7 +533,7 @@ function drawRoute(now) {
     const ex = end[1] * 32 + 16,
       ey = end[2] * 32 + 16,
       pulse = 3 + Math.sin(now / 200) * 2;
-    ctx.fillStyle = 'rgba(77,163,255,0.95)';
+    ctx.fillStyle = 'rgba(240,186,80,0.95)';
     ctx.strokeStyle = '#fff';
     ctx.lineWidth = 1.5;
     if (leaves) {
@@ -632,7 +632,7 @@ function drawActor(actor, id) {
       actor.x === ui.hoverTile.x &&
       actor.y === ui.hoverTile.y
     )
-      drawOutline(ctx, lastFrame, b.x, b.y, typeof id === 'string' ? '#8fd8ff' : '#ff7050', now);
+      drawOutline(ctx, lastFrame, b.x, b.y, typeof id === 'string' ? '#f6e7c6' : '#ff7050', now);
     blit(lastFrame, b.x, b.y);
     if (prefs.fx.combat && typeof id === 'string') combatFx.flashOver(ctx, id, lastFrame, b.x, b.y, now);
   }

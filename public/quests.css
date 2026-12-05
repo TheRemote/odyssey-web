@@ -1,10 +1,10 @@
 :root {
-  --bg: #0f0d18;
-  --panel: #1a1728;
-  --line: #3a3358;
+  --bg: #18120c;
+  --panel: #281e15;
+  --line: #58422f;
   --text: #e4e1ef;
-  --muted: #a29cbb;
-  --accent: #4da3ff;
+  --muted: #bbaa9a;
+  --accent: #ffab61;
   --gold: #ffd64d;
   --pk: #ff6b6b;
 }
@@ -29,7 +29,7 @@ header.site {
   justify-content: space-between;
   gap: 16px;
   padding: 12px 20px;
-  background: #151225;
+  background: #251a11;
   border-bottom: 1px solid var(--line);
 }
 .brand {
@@ -45,14 +45,14 @@ header.site {
 }
 .play {
   color: #fff;
-  background: #2a2448;
-  border: 1px solid #4a4280;
+  background: #483320;
+  border: 1px solid #805d3f;
   padding: 5px 14px;
   text-decoration: none;
   font-weight: bold;
 }
 .play:hover {
-  background: #3a3260;
+  background: #60452d;
 }
 main {
   max-width: 860px;
