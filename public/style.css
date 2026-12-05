@@ -1661,11 +1661,16 @@ legend {
   font-size: 11px;
   color: var(--ink-dim);
 }
-.item-tooltip .better {
+.item-tooltip .better,
+.object-info .better {
   color: #6cdc6c;
 }
-.item-tooltip .worse {
+.item-tooltip .worse,
+.object-info .worse {
   color: #ff6b6b;
+}
+.object-info .compare {
+  margin-top: 3px;
 }
 .legend .glyph {
   display: inline-block;

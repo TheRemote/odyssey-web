@@ -100,13 +100,13 @@ function renderDetails() {
   prepare(curCtx, 32, 32);
   if (object) drawObject(curCtx, ui.sheets.objects, object.sprite, 0, 0);
   let title = '',
-    body = '';
+    body = '',
+    cmp = null;
   if (item) {
     title = item.displayName || object?.name || '';
     body = describeItem(item, object, ui.characterConfig?.classes).split('\n').slice(1).join('\n');
-    const cmp = compareItem(item, object, ui.current.inventory, ui.catalog);
-    if (cmp?.changes.length)
-      body += `\nCompared with ${cmp.worn ? `your ${cmp.worn}` : 'nothing worn'}: ${cmp.changes.map(([k, v]) => `${v > 0 ? '+' : ''}${v} ${k}`).join(', ')}`;
+    cmp = compareItem(item, object, ui.current.inventory, ui.catalog);
+    if (!cmp?.changes.length) cmp = null;
   } else if (ui.sidePanel !== 'inventory' && ui.panelDetail) {
     ({title, body} = ui.panelDetail);
   } else body = helpText();
@@ -115,8 +115,28 @@ function renderDetails() {
   box.classList.toggle('titled', !!title);
   if ($('cur-object-name').textContent !== title) $('cur-object-name').textContent = title;
   $('cur-object-name').style.color = item ? RARITY[rarity(item, object)] : '';
-  const info = $('object-info');
-  if (info.textContent !== body) info.textContent = body;
+  // The text, then the comparison with what is worn: each change on its own line, green where it
+  // is higher and red where it is lower.
+  const info = $('object-info'),
+    shownKey = JSON.stringify([body, cmp]);
+  if (info.dataset.key !== shownKey) {
+    info.dataset.key = shownKey;
+    info.replaceChildren(
+      body,
+      ...(cmp
+        ? [
+            h(
+              'div',
+              {class: 'compare'},
+              cmp.worn ? `Compared with your ${cmp.worn}:` : 'You wear nothing there:',
+              ...cmp.changes.map(([k, v]) =>
+                h('div', {class: v > 0 ? 'better' : 'worse'}, `${v > 0 ? '+' : ''}${v} ${k}`),
+              ),
+            ),
+          ]
+        : []),
+    );
+  }
   info.classList.toggle('hint', !title);
   // A quest's reward objects, with their pictures.
   const icons = ui.sidePanel !== 'inventory' && ui.panelDetail?.icons?.length ? ui.panelDetail.icons : [],
