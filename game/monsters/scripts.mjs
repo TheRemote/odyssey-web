@@ -75,9 +75,6 @@ export class MonsterScripts {
         state.monsters.find(m => m.index === at.slot) ?? (state.remnants[at.slot] ??= emptyRemnant(at.slot))
       );
     }; // a script may set a target on it
-    services?.install(bindings, {stateAt, playerAt, draw});
-    // Base single-owner bindings are adapted to the actual authoritative roster.
-    // World/multi-actor services installed above keep their own routing.
     // The natives by theme (below the class); each gets the helpers above that it uses.
     const helpers = {
       actorAt,
@@ -102,6 +99,9 @@ export class MonsterScripts {
     bindMessageNatives(this, helpers);
     bindTimerNatives(this, helpers);
     bindMonsterNatives(this, helpers);
+    services?.install(bindings, {stateAt, playerAt, draw});
+    // Base single-owner bindings are adapted to the actual authoritative roster.
+    // World/multi-actor services installed above keep their own routing.
     for (const [name, original] of registry) {
       if (
         bindings.get(name) !== original ||
