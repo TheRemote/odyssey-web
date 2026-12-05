@@ -456,13 +456,18 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
   // way worked out yet or it can't be joined.
   // A route asked for again within a second from the same spot is the same answer (many players
   // with waypoints walking about would otherwise each start a search every request).
+  // The search runs in slices (the event loop is free between them: a player with no way to their
+  // quest froze the game ~0.3 s every few seconds); one at a time per player, the same spot reusing
+  // the answer (no way found: for 15 s).
   const recentRoutes=new WeakMap();
-  function playerRoute(session,questId){
+  async function playerRoute(session,questId){
     const s0=session.state,keyNow=`${questId}:${s0.mapId}:${s0.x}:${s0.y}:${reachRev}:${guideKey(questId)}`,last=recentRoutes.get(session);
-    if(last&&last.key===keyNow&&Date.now()-last.at<1000)return last.route;
-    const route=playerRouteFresh(session,questId);recentRoutes.set(session,{key:keyNow,at:Date.now(),route});return route;
+    if(last&&last.key===keyNow&&(last.pending||Date.now()-last.at<(last.route?1000:15000)))return last.pending??last.route;
+    const entry={key:keyNow,at:Date.now(),route:null,pending:null};recentRoutes.set(session,entry);
+    entry.pending=playerRouteFresh(session,questId).then(route=>{entry.route=route;entry.at=Date.now();return route;}).finally(()=>{entry.pending=null;});
+    return entry.pending;
   }
-  function playerRouteFresh(session,questId){
+  async function playerRouteFresh(session,questId){
     busy(`quest route ${questId} for ${session.name}`);
     const s=session.state,from={mapId:s.mapId,x:s.x,y:s.y},keys=[...new Set((session.inventory?.items??[]).map(i=>i.objectId))];
     const e=guideCache.get(questId),raw=e?.key===guideKey(questId)?e.ready?.raw:null;
@@ -472,10 +477,10 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
       const rest=j=>({path:full.slice(j+1),notes:raw.notes.filter(n=>n.step+1>j)});
       const here=last.get(`${from.mapId}:${from.x}:${from.y}`);if(here!==undefined)return {...rest(here),end:raw.end};
       const ends=[...last].map(([k,i])=>{const [mapId,x,y]=k.split(':').map(Number);return {mapId,x,y,i};});
-      const join=questRoutes.detail(from,questId,{keys,ends,limit:150000,rounds:4,replan:false});
+      const join=await questRoutes.detailAsync(from,questId,{keys,ends,limit:150000,rounds:4,replan:false});
       if(join){const j=join.end.i,r=rest(j);return {path:[...join.path,...r.path],notes:[...join.notes,...r.notes],end:raw.end};}
     }
-    return questRoutes.detail(from,questId,{keys,limit:150000,rounds:4,replan:false});
+    return questRoutes.detailAsync(from,questId,{keys,limit:150000,rounds:4,replan:false});
   }
   // The world clock drives the daylight (a web-port change: the LIGHTTIMER script stepped the
   // light 5 a minute and the clock was read back from it). The light is a darkness level (0 is
@@ -1318,7 +1323,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
           .sort((a,b)=>a.minLevel-b.minLevel||a.name.localeCompare(b.name));
         let route=null;
         if(url.searchParams.get('route')==='1'&&progress.waypoint>0){
-          const s=session.state,found=playerRoute(session,progress.waypoint);
+          const s=session.state,found=await playerRoute(session,progress.waypoint);
           route={quest:progress.waypoint,from:[s.mapId,s.x,s.y],path:found?.path??null,notes:found?describeNotes(found):[]};
         }
         return json(200,{version:questsVersion,quests:list,waypoint:progress.waypoint,route});
