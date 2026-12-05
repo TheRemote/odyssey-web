@@ -1625,7 +1625,9 @@ legend {
   background: #262c44;
   color: var(--gold);
 }
-.chat-log[data-tab='social'] li:not([data-kind='party'], [data-kind='guild'], [data-kind='tell']),
+/* Social: what players say (map chat, yells, emotes, broadcasts, tells, party and guild chat). */
+.chat-log[data-tab='social']
+  li:not([data-kind='public'], [data-kind='party'], [data-kind='guild'], [data-kind='tell']),
 .chat-log[data-tab='combat'] li:not([data-kind='combat']) {
   display: none;
 }
