@@ -6,9 +6,15 @@
   "description": "Browser port of Odyssey Classic, an online multiplayer game",
   "scripts": {
     "start": "node server.mjs",
-    "test": "node --test --test-concurrency=16 tests/"
+    "test": "node --test --test-concurrency=16 tests/",
+    "format": "prettier --write \"**/*.mjs\"",
+    "format:check": "prettier --check \"**/*.mjs\"",
+    "check": "npm run format:check && npm test"
   },
   "engines": {
     "node": ">=22"
+  },
+  "devDependencies": {
+    "prettier": "3.10.2"
   }
 }

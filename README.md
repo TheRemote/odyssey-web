@@ -3,17 +3,17 @@
 A source-grounded, incremental browser port of the **whole multiplayer game** using
 its original world and artwork. The current build has a live shared-player/monster
 foundation, not complete MMORPG parity. Original VB6 source and databases are read-only.
-See the [active full-game acceptance contract](docs/multiplayer/full-game-port.md).
 
 - [Roadmap and outstanding work](ROADMAP.md)
 - [Project layout and naming](docs/project-layout.md)
 - [Documentation index](docs/README.md)
-- [Scripting compatibility requirements](docs/scripting/compatibility-requirements.md)
+- [Scripting](docs/scripting/README.md)
 
 ## Run
 
-Requires Node.js 22+ and Python for extraction/map tests. No npm dependencies or
-build step are required.
+Requires Node.js 22+ (and Python for the extraction tools and map tests). The server has
+no npm dependencies and no build step; `npm install` only adds Prettier, the code formatter
+(`npm run format`, checked by `npm run check`).
 
 ```sh
 cd odyssey-web
@@ -33,18 +33,21 @@ phones/tablets).
 
 | Action | Control |
 | --- | --- |
-| Move / run | Arrow keys or WASD; hold Shift to run |
-| Attack | Ctrl (the monster you face), or click a monster |
-| Pick up | G, or click your own tile when something lies there |
-| Look | Click a tile: "You see …" for players, monsters and items there (and a player's description) |
-| Talk | Enter, type, Enter. `;` starts a broadcast, `'` starts a tell; PgUp/PgDn scroll the chat |
-| Inventory | Click to inspect, double-click to use/equip/unequip, right-click to drop |
-| Spells and skills | Magic/Skills buttons; double-click to cast or use (face water, ore or a tree to fish, mine or chop), select + F1–F10 to bind a hotkey |
-| Windows | Stats, Trade, Sell, Bank, Repair, Guilds, Options, Players buttons; Esc closes |
+| Move / run | WASD or arrow keys; hold Shift to run |
+| Attack | Ctrl (hold; the monster you face), or click a monster |
+| Pick up | Enter, or click your own tile when something lies there |
+| Look | Click a player, monster or item |
+| Talk | Space opens the chat (Esc cancels); `/` starts a command, `;` a broadcast, `'` a tell, R replies |
+| Hotbar | 1–0 use the bound item or spell |
+| Inventory | Double-click to use/equip/unequip, drag to move, right-click to drop |
+| Windows | Items, Magic, Skills, Quests, Party, Stats, Guilds, Map, Monsters, Bounties, Report, Options; M opens the map, Esc closes |
 
-Chat commands follow the original client: `/say`, `/emote`, `/yell`, `/broadcast`,
-`/tell name msg`, `/guild chat|invite|join|leave|new|pay`, `/desc`, `/who`,
-`/where`, `/trade`, `/sell`, `/bank`, `/repair`, `/stats`, `/options`, `/help`.
+Every key can be changed in Options.
+
+Chat commands follow the original client (`/help` lists them by group): `/e`, `/y`, `/b`,
+`/r`, `/p`, `/guild …`, `/party …`, `/ignore`, `/trade`, `/sell`, `/bank`, `/repair`,
+`/options`, `/events`, `/bounties`, `/who`, `/where`, `/desc`, `/report`, `/motd`, `/rules`,
+and `/god …` for staff.
 Saying something runs the original `MAPSAY` script of the zone you stand in
 (`ZONESAY<zone>`, NPC quest dialogue). Clicking an NPC within its reach opens its
 trade, bank, repair or sell window. Button lights follow `DrawInterfaceLights`
@@ -52,7 +55,7 @@ trade, bank, repair or sell window. Button lights follow `DrawInterfaceLights`
 
 ### World maps
 
-The original 1,520 maps of 12x12 tiles are stitched along their exits into 723
+The original 1,520 maps of 12x12 tiles are stitched along their exits into 719
 scrolling world maps ([the world merge](docs/world-merge.md)); the overworld around
 Crendale is one 264x228 map. The view stays centred on your character and stops
 scrolling at a map's edge; rooms smaller than the screen are centred. Warps still
@@ -111,11 +114,11 @@ map see it redraw. Prefix/suffix edits apply after a restart. Original scripts t
 read map or object data directly still see the original values until the server
 restarts.
 
-## Current state (2026-11-28)
+## Current state (2026-12-05)
 
 Working and verified against the live server (tests and a real browser):
 
-- **Accounts and characters:** creation, password change, bans, staff access levels.
+- **Accounts and characters:** creation, password change and reset by email, bans, staff access levels, reports (players and bugs) reviewed in the inspector.
 - **Original new-player flow:** JOINGAME warps players under level 10 to "Welcome to Odyssey Classic!" (map 677).
 - **World:** scrolling world maps stitched from the original maps, movement and running, warps, doors, touch plates, and **script tiles** (1,829 original `MAP<m>_<x>_<y>` scripts, converted to world positions).
 - **Combat:** shared monsters and combat with XP and levels, death and resurrection.
@@ -130,7 +133,7 @@ Working and verified against the live server (tests and a real browser):
 - **Daily cycle:** "A new day dawns…" and the DAYTIMER script; the MINUTETIMER script every minute (day/night light, jail, event timers).
 - **Lighting and weather:** indoor/always-dark maps, map lights, player lights, the day/night outdoor level, rain and snow.
 - **Staff `/god` commands:** every original subcommand and abbreviation (global, chat, warp, warploc/savewarp, nextmap/prevmap, warpme, warptome, boot, ban, unban, editban (the ban editor), bans, motd, float, floatme, resetmap, disband, setname, setsprite, setstatus, setclass, setguildsprite, setmy*), plus `edit*`, which opens `/inspector`.
-- **Client:** macros (Alt+F1–F10), original sound effects, `/who`, `/ping`, `/motd`, `/ignore`, `/framerate`, and **map music** (`mus<N>.mid` recorded from Windows' own MIDI synth to Opus by `tools/record_music_windows.py`).
+- **Client:** macros (Alt+F1–F10), original sound effects, `/who`, `/motd`, `/ignore`, the frame rate and ping beside the clock, and **map music** (`mus<N>.mid` recorded from Windows' own MIDI synth to Opus by `tools/record_music_windows.py`).
 
 Staff access comes from the account; grant it with `ODYSSEY_ADMINS="name:4,other:1"`. The
 original `BROADCAST` script disables broadcasts until a staff member runs
@@ -147,7 +150,7 @@ account (username and password); there are no anonymous sessions.
 
 Known gaps:
 
-- `/email` is not ported (accounts have no e-mail).
+- Password-reset emails need a working mail relay on the host (`SENDMAIL`).
 - Not ported by design: the original's anti-cheat and spying (`/helpdes`, `/getp`,
   `/getwin`, `/getallwin`, scans, speed-hack and cheat reports, client version and
   computer-ID checks) and its secret admin commands (`/access` granted access 4,
@@ -156,16 +159,13 @@ Known gaps:
 - Music is rendered with FluidSynth from Windows' `gm.dls`, tuned toward the Windows
   synth; it is close to, but not identical with, the original's playback.
 
-## Scripting status: incomplete
+## Scripting status
 
-The corpus has 2,826 unchanged stored scripts. The latest recorded exercise run
-covers 64 scenarios and 39 distinct unchanged sources; 2,787 sources remain
-without behavioral verification. Registration of all 145 corpus-used native
-names does **not** prove their behavior: experimental no-ops, context restrictions
-and lifecycle gaps remain. The supported release tests are green and its enabled
-hooks use reviewed native dependencies. Development now proceeds feature by
-feature, filling required native/context gaps as needed. Parsing is not execution
-proof; full fidelity still requires all existing scripts running correctly unchanged.
+All 2,826 original scripts are kept unchanged (converted only to world coordinates).
+`node tools/script_coverage.mjs` runs every one in a live game context: the 2,719 that are
+not monster scripts all run without an error, and the 107 monster scripts are exercised by
+the monster test suites instead. Running without an error is not proof that a script does
+exactly what it did in the original; behaviour is checked feature by feature in the tests.
 
 ## Verify
 
@@ -180,29 +180,33 @@ TMPDIR=/tmp node tools/script_coverage.mjs
 live under `tests/maps/`. Manual probes are in `tools/debug/`, outside automated
 test discovery. Run commands from the project root unless a tool documents otherwise.
 
-Some server tests need a writable temp directory: run with `TMPDIR` set (for
-example `TMPDIR=/tmp npm test`). Current gates: **569/569 JavaScript tests** and the
-map tests pass. Tests drive the real live server through `tests/helpers/live-world.mjs`.
+`npm test` runs the 739 JavaScript tests 16 files at a time (about a minute). Some server
+tests need a writable temp directory (`TMPDIR`). Tests drive the real server through
+`tests/helpers/live-world.mjs`.
 
 The script audit updates `qa/scripting/coverage-summary.json` (natives counted from the
 live server); source-bearing reports stay private.
 
 ## Saves and privacy
 
-`npm start` uses `.saves/sessions.json` by default. Set `SAVE_FILE` to use a
-separate candidate world; never point two processes at the same save. Candidate
-QA must use a separate port, complete save copy and browser session/origin.
-Never restore or compare hashes of the user's actively played main save as a
-preservation test. The supported release and appearance feature are deployed on
-8091; each rollout retained a private backup and the actual live save.
+`npm start` uses `.saves/sessions.json` by default (`SAVE_FILE` to change it; never point two
+processes at the same save). Beside it:
 
-Saves contain private bearer identifiers and player accounts: `.saves/` is never
-committed or served. Malformed saves must reject startup without erasing progress.
+- `sessions.json.journal`: each committed change since the last whole save, one line each
+  (folded into `sessions.json` when it grows and on every clean stop);
+- `sessions-world.json` (ground items, doors, flags), `sessions-content.json` (inspector
+  edits), `sessions-guides.json` (worked-out quest guides), `sessions-reports.json`, and
+  `sessions-prefs/` (each character's settings).
+
+Saves hold accounts and session tokens: `.saves/` is never committed or served, sessions
+are sent only in a header (never in an address) and passwords are stored as scrypt hashes.
+A save that fails validation stops the server rather than being overwritten.
 
 ## Project layout
 
 ```text
-server.mjs        HTTP/API server and live world
+server.mjs        entry point: createServer() builds the game and routes requests
+server/           the server by concern (saves, guides, clock, content, ...); routes/ per API area
 game/             server engine code (.mjs only), one folder per domain (chat/, world/,
                   monsters/, scripting/ ...; see docs/project-layout.md)
 public/           browser client and /inspector

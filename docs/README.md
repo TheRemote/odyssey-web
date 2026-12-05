@@ -1,23 +1,10 @@
 # Documentation
 
-- [Project layout and naming](project-layout.md)
+- [Project layout and naming](project-layout.md): where things are, and the server's modules
+- [The world merge](world-merge.md): how the original 12x12 maps became scrolling world maps
 - [Map extraction and decoding](reference/map-decoding.md)
-- [Combat source contracts](reference/combat-source-notes.md)
-- [Scripting compatibility requirements](scripting/compatibility-requirements.md)
-- [Preserved implementation checkpoints](history/implementation-checkpoints.md)
-- [Preserved milestone roadmap](history/milestone-roadmap.md)
-- [Path migration manifest](maintenance/path-migrations.json)
+- [Scripting](scripting/README.md): how the original scripts run and how that is checked
+- [Roadmap](../ROADMAP.md): known gaps and what's next
 
-## Historical feature briefs
-
-These are original execution briefs, not instructions to rerun work or current
-acceptance claims. Original labels remain in their contents for provenance.
-
-- [doors trade monster events](history/doors-trade-monster-events/brief.md)
-- [equipment repairs effects](history/equipment-repairs-effects/brief.md)
-- [monsters consumables persistence](history/monsters-consumables-persistence/brief.md)
-- [scripting food spell](history/scripting-food-spell/brief.md)
-- [scripting runtime](history/scripting-runtime/brief.md)
-- [scripting semantics hooks](history/scripting-semantics-hooks/brief.md)
-- [spells keys animation](history/spells-keys-animation/brief.md)
-- [survival combat](history/survival-combat/brief.md)
+Earlier agents' work notes, feature briefs and QA reports were removed from the repository
+on 2026-12-05; they remain in its git history.
