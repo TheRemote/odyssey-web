@@ -142,6 +142,8 @@ const sliceOver = () => {
   sliceStart = now;
   return true;
 };
+// Gold Coins: a trade that costs gold needs no fetching (the player brings money).
+const MONEY_OBJECT = 6;
 export class QuestRoutes {
   constructor(maps, {scripts = null, monsters = () => null, npcs = () => [], objects = () => null} = {}) {
     Object.assign(this, {maps, scripts, lookup: {monsters, npcs, objects}});
@@ -320,7 +322,13 @@ export class QuestRoutes {
           for (let y = n.y - r; y <= n.y + r; y++)
             for (let x = n.x - r; x <= n.x + r; x++)
               if (inBounds(map, x, y))
-                add(info.keys, idx(x, y), {key: o.giveObjectId, kind: 'npc', npc: n.npc});
+                add(info.keys, idx(x, y), {
+                  key: o.giveObjectId,
+                  kind: 'npc',
+                  npc: n.npc,
+                  // What the NPC takes for it (not gold, which the way can't fetch).
+                  cost: o.takeObjectId > 0 && o.takeObjectId !== MONEY_OBJECT ? o.takeObjectId : 0,
+                });
     }
   }
   located(questId) {
@@ -697,8 +705,12 @@ export class QuestRoutes {
       const inner = found.notes.find(
         n => n.kind === 'locked' && !collected.has(n.key) && !chased.has(n.key),
       )?.key;
-      if (inner === undefined) break;
-      target = inner;
+      // A trade (the Dirt Hermit's Mud Key for a Day Flower): what the NPC takes is fetched first.
+      const end = found.end?.note,
+        cost = end?.kind === 'npc' ? end.cost : 0,
+        price = cost && !known.has(cost) && !collected.has(cost) && !chased.has(cost) ? cost : undefined;
+      if (inner === undefined && price === undefined) break;
+      target = inner ?? price;
     }
     return fetch;
   }
@@ -721,7 +733,16 @@ export class QuestRoutes {
               y,
               note:
                 k.kind === 'npc'
-                  ? {kind: 'npc', key, npc: k.npc, keyName: name, at: [mapId, x, y]}
+                  ? {
+                      kind: 'npc',
+                      key,
+                      npc: k.npc,
+                      keyName: name,
+                      at: [mapId, x, y],
+                      ...(k.cost
+                        ? {cost: k.cost, costName: this.lookup.objects(k.cost)?.name ?? `object ${k.cost}`}
+                        : {}),
+                    }
                   : {
                       kind: 'key',
                       key,

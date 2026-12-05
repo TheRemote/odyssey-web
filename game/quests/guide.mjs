@@ -67,7 +67,9 @@ export function noteText(note, names) {
     case 'loot':
       return `Defeat ${names.monster(note.monster)}s here until one drops ${the(note.keyName)}.`;
     case 'npc':
-      return `Trade with ${names.npc(note.npc)} for ${the(note.keyName)}.`;
+      return note.costName
+        ? `Trade ${the(note.costName)} with ${names.npc(note.npc)} for ${the(note.keyName)}.`
+        : `Trade with ${names.npc(note.npc)} for ${the(note.keyName)}.`;
     case 'door':
       return `Use ${the(note.keyName)} on the door at ${spot(note.at)}.`;
     case 'locked':
@@ -93,7 +95,7 @@ export function needs(detail, names) {
       n.kind === 'loot'
         ? `dropped by ${names.monster(n.monster)}s on ${names.map(n.at[0])}`
         : n.kind === 'npc'
-          ? `from ${names.npc(n.npc)} on ${names.map(n.at[0])}`
+          ? `from ${names.npc(n.npc)} on ${names.map(n.at[0])}${n.costName ? ` for ${an(n.costName)}` : ''}`
           : n.from === 'script'
             ? `given at (${n.at[1]}, ${n.at[2]}) on ${names.map(n.at[0])}`
             : `found at (${n.at[1]}, ${n.at[2]}) on ${names.map(n.at[0])}`;
