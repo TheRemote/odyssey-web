@@ -10,6 +10,7 @@ import {validateScriptFlags} from '../game/scripting/flags.mjs';
 
 // Called once by createServer (server.mjs), after the game systems exist.
 export function setupPersistence(ctx) {
+  const self = {ctx};
   const {
     SharedGuilds,
     appearance,
@@ -38,99 +39,20 @@ export function setupPersistence(ctx) {
     validSkills,
     worldData,
   } = ctx;
-  const validatePlayer = s => {
-    // A save from before the world merge: original positions -> world coordinates.
-    if (!store.metadata.worldMerge && s?.state) toWorld(s.state);
-    clampLevel(s);
-    if (s && Object.hasOwn(s, 'gender')) appearance.repair(s);
-    const p = s.state,
-      bag = s.inventory;
-    return (
-      typeof s.accountUsername === 'string' &&
-      s.accountUsername.length > 0 &&
-      p &&
-      maps.has(p.mapId) &&
-      inBounds(maps.get(p.mapId), p.x, p.y) &&
-      Number.isInteger(p.direction) &&
-      p.direction >= 0 &&
-      p.direction < 4 &&
-      Number.isFinite(p.hp) &&
-      Number.isFinite(p.maxHp) &&
-      p.hp >= 0 &&
-      p.hp <= p.maxHp &&
-      p.maxHp > 0 &&
-      bag &&
-      bag.capacity === 20 &&
-      Number.isInteger(bag.level) &&
-      bag.level >= 1 &&
-      bag.level <= 255 &&
-      Array.isArray(bag.items) &&
-      bag.items.length <= 25 &&
-      new Set(bag.items.map(i => i?.slot)).size === bag.items.length &&
-      bankEngine.validItems(bag.items, 20) &&
-      bag.items.every(
-        i =>
-          i &&
-          Number.isInteger(i.slot) &&
-          i.slot >= 1 &&
-          i.slot <= 25 &&
-          objects.has(i.objectId) &&
-          Number.isSafeInteger(i.quantity) &&
-          i.quantity > 0 &&
-          typeof i.equipped === 'boolean' &&
-          Number.isSafeInteger(i.value) &&
-          i.value >= 0 &&
-          (i.durability == null || (Number.isSafeInteger(i.durability) && i.durability >= 0)),
-      ) &&
-      Number.isFinite(s.touched) &&
-      s.touched > 0 &&
-      (s.bank === undefined || bankEngine.validate(s.bank)) &&
-      (s.character === undefined ||
-        (charactersEngine.validate(s.character) && bag.level <= characterConfig.world.MaxLevel)) &&
-      spells.validate(s.spellState) &&
-      !Object.hasOwn(s, 'projectile') &&
-      !Object.hasOwn(s, 'effect') &&
-      combatEngine.services.life.validate(s.death) &&
-      (s.death === undefined || (p.hp === 0 && s.character !== undefined)) &&
-      validateScriptFlags(s) &&
-      validSkills(s.skills) &&
-      validMagic(s.magic) &&
-      validProgress(s.quests) &&
-      appearance.validate(s) &&
-      identity.validStored(s) &&
-      validBounties(s.bounties) &&
-      (s.bestiary === undefined ||
-        (s.bestiary &&
-          typeof s.bestiary === 'object' &&
-          !Array.isArray(s.bestiary) &&
-          Object.entries(s.bestiary).every(
-            ([k, v]) => /^\d{1,5}$/.test(k) && Number.isSafeInteger(v) && v >= 0,
-          ))) &&
-      !Object.hasOwn(s, 'stats') &&
-      !Object.hasOwn(s, 'combat') &&
-      !Object.hasOwn(s, 'regenAt') &&
-      !Object.hasOwn(s, 'tellFloodAt')
-    );
-  };
-  const sessions = store.load(validatePlayer);
+  self.sessions = store.load((...a) => validatePlayer(self, ...a));
   // One-time migration: equipped gear leaves the bag (original EquippedObject array).
-  for (const s of sessions.values()) normalizeEquipment(s.inventory, inventoryEngine.objects);
-  // A player a script spared at 0 HP (KILLPLAYER "God Death", minigames) before that left
-  // them 1 HP was stuck: alive, but 0 HP reads as dead. They get 1 HP back.
-  const spared = s => {
-    if (s?.state && s.state.hp <= 0 && !s.death) s.state.hp = 1;
-  };
-  for (const s of sessions.values()) spared(s);
+  for (const s of self.sessions.values()) normalizeEquipment(s.inventory, inventoryEngine.objects);
+  for (const s of self.sessions.values()) spared(self, s);
   // World.Flag used to be stored per session by mistake: seed the shared table once from them.
   if (Object.hasOwn(store.metadata, 'accounts')) {
     sharedAccounts.deserialize(store.metadata.accounts);
     for (const acc of sharedAccounts.accounts.values())
       if (acc.player) {
         normalizeEquipment(acc.player.inventory, inventoryEngine.objects);
-        spared(acc.player);
+        spared(self, acc.player);
       }
     for (const [name, acc] of sharedAccounts.accounts)
-      if (acc.player && (!validatePlayer(acc.player) || acc.player.accountUsername !== name))
+      if (acc.player && (!validatePlayer(self, acc.player) || acc.player.accountUsername !== name))
         throw new Error('Invalid saved account player.');
   }
   // Every position is now in world coordinates (validatePlayer migrated older saves).
@@ -150,95 +72,42 @@ export function setupPersistence(ctx) {
     applyClock();
   };
   applyClock();
-  for (const [id, s] of sessions)
+  for (const [id, s] of self.sessions)
     if (
       !sharedAccounts.accounts.has(s.accountUsername) ||
       sharedAccounts.getSession(id)?.accountUsername !== s.accountUsername
     )
       throw new Error('Invalid saved account ownership.');
-  for (const s of sessions.values()) s.user = sharedAccounts.getByUsername(s.accountUsername).username;
+  for (const s of self.sessions.values()) s.user = sharedAccounts.getByUsername(s.accountUsername).username;
   // Sessions idle past the TTL end here (their progress is already in the account:
   // every commit mirrors sessions into it); the account's session is retired too.
-  let expiredAtLoad = 0;
-  for (const [id, s] of sessions) {
+  self.expiredAtLoad = 0;
+  for (const [id, s] of self.sessions) {
     if (Date.now() - s.touched > TTL) {
       const acc = sharedAccounts.accounts.get(s.accountUsername);
-      if (acc) acc.player = structuredClone(stripRuntime(s));
+      if (acc) acc.player = structuredClone(stripRuntime(self, s));
       sharedAccounts.logout(id);
-      sessions.delete(id);
-      expiredAtLoad++;
+      self.sessions.delete(id);
+      self.expiredAtLoad++;
     } else s.lastMove = 0;
   }
   // Derived stats are recomputed on load, never trusted from disk.
-  for (const s of sessions.values()) if (s.character !== undefined) charactersEngine.apply(s);
-  function stripRuntime(s) {
-    const {
-      stats,
-      combat,
-      regenAt,
-      projectile,
-      effect,
-      tellFloodAt,
-      ip,
-      moveClock,
-      nearNpc,
-      npcGreeted,
-      npcTalked,
-      deathCause,
-      walkRouting,
-      walkRoutedAt,
-      ...rest
-    } = s;
-    return rest;
-  }
-  // A session's combat.maps/parameters/monsters alias the shared monster state, which is
-  // snapshotted once below; copying them with every session cost a copy of all hosted
-  // areas per player per commit (the world maps host many more areas at once).
-  function snapshotSession(s) {
-    if (!s.combat) return structuredClone(s);
-    const {maps: _maps, parameters: _parameters, monsters: _monsters, ...combat} = s.combat;
-    return structuredClone({...s, combat});
-  }
-  // Durable state as JSON, per saved session and per account, as last saved (or loaded):
-  // a commit compares only what it may have changed against these instead of serialising
-  // every session and account twice (the 50 ms tick commits, and the save grows with
-  // every account ever made, online or not).
-  const accountJson = acc => JSON.stringify({...acc, activeSessions: [...(acc.activeSessions ?? [])]});
-  const authJson = () => JSON.stringify([...sharedAccounts.sessions]);
-  const durableCache = {sessions: new Map(), accounts: new Map(), auth: null, ids: ''};
-  const verifyScope =
+  for (const s of self.sessions.values()) if (s.character !== undefined) charactersEngine.apply(s);
+  self.durableCache = {sessions: new Map(), accounts: new Map(), auth: null, ids: ''};
+  self.verifyScope =
     process.env.ODYSSEY_VERIFY_COMMITS === '1' ||
     (exposeInternals && process.env.ODYSSEY_VERIFY_COMMITS !== '0');
   // As loaded: the first commit saves only what it changes.
-  for (const [sid, s] of sessions) durableCache.sessions.set(sid, JSON.stringify(stripRuntime(s)));
-  for (const [lower, a] of sharedAccounts.accounts) durableCache.accounts.set(lower, accountJson(a));
-  durableCache.auth = authJson();
-  durableCache.ids = [...sessions.keys()].join();
-  durableCache.meta = JSON.stringify((({accounts: _a, ...rest}) => rest)(store.metadata));
-  // The whole save (base file) from saved JSON: sessionJson/accountJson give a commit's newer
-  // text where it has one, else the last saved. Folds the journal in.
-  function writeWholeSave(
-    sessionText = () => undefined,
-    accountText = () => undefined,
-    metaJson = durableCache.meta,
-    metaRest = JSON.parse(durableCache.meta),
-  ) {
-    const entries = [...sessions].map(([sid, s]) => [
-      sid,
-      sessionText(sid) ?? durableCache.sessions.get(sid) ?? JSON.stringify(stripRuntime(s)),
-    ]);
-    const accountsText = `{"accounts":{${[...sharedAccounts.accounts].map(([lower, a]) => `${JSON.stringify(lower)}:${accountText(lower) ?? durableCache.accounts.get(lower) ?? accountJson(a)}`).join(',')}},"sessions":${JSON.stringify(Object.fromEntries(sharedAccounts.sessions))}}`;
-    store.saveText(
-      entries,
-      metaJson === '{}'
-        ? `{"accounts":${accountsText}}`
-        : `${metaJson.slice(0, -1)},"accounts":${accountsText}}`,
-      metaRest,
-    );
-  }
+  for (const [sid, s] of self.sessions)
+    self.durableCache.sessions.set(sid, JSON.stringify(stripRuntime(self, s)));
+  for (const [lower, a] of sharedAccounts.accounts)
+    self.durableCache.accounts.set(lower, accountJson(self, a));
+  self.durableCache.auth = authJson(self);
+  self.durableCache.ids = [...self.sessions.keys()].join();
+  self.durableCache.meta = JSON.stringify((({accounts: _a, ...rest}) => rest)(store.metadata));
   // Sessions that expired while the server was down were ended above: written now, or the next
   // start would end them again from the old save (and copy their stale player over the account's).
-  if (saveFile && expiredAtLoad) writeWholeSave();
+  if (saveFile && self.expiredAtLoad) writeWholeSave(self);
   // scope: the session ids this commit can change (the live tick: the players online). Other
   // sessions, their accounts and the sign-in tokens are left out of the rollback snapshot,
   // the account mirror and the save check. Under tests a scoped commit that changes one of
@@ -249,256 +118,435 @@ export function setupPersistence(ctx) {
   // with every character ever made). 'all' for the account actions that can reach offline
   // sessions (sign-in, logout, password, registration).
   // Deferred saves of plain steps: one save of everything within half a second (and on shutdown).
-  let lazyTimer = null;
-  function scheduleLazySave() {
-    if (lazyTimer) return;
-    lazyTimer = setTimeout(() => {
-      lazyTimer = null;
-      try {
-        commit(null, () => ({ok: true, event: 'save'}), null, {scope: 'all'});
-      } catch (error) {
-        console.error('Deferred save failed:', error.message);
-        scheduleLazySave();
-      }
-    }, 500);
-    lazyTimer.unref?.();
-  }
-  function flushLazySave() {
-    if (lazyTimer) {
-      clearTimeout(lazyTimer);
-      lazyTimer = null;
-      try {
-        commit(null, () => ({ok: true, event: 'save'}), null, {scope: 'all'});
-      } catch (error) {
-        console.error('Deferred save failed:', error.message);
-      }
-    }
-  }
-  // areas: the shared areas the change can touch (a plain step: those around the mover); only they
-  // are copied for rollback (the whole world's monsters were copied for every command).
-  function commit(id, mutate, commandId = null, {scope, lazySave = false, areas = null} = {}) {
-    if (scope === undefined) scope = ctx.liveRuntime ? [...ctx.liveRuntime.clients.keys()] : 'all';
-    if (scope === 'all') scope = null;
-    const inScope = scope
-      ? new Set([...scope, ...(id === null ? [] : [id])].filter(sid => sessions.has(sid)))
-      : null;
-    const scopedAccounts = inScope
-      ? new Set([...inScope].map(sid => sessions.get(sid).accountUsername))
-      : null;
-    const outside =
-      verifyScope && inScope
-        ? () =>
-            JSON.stringify([
-              [...sessions].filter(([sid]) => !inScope.has(sid)).map(([sid, s]) => [sid, stripRuntime(s)]),
-              [...sharedAccounts.accounts]
-                .filter(([lower]) => !scopedAccounts.has(lower))
-                .map(([, a]) => accountJson(a)),
-              authJson(),
-            ])
-        : null;
-    const outsideBefore = outside?.();
-    const previous = {
-      sessions: [...sessions]
-        .filter(([sid]) => !inScope || inScope.has(sid))
-        .map(([sid, s]) => [sid, snapshotSession(s)]),
-      shared: {
-        maps: areas
-          ? {
-              ...combatEngine.shared.maps,
-              ...Object.fromEntries(
-                areas
-                  .filter(a => Object.hasOwn(combatEngine.shared.maps, a))
-                  .map(a => [a, structuredClone(combatEngine.shared.maps[a])]),
-              ),
-            }
-          : structuredClone(combatEngine.shared.maps),
-        parameters: structuredClone(combatEngine.shared.parameters),
-        guilds: combatEngine.shared.guilds.serialize(),
-        mapTicks: structuredClone(combatEngine.shared.mapTicks),
-        ground: {
-          maps: structuredClone(combatEngine.shared.ground.maps),
-          now: combatEngine.shared.ground.now,
-          rng: combatEngine.shared.ground.rng,
-          resetTime: combatEngine.shared.ground.resetTime,
-        },
-        doors: {
-          maps: structuredClone(combatEngine.shared.doors.maps),
-          now: combatEngine.shared.doors.now,
-          rng: combatEngine.shared.doors.rng,
-          listeners: [],
-        },
-        accounts: inScope ? null : combatEngine.shared.accounts.serialize(),
-        scopedAccounts: inScope
-          ? [...scopedAccounts]
-              .map(lower => [lower, sharedAccounts.accounts.get(lower)])
-              .filter(([, a]) => a)
-              .map(([lower, a]) => [
-                lower,
-                {
-                  ...structuredClone({...a, activeSessions: [...a.activeSessions]}),
-                  activeSessions: new Set(a.activeSessions),
-                },
-              ])
-          : null,
-        scriptFlags: structuredClone(combatEngine.scriptFlags ?? {}),
-        scriptIni: structuredClone(combatEngine.scriptIni ?? {}),
-        outdoorLight: combatEngine.outdoorLight ?? 0,
-      },
-    };
-    let result;
-    ctx.randomDraws = [];
+  self.lazyTimer = null;
+  return {
+    commit: (...a) => commit(self, ...a),
+    flushLazySave: () => flushLazySave(self),
+    sessions: self.sessions,
+    stripRuntime: s => stripRuntime(self, s),
+    writeWholeSave: (...a) => writeWholeSave(self, ...a),
+  };
+}
+
+function validatePlayer(self, s) {
+  const {
+    appearance,
+    bankEngine,
+    characterConfig,
+    charactersEngine,
+    clampLevel,
+    combatEngine,
+    identity,
+    maps,
+    objects,
+    spells,
+    store,
+    toWorld,
+    validMagic,
+    validSkills,
+  } = self.ctx;
+
+  // A save from before the world merge: original positions -> world coordinates.
+  if (!store.metadata.worldMerge && s?.state) toWorld(s.state);
+  clampLevel(s);
+  if (s && Object.hasOwn(s, 'gender')) appearance.repair(s);
+  const p = s.state,
+    bag = s.inventory;
+  return (
+    typeof s.accountUsername === 'string' &&
+    s.accountUsername.length > 0 &&
+    p &&
+    maps.has(p.mapId) &&
+    inBounds(maps.get(p.mapId), p.x, p.y) &&
+    Number.isInteger(p.direction) &&
+    p.direction >= 0 &&
+    p.direction < 4 &&
+    Number.isFinite(p.hp) &&
+    Number.isFinite(p.maxHp) &&
+    p.hp >= 0 &&
+    p.hp <= p.maxHp &&
+    p.maxHp > 0 &&
+    bag &&
+    bag.capacity === 20 &&
+    Number.isInteger(bag.level) &&
+    bag.level >= 1 &&
+    bag.level <= 255 &&
+    Array.isArray(bag.items) &&
+    bag.items.length <= 25 &&
+    new Set(bag.items.map(i => i?.slot)).size === bag.items.length &&
+    bankEngine.validItems(bag.items, 20) &&
+    bag.items.every(
+      i =>
+        i &&
+        Number.isInteger(i.slot) &&
+        i.slot >= 1 &&
+        i.slot <= 25 &&
+        objects.has(i.objectId) &&
+        Number.isSafeInteger(i.quantity) &&
+        i.quantity > 0 &&
+        typeof i.equipped === 'boolean' &&
+        Number.isSafeInteger(i.value) &&
+        i.value >= 0 &&
+        (i.durability == null || (Number.isSafeInteger(i.durability) && i.durability >= 0)),
+    ) &&
+    Number.isFinite(s.touched) &&
+    s.touched > 0 &&
+    (s.bank === undefined || bankEngine.validate(s.bank)) &&
+    (s.character === undefined ||
+      (charactersEngine.validate(s.character) && bag.level <= characterConfig.world.MaxLevel)) &&
+    spells.validate(s.spellState) &&
+    !Object.hasOwn(s, 'projectile') &&
+    !Object.hasOwn(s, 'effect') &&
+    combatEngine.services.life.validate(s.death) &&
+    (s.death === undefined || (p.hp === 0 && s.character !== undefined)) &&
+    validateScriptFlags(s) &&
+    validSkills(s.skills) &&
+    validMagic(s.magic) &&
+    validProgress(s.quests) &&
+    appearance.validate(s) &&
+    identity.validStored(s) &&
+    validBounties(s.bounties) &&
+    (s.bestiary === undefined ||
+      (s.bestiary &&
+        typeof s.bestiary === 'object' &&
+        !Array.isArray(s.bestiary) &&
+        Object.entries(s.bestiary).every(
+          ([k, v]) => /^\d{1,5}$/.test(k) && Number.isSafeInteger(v) && v >= 0,
+        ))) &&
+    !Object.hasOwn(s, 'stats') &&
+    !Object.hasOwn(s, 'combat') &&
+    !Object.hasOwn(s, 'regenAt') &&
+    !Object.hasOwn(s, 'tellFloodAt')
+  );
+}
+
+// A player a script spared at 0 HP (KILLPLAYER "God Death", minigames) before that left
+// them 1 HP was stuck: alive, but 0 HP reads as dead. They get 1 HP back.
+function spared(self, s) {
+  if (s?.state && s.state.hp <= 0 && !s.death) s.state.hp = 1;
+}
+
+function stripRuntime(self, s) {
+  const {
+    stats,
+    combat,
+    regenAt,
+    projectile,
+    effect,
+    tellFloodAt,
+    ip,
+    moveClock,
+    nearNpc,
+    npcGreeted,
+    npcTalked,
+    deathCause,
+    walkRouting,
+    walkRoutedAt,
+    ...rest
+  } = s;
+  return rest;
+}
+
+// A session's combat.maps/parameters/monsters alias the shared monster state, which is
+// snapshotted once below; copying them with every session cost a copy of all hosted
+// areas per player per commit (the world maps host many more areas at once).
+function snapshotSession(self, s) {
+  if (!s.combat) return structuredClone(s);
+  const {maps: _maps, parameters: _parameters, monsters: _monsters, ...combat} = s.combat;
+  return structuredClone({...s, combat});
+}
+
+// Durable state as JSON, per saved session and per account, as last saved (or loaded):
+// a commit compares only what it may have changed against these instead of serialising
+// every session and account twice (the 50 ms tick commits, and the save grows with
+// every account ever made, online or not).
+function accountJson(self, acc) {
+  return JSON.stringify({...acc, activeSessions: [...(acc.activeSessions ?? [])]});
+}
+
+function authJson(self) {
+  const {sharedAccounts} = self.ctx;
+  return JSON.stringify([...sharedAccounts.sessions]);
+}
+
+// The whole save (base file) from saved JSON: sessionJson/accountJson give a commit's newer
+// text where it has one, else the last saved. Folds the journal in.
+function writeWholeSave(
+  self,
+  sessionText = () => undefined,
+  accountText = () => undefined,
+  metaJson = self.durableCache.meta,
+  metaRest = JSON.parse(self.durableCache.meta),
+) {
+  const {sharedAccounts, store} = self.ctx;
+
+  const entries = [...self.sessions].map(([sid, s]) => [
+    sid,
+    sessionText(sid) ?? self.durableCache.sessions.get(sid) ?? JSON.stringify(stripRuntime(self, s)),
+  ]);
+  const accountsText = `{"accounts":{${[...sharedAccounts.accounts].map(([lower, a]) => `${JSON.stringify(lower)}:${accountText(lower) ?? self.durableCache.accounts.get(lower) ?? accountJson(self, a)}`).join(',')}},"sessions":${JSON.stringify(Object.fromEntries(sharedAccounts.sessions))}}`;
+  store.saveText(
+    entries,
+    metaJson === '{}'
+      ? `{"accounts":${accountsText}}`
+      : `${metaJson.slice(0, -1)},"accounts":${accountsText}}`,
+    metaRest,
+  );
+}
+
+function scheduleLazySave(self) {
+  if (self.lazyTimer) return;
+  self.lazyTimer = setTimeout(() => {
+    self.lazyTimer = null;
     try {
-      result = mutate();
-      combatEngine.rebind();
-      if (outside && outside() !== outsideBefore)
-        throw new Error('A scoped commit changed a session or account outside its scope.');
-      // The account keeps a copy of its player for the next sign-in.
-      // (The account's copy of its player, for the next sign-in, is taken when a session ends:
-      // logout, sign-in elsewhere, expiry. Copying every player on every change was most of the
-      // server's time with many players.)
-      const seen = {
-        sessions: new Map(),
-        accounts: new Map(),
-        auth: inScope ? durableCache.auth : authJson(),
-        ids: inScope ? durableCache.ids : [...sessions.keys()].join(),
-      };
-      let changed = seen.auth !== durableCache.auth || seen.ids !== durableCache.ids;
-      for (const [sid, s] of sessions)
-        if (!inScope || inScope.has(sid)) {
-          const json = JSON.stringify(stripRuntime(s));
-          seen.sessions.set(sid, json);
-          if (json !== durableCache.sessions.get(sid)) changed = true;
-        }
-      for (const [lower, a] of sharedAccounts.accounts)
-        if (!scopedAccounts || scopedAccounts.has(lower)) {
-          const json = accountJson(a);
-          seen.accounts.set(lower, json);
-          if (json !== durableCache.accounts.get(lower)) changed = true;
-        }
-      if (
-        !inScope &&
-        (durableCache.sessions.size !== seen.sessions.size ||
-          durableCache.accounts.size !== seen.accounts.size)
-      )
-        changed = true;
-      const {accounts: _accounts, ...metaRest} = store.metadata,
-        metaJson = JSON.stringify(metaRest);
-      if (metaJson !== durableCache.meta) changed = true;
-      // A plain step (lazySave) only moves the player: its save waits up to half a second and goes
-      // with the next one. Its sessions stay "changed" until then, so any other commit saves them.
-      const deferred = changed && lazySave;
-      if (deferred) scheduleLazySave();
-      // Removed sessions and accounts (sign-out, expiry) within what this commit could change.
-      const goneSessions =
-        changed && !deferred
-          ? (inScope ? [...inScope] : [...durableCache.sessions.keys()]).filter(
-              sid => !sessions.has(sid) && durableCache.sessions.has(sid),
-            )
-          : [];
-      const goneAccounts =
-        changed && !deferred
-          ? (scopedAccounts ? [...scopedAccounts] : [...durableCache.accounts.keys()]).filter(
-              k => !sharedAccounts.accounts.has(k) && durableCache.accounts.has(k),
-            )
-          : [];
-      if (changed && !deferred) {
-        if (store.wantsCompaction()) {
-          // The whole save, from the JSON the change check already has (this commit's, else the
-          // last), so untouched players and accounts are not serialised again.
-          perf.timed('save players and accounts (whole)', () =>
-            writeWholeSave(
-              sid => seen.sessions.get(sid),
-              lower => seen.accounts.get(lower),
-              metaJson,
-              metaRest,
-            ),
-          );
-        } else {
-          // Only the change, as one journal line (game/accounts/sessions.mjs).
-          const key = JSON.stringify,
-            changedSessions = [],
-            changedAccounts = [];
-          for (const [sid, json] of seen.sessions)
-            if (json !== durableCache.sessions.get(sid)) changedSessions.push(`${key(sid)}:${json}`);
-          for (const sid of goneSessions) changedSessions.push(`${key(sid)}:null`);
-          for (const [lower, json] of seen.accounts)
-            if (json !== durableCache.accounts.get(lower)) changedAccounts.push(`${key(lower)}:${json}`);
-          for (const lower of goneAccounts) changedAccounts.push(`${key(lower)}:null`);
-          const parts = [];
-          if (changedSessions.length) parts.push(`"s":{${changedSessions.join(',')}}`);
-          if (changedAccounts.length) parts.push(`"a":{${changedAccounts.join(',')}}`);
-          if (seen.auth !== durableCache.auth)
-            parts.push(`"t":${JSON.stringify(Object.fromEntries(sharedAccounts.sessions))}`);
-          if (metaJson !== durableCache.meta) parts.push(`"m":${metaJson}`);
-          if (parts.length)
-            perf.timed('save players and accounts', () => store.append(`{${parts.join(',')}}`));
-        }
-      }
-      if (!deferred) {
-        if (!inScope) {
-          durableCache.sessions = seen.sessions;
-          durableCache.accounts = seen.accounts;
-        } else {
-          for (const [k, v] of seen.sessions) durableCache.sessions.set(k, v);
-          for (const [k, v] of seen.accounts) durableCache.accounts.set(k, v);
-        }
-        for (const sid of goneSessions) durableCache.sessions.delete(sid);
-        for (const lower of goneAccounts) durableCache.accounts.delete(lower);
-        durableCache.auth = seen.auth;
-        durableCache.ids = seen.ids;
-        durableCache.meta = metaJson;
-      }
-      ctx.randomDraws = null;
+      commit(self, null, () => ({ok: true, event: 'save'}), null, {scope: 'all'});
     } catch (error) {
-      randomReplay.unshift(...ctx.randomDraws);
-      ctx.randomDraws = null;
-      {
-        if (inScope) {
-          for (const sid of inScope) sessions.delete(sid);
-        } else sessions.clear();
-        for (const [sid, s] of previous.sessions) sessions.set(sid, s);
-        combatEngine.shared.maps = previous.shared.maps;
-        combatEngine.shared.parameters = previous.shared.parameters;
-        combatEngine.scriptFlags = previous.shared.scriptFlags;
-        combatEngine.scriptIni = previous.shared.scriptIni;
-        combatEngine.outdoorLight = previous.shared.outdoorLight;
-        const guilds = new SharedGuilds({now: combatEngine.now});
-        guilds.deserialize(previous.shared.guilds);
-        combatEngine.shared.guilds = guilds;
-        if (inScope) {
-          for (const [lower, a] of previous.shared.scopedAccounts) sharedAccounts.accounts.set(lower, a);
-        } else sharedAccounts.deserialize(previous.shared.accounts);
-        combatEngine.shared.accounts = sharedAccounts;
-        combatEngine.shared.mapTicks = previous.shared.mapTicks;
-        combatEngine.shared.ground.maps = previous.shared.ground.maps;
-        combatEngine.shared.ground.now = previous.shared.ground.now;
-        combatEngine.shared.ground.rng = previous.shared.ground.rng;
-        combatEngine.shared.ground.resetTime = previous.shared.ground.resetTime;
-        combatEngine.shared.doors.maps = previous.shared.doors.maps;
-        combatEngine.shared.doors.now = previous.shared.doors.now;
-        combatEngine.shared.doors.rng = previous.shared.doors.rng;
-        // Re-alias every restored session's combat view onto the restored shared state.
-        for (const s of sessions.values())
-          if (s.combat) {
-            s.combat.maps = combatEngine.shared.maps;
-            s.combat.parameters = combatEngine.shared.parameters;
-            s.combat.monsters = combatEngine.shared.maps[s.combat.areaId]?.monsters ?? [];
-          }
-        combatEngine.rebind();
-      }
-      throw error;
+      console.error('Deferred save failed:', error.message);
+      scheduleLazySave(self);
     }
-    ctx.revision = Math.max(ctx.revision, ctx.liveRuntime?.revision ?? 0) + 1;
-    if (ctx.liveRuntime) {
-      ctx.liveRuntime.revision = ctx.revision;
-      ctx.liveRuntime.publish(
-        id,
-        id === null ? {} : result,
-        id === null && result instanceof Map ? result : null,
-        commandId,
-      );
+  }, 500);
+  self.lazyTimer.unref?.();
+}
+
+function flushLazySave(self) {
+  if (self.lazyTimer) {
+    clearTimeout(self.lazyTimer);
+    self.lazyTimer = null;
+    try {
+      commit(self, null, () => ({ok: true, event: 'save'}), null, {scope: 'all'});
+    } catch (error) {
+      console.error('Deferred save failed:', error.message);
     }
-    return result;
   }
-  return {commit, flushLazySave, sessions, stripRuntime, writeWholeSave};
+}
+
+// areas: the shared areas the change can touch (a plain step: those around the mover); only they
+// are copied for rollback (the whole world's monsters were copied for every command).
+function commit(self, id, mutate, commandId = null, {scope, lazySave = false, areas = null} = {}) {
+  const {SharedGuilds, combatEngine, perf, randomReplay, sharedAccounts, store} = self.ctx;
+
+  if (scope === undefined) scope = self.ctx.liveRuntime ? [...self.ctx.liveRuntime.clients.keys()] : 'all';
+  if (scope === 'all') scope = null;
+  const inScope = scope
+    ? new Set([...scope, ...(id === null ? [] : [id])].filter(sid => self.sessions.has(sid)))
+    : null;
+  const scopedAccounts = inScope
+    ? new Set([...inScope].map(sid => self.sessions.get(sid).accountUsername))
+    : null;
+  const outside =
+    self.verifyScope && inScope
+      ? () =>
+          JSON.stringify([
+            [...self.sessions]
+              .filter(([sid]) => !inScope.has(sid))
+              .map(([sid, s]) => [sid, stripRuntime(self, s)]),
+            [...sharedAccounts.accounts]
+              .filter(([lower]) => !scopedAccounts.has(lower))
+              .map(([, a]) => accountJson(self, a)),
+            authJson(self),
+          ])
+      : null;
+  const outsideBefore = outside?.();
+  const previous = {
+    sessions: [...self.sessions]
+      .filter(([sid]) => !inScope || inScope.has(sid))
+      .map(([sid, s]) => [sid, snapshotSession(self, s)]),
+    shared: {
+      maps: areas
+        ? {
+            ...combatEngine.shared.maps,
+            ...Object.fromEntries(
+              areas
+                .filter(a => Object.hasOwn(combatEngine.shared.maps, a))
+                .map(a => [a, structuredClone(combatEngine.shared.maps[a])]),
+            ),
+          }
+        : structuredClone(combatEngine.shared.maps),
+      parameters: structuredClone(combatEngine.shared.parameters),
+      guilds: combatEngine.shared.guilds.serialize(),
+      mapTicks: structuredClone(combatEngine.shared.mapTicks),
+      ground: {
+        maps: structuredClone(combatEngine.shared.ground.maps),
+        now: combatEngine.shared.ground.now,
+        rng: combatEngine.shared.ground.rng,
+        resetTime: combatEngine.shared.ground.resetTime,
+      },
+      doors: {
+        maps: structuredClone(combatEngine.shared.doors.maps),
+        now: combatEngine.shared.doors.now,
+        rng: combatEngine.shared.doors.rng,
+        listeners: [],
+      },
+      accounts: inScope ? null : combatEngine.shared.accounts.serialize(),
+      scopedAccounts: inScope
+        ? [...scopedAccounts]
+            .map(lower => [lower, sharedAccounts.accounts.get(lower)])
+            .filter(([, a]) => a)
+            .map(([lower, a]) => [
+              lower,
+              {
+                ...structuredClone({...a, activeSessions: [...a.activeSessions]}),
+                activeSessions: new Set(a.activeSessions),
+              },
+            ])
+        : null,
+      scriptFlags: structuredClone(combatEngine.scriptFlags ?? {}),
+      scriptIni: structuredClone(combatEngine.scriptIni ?? {}),
+      outdoorLight: combatEngine.outdoorLight ?? 0,
+    },
+  };
+  let result;
+  self.ctx.randomDraws = [];
+  try {
+    result = mutate();
+    combatEngine.rebind();
+    if (outside && outside() !== outsideBefore)
+      throw new Error('A scoped commit changed a session or account outside its scope.');
+    // The account keeps a copy of its player for the next sign-in.
+    // (The account's copy of its player, for the next sign-in, is taken when a session ends:
+    // logout, sign-in elsewhere, expiry. Copying every player on every change was most of the
+    // server's time with many players.)
+    const seen = {
+      sessions: new Map(),
+      accounts: new Map(),
+      auth: inScope ? self.durableCache.auth : authJson(self),
+      ids: inScope ? self.durableCache.ids : [...self.sessions.keys()].join(),
+    };
+    let changed = seen.auth !== self.durableCache.auth || seen.ids !== self.durableCache.ids;
+    for (const [sid, s] of self.sessions)
+      if (!inScope || inScope.has(sid)) {
+        const json = JSON.stringify(stripRuntime(self, s));
+        seen.sessions.set(sid, json);
+        if (json !== self.durableCache.sessions.get(sid)) changed = true;
+      }
+    for (const [lower, a] of sharedAccounts.accounts)
+      if (!scopedAccounts || scopedAccounts.has(lower)) {
+        const json = accountJson(self, a);
+        seen.accounts.set(lower, json);
+        if (json !== self.durableCache.accounts.get(lower)) changed = true;
+      }
+    if (
+      !inScope &&
+      (self.durableCache.sessions.size !== seen.sessions.size ||
+        self.durableCache.accounts.size !== seen.accounts.size)
+    )
+      changed = true;
+    const {accounts: _accounts, ...metaRest} = store.metadata,
+      metaJson = JSON.stringify(metaRest);
+    if (metaJson !== self.durableCache.meta) changed = true;
+    // A plain step (lazySave) only moves the player: its save waits up to half a second and goes
+    // with the next one. Its sessions stay "changed" until then, so any other commit saves them.
+    const deferred = changed && lazySave;
+    if (deferred) scheduleLazySave(self);
+    // Removed sessions and accounts (sign-out, expiry) within what this commit could change.
+    const goneSessions =
+      changed && !deferred
+        ? (inScope ? [...inScope] : [...self.durableCache.sessions.keys()]).filter(
+            sid => !self.sessions.has(sid) && self.durableCache.sessions.has(sid),
+          )
+        : [];
+    const goneAccounts =
+      changed && !deferred
+        ? (scopedAccounts ? [...scopedAccounts] : [...self.durableCache.accounts.keys()]).filter(
+            k => !sharedAccounts.accounts.has(k) && self.durableCache.accounts.has(k),
+          )
+        : [];
+    if (changed && !deferred) {
+      if (store.wantsCompaction()) {
+        // The whole save, from the JSON the change check already has (this commit's, else the
+        // last), so untouched players and accounts are not serialised again.
+        perf.timed('save players and accounts (whole)', () =>
+          writeWholeSave(
+            self,
+            sid => seen.sessions.get(sid),
+            lower => seen.accounts.get(lower),
+            metaJson,
+            metaRest,
+          ),
+        );
+      } else {
+        // Only the change, as one journal line (game/accounts/sessions.mjs).
+        const key = JSON.stringify,
+          changedSessions = [],
+          changedAccounts = [];
+        for (const [sid, json] of seen.sessions)
+          if (json !== self.durableCache.sessions.get(sid)) changedSessions.push(`${key(sid)}:${json}`);
+        for (const sid of goneSessions) changedSessions.push(`${key(sid)}:null`);
+        for (const [lower, json] of seen.accounts)
+          if (json !== self.durableCache.accounts.get(lower)) changedAccounts.push(`${key(lower)}:${json}`);
+        for (const lower of goneAccounts) changedAccounts.push(`${key(lower)}:null`);
+        const parts = [];
+        if (changedSessions.length) parts.push(`"s":{${changedSessions.join(',')}}`);
+        if (changedAccounts.length) parts.push(`"a":{${changedAccounts.join(',')}}`);
+        if (seen.auth !== self.durableCache.auth)
+          parts.push(`"t":${JSON.stringify(Object.fromEntries(sharedAccounts.sessions))}`);
+        if (metaJson !== self.durableCache.meta) parts.push(`"m":${metaJson}`);
+        if (parts.length) perf.timed('save players and accounts', () => store.append(`{${parts.join(',')}}`));
+      }
+    }
+    if (!deferred) {
+      if (!inScope) {
+        self.durableCache.sessions = seen.sessions;
+        self.durableCache.accounts = seen.accounts;
+      } else {
+        for (const [k, v] of seen.sessions) self.durableCache.sessions.set(k, v);
+        for (const [k, v] of seen.accounts) self.durableCache.accounts.set(k, v);
+      }
+      for (const sid of goneSessions) self.durableCache.sessions.delete(sid);
+      for (const lower of goneAccounts) self.durableCache.accounts.delete(lower);
+      self.durableCache.auth = seen.auth;
+      self.durableCache.ids = seen.ids;
+      self.durableCache.meta = metaJson;
+    }
+    self.ctx.randomDraws = null;
+  } catch (error) {
+    randomReplay.unshift(...self.ctx.randomDraws);
+    self.ctx.randomDraws = null;
+    {
+      if (inScope) {
+        for (const sid of inScope) self.sessions.delete(sid);
+      } else self.sessions.clear();
+      for (const [sid, s] of previous.sessions) self.sessions.set(sid, s);
+      combatEngine.shared.maps = previous.shared.maps;
+      combatEngine.shared.parameters = previous.shared.parameters;
+      combatEngine.scriptFlags = previous.shared.scriptFlags;
+      combatEngine.scriptIni = previous.shared.scriptIni;
+      combatEngine.outdoorLight = previous.shared.outdoorLight;
+      const guilds = new SharedGuilds({now: combatEngine.now});
+      guilds.deserialize(previous.shared.guilds);
+      combatEngine.shared.guilds = guilds;
+      if (inScope) {
+        for (const [lower, a] of previous.shared.scopedAccounts) sharedAccounts.accounts.set(lower, a);
+      } else sharedAccounts.deserialize(previous.shared.accounts);
+      combatEngine.shared.accounts = sharedAccounts;
+      combatEngine.shared.mapTicks = previous.shared.mapTicks;
+      combatEngine.shared.ground.maps = previous.shared.ground.maps;
+      combatEngine.shared.ground.now = previous.shared.ground.now;
+      combatEngine.shared.ground.rng = previous.shared.ground.rng;
+      combatEngine.shared.ground.resetTime = previous.shared.ground.resetTime;
+      combatEngine.shared.doors.maps = previous.shared.doors.maps;
+      combatEngine.shared.doors.now = previous.shared.doors.now;
+      combatEngine.shared.doors.rng = previous.shared.doors.rng;
+      // Re-alias every restored session's combat view onto the restored shared state.
+      for (const s of self.sessions.values())
+        if (s.combat) {
+          s.combat.maps = combatEngine.shared.maps;
+          s.combat.parameters = combatEngine.shared.parameters;
+          s.combat.monsters = combatEngine.shared.maps[s.combat.areaId]?.monsters ?? [];
+        }
+      combatEngine.rebind();
+    }
+    throw error;
+  }
+  self.ctx.revision = Math.max(self.ctx.revision, self.ctx.liveRuntime?.revision ?? 0) + 1;
+  if (self.ctx.liveRuntime) {
+    self.ctx.liveRuntime.revision = self.ctx.revision;
+    self.ctx.liveRuntime.publish(
+      id,
+      id === null ? {} : result,
+      id === null && result instanceof Map ? result : null,
+      commandId,
+    );
+  }
+  return result;
 }

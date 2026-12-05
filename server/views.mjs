@@ -7,6 +7,7 @@ import {npcNear, zoneAt} from '../game/world/map.mjs';
 
 // Called once by createServer (server.mjs).
 export function setupViews(ctx) {
+  const self = {ctx};
   const {
     affixes,
     appearance,
@@ -38,195 +39,241 @@ export function setupViews(ctx) {
     worldEvents,
     worldOptions,
   } = ctx;
-  function welcome(session) {
-    const names = Object.values(ctx.liveRuntime.players())
-      .filter(o => o !== session && o.name && o.status !== 25)
-      .map(o => o.name);
-    return {
-      text: names.length
-        ? `Welcome to the Odyssey Online Classic!  There are ${names.length} other players online: ${names.join(', ')}`
-        : 'Welcome to the Odyssey Online Classic!  There are no other users currently online.',
-      color: 15,
-    };
-  }
-  function greeting(session) {
-    return [
-      welcome(session),
-      ...(worldOptions.MOTD ? [{text: `MOTD: ${worldOptions.MOTD}`, color: 14}] : []),
-    ];
-  }
-  function getSession(id) {
-    const session = sessions.get(id),
-      tick = Date.now();
-    if (!session) throw new HttpError(404, 'Session expired. Please log in again.');
-    const auth = sharedAccounts.getSession(id);
-    if (
-      tick - session.touched > TTL ||
-      !auth ||
-      auth.accountUsername !== session.accountUsername ||
-      tick - auth.touched > TTL
-    ) {
-      // Revoke under the same durable transaction as logout, before ending SSE.
-      try {
-        leaveGame(id);
-      } catch (error) {
-        console.error(error);
-      }
-      commit(
-        null,
-        () => {
-          const slot = ctx.liveRuntime.clients.get(id)?.slot;
-          if (slot) combatEngine.disconnect(session, slot);
-          const account = sharedAccounts.accounts.get(session.accountUsername);
-          if (account) account.player = structuredClone(stripRuntime(session));
-          sharedAccounts.logout(id);
-          sessions.delete(id);
-        },
-        null,
-        {scope: 'all'},
-      );
-      ctx.liveRuntime.evict(id);
-      throw new HttpError(404, 'Session expired. Please log in again.');
+  return {
+    advanceSession: (...a) => advanceSession(self, ...a),
+    getSession: id => getSession(self, id),
+    greeting: session => greeting(self, session),
+    placeOf: session => placeOf(self, session),
+    snapshot: (...a) => snapshot(self, ...a),
+  };
+}
+
+function welcome(self, session) {
+  const names = Object.values(self.ctx.liveRuntime.players())
+    .filter(o => o !== session && o.name && o.status !== 25)
+    .map(o => o.name);
+  return {
+    text: names.length
+      ? `Welcome to the Odyssey Online Classic!  There are ${names.length} other players online: ${names.join(', ')}`
+      : 'Welcome to the Odyssey Online Classic!  There are no other users currently online.',
+    color: 15,
+  };
+}
+
+function greeting(self, session) {
+  const {worldOptions} = self.ctx;
+
+  return [
+    welcome(self, session),
+    ...(worldOptions.MOTD ? [{text: `MOTD: ${worldOptions.MOTD}`, color: 14}] : []),
+  ];
+}
+
+function getSession(self, id) {
+  const {combatEngine, commit, leaveGame, sessions, sharedAccounts, stripRuntime} = self.ctx;
+
+  const session = sessions.get(id),
+    tick = Date.now();
+  if (!session) throw new HttpError(404, 'Session expired. Please log in again.');
+  const auth = sharedAccounts.getSession(id);
+  if (
+    tick - session.touched > TTL ||
+    !auth ||
+    auth.accountUsername !== session.accountUsername ||
+    tick - auth.touched > TTL
+  ) {
+    // Revoke under the same durable transaction as logout, before ending SSE.
+    try {
+      leaveGame(id);
+    } catch (error) {
+      console.error(error);
     }
-    auth.touched = tick;
-    session.touched = tick;
-    return session;
-  }
-  // The player's map as the NPC services see it: `npc` is the NPC placement within
-  // reach of the player (docs/world-merge.md), not a map-wide NPC.
-  function placeOf(session) {
-    const map = maps.get(session.state.mapId);
-    if (!map) return map;
-    const n = npcNear(map, session.state.x, session.state.y);
-    return Object.assign(Object.create(map), {npc: n?.npc ?? 0, npcPlacement: n ?? null});
-  }
-  function snapshot(sessionId, session, extra = {}) {
-    const map = maps.get(session.state.mapId),
-      place = placeOf(session),
-      {x, y} = session.state;
-    let combat = combatEngine.describe(session, map);
-    combat = {
-      ...combat,
-      monsters: combat.monsters.map(({moveTimer, attackTimer, target, targetIsMonster, ...actor}) => actor),
-    };
-    const inventory = {
-      ...session.inventory,
-      items: session.inventory.items.map(i => ({
-        ...i,
-        ...(i.prefix || i.suffix
-          ? {
-              displayName: affixes.name(i, inventoryEngine.objects.get(i.objectId)),
-              modifierEffects: affixes.effects(i),
-              bonuses: affixes.bonuses(i),
-            }
-          : {}),
-      })),
-    };
-    // Ground items of every area within sight, then only the visible ones.
-    const ground = combatEngine
-      .areasInSight(map.id, x, y)
-      .flatMap(area => combatEngine.shared.ground.list(area))
-      .filter(i => inSight(x, y, i.x, i.y));
-    const zone = zoneAt(map, x, y),
-      npcName = id => npcDef(id)?.name ?? '';
-    const open = combatEngine.shared.doors.listOpen(session.state.mapId);
-    const ordinaryDoors = open.filter(d => d.type === 'ordinary').map(d => d.key),
-      unlockedDoors = open.filter(d => d.type === 'key').map(d => d.key);
-    const worldState = combatEngine.shared.world.getState(session.state.mapId);
-    return {
-      identity: {...identity.describe(session), status: session.status ?? 0},
-      ...{
-        account: session.accountUsername
-          ? {username: sharedAccounts.getByUsername(session.accountUsername)?.username}
-          : null,
-        ok: true,
-        event: 'state',
-        inspection: null,
-        tells: [],
-        mapChat: [],
-        floatTexts: [],
-        visualEffects: [],
-        monsterAttacks: [],
-        actorEvent: null,
-        moveStep: null,
+    commit(
+      null,
+      () => {
+        const slot = self.ctx.liveRuntime.clients.get(id)?.slot;
+        if (slot) combatEngine.disconnect(session, slot);
+        const account = sharedAccounts.accounts.get(session.accountUsername);
+        if (account) account.player = structuredClone(stripRuntime(session));
+        sharedAccounts.logout(id);
+        sessions.delete(id);
       },
-      sessionId,
-      ...{
-        revision: Math.max(ctx.revision, ctx.liveRuntime?.revision ?? 0),
-        worldEpoch,
-        self: ctx.liveRuntime?.slot(session),
-        players: ctx.liveRuntime?.peers(session) ?? [],
-        projectiles: ctx.liveRuntime?.effects(session, projectiles) ?? [],
-        mapRef: {id: map.id, version: versionOf(map.id)},
-        worldState,
-        guild: guildService.describe(session),
-        outdoorLight: combatEngine.outdoorLight ?? 0,
-        clock: worldClock(),
-        nextEvent: eventSummary(worldEvents()),
-        spriteOverride: session.spriteOverride || 0,
-      },
-      state: session.state,
-      ordinaryDoors,
-      projectileEffect: projectiles.describe(session),
-      repair: repairs.describe(session, place),
-      unlockedDoors,
-      spells: spells.describe(session),
-      skills: skillsEngine.describe(session),
-      access: session.access ?? 0,
-      death: session.death
-        ? {...session.death, seconds: Math.max(0, Math.ceil((session.death.respawnAt - Date.now()) / 1000))}
+      null,
+      {scope: 'all'},
+    );
+    self.ctx.liveRuntime.evict(id);
+    throw new HttpError(404, 'Session expired. Please log in again.');
+  }
+  auth.touched = tick;
+  session.touched = tick;
+  return session;
+}
+
+// The player's map as the NPC services see it: `npc` is the NPC placement within
+// reach of the player (docs/world-merge.md), not a map-wide NPC.
+function placeOf(self, session) {
+  const {maps} = self.ctx;
+
+  const map = maps.get(session.state.mapId);
+  if (!map) return map;
+  const n = npcNear(map, session.state.x, session.state.y);
+  return Object.assign(Object.create(map), {npc: n?.npc ?? 0, npcPlacement: n ?? null});
+}
+
+function snapshot(self, sessionId, session, extra = {}) {
+  const {
+    affixes,
+    appearance,
+    bankEngine,
+    charactersEngine,
+    combatEngine,
+    guildService,
+    guildVaultView,
+    identity,
+    inventoryEngine,
+    maps,
+    npcDef,
+    parties,
+    projectiles,
+    repairs,
+    saveFile,
+    sharedAccounts,
+    shops,
+    skillsEngine,
+    spells,
+    versionOf,
+    worldClock,
+    worldEpoch,
+    worldEvents,
+  } = self.ctx;
+
+  const map = maps.get(session.state.mapId),
+    place = placeOf(self, session),
+    {x, y} = session.state;
+  let combat = combatEngine.describe(session, map);
+  combat = {
+    ...combat,
+    monsters: combat.monsters.map(({moveTimer, attackTimer, target, targetIsMonster, ...actor}) => actor),
+  };
+  const inventory = {
+    ...session.inventory,
+    items: session.inventory.items.map(i => ({
+      ...i,
+      ...(i.prefix || i.suffix
+        ? {
+            displayName: affixes.name(i, inventoryEngine.objects.get(i.objectId)),
+            modifierEffects: affixes.effects(i),
+            bonuses: affixes.bonuses(i),
+          }
+        : {}),
+    })),
+  };
+  // Ground items of every area within sight, then only the visible ones.
+  const ground = combatEngine
+    .areasInSight(map.id, x, y)
+    .flatMap(area => combatEngine.shared.ground.list(area))
+    .filter(i => inSight(x, y, i.x, i.y));
+  const zone = zoneAt(map, x, y),
+    npcName = id => npcDef(id)?.name ?? '';
+  const open = combatEngine.shared.doors.listOpen(session.state.mapId);
+  const ordinaryDoors = open.filter(d => d.type === 'ordinary').map(d => d.key),
+    unlockedDoors = open.filter(d => d.type === 'key').map(d => d.key);
+  const worldState = combatEngine.shared.world.getState(session.state.mapId);
+  return {
+    identity: {...identity.describe(session), status: session.status ?? 0},
+    ...{
+      account: session.accountUsername
+        ? {username: sharedAccounts.getByUsername(session.accountUsername)?.username}
         : null,
-      inventory,
-      groundItems: ground,
-      shop: shops.describe(place),
-      bank: (b => b && guildVaultView(session, b))(bankEngine.describe(session, place)),
-      zone: {name: zone.name, music: zone.music, flags: zone.flags, flags2: zone.flags2},
-      party: parties.describe(session),
-      questState: {
-        version: ctx.questsVersion,
-        completed: session.quests?.completed.length ?? 0,
-        waypoint: session.quests?.waypoint ?? 0,
-      },
-      npcs: (map.npcs ?? [])
-        .filter(n => inSight(x, y, n.x, n.y))
-        .map(n => {
-          const def = npcDef(n.npc);
-          return {
-            id: n.id,
-            npc: n.npc,
-            name: npcName(n.npc),
-            x: n.x,
-            y: n.y,
-            radius: n.radius,
-            greeting: def?.greeting ?? '',
-            talk: (def?.sayings ?? []).filter(t => typeof t === 'string' && t.trim()).length,
-          };
-        }),
-      character: charactersEngine.describe(session),
-      appearance: appearance.describe(session),
-      combat,
-      persistence: saveFile ? 'local' : 'memory',
-      message: '',
-      ...extra,
-    };
-  }
-  function advanceSession(session, tick = Date.now(), frameCombat = null) {
-    const shot = projectiles.advance(session, maps.get(session.state.mapId));
-    const combat = frameCombat ?? combatEngine.advance(session, maps.get(session.state.mapId), tick);
-    const regen = regeneration.advance(session);
-    if (shot?.ok && session.character) charactersEngine.apply(session);
-    const base = shot ?? (regen && (!combat.ok || combat.event === 'tick') ? regen : combat);
-    // A shot or regeneration result leads, but the tick's script output still goes out.
-    const merged =
-      base === combat
-        ? {}
-        : Object.fromEntries(
-            ['notices', 'deliveries', 'floatTexts', 'visualEffects'].map(k => [
-              k,
-              [...(base[k] ?? []), ...(combat[k] ?? [])],
-            ]),
-          );
-    return {...base, ...merged, monsterAttacks: combat.monsterAttacks ?? []};
-  }
-  return {advanceSession, getSession, greeting, placeOf, snapshot};
+      ok: true,
+      event: 'state',
+      inspection: null,
+      tells: [],
+      mapChat: [],
+      floatTexts: [],
+      visualEffects: [],
+      monsterAttacks: [],
+      actorEvent: null,
+      moveStep: null,
+    },
+    sessionId,
+    ...{
+      revision: Math.max(self.ctx.revision, self.ctx.liveRuntime?.revision ?? 0),
+      worldEpoch,
+      self: self.ctx.liveRuntime?.slot(session),
+      players: self.ctx.liveRuntime?.peers(session) ?? [],
+      projectiles: self.ctx.liveRuntime?.effects(session, projectiles) ?? [],
+      mapRef: {id: map.id, version: versionOf(map.id)},
+      worldState,
+      guild: guildService.describe(session),
+      outdoorLight: combatEngine.outdoorLight ?? 0,
+      clock: worldClock(),
+      nextEvent: eventSummary(worldEvents()),
+      spriteOverride: session.spriteOverride || 0,
+    },
+    state: session.state,
+    ordinaryDoors,
+    projectileEffect: projectiles.describe(session),
+    repair: repairs.describe(session, place),
+    unlockedDoors,
+    spells: spells.describe(session),
+    skills: skillsEngine.describe(session),
+    access: session.access ?? 0,
+    death: session.death
+      ? {...session.death, seconds: Math.max(0, Math.ceil((session.death.respawnAt - Date.now()) / 1000))}
+      : null,
+    inventory,
+    groundItems: ground,
+    shop: shops.describe(place),
+    bank: (b => b && guildVaultView(session, b))(bankEngine.describe(session, place)),
+    zone: {name: zone.name, music: zone.music, flags: zone.flags, flags2: zone.flags2},
+    party: parties.describe(session),
+    questState: {
+      version: self.ctx.questsVersion,
+      completed: session.quests?.completed.length ?? 0,
+      waypoint: session.quests?.waypoint ?? 0,
+    },
+    npcs: (map.npcs ?? [])
+      .filter(n => inSight(x, y, n.x, n.y))
+      .map(n => {
+        const def = npcDef(n.npc);
+        return {
+          id: n.id,
+          npc: n.npc,
+          name: npcName(n.npc),
+          x: n.x,
+          y: n.y,
+          radius: n.radius,
+          greeting: def?.greeting ?? '',
+          talk: (def?.sayings ?? []).filter(t => typeof t === 'string' && t.trim()).length,
+        };
+      }),
+    character: charactersEngine.describe(session),
+    appearance: appearance.describe(session),
+    combat,
+    persistence: saveFile ? 'local' : 'memory',
+    message: '',
+    ...extra,
+  };
+}
+
+function advanceSession(self, session, tick = Date.now(), frameCombat = null) {
+  const {charactersEngine, combatEngine, maps, projectiles, regeneration} = self.ctx;
+
+  const shot = projectiles.advance(session, maps.get(session.state.mapId));
+  const combat = frameCombat ?? combatEngine.advance(session, maps.get(session.state.mapId), tick);
+  const regen = regeneration.advance(session);
+  if (shot?.ok && session.character) charactersEngine.apply(session);
+  const base = shot ?? (regen && (!combat.ok || combat.event === 'tick') ? regen : combat);
+  // A shot or regeneration result leads, but the tick's script output still goes out.
+  const merged =
+    base === combat
+      ? {}
+      : Object.fromEntries(
+          ['notices', 'deliveries', 'floatTexts', 'visualEffects'].map(k => [
+            k,
+            [...(base[k] ?? []), ...(combat[k] ?? [])],
+          ]),
+        );
+  return {...base, ...merged, monsterAttacks: combat.monsterAttacks ?? []};
 }
