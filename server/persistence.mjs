@@ -322,9 +322,37 @@ function flushLazySave(self) {
 
 // areas: the shared areas the change can touch (a plain step: those around the mover); only they
 // are copied for rollback (the whole world's monsters were copied for every command).
+// Every change runs inside commit: a copy of what it may touch is taken first, the change runs,
+// what changed is saved (the save journal) and published to the players; if anything throws,
+// the copy is put back and the error passes on (nothing is saved or published).
 function commit(self, id, mutate, commandId = null, {scope, lazySave = false, areas = null} = {}) {
-  const {SharedGuilds, combatEngine, perf, randomReplay, sharedAccounts, store} = self.ctx;
+  const {combatEngine, randomReplay} = self.ctx;
+  const {inScope, scopedAccounts} = commitScope(self, id, scope);
+  const outside = scopeGuard(self, inScope, scopedAccounts);
+  const outsideBefore = outside?.();
+  const previous = takeSnapshot(self, inScope, scopedAccounts, areas);
+  let result;
+  self.ctx.randomDraws = [];
+  try {
+    result = mutate();
+    combatEngine.rebind();
+    if (outside && outside() !== outsideBefore)
+      throw new Error('A scoped commit changed a session or account outside its scope.');
+    saveChanges(self, inScope, scopedAccounts, lazySave);
+    self.ctx.randomDraws = null;
+  } catch (error) {
+    randomReplay.unshift(...self.ctx.randomDraws);
+    self.ctx.randomDraws = null;
+    restoreSnapshot(self, previous, inScope);
+    throw error;
+  }
+  publishCommit(self, id, result, commandId);
+  return result;
+}
 
+// The sessions a commit may change: by default the players in the game and the acting session
+// (null: all of them, for account actions that can reach offline sessions), and their accounts.
+function commitScope(self, id, scope) {
   if (scope === undefined) scope = self.ctx.liveRuntime ? [...self.ctx.liveRuntime.clients.keys()] : 'all';
   if (scope === 'all') scope = null;
   const inScope = scope
@@ -333,6 +361,12 @@ function commit(self, id, mutate, commandId = null, {scope, lazySave = false, ar
   const scopedAccounts = inScope
     ? new Set([...inScope].map(sid => self.sessions.get(sid).accountUsername))
     : null;
+  return {inScope, scopedAccounts};
+}
+
+// Under tests: everything outside a scoped commit's scope, as text, to check it didn't change.
+function scopeGuard(self, inScope, scopedAccounts) {
+  const {sharedAccounts} = self.ctx;
   const outside =
     self.verifyScope && inScope
       ? () =>
@@ -346,7 +380,12 @@ function commit(self, id, mutate, commandId = null, {scope, lazySave = false, ar
             authJson(self),
           ])
       : null;
-  const outsideBefore = outside?.();
+  return outside;
+}
+
+// A copy of what the commit may change (only the areas a plain step can touch, when given).
+function takeSnapshot(self, inScope, scopedAccounts, areas) {
+  const {combatEngine, sharedAccounts} = self.ctx;
   const previous = {
     sessions: [...self.sessions]
       .filter(([sid]) => !inScope || inScope.has(sid))
@@ -395,149 +434,150 @@ function commit(self, id, mutate, commandId = null, {scope, lazySave = false, ar
       outdoorLight: combatEngine.outdoorLight ?? 0,
     },
   };
-  let result;
-  self.ctx.randomDraws = [];
-  try {
-    result = mutate();
-    combatEngine.rebind();
-    if (outside && outside() !== outsideBefore)
-      throw new Error('A scoped commit changed a session or account outside its scope.');
-    // The account keeps a copy of its player for the next sign-in.
-    // (The account's copy of its player, for the next sign-in, is taken when a session ends:
-    // logout, sign-in elsewhere, expiry. Copying every player on every change was most of the
-    // server's time with many players.)
-    const seen = {
-      sessions: new Map(),
-      accounts: new Map(),
-      auth: inScope ? self.durableCache.auth : authJson(self),
-      ids: inScope ? self.durableCache.ids : [...self.sessions.keys()].join(),
-    };
-    let changed = seen.auth !== self.durableCache.auth || seen.ids !== self.durableCache.ids;
-    for (const [sid, s] of self.sessions)
-      if (!inScope || inScope.has(sid)) {
-        const json = JSON.stringify(stripRuntime(self, s));
-        seen.sessions.set(sid, json);
-        if (json !== self.durableCache.sessions.get(sid)) changed = true;
-      }
-    for (const [lower, a] of sharedAccounts.accounts)
-      if (!scopedAccounts || scopedAccounts.has(lower)) {
-        const json = accountJson(self, a);
-        seen.accounts.set(lower, json);
-        if (json !== self.durableCache.accounts.get(lower)) changed = true;
-      }
-    if (
-      !inScope &&
-      (self.durableCache.sessions.size !== seen.sessions.size ||
-        self.durableCache.accounts.size !== seen.accounts.size)
-    )
-      changed = true;
-    const {accounts: _accounts, ...metaRest} = store.metadata,
-      metaJson = JSON.stringify(metaRest);
-    if (metaJson !== self.durableCache.meta) changed = true;
-    // A plain step (lazySave) only moves the player: its save waits up to half a second and goes
-    // with the next one. Its sessions stay "changed" until then, so any other commit saves them.
-    const deferred = changed && lazySave;
-    if (deferred) scheduleLazySave(self);
-    // Removed sessions and accounts (sign-out, expiry) within what this commit could change.
-    const goneSessions =
-      changed && !deferred
-        ? (inScope ? [...inScope] : [...self.durableCache.sessions.keys()]).filter(
-            sid => !self.sessions.has(sid) && self.durableCache.sessions.has(sid),
-          )
-        : [];
-    const goneAccounts =
-      changed && !deferred
-        ? (scopedAccounts ? [...scopedAccounts] : [...self.durableCache.accounts.keys()]).filter(
-            k => !sharedAccounts.accounts.has(k) && self.durableCache.accounts.has(k),
-          )
-        : [];
-    if (changed && !deferred) {
-      if (store.wantsCompaction()) {
-        // The whole save, from the JSON the change check already has (this commit's, else the
-        // last), so untouched players and accounts are not serialised again.
-        perf.timed('save players and accounts (whole)', () =>
-          writeWholeSave(
-            self,
-            sid => seen.sessions.get(sid),
-            lower => seen.accounts.get(lower),
-            metaJson,
-            metaRest,
-          ),
-        );
-      } else {
-        // Only the change, as one journal line (game/accounts/sessions.mjs).
-        const key = JSON.stringify,
-          changedSessions = [],
-          changedAccounts = [];
-        for (const [sid, json] of seen.sessions)
-          if (json !== self.durableCache.sessions.get(sid)) changedSessions.push(`${key(sid)}:${json}`);
-        for (const sid of goneSessions) changedSessions.push(`${key(sid)}:null`);
-        for (const [lower, json] of seen.accounts)
-          if (json !== self.durableCache.accounts.get(lower)) changedAccounts.push(`${key(lower)}:${json}`);
-        for (const lower of goneAccounts) changedAccounts.push(`${key(lower)}:null`);
-        const parts = [];
-        if (changedSessions.length) parts.push(`"s":{${changedSessions.join(',')}}`);
-        if (changedAccounts.length) parts.push(`"a":{${changedAccounts.join(',')}}`);
-        if (seen.auth !== self.durableCache.auth)
-          parts.push(`"t":${JSON.stringify(Object.fromEntries(sharedAccounts.sessions))}`);
-        if (metaJson !== self.durableCache.meta) parts.push(`"m":${metaJson}`);
-        if (parts.length) perf.timed('save players and accounts', () => store.append(`{${parts.join(',')}}`));
-      }
+  return previous;
+}
+
+// A failed commit: everything back as it was (and every session's combat view re-aliased).
+function restoreSnapshot(self, previous, inScope) {
+  const {SharedGuilds, combatEngine, sharedAccounts} = self.ctx;
+  if (inScope) {
+    for (const sid of inScope) self.sessions.delete(sid);
+  } else self.sessions.clear();
+  for (const [sid, s] of previous.sessions) self.sessions.set(sid, s);
+  combatEngine.shared.maps = previous.shared.maps;
+  combatEngine.shared.parameters = previous.shared.parameters;
+  combatEngine.scriptFlags = previous.shared.scriptFlags;
+  combatEngine.scriptIni = previous.shared.scriptIni;
+  combatEngine.outdoorLight = previous.shared.outdoorLight;
+  const guilds = new SharedGuilds({now: combatEngine.now});
+  guilds.deserialize(previous.shared.guilds);
+  combatEngine.shared.guilds = guilds;
+  if (inScope) {
+    for (const [lower, a] of previous.shared.scopedAccounts) sharedAccounts.accounts.set(lower, a);
+  } else sharedAccounts.deserialize(previous.shared.accounts);
+  combatEngine.shared.accounts = sharedAccounts;
+  combatEngine.shared.mapTicks = previous.shared.mapTicks;
+  combatEngine.shared.ground.maps = previous.shared.ground.maps;
+  combatEngine.shared.ground.now = previous.shared.ground.now;
+  combatEngine.shared.ground.rng = previous.shared.ground.rng;
+  combatEngine.shared.ground.resetTime = previous.shared.ground.resetTime;
+  combatEngine.shared.doors.maps = previous.shared.doors.maps;
+  combatEngine.shared.doors.now = previous.shared.doors.now;
+  combatEngine.shared.doors.rng = previous.shared.doors.rng;
+  // Re-alias every restored session's combat view onto the restored shared state.
+  for (const s of self.sessions.values())
+    if (s.combat) {
+      s.combat.maps = combatEngine.shared.maps;
+      s.combat.parameters = combatEngine.shared.parameters;
+      s.combat.monsters = combatEngine.shared.maps[s.combat.areaId]?.monsters ?? [];
     }
-    if (!deferred) {
-      if (!inScope) {
-        self.durableCache.sessions = seen.sessions;
-        self.durableCache.accounts = seen.accounts;
-      } else {
-        for (const [k, v] of seen.sessions) self.durableCache.sessions.set(k, v);
-        for (const [k, v] of seen.accounts) self.durableCache.accounts.set(k, v);
-      }
-      for (const sid of goneSessions) self.durableCache.sessions.delete(sid);
-      for (const lower of goneAccounts) self.durableCache.accounts.delete(lower);
-      self.durableCache.auth = seen.auth;
-      self.durableCache.ids = seen.ids;
-      self.durableCache.meta = metaJson;
+  combatEngine.rebind();
+}
+
+// What changed, and its save: one journal line with only the change (or the whole save when the
+// journal has outgrown it); a plain step's save waits for the next (lazySave).
+function saveChanges(self, inScope, scopedAccounts, lazySave) {
+  const {perf, sharedAccounts, store} = self.ctx;
+  // The account keeps a copy of its player for the next sign-in.
+  // (The account's copy of its player, for the next sign-in, is taken when a session ends:
+  // logout, sign-in elsewhere, expiry. Copying every player on every change was most of the
+  // server's time with many players.)
+  const seen = {
+    sessions: new Map(),
+    accounts: new Map(),
+    auth: inScope ? self.durableCache.auth : authJson(self),
+    ids: inScope ? self.durableCache.ids : [...self.sessions.keys()].join(),
+  };
+  let changed = seen.auth !== self.durableCache.auth || seen.ids !== self.durableCache.ids;
+  for (const [sid, s] of self.sessions)
+    if (!inScope || inScope.has(sid)) {
+      const json = JSON.stringify(stripRuntime(self, s));
+      seen.sessions.set(sid, json);
+      if (json !== self.durableCache.sessions.get(sid)) changed = true;
     }
-    self.ctx.randomDraws = null;
-  } catch (error) {
-    randomReplay.unshift(...self.ctx.randomDraws);
-    self.ctx.randomDraws = null;
-    {
-      if (inScope) {
-        for (const sid of inScope) self.sessions.delete(sid);
-      } else self.sessions.clear();
-      for (const [sid, s] of previous.sessions) self.sessions.set(sid, s);
-      combatEngine.shared.maps = previous.shared.maps;
-      combatEngine.shared.parameters = previous.shared.parameters;
-      combatEngine.scriptFlags = previous.shared.scriptFlags;
-      combatEngine.scriptIni = previous.shared.scriptIni;
-      combatEngine.outdoorLight = previous.shared.outdoorLight;
-      const guilds = new SharedGuilds({now: combatEngine.now});
-      guilds.deserialize(previous.shared.guilds);
-      combatEngine.shared.guilds = guilds;
-      if (inScope) {
-        for (const [lower, a] of previous.shared.scopedAccounts) sharedAccounts.accounts.set(lower, a);
-      } else sharedAccounts.deserialize(previous.shared.accounts);
-      combatEngine.shared.accounts = sharedAccounts;
-      combatEngine.shared.mapTicks = previous.shared.mapTicks;
-      combatEngine.shared.ground.maps = previous.shared.ground.maps;
-      combatEngine.shared.ground.now = previous.shared.ground.now;
-      combatEngine.shared.ground.rng = previous.shared.ground.rng;
-      combatEngine.shared.ground.resetTime = previous.shared.ground.resetTime;
-      combatEngine.shared.doors.maps = previous.shared.doors.maps;
-      combatEngine.shared.doors.now = previous.shared.doors.now;
-      combatEngine.shared.doors.rng = previous.shared.doors.rng;
-      // Re-alias every restored session's combat view onto the restored shared state.
-      for (const s of self.sessions.values())
-        if (s.combat) {
-          s.combat.maps = combatEngine.shared.maps;
-          s.combat.parameters = combatEngine.shared.parameters;
-          s.combat.monsters = combatEngine.shared.maps[s.combat.areaId]?.monsters ?? [];
-        }
-      combatEngine.rebind();
+  for (const [lower, a] of sharedAccounts.accounts)
+    if (!scopedAccounts || scopedAccounts.has(lower)) {
+      const json = accountJson(self, a);
+      seen.accounts.set(lower, json);
+      if (json !== self.durableCache.accounts.get(lower)) changed = true;
     }
-    throw error;
+  if (
+    !inScope &&
+    (self.durableCache.sessions.size !== seen.sessions.size ||
+      self.durableCache.accounts.size !== seen.accounts.size)
+  )
+    changed = true;
+  const {accounts: _accounts, ...metaRest} = store.metadata,
+    metaJson = JSON.stringify(metaRest);
+  if (metaJson !== self.durableCache.meta) changed = true;
+  // A plain step (lazySave) only moves the player: its save waits up to half a second and goes
+  // with the next one. Its sessions stay "changed" until then, so any other commit saves them.
+  const deferred = changed && lazySave;
+  if (deferred) scheduleLazySave(self);
+  // Removed sessions and accounts (sign-out, expiry) within what this commit could change.
+  const goneSessions =
+    changed && !deferred
+      ? (inScope ? [...inScope] : [...self.durableCache.sessions.keys()]).filter(
+          sid => !self.sessions.has(sid) && self.durableCache.sessions.has(sid),
+        )
+      : [];
+  const goneAccounts =
+    changed && !deferred
+      ? (scopedAccounts ? [...scopedAccounts] : [...self.durableCache.accounts.keys()]).filter(
+          k => !sharedAccounts.accounts.has(k) && self.durableCache.accounts.has(k),
+        )
+      : [];
+  if (changed && !deferred) {
+    if (store.wantsCompaction()) {
+      // The whole save, from the JSON the change check already has (this commit's, else the
+      // last), so untouched players and accounts are not serialised again.
+      perf.timed('save players and accounts (whole)', () =>
+        writeWholeSave(
+          self,
+          sid => seen.sessions.get(sid),
+          lower => seen.accounts.get(lower),
+          metaJson,
+          metaRest,
+        ),
+      );
+    } else {
+      // Only the change, as one journal line (game/accounts/sessions.mjs).
+      const key = JSON.stringify,
+        changedSessions = [],
+        changedAccounts = [];
+      for (const [sid, json] of seen.sessions)
+        if (json !== self.durableCache.sessions.get(sid)) changedSessions.push(`${key(sid)}:${json}`);
+      for (const sid of goneSessions) changedSessions.push(`${key(sid)}:null`);
+      for (const [lower, json] of seen.accounts)
+        if (json !== self.durableCache.accounts.get(lower)) changedAccounts.push(`${key(lower)}:${json}`);
+      for (const lower of goneAccounts) changedAccounts.push(`${key(lower)}:null`);
+      const parts = [];
+      if (changedSessions.length) parts.push(`"s":{${changedSessions.join(',')}}`);
+      if (changedAccounts.length) parts.push(`"a":{${changedAccounts.join(',')}}`);
+      if (seen.auth !== self.durableCache.auth)
+        parts.push(`"t":${JSON.stringify(Object.fromEntries(sharedAccounts.sessions))}`);
+      if (metaJson !== self.durableCache.meta) parts.push(`"m":${metaJson}`);
+      if (parts.length) perf.timed('save players and accounts', () => store.append(`{${parts.join(',')}}`));
+    }
   }
+  if (!deferred) {
+    if (!inScope) {
+      self.durableCache.sessions = seen.sessions;
+      self.durableCache.accounts = seen.accounts;
+    } else {
+      for (const [k, v] of seen.sessions) self.durableCache.sessions.set(k, v);
+      for (const [k, v] of seen.accounts) self.durableCache.accounts.set(k, v);
+    }
+    for (const sid of goneSessions) self.durableCache.sessions.delete(sid);
+    for (const lower of goneAccounts) self.durableCache.accounts.delete(lower);
+    self.durableCache.auth = seen.auth;
+    self.durableCache.ids = seen.ids;
+    self.durableCache.meta = metaJson;
+  }
+}
+
+// The players are told: the world revision moves on and the live runtime publishes the change.
+function publishCommit(self, id, result, commandId) {
   self.ctx.revision = Math.max(self.ctx.revision, self.ctx.liveRuntime?.revision ?? 0) + 1;
   if (self.ctx.liveRuntime) {
     self.ctx.liveRuntime.revision = self.ctx.revision;
@@ -548,5 +588,4 @@ function commit(self, id, mutate, commandId = null, {scope, lazySave = false, ar
       commandId,
     );
   }
-  return result;
 }
