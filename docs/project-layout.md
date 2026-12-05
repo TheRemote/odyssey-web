@@ -4,14 +4,19 @@
 odyssey-web/
   README.md  ROADMAP.md      Run instructions, status and history of work
   package.json               Start and recursive test entry points
-  server.mjs                 Entry point: createServer() builds the game systems, calls the setup
-                             modules below in order, and routes each request to server/routes/
-  server/                    The server, split by concern (each gets the server's bindings as ctx:
-                             getters onto createServer's own, so lets stay live)
-    common.mjs               Constants, the JSON body reader, HttpError, byte-range files
+  server.mjs                 Entry point: createServer() runs the start-up in order, filling ctx
+                             (the shared state and services) as it goes; then the HTTP server
+  server/                    The server, split by concern. Each module exports setupX(ctx), which
+                             runs its start-up and returns its API (merged into ctx); its
+                             operations are module-level functions taking `self` (self.ctx, and
+                             self.<name> for the module's own state: one per server instance)
+    common.mjs context.mjs   Constants, the JSON body reader, HttpError, files; NEXT
+    game-data.mjs engines.mjs   Loading the data and content edits; building the game engines
     persistence.mjs          Loading saves, commit() (rollback, the save journal)
-    guides.mjs clock.mjs content.mjs events.mjs world-options.mjs parties.mjs players.mjs
-    views.mjs live.mjs static-files.mjs files.mjs (side files) prefs.mjs limits.mjs (request budgets)
+    http.mjs lifecycle.mjs   The request handler (headers, budgets, routes); start and stop
+    maps.mjs scripts.mjs hooks.mjs world-save.mjs guild-vault.mjs guides.mjs clock.mjs
+    content.mjs events.mjs world-options.mjs parties.mjs players.mjs views.mjs live.mjs
+    static-files.mjs files.mjs (side files) prefs.mjs limits.mjs (request budgets)
     routes/                  info (GETs), account, inspector, static, game (prologue and movement)
       game/                  actions, staff (/god), social, items, character, combat
   public/                    The browser client. app.mjs wires the page (start-up, keyboard,
