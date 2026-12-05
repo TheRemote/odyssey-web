@@ -2802,3 +2802,14 @@ input[type='range'] {
 .item-box.bare .cur-object-name {
   grid-column: 1 / -1;
 }
+/* Quests: the getting-started steps, quest names and rewards wrap instead of being cut off; the
+   details box below gives the list more room (it scrolls for a long description). */
+.spell-list li.start-list,
+.spell-list li.quest .quest-name,
+.spell-list li.quest .quest-reward {
+  white-space: normal;
+  overflow: visible;
+}
+.side-panel.quests .item-box {
+  height: 100px;
+}
