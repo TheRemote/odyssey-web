@@ -121,6 +121,8 @@ function renderDetails() {
     shownKey = JSON.stringify([body, cmp]);
   if (info.dataset.key !== shownKey) {
     info.dataset.key = shownKey;
+    // Something else is shown: from its top (its name), not where the last one was scrolled to.
+    document.querySelector('.item-box').scrollTop = 0;
     info.replaceChildren(
       body,
       ...(cmp

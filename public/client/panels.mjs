@@ -156,7 +156,7 @@ function renderSpells() {
             experience: s.experience,
             next: s.next,
             title: s.description,
-            info: `Level ${s.level}\n${s.description}\nSelect it, then press a hotbar key to put this skill on the hotbar.`,
+            info: `${s.description}\nSelect it, then press a hotbar key to put this skill on the hotbar.`,
             use: () => useSkill(s.id),
           },
           key,

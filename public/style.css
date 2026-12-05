@@ -2926,3 +2926,27 @@ body {
 .character-panel .equip-bar {
   width: 44px;
 }
+/* Magic, skills, quests, party: the details box is as tall as what it says (up to about half the
+   panel; it scrolls beyond that) and the list takes the rest. */
+.side-panel.lists .item-box,
+.side-panel.quests .item-box {
+  height: auto;
+  min-height: 48px;
+  max-height: 55%;
+  flex: none;
+}
+.side-panel.lists .side-body {
+  flex: 1;
+  min-height: 0;
+}
+/* The details box's rows are as tall as their content (the name's row never squeezed to
+   nothing when the box is full: it scrolls instead). */
+.item-box {
+  grid-template-rows: auto auto auto;
+}
+.item-box .cur-object-name {
+  min-height: 1.3em;
+}
+.side-panel.quests .item-box {
+  max-height: 45%;
+}
