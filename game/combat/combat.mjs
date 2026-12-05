@@ -633,40 +633,22 @@ export class SourceCombat {
     this.sync(c);
     return acquired;
   }
+  // A spell's impact on a monster: magic defence (and the caster's Concentration) applies.
   magicHit(session, map, monster, rawDamage) {
-    const reject = () => ({ok: false, event: 'blocked', message: 'Invalid source magic impact.'});
-    if (
-      !Number.isInteger(rawDamage) ||
-      rawDamage < 0 ||
-      rawDamage > 255 ||
-      !this.supported(session, map) ||
-      this.ready(session) ||
-      session.death ||
-      zoneAt(map, session.state.x, session.state.y).flags & 32
-    )
-      return reject();
-    const c = this.context(session);
-    this.enter(c);
-    if (session.state.mapId !== map.id) return this.output(c, reject());
-    const found = this.findMonster(c, map, m => m === monster);
-    if (!found) return this.output(c, reject());
-    const {area, state, monster: actor} = found;
-    if (this.invoke(c, `ATTACKMONSTER${actor.monsterId}`, [c.playerId]) !== 0)
-      return this.output(c, reject());
-    const def = this.monsters.get(actor.monsterId),
-      damage = Math.max(
-        0,
-        Math.min(255, rawDamage + this.characters.config.world.StatConcentration - def.magicDefense),
-      );
-    const at = {x: actor.x, y: actor.y},
-      result = this.fork(c).playerHit(area, state, {index: c.playerId, session}, actor, damage);
-    for (const f of [hitFloat(map.id, at.x, at.y, result), experienceFloat(map.id, result)])
-      if (f) (c.floatTexts ??= []).push(f);
-    return this.output(c, result);
+    return this.impact(session, map, monster, rawDamage, 'Invalid source magic impact.', (def, raw) =>
+      Math.max(0, Math.min(255, raw + this.characters.config.world.StatConcentration - def.magicDefense)),
+    );
   }
   // Non-magic projectile impact (arrows, thrown weapons): armour, not magic defence.
   physicalHit(session, map, monster, rawDamage) {
-    const reject = () => ({ok: false, event: 'blocked', message: 'Invalid projectile impact.'});
+    return this.impact(session, map, monster, rawDamage, 'Invalid projectile impact.', (def, raw) =>
+      Math.max(0, Math.min(255, raw) - def.armor),
+    );
+  }
+  // A projectile or spell reaching a monster: checked, the monster's ATTACKMONSTER script asked,
+  // then the hit (damageFor: the monster's record and the raw damage give the damage dealt).
+  impact(session, map, monster, rawDamage, message, damageFor) {
+    const reject = () => ({ok: false, event: 'blocked', message});
     if (
       !Number.isInteger(rawDamage) ||
       rawDamage < 0 ||
@@ -685,8 +667,7 @@ export class SourceCombat {
     const {area, state, monster: actor} = found;
     if (this.invoke(c, `ATTACKMONSTER${actor.monsterId}`, [c.playerId]) !== 0)
       return this.output(c, reject());
-    const def = this.monsters.get(actor.monsterId),
-      damage = Math.max(0, Math.min(255, rawDamage) - def.armor);
+    const damage = damageFor(this.monsters.get(actor.monsterId), rawDamage);
     const at = {x: actor.x, y: actor.y},
       result = this.fork(c).playerHit(area, state, {index: c.playerId, session}, actor, damage);
     for (const f of [hitFloat(map.id, at.x, at.y, result), experienceFloat(map.id, result)])

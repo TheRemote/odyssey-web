@@ -10,6 +10,7 @@ import {
   giveMagicExp,
 } from '../players/skills.mjs';
 import {tileAt as worldTile, inBounds, zoneAt, areaAt, monsterIndex, objectIndex} from '../world/map.mjs';
+import {contextBag} from './bag.mjs';
 export function registerExpansion(
   bindings,
   {
@@ -104,24 +105,7 @@ export function registerExpansion(
     return combat.monsters;
   };
   const monsterAt = (c, id, index) => liveActors(c, id).find(m => m.index === index);
-  const bag = c => {
-    const items = c.session?.inventory?.items;
-    if (
-      !Array.isArray(items) ||
-      items.length > 25 ||
-      new Set(items.map(i => i?.slot)).size !== items.length ||
-      items.some(
-        i =>
-          !Number.isInteger(i?.slot) ||
-          i.slot < 1 ||
-          i.slot > 25 ||
-          typeof i.equipped !== 'boolean' ||
-          !objects.has(i.objectId),
-      )
-    )
-      throw new Error('Invalid inventory context');
-    return items;
-  };
+  const bag = c => contextBag(c, objects);
   const equippedAt = (c, slot) => {
     if (slot < 1 || slot > 5) return undefined;
     const equipment = new Map();

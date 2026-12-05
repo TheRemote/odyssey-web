@@ -6,6 +6,7 @@ const CP1252_EXTRA =
 export const ansiChar = ch => ch <= '\xff' || CP1252_EXTRA.includes(ch);
 export const ansiText = s => [...s].every(ansiChar);
 import {registerExpansion} from './natives.mjs';
+import {contextBag} from './bag.mjs';
 // Shared by authoritative adapters staging more than one script callback.
 export {commit as commitScriptContext};
 const upper = s => s.toUpperCase();
@@ -310,24 +311,7 @@ export function createGameRegistry(
       if (!Number.isInteger(v) || v < 0 || v > max) throw new Error('Invalid/missing position context');
       return v;
     });
-  const bag = c => {
-    const items = c.session?.inventory?.items;
-    if (
-      !Array.isArray(items) ||
-      items.length > 25 ||
-      new Set(items.map(i => i?.slot)).size !== items.length ||
-      items.some(
-        i =>
-          !Number.isInteger(i?.slot) ||
-          i.slot < 1 ||
-          i.slot > 25 ||
-          typeof i.equipped !== 'boolean' ||
-          !objects.has(i.objectId),
-      )
-    )
-      throw new Error('Invalid inventory context');
-    return items;
-  };
+  const bag = c => contextBag(c, objects);
   // Equipped entries in the port's unified bag represent the original separate
   // EquippedObject array, NOT Inv. Empty/out-of-range Inv slots return zero.
   // Server/modScript.bas:737-741 and :1249-1260.
