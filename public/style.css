@@ -2748,3 +2748,32 @@ input[type='range'] {
 .chat-log .c15 {
   color: #ece3d0;
 }
+
+/* The minimap fills its panel (square, the panel's full height; the panel's ground is the
+   map's, so no frame shows around it). The quest's next step sits over its top edge (the zoom
+   buttons are at the bottom). */
+.minimap-panel {
+  padding: 0;
+  background: #0d0805;
+  display: grid;
+  place-items: center;
+}
+.minimap-panel .minimap-wrap {
+  width: 234px;
+  height: 234px;
+}
+.minimap-panel .minimap {
+  width: 234px;
+  height: 234px;
+  margin: 0;
+  border: 0;
+}
+.minimap-panel .minimap-caption {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  margin: 0;
+  padding: 2px 6px;
+  background: #0d0805d9;
+}
