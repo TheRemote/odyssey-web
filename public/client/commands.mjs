@@ -7,7 +7,7 @@ import {api} from './utils.mjs';
 import {canStartMove, createMotion, motionEnd} from '../animation.mjs';
 import {edgeAt, tileAt} from '../world-map.mjs';
 import {itemAtSlot} from '../hud.mjs';
-import {notePing} from './getting-around.mjs';
+import {notePing, openStep} from './getting-around.mjs';
 import {refreshGuilds} from './window-control.mjs';
 import {refresh} from './window-render.mjs';
 import {startDone} from './quests.mjs';
@@ -93,7 +93,6 @@ async function run(path, body, fallback, {exclusive = true} = {}) {
 // warps, edges, script tiles, monsters in the way) still waits for its answer. Until
 // the server has applied the step, updates keep the predicted position; if the
 // server disagrees, its position wins and the player walks (or snaps) back.
-const WALKABLE = new Set([0, 5, 6, 7, 10, 17, 18, 21, 22, 23]);
 
 // Moves are streamed: up to MOVES_AHEAD sent and not yet answered, as the original client
 // wrote them to its socket. The pace is the step timer (nextMoveAt), not the round trip to
@@ -111,32 +110,13 @@ function predictedStep(direction, free = false) {
     x = s.x + dx,
     y = s.y + dy;
   if (s.hp <= 0 || ui.current.death || edgeAt(map, s.x, s.y, direction)) return null;
-  const from = tileAt(map, s.x, s.y),
-    to = tileAt(map, x, y);
-  if (!from || !to) return null;
+  const to = tileAt(map, x, y);
+  if (!tileAt(map, s.x, s.y) || !to) return null;
   // Free movement doesn't trigger step scripts (server.mjs), so script tiles needn't wait.
   if (free) {
     if ([2, 8, 12].includes(to.att)) return null;
   } else {
-    // A directional wall blocks only the directions its bits name (game/world/movement.mjs:
-    // leaving by bit 1/2/4/7, entering by 3/0/6/5 for up/down/left/right); any other way is a
-    // normal step (every step off one waited for the server: a pause crossing a bridge).
-    const bits = {up: [1, 3], down: [2, 0], left: [4, 6], right: [7, 5]}[direction];
-    if (
-      (from.att === 17 && from.attData[0] & (1 << bits[0])) ||
-      (to.att === 17 && to.attData[0] & (1 << bits[1]))
-    )
-      return null;
-    // Lights (19) and light dampening (20) are walked over unless their wall flag is set, as on
-    // the server (each one waited for the server before: a pause at every lamp).
-    // A damage tile (9) that won't kill is walked onto at once too (the server takes the HP; a
-    // step onto one used to wait for its answer: a pause at every such tile).
-    const open = t =>
-      WALKABLE.has(t.att) ||
-      (t.att === 19 && !(t.attData[2] & 1)) ||
-      (t.att === 20 && !(t.attData[3] & 1)) ||
-      (t.att === 9 && t.attData[0] < s.hp);
-    if (from.att2 === 17 || to.att2 === 17 || !open(to) || !WALKABLE.has(to.att2)) return null;
+    if (!openStep(map, s.x, s.y, direction, s.hp)) return null;
     if (ui.current.combat?.monsters?.some(m => m.x === x && m.y === y)) return null;
   }
   return {mapId: s.mapId, x, y, direction: DIRS.indexOf(direction), revision: null};

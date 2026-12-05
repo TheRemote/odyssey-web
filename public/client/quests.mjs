@@ -6,7 +6,7 @@ import {api, storage} from './utils.mjs';
 import {canvas} from './page.mjs';
 import {chat} from './chat-log.mjs';
 import {h} from '../windows.mjs';
-import {questDistance} from './getting-around.mjs';
+import {questDistance, shortWalk} from './getting-around.mjs';
 import {queueSync} from './settings.mjs';
 import {renderDetails} from './hud.mjs';
 import {ui} from './state.mjs';
@@ -168,19 +168,18 @@ function trimRoute() {
     // player to that point) with no new route; farther, ask the server again - at most every 3 s
     // (each is a search on the server; it was every 0.7 s while a player wandered off the line).
     if (!nextTo && ui.questRoute.path.length) {
-      let best = -1,
-        bestD = 5;
+      // Join the line along tiles (it was drawn straight to its nearest point: often diagonally,
+      // which no one can walk): of its points within 4 tiles, the one cheapest to walk to for the
+      // way it saves. None reachable in a short walk: the server is asked for a new way.
+      let join = null;
       for (let k = 0; k < ui.questRoute.path.length && k < 400; k++) {
         const [pm, px, py] = ui.questRoute.path[k];
-        if (pm !== s.mapId) continue;
-        const d = Math.max(Math.abs(px - s.x), Math.abs(py - s.y));
-        if (d < bestD) {
-          bestD = d;
-          best = k;
-        }
+        if (pm !== s.mapId || Math.max(Math.abs(px - s.x), Math.abs(py - s.y)) > 4) continue;
+        const walk = shortWalk(ui.current.map, s.mapId, s.x, s.y, px, py, 10, s.hp);
+        if (walk && (!join || walk.length - k < join.walk.length - join.k)) join = {k, walk};
       }
-      if (best > 0) ui.questRoute.path = ui.questRoute.path.slice(best);
-      else if (best < 0) {
+      if (join) ui.questRoute.path = [...join.walk.slice(0, -1), ...ui.questRoute.path.slice(join.k)];
+      else {
         clearTimeout(routeTimer);
         routeTimer = setTimeout(fetchRoute, Math.max(0, 3000 - (performance.now() - routeAsked)));
       }

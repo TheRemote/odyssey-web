@@ -501,8 +501,14 @@ function drawRoute(now) {
   ctx.save();
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
-  let px = ui.current.state.x * 32 + 16,
-    py = ui.current.state.y * 32 + 16;
+  // From the player only when the way's next tile is beside them (a step up, down, left or
+  // right); off the line, while a new way is on its way from the server, it starts at its next
+  // point rather than a straight (often diagonal) stroke across tiles nobody can walk.
+  const s0 = ui.current.state,
+    first = steps[0],
+    beside = first && Math.abs(first[1] - s0.x) + Math.abs(first[2] - s0.y) <= 1;
+  let px = (beside || !first ? s0.x : first[1]) * 32 + 16,
+    py = (beside || !first ? s0.y : first[2]) * 32 + 16;
   ctx.strokeStyle = 'rgba(0,0,0,0.45)';
   ctx.lineWidth = 7;
   ctx.beginPath();

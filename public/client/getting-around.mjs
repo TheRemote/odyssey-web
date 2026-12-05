@@ -8,6 +8,7 @@ import {announce} from './status.mjs';
 import {api, storage} from './utils.mjs';
 import {prefs, queueSync, savePrefs} from './settings.mjs';
 import {prepare} from './scaling.mjs';
+import {edgeAt, tileAt} from '../world-map.mjs';
 import {ui} from './state.mjs';
 
 function viewCamera(width, height, px, py, size) {
@@ -460,10 +461,12 @@ export {
   markAt,
   minimapView,
   notePing,
+  openStep,
   questDistance,
   renderLegend,
   setMinimapZoom,
   setZoom,
+  shortWalk,
   showMapTip,
   toggleWorldMap,
   walkTo,
@@ -475,3 +478,58 @@ export {
 
 // Called from lower parts of the client through calls (client/calls.mjs).
 Object.assign(calls, {drawSideMinimap, drawWorld, renderLegend, setMinimapZoom, viewCamera});
+
+// A step the client can take at once (the server's rules, game/world/movement.mjs): a map edge
+// that isn't blocked, the tile walkable (lights, light dampening and damage tiles that won't
+// kill included), and no directional wall in the way. hp: the walker's health (damage tiles).
+const WALKABLE = new Set([0, 5, 6, 7, 10, 17, 18, 21, 22, 23]);
+const STEP = {up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0]};
+function openStep(map, x, y, direction, hp = Infinity) {
+  if (edgeAt(map, x, y, direction)) return false;
+  const [dx, dy] = STEP[direction],
+    from = tileAt(map, x, y),
+    to = tileAt(map, x + dx, y + dy);
+  if (!from || !to) return false;
+  // A directional wall blocks only the directions its bits name (leaving by bit 1/2/4/7,
+  // entering by 3/0/6/5 for up/down/left/right); any other way is a normal step.
+  const bits = {up: [1, 3], down: [2, 0], left: [4, 6], right: [7, 5]}[direction];
+  if (
+    (from.att === 17 && from.attData[0] & (1 << bits[0])) ||
+    (to.att === 17 && to.attData[0] & (1 << bits[1]))
+  )
+    return false;
+  const open = t =>
+    WALKABLE.has(t.att) ||
+    (t.att === 19 && !(t.attData[2] & 1)) ||
+    (t.att === 20 && !(t.attData[3] & 1)) ||
+    (t.att === 9 && t.attData[0] < hp);
+  return !(from.att2 === 17 || to.att2 === 17 || !open(to) || !WALKABLE.has(to.att2));
+}
+
+// The shortest walk (up to `limit` steps, staying on this map) from (x, y) to (tx, ty):
+// [[mapId, x, y], ...] without the start, or null. For joining a waypoint's line a few tiles
+// away along tiles rather than in a straight (often diagonal) line.
+function shortWalk(map, mapId, x, y, tx, ty, limit = 8, hp = Infinity) {
+  const key = (a, b) => `${a},${b}`,
+    prev = new Map([[key(x, y), null]]),
+    queue = [[x, y, 0]];
+  for (let i = 0; i < queue.length; i++) {
+    const [cx, cy, d] = queue[i];
+    if (cx === tx && cy === ty) {
+      const out = [];
+      for (let k = key(cx, cy); k !== key(x, y); k = prev.get(k))
+        out.unshift([mapId, ...k.split(',').map(Number)]);
+      return out;
+    }
+    if (d >= limit) continue;
+    for (const [dir, [dx, dy]] of Object.entries(STEP)) {
+      const nx = cx + dx,
+        ny = cy + dy,
+        k = key(nx, ny);
+      if (prev.has(k) || !openStep(map, cx, cy, dir, hp)) continue;
+      prev.set(k, key(cx, cy));
+      queue.push([nx, ny, d + 1]);
+    }
+  }
+  return null;
+}
