@@ -641,9 +641,9 @@
               <button class="window-close" aria-label="Close">×</button>
             </header>
             <div class="window-body">
-              <p id="options-account" class="fine"></p>
-              <fieldset>
-                <legend>Display &amp; sound</legend>
+              <p id="options-account" class="fine" data-tab="Account"></p>
+              <fieldset data-tab="Sound">
+                <legend>Sound</legend>
                 <label class="slider"
                   ><span>Sound effects</span
                   ><input
@@ -666,17 +666,16 @@
                     aria-describedby="opt-music-volume-value"
                   /><output id="opt-music-volume-value" for="opt-music-volume">60%</output></label
                 >
-                <label class="check"
+                              <label class="check"
                   ><input type="checkbox" id="opt-footsteps" checked /> Footsteps (other players' from where
                   they are)</label
                 >
-                <label class="check"
-                  ><input type="checkbox" id="opt-broadcasts" checked /> Show broadcasts</label
-                >
+              </fieldset>
+              <fieldset data-tab="Display">
+                <legend>Display</legend>
                 <label class="check"
                   ><input type="checkbox" id="opt-names" checked /> Show player names</label
                 >
-                <label class="check"><input type="checkbox" id="opt-lighting" checked /> Lighting</label>
                 <label class="check"
                   ><input type="checkbox" id="opt-damage-numbers" checked /> Damage and experience
                   numbers</label
@@ -685,18 +684,22 @@
                   ><input type="checkbox" id="opt-netstats" /> Show frame rate and ping</label
                 >
               </fieldset>
-              <fieldset id="opt-graphics">
+              <fieldset id="opt-graphics" data-tab="Graphics">
                 <legend>Graphics</legend>
+                <label class="check"><input type="checkbox" id="opt-lighting" checked /> Lighting</label>
               </fieldset>
-              <fieldset>
+              <fieldset data-tab="Chat">
                 <legend>Chat</legend>
+                <label class="check"
+                  ><input type="checkbox" id="opt-broadcasts" checked /> Show broadcasts</label
+                >
                 <label class="check"
                   ><input type="checkbox" id="opt-chat-times" /> Show the time on chat lines</label
                 >
                 <label class="check"><input type="checkbox" id="opt-chat-24h" /> 24-hour time</label>
                 <label class="check"><input type="checkbox" id="opt-chat-seconds" /> Show seconds</label>
               </fieldset>
-              <fieldset>
+              <fieldset data-tab="Keys">
                 <legend>Keys</legend>
                 <div id="key-list" class="key-list"></div>
                 <p class="fine">
@@ -705,7 +708,7 @@
                 </p>
                 <div class="button-row"><button id="keys-reset" type="button">Reset keys</button></div>
               </fieldset>
-              <fieldset>
+              <fieldset data-tab="Account">
                 <legend>Report a problem</legend>
                 <p class="fine">
                   Tell the staff about a bug, or about a player breaking the rules (also /report).
@@ -715,7 +718,7 @@
                   ><button id="report-player" type="button">Report a player</button>
                 </div>
               </fieldset>
-              <fieldset>
+              <fieldset data-tab="Account">
                 <legend>Recovery email</legend>
                 <form id="email-form" class="stack">
                   <p class="fine">
@@ -746,7 +749,7 @@
                   <div class="button-row"><button id="email-submit" type="submit">Save email</button></div>
                 </form>
               </fieldset>
-              <fieldset>
+              <fieldset data-tab="Account">
                 <legend>Change password</legend>
                 <form id="password-change-form" class="stack">
                   <input
@@ -791,7 +794,7 @@
                   </div>
                 </form>
               </fieldset>
-              <fieldset id="dev-tools" hidden>
+              <fieldset id="dev-tools" data-tab="Developer" hidden>
                 <legend>Developer</legend>
                 <label class="check"><input type="checkbox" id="overlay" /> Tile attributes</label>
                 <label for="map-jump">Jump to map</label>
@@ -804,7 +807,7 @@
                   </button>
                 </div>
               </fieldset>
-              <div class="button-row"><button id="options-logout" type="button">Log out</button></div>
+              <div class="button-row" data-tab="Account"><button id="options-logout" type="button">Log out</button></div>
             </div>
           </section>
 

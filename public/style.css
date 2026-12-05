@@ -2813,3 +2813,25 @@ input[type='range'] {
 .side-panel.quests .item-box {
   height: 100px;
 }
+/* Options: one group of settings at a time, chosen by the tabs along the top. */
+.window.options .window-body {
+  column-count: auto;
+}
+.options-tabs {
+  display: flex;
+  gap: 3px;
+  margin: 0 0 10px;
+  border-bottom: 1px solid #3d2715;
+}
+.options-tabs button {
+  padding: 4px 12px;
+  border-bottom: none;
+  border-radius: 2px 2px 0 0;
+}
+.options-tabs button[aria-pressed='true'] {
+  color: var(--gold);
+  background: linear-gradient(#8a3a1c, #4e200e);
+}
+.window.options .tab-hidden {
+  display: none;
+}

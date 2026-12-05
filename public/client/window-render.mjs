@@ -92,6 +92,41 @@ function renderWindow() {
   })[ui.openWindow]?.();
 }
 
+// Options in tabs (Sound, Display, Graphics, Chat, Keys, Account, and Developer for developers):
+// the sections are tagged with their tab (data-tab); one tab shows at a time.
+let optionTab = 'Sound';
+function optionTabs() {
+  const body = document.querySelector('#window-options .window-body'),
+    sections = [...body.querySelectorAll('fieldset[data-tab]')],
+    tagged = [...body.querySelectorAll('[data-tab]')],
+    tabs = [...new Set(sections.map(f => f.dataset.tab))].filter(t =>
+      sections.some(f => f.dataset.tab === t && (t !== 'Developer' || !$('dev-tools').hidden)),
+    );
+  if (!tabs.includes(optionTab)) optionTab = tabs[0];
+  let bar = $('options-tabs');
+  if (!bar) {
+    bar = h('div', {id: 'options-tabs', class: 'options-tabs', role: 'group', 'aria-label': 'Option groups'});
+    body.prepend(bar);
+  }
+  bar.replaceChildren(
+    ...tabs.map(t =>
+      h(
+        'button',
+        {
+          type: 'button',
+          'aria-pressed': String(t === optionTab),
+          onclick: () => {
+            optionTab = t;
+            optionTabs();
+          },
+        },
+        t,
+      ),
+    ),
+  );
+  for (const f of tagged) f.classList.toggle('tab-hidden', f.dataset.tab !== optionTab);
+}
+
 function renderOptions() {
   if (ui.current?.account && !renderOptions.emailLoaded) {
     renderOptions.emailLoaded = true;
@@ -113,6 +148,7 @@ function renderOptions() {
     $(`${id}-value`).textContent = `${prefs[key]}%`;
   }
   $('dev-tools').hidden = !ui.DEV;
+  optionTabs();
   $('opt-lighting').checked = prefs.lighting;
   $('opt-footsteps').checked = prefs.footsteps !== false;
   for (const [key] of FX_LABELS) {
