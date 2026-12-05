@@ -129,6 +129,8 @@ function findNextStep() {
 
 // Keep the route in step with the player: drop the steps already taken; ask again when they
 // leave the path (at most every 0.7 s).
+let followed = {quest: 0, steps: 0};
+
 function trimRoute() {
   if (!ui.questRoute?.path || !ui.current) return;
   const s = ui.current.state,
@@ -148,8 +150,18 @@ function trimRoute() {
       announce(n.text);
     }
   }
-  if (i >= 0) ui.questRoute.path = ui.questRoute.path.slice(i + 1);
-  else {
+  if (i >= 0) {
+    ui.questRoute.path = ui.questRoute.path.slice(i + 1);
+    // Getting started: following the line (ten steps along it) ticks "Set a quest waypoint and
+    // follow the line" for good.
+    // (Counted per waypoint quest: the route itself is replaced when a fresh one arrives.)
+    if (followed.quest !== ui.questRoute.quest) followed = {quest: ui.questRoute.quest, steps: 0};
+    followed.steps += i + 1;
+    if (followed.steps >= 10 && !followed.counted) {
+      followed.counted = true;
+      startDone('waypoint');
+    }
+  } else {
     const [m, x, y] = ui.questRoute.path[0] ?? [];
     const nextTo = ui.questRoute.path.length && m === s.mapId && Math.abs(x - s.x) + Math.abs(y - s.y) <= 1;
     // Off the line: within 4 tiles of a point of it, join it there (the line is drawn from the
@@ -236,7 +248,8 @@ function startSteps() {
   const auto = {
     weapon: inv.some(i => i.equipped && [1, 10].includes(ui.catalog.get(i.objectId)?.type)),
     kill: (ui.current?.character?.experience ?? 0) > 0 || (ui.current?.inventory?.level ?? 1) > 1,
-    waypoint: ui.quests.waypoint > 0 && ui.quests.waypoint !== autoWaypoint.quest,
+    // Ticked for good once the line has been followed (trimRoute); a finished quest counts too.
+    waypoint: (ui.current?.questState?.completed ?? 0) > 0,
   };
   return START_STEPS.map(([k, text]) => ({k, text, done: !!(done[k] || auto[k])}));
 }

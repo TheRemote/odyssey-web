@@ -391,9 +391,13 @@ legend {
 }
 .hotkey .name {
   display: -webkit-box;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
+  overflow-wrap: anywhere;
+  hyphens: manual;
+  font-size: 9.5px;
+  line-height: 1.1;
 }
 .hotkey:hover:not(:disabled) {
   background: linear-gradient(#323853, #22263a);

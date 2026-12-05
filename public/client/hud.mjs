@@ -284,28 +284,14 @@ function renderCard() {
     level = ui.current.inventory?.level ?? c?.level ?? 1;
   $('hud-name').textContent = ui.current.identity?.name || '—';
   $('hud-level').textContent = [c?.className, `Level ${level}`].filter(Boolean).join(' · ');
-  const gold = (ui.current.inventory?.items ?? [])
-    .filter(i => !i.equipped && i.objectId === MONEY)
-    .reduce((n, i) => n + (i.value ?? 0), 0);
   const guild = ui.current.guild?.guild?.name;
   const st = c?.stats;
-  // Three lines beside the equipment: where you are; gold and damage; defense and magic defense.
+  // Beside the equipment: damage (and the guild); defense and magic defense.
   const fact = (label, value) => h('span', {}, `${label} `, h('b', {}, String(value)));
   $('hud-facts').replaceChildren(
     h(
       'div',
       {class: 'facts-line'},
-      h(
-        'span',
-        {title: `Map ${ui.current.state.mapId}, x ${ui.current.state.x}, y ${ui.current.state.y}`},
-        'Position ',
-        h('b', {}, `${ui.current.state.mapId} · ${ui.current.state.x}, ${ui.current.state.y}`),
-      ),
-    ),
-    h(
-      'div',
-      {class: 'facts-line'},
-      fact('Gold', gold.toLocaleString()),
       st ? fact('Damage', st.physicalAttack ?? 0) : null,
       guild ? h('span', {class: 'facts-guild'}, 'Guild ', h('b', {}, guild)) : null,
     ),
@@ -320,6 +306,42 @@ function renderCard() {
   );
   calls.renderEquipment();
 }
+
+// A hotbar slot fits about nine letters a line: a longer word gets a soft hyphen where a syllable
+// can start (after a consonant, before a consonant or a cluster like "sm" or "ch" and a vowel),
+// nearest its middle ("Lumber-jacking", "Black-smithing", "Enchant-ment").
+const ONSET =
+  /^(?:bl|br|ch|cl|cr|dr|fl|fr|gl|gr|ph|pl|pr|sc|sh|sk|sl|sm|sn|sp|st|sw|th|tr|wh|[bcdfghjklmnpqrstvwxz])[aeiouy]/i;
+// The game's own long skill and spell words, broken by hand; the rule below is for new ones.
+const HYPHENATED = new Map(
+  [
+    'Lumber-jacking',
+    'Enchant-ing',
+    'Adren-aline',
+    'Clan-destine',
+    'Conver-sion',
+    'Intellec-tual',
+    'Light-weight',
+    'Masque-rade',
+    'Redemp-tion',
+    'Regener-ative',
+    'Restor-ative',
+  ].map(w => [w.replace('-', ''), w.replace('-', '\u00ad')]),
+);
+const breakable = name =>
+  name.replace(/[A-Za-z]{10,}/g, w => {
+    if (HYPHENATED.has(w)) return HYPHENATED.get(w);
+    let at = -1,
+      best = Infinity;
+    for (let i = 3; i <= w.length - 3; i++) {
+      const m = /[aeiouy]/i.test(w[i - 1]) ? null : ONSET.exec(w.slice(i));
+      if (!m) continue;
+      const score = Math.abs(i - w.length / 2) - (m[0].length > 2 ? 0.5 : 0);
+      if (score < best) [at, best] = [i, score];
+    }
+    if (at < 0) at = Math.ceil(w.length / 2);
+    return `${w.slice(0, at)}\u00ad${w.slice(at)}`;
+  });
 
 // The hotbar: ten slots (keys 1-0 unless changed) and what each is bound to (select a spell or
 // skill, then press the slot's key); a click uses it.
@@ -350,7 +372,7 @@ function renderHotbar() {
           },
         },
         h('kbd', {}, key),
-        bound ? h('span', {class: 'name'}, nameOf(id)) : null,
+        bound ? h('span', {class: 'name'}, breakable(nameOf(id))) : null,
       );
     }),
   );
