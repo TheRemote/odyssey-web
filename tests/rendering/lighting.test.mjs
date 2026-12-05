@@ -47,3 +47,18 @@ test('where a dark zone meets a lit one the light fades smoothly, not in steps a
   for (let x = 1; x < 192; x++)
     assert.ok(Math.abs(row[x] - row[x - 1]) <= 3, `cell ${x}: ${row[x - 1]} -> ${row[x]}`);
 });
+
+test('a light does not shine through a wall', () => {
+  const map = cave(24, 24);
+  const at = (x, y) => map.tiles[y * 24 + x];
+  // A torch (attribute 19: radius 120 px, brightness 130) at (3, 5); a wall down column 5. Tile 6
+  // is within the torch's reach (96 px) but behind the wall.
+  Object.assign(at(3, 5), {att: 19, attData: [120, 130, 0, 0]});
+  for (let y = 0; y < 24; y++) at(5, y).att = 1;
+  const m = lightMap(map, {x: 0, y: 0}, 0),
+    cell = (x, y) => m[((y * 32 + 16) >> 1) * 192 + ((x * 32 + 16) >> 1)],
+    dark = cell(11, 11);
+  assert.ok(cell(4, 5) > dark + 40, 'lit beside the torch');
+  assert.ok(cell(5, 5) > dark, 'the wall facing it is lit');
+  assert.equal(cell(6, 5), dark, 'dark behind the wall');
+});

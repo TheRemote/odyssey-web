@@ -126,7 +126,38 @@ export class Lighting {
     if (this.stamps.size > 400) this.stamps.delete(this.stamps.keys().next().value);
     return s;
   }
-  addCells(target, cellShade, lx, ly, radius, intensity) {
+  // Which tiles a light at tile (sx, sy) reaches: a straight line from its middle to the tile's
+  // middle crosses no wall (attribute 1) on the way; the wall itself is lit (its face). Walls
+  // don't move: kept per map.
+  sight(map, sx, sy, radius) {
+    if (this.sightMap !== map) {
+      this.sightMap = map;
+      this.sights = new Map();
+    }
+    const r = Math.ceil(radius / 32) + 1,
+      key = `${sx},${sy},${r}`;
+    let s = this.sights.get(key);
+    if (s) return s;
+    const w = 2 * r + 1,
+      mask = new Uint8Array(w * w),
+      wall = (x, y) => tileAt(map, x, y)?.att === 1;
+    for (let dy = -r; dy <= r; dy++)
+      for (let dx = -r; dx <= r; dx++) {
+        const steps = Math.max(Math.abs(dx), Math.abs(dy)) * 4;
+        let clear = true;
+        for (let k = 1; k < steps && clear; k++) {
+          const x = Math.floor(sx + 0.5 + (dx * k) / steps),
+            y = Math.floor(sy + 0.5 + (dy * k) / steps);
+          if ((x !== sx || y !== sy) && (x !== sx + dx || y !== sy + dy) && wall(x, y)) clear = false;
+        }
+        if (clear) mask[(dy + r) * w + dx + r] = 1;
+      }
+    s = {x0: sx - r, y0: sy - r, w, mask};
+    this.sights.set(key, s);
+    if (this.sights.size > 2000) this.sights.delete(this.sights.keys().next().value);
+    return s;
+  }
+  addCells(target, cellShade, lx, ly, radius, intensity, seen = null) {
     if (!(intensity > 0 && radius > 0)) return;
     const bx = Math.floor((lx - radius) / R),
       by = Math.floor((ly - radius) / R),
@@ -138,9 +169,25 @@ export class Lighting {
     for (let iy = iy0; iy <= iy1; iy++) {
       const row = iy * LW,
         srow = (iy - by) * W - bx;
+      // Seen or not, blended between tile middles: a shadow's edge fades over a tile instead of
+      // following the tiles' edges.
+      const vy = seen ? (this.camY + iy * R + HALF) / 32 - 0.5 - seen.y0 : 0,
+        ty = Math.floor(vy),
+        fy = vy - ty;
       for (let ix = ix0; ix <= ix1; ix++) {
-        const add = v[srow + ix];
+        let add = v[srow + ix];
         if (add < 0) continue;
+        if (seen) {
+          const vx = (this.camX + ix * R + HALF) / 32 - 0.5 - seen.x0,
+            tx = Math.floor(vx),
+            fx = vx - tx,
+            m = (x, y) => (x >= 0 && y >= 0 && x < seen.w && y < seen.w ? seen.mask[y * seen.w + x] : 0),
+            f =
+              (m(tx, ty) * (1 - fx) + m(tx + 1, ty) * fx) * (1 - fy) +
+              (m(tx, ty + 1) * (1 - fx) + m(tx + 1, ty + 1) * fx) * fy;
+          if (f <= 0) continue;
+          add = Math.round(add * f);
+        }
         const i = row + ix,
           s = cellShade[i];
         if (s < 0) {
@@ -340,6 +387,9 @@ export class Lighting {
             outdoorAlpha,
           );
     }
+    // Each light reaches only what it can see: walls between it and a tile keep that tile dark.
+    this.camX = Math.round(cam.x);
+    this.camY = Math.round(cam.y);
     for (const t of sources)
       this.addCells(
         m,
@@ -348,16 +398,21 @@ export class Lighting {
         t.y * 32 + 16 - cam.y,
         t.attData[0],
         t.attData[1] || darknessAt(t.x, t.y),
+        this.sight(map, t.x, t.y, t.attData[0]),
       );
-    for (const l of lights)
+    for (const l of lights) {
+      const tx = (Math.round(l.x) + cam.x) >> 5,
+        ty = (Math.round(l.y) + cam.y) >> 5;
       this.addCells(
         m,
         cellShade,
         Math.round(l.x),
         Math.round(l.y),
         l.radius ?? PLAYER_RADIUS,
-        darknessAt((Math.round(l.x) + cam.x) >> 5, (Math.round(l.y) + cam.y) >> 5),
+        darknessAt(tx, ty),
+        this.sight(map, tx, ty, l.radius ?? PLAYER_RADIUS),
       );
+    }
     if (!this.canvas) {
       this.canvas = document.createElement('canvas');
       this.canvas.width = LW;
