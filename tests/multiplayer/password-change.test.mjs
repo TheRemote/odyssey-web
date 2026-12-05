@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {mkdtemp,rm,readFile,rename,mkdir} from 'node:fs/promises';
 import path from 'node:path';
 import {createServer} from '../../server.mjs';
+import {breakSave,readSave,savedText} from '../helpers/save-files.mjs';
 
 async function start(t,saveFile,options={}){
   const server=await createServer({devJump:true,saveFile,random:()=>0.99,...options});
@@ -33,12 +34,12 @@ test('password change closes every owner stream only after durable commit; anoth
 
 test('failed password commit preserves old credentials and the usable token; retry succeeds',async t=>{
  const file=await save(t),api=await start(t,file);await api.post('/api/account',{action:'register',...credentials});const id=(await api.post('/api/account',{action:'login',...credentials})).data.sessionId;
- const before=JSON.parse(await readFile(file,'utf8'));await rename(file,file+'.old');await mkdir(file);
+ const before=readSave(file);const restore=breakSave(file);
  const original=console.error;t.mock.method(console,'error',(...args)=>{if(args[0]?.code!=='EISDIR')original(...args);});
  const failed=await api.post('/api/account',{action:'password',sessionId:id,currentPassword:credentials.password,newPassword:'Replacement'});assert.equal(failed.status,500);
- await rm(file,{recursive:true});await rename(file+'.old',file);assert.equal((await api.state(id)).status,200);
+ restore();assert.equal((await api.state(id)).status,200);
  assert.equal((await api.post('/api/account',{action:'login',username:credentials.username,password:'Replacement'})).status,401);assert.equal((await api.state(id)).status,200);
- const current=JSON.parse(await readFile(file,'utf8'));assert.equal(current.metadata.accounts.accounts.travelerqa.passwordHash,before.metadata.accounts.accounts.travelerqa.passwordHash);
+ const current=readSave(file);assert.equal(current.metadata.accounts.accounts.travelerqa.passwordHash,before.metadata.accounts.accounts.travelerqa.passwordHash);
  assert.equal((await api.post('/api/account',{action:'password',sessionId:id,currentPassword:credentials.password,newPassword:'Replacement'})).status,200);
  assert.equal((await api.post('/api/account',{action:'login',...credentials})).status,401);assert.equal((await api.post('/api/account',{action:'login',username:credentials.username,password:'Replacement'})).status,200);
 });

@@ -38,7 +38,7 @@ import {checkScript,SCRIPT_NAME,MAX_SCRIPT_SOURCE} from './game/scripting/check.
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const TTL = 30 * 24 * 60 * 60 * 1000;
-const MAX_SESSIONS = 2048;
+const MAX_SESSIONS = 10000;
 const DIRECTIONS = new Set(['up','down','left','right']);
 const PUBLIC = new Map([
   ['/', ['public/index.html','text/html; charset=utf-8']],
@@ -988,8 +988,9 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
   for(const s of sessions.values())s.user=sharedAccounts.getByUsername(s.accountUsername).username;
   // Sessions idle past the TTL end here (their progress is already in the account:
   // every commit mirrors sessions into it); the account's session is retired too.
+  let expiredAtLoad=0;
   for(const [id,s] of sessions){
-    if(Date.now()-s.touched>TTL){const acc=sharedAccounts.accounts.get(s.accountUsername);if(acc)acc.player=structuredClone(stripRuntime(s));sharedAccounts.logout(id);sessions.delete(id);}
+    if(Date.now()-s.touched>TTL){const acc=sharedAccounts.accounts.get(s.accountUsername);if(acc)acc.player=structuredClone(stripRuntime(s));sharedAccounts.logout(id);sessions.delete(id);expiredAtLoad++;}
     else s.lastMove=0;
   }
   // Derived stats are recomputed on load, never trusted from disk.
@@ -1014,7 +1015,17 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
   // As loaded: the first commit saves only what it changes.
   for(const [sid,s] of sessions)durableCache.sessions.set(sid,JSON.stringify(stripRuntime(s)));
   for(const [lower,a] of sharedAccounts.accounts)durableCache.accounts.set(lower,accountJson(a));
-  durableCache.auth=authJson();durableCache.ids=[...sessions.keys()].join();
+  durableCache.auth=authJson();durableCache.ids=[...sessions.keys()].join();durableCache.meta=JSON.stringify((({accounts:_a,...rest})=>rest)(store.metadata));
+  // The whole save (base file) from saved JSON: sessionJson/accountJson give a commit's newer
+  // text where it has one, else the last saved. Folds the journal in.
+  function writeWholeSave(sessionText=()=>undefined,accountText=()=>undefined,metaJson=durableCache.meta,metaRest=JSON.parse(durableCache.meta)){
+    const entries=[...sessions].map(([sid,s])=>[sid,sessionText(sid)??durableCache.sessions.get(sid)??JSON.stringify(stripRuntime(s))]);
+    const accountsText=`{"accounts":{${[...sharedAccounts.accounts].map(([lower,a])=>`${JSON.stringify(lower)}:${accountText(lower)??durableCache.accounts.get(lower)??accountJson(a)}`).join(',')}},"sessions":${JSON.stringify(Object.fromEntries(sharedAccounts.sessions))}}`;
+    store.saveText(entries,metaJson==='{}'?`{"accounts":${accountsText}}`:`${metaJson.slice(0,-1)},"accounts":${accountsText}}`,metaRest);
+  }
+  // Sessions that expired while the server was down were ended above: written now, or the next
+  // start would end them again from the old save (and copy their stale player over the account's).
+  if(saveFile&&expiredAtLoad)writeWholeSave();
   // scope: the session ids this commit can change (the live tick: the players online). Other
   // sessions, their accounts and the sign-in tokens are left out of the rollback snapshot,
   // the account mirror and the save check. Under tests a scoped commit that changes one of
@@ -1079,22 +1090,40 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
       for(const [sid,s] of sessions)if(!inScope||inScope.has(sid)){const json=JSON.stringify(stripRuntime(s));seen.sessions.set(sid,json);if(json!==durableCache.sessions.get(sid))changed=true;}
       for(const [lower,a] of sharedAccounts.accounts)if(!scopedAccounts||scopedAccounts.has(lower)){const json=accountJson(a);seen.accounts.set(lower,json);if(json!==durableCache.accounts.get(lower))changed=true;}
       if(!inScope&&(durableCache.sessions.size!==seen.sessions.size||durableCache.accounts.size!==seen.accounts.size))changed=true;
+      const {accounts:_accounts,...metaRest}=store.metadata,metaJson=JSON.stringify(metaRest);
+      if(metaJson!==durableCache.meta)changed=true;
       // A plain step (lazySave) only moves the player: its save waits up to half a second and goes
-      // with the next one (a write and fsync of the whole save for every step of every player).
-      // Its sessions stay "changed" until then, so any other commit saves them at once.
+      // with the next one. Its sessions stay "changed" until then, so any other commit saves them.
       const deferred=changed&&lazySave;if(deferred)scheduleLazySave();
+      // Removed sessions and accounts (sign-out, expiry) within what this commit could change.
+      const goneSessions=changed&&!deferred?(inScope?[...inScope]:[...durableCache.sessions.keys()]).filter(sid=>!sessions.has(sid)&&durableCache.sessions.has(sid)):[];
+      const goneAccounts=changed&&!deferred?(scopedAccounts?[...scopedAccounts]:[...durableCache.accounts.keys()]).filter(k=>!sharedAccounts.accounts.has(k)&&durableCache.accounts.has(k)):[];
       if(changed&&!deferred){
-        // The save from the JSON the change check already has (this commit's, else the last), so
-        // offline characters and untouched accounts are not serialised again on every change.
-        const entries=[...sessions].map(([sid,s])=>[sid,seen.sessions.get(sid)??durableCache.sessions.get(sid)??JSON.stringify(stripRuntime(s))]);
-        const accountsText=`{"accounts":{${[...sharedAccounts.accounts].map(([lower,a])=>`${JSON.stringify(lower)}:${seen.accounts.get(lower)??durableCache.accounts.get(lower)??accountJson(a)}`).join(',')}},"sessions":${JSON.stringify(Object.fromEntries(sharedAccounts.sessions))}}`;
-        const {accounts:_accounts,...rest}=store.metadata,base=JSON.stringify(rest);
-        perf.timed('save players and accounts',()=>store.saveText(entries,base==='{}'?`{"accounts":${accountsText}}`:`${base.slice(0,-1)},"accounts":${accountsText}}`,rest));
+        if(store.wantsCompaction()){
+          // The whole save, from the JSON the change check already has (this commit's, else the
+          // last), so untouched players and accounts are not serialised again.
+          perf.timed('save players and accounts (whole)',()=>writeWholeSave(sid=>seen.sessions.get(sid),lower=>seen.accounts.get(lower),metaJson,metaRest));
+        }else{
+          // Only the change, as one journal line (game/accounts/sessions.mjs).
+          const key=JSON.stringify,changedSessions=[],changedAccounts=[];
+          for(const [sid,json] of seen.sessions)if(json!==durableCache.sessions.get(sid))changedSessions.push(`${key(sid)}:${json}`);
+          for(const sid of goneSessions)changedSessions.push(`${key(sid)}:null`);
+          for(const [lower,json] of seen.accounts)if(json!==durableCache.accounts.get(lower))changedAccounts.push(`${key(lower)}:${json}`);
+          for(const lower of goneAccounts)changedAccounts.push(`${key(lower)}:null`);
+          const parts=[];
+          if(changedSessions.length)parts.push(`"s":{${changedSessions.join(',')}}`);
+          if(changedAccounts.length)parts.push(`"a":{${changedAccounts.join(',')}}`);
+          if(seen.auth!==durableCache.auth)parts.push(`"t":${JSON.stringify(Object.fromEntries(sharedAccounts.sessions))}`);
+          if(metaJson!==durableCache.meta)parts.push(`"m":${metaJson}`);
+          if(parts.length)perf.timed('save players and accounts',()=>store.append(`{${parts.join(',')}}`));
+        }
       }
       if(!deferred){
         if(!inScope){durableCache.sessions=seen.sessions;durableCache.accounts=seen.accounts;}
         else{for(const [k,v] of seen.sessions)durableCache.sessions.set(k,v);for(const [k,v] of seen.accounts)durableCache.accounts.set(k,v);}
-        durableCache.auth=seen.auth;durableCache.ids=seen.ids;
+        for(const sid of goneSessions)durableCache.sessions.delete(sid);
+        for(const lower of goneAccounts)durableCache.accounts.delete(lower);
+        durableCache.auth=seen.auth;durableCache.ids=seen.ids;durableCache.meta=metaJson;
       }
       randomDraws=null;
     }catch(error){randomReplay.unshift(...randomDraws);
@@ -1552,7 +1581,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
         if(!['register','login'].includes(data.action))throw new HttpError(400,'Invalid account action.');
         if(typeof data.username!=='string'||typeof data.password!=='string')throw new HttpError(400,'Username and password required.');
         if(data.action==='register'){
-          // New accounts are limited to 5 an hour per address: there are at most 2048 accounts,
+          // New accounts are limited to 5 an hour per address: there are at most 10,000 accounts,
           // and each costs a password hash, so unlimited sign-ups could fill them or tie up the server.
           // (Not for the machine itself when it is not behind a proxy: a local server and the tests
           // see only loopback. Behind one, loopback is the proxy itself and is limited like anyone.)
@@ -2452,6 +2481,9 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
   server.keepAliveTimeout=65000;server.headersTimeout=66000;
   {const close=server.close.bind(server);
     server.close=(...args)=>{flushLazySave();
+      // The journal folded into the base on a clean stop (a quick start, and a complete base file).
+      try{if(store.records>0)writeWholeSave();}catch(error){console.error('Could not write the whole save:',error.message);}
+
     liveRuntime.stop();
     perf.stop();
     try{contentStore.flush();

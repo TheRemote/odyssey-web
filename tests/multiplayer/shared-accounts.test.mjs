@@ -4,9 +4,9 @@ import {SharedAccounts} from '../../game/accounts/accounts.mjs';
 
 test('shared accounts: never create a state larger than the saved-account capacity',()=>{
   const accounts=makeAccounts();
-  for(let i=0;i<2048;i++)accounts.accounts.set(`fixture${i}`,{});
+  for(let i=0;i<10000;i++)accounts.accounts.set(`fixture${i}`,{});
   const result=accounts.create('OverflowUser','password123');assert.equal(result.ok,false);
-  assert.equal(accounts.accounts.size,2048);assert.equal(accounts.accounts.has('overflowuser'),false);
+  assert.equal(accounts.accounts.size,10000);assert.equal(accounts.accounts.has('overflowuser'),false);
 });
 
 function makeAccounts(){return new SharedAccounts();}

@@ -7,6 +7,7 @@ import * as fs from 'node:fs/promises';
 import {createServer} from '../../server.mjs';
 import {createGameRegistry} from '../../game/scripting/runtime.mjs';
 import {reduceWorldEvents} from '../../public/world-protocol.mjs';
+import {breakSave,readSave,savedText} from '../helpers/save-files.mjs';
 
 async function start(t,saveFile=null,options={}){
   const server=await createServer({saveFile,random:()=>.99,...options});
@@ -45,7 +46,7 @@ test('names survive restart and re-login; script name and user readers use disti
   const login=await api.post('/api/account',{action:'login',username:'IdentityUser',password:'testpassword'});assert.equal(login.status,200);
   const after=await api.state(login.data.sessionId);assert.deepEqual(after.identity,before.identity);
   for(const key of ['state','inventory','character','appearance'])assert.deepEqual(after[key],before[key]);
-  const payload=JSON.parse(await readFile(file,'utf8')),record=payload.sessions.find(([sid])=>sid===login.data.sessionId)[1],registry=createGameRegistry({objects:[]}),context={playerId:1,session:record};
+  const payload=readSave(file),record=payload.sessions.find(([sid])=>sid===login.data.sessionId)[1],registry=createGameRegistry({objects:[]}),context={playerId:1,session:record};
   assert.equal(registry.get('GETPLAYERNAME')([1],context),'Red Fox');
   assert.equal(registry.get('GETPLAYERUSER')([1],context),'IdentityUser');
   await api.close();
@@ -86,12 +87,12 @@ test('name selection rejects malformed/foreign requests and server recovers from
   // Server overwrites corrupted save with current valid state
   const named=await api.post('/api/identity',{sessionId:a,name:'Red Fox'});assert.equal(named.status,200);assert.equal(named.data.ok,true);
   const after=await api.state(a);assert.deepEqual(after.identity,{name:'Red Fox',description:'',status:0});
-  // Verify save file was repaired (contains valid JSON, not {})
-  const payload=JSON.parse(await readFile(file,'utf8'));assert.ok(payload.version===1 && Array.isArray(payload.sessions));
   // Other player cannot claim the name
   assert.equal((await api.post('/api/identity',{sessionId:b,name:'Red Fox'})).data.ok,false);
   assert.equal((await api.post('/api/identity',{sessionId:a,name:'Blue Fox'})).data.ok,false,'one name per character');
   for(const key of ['state','inventory','bank','character','appearance'])assert.deepEqual(after[key],before[key]);
+  // The save is whole again once the server stops (the journal is folded into a fresh base).
+  await api.close();const payload=JSON.parse(await readFile(file,'utf8'));assert.ok(payload.version===1 && Array.isArray(payload.sessions));
 });
 
 test('served character controls include name selection and a public nearby-player roster',async t=>{

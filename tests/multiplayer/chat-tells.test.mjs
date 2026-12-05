@@ -5,6 +5,7 @@ import {mkdtemp,rm,readFile,rename,mkdir,writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import {createServer} from '../../server.mjs';
 import {reduceWorldEvents} from '../../public/world-protocol.mjs';
+import {breakSave,readSave,savedText} from '../helpers/save-files.mjs';
 
 async function start(t,saveFile=null){
  const server=await createServer({devJump:true,saveFile,random:()=>.99,joinGame:false});await new Promise(r=>server.listen(0,'127.0.0.1',r));
@@ -48,7 +49,7 @@ test('tell corruption recovers state without saving message text or flood debt',
  // Server overwrites corrupted save with current valid state
  const secret='private-message-not-for-disk';const failed=await api.post('/api/tell',{sessionId:a,target:'Blue Fox',text:secret});assert.equal(failed.status,200);assert.equal(failed.data.ok,true);
  // Verify save file was repaired and doesn't contain the secret
- const disk=await readFile(file,'utf8');assert.equal(disk.includes(secret),false);
+ const disk=savedText(file);assert.equal(disk.includes(secret),false);
  // Mana was charged (2 mana per tell)
  assert.equal((await api.state(a)).state.mana,before.state.mana-2);
  // Tell was delivered

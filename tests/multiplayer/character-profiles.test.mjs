@@ -5,6 +5,7 @@ import {reduceWorldEvents} from '../../public/world-protocol.mjs';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import {breakSave,readSave,savedText} from '../helpers/save-files.mjs';
 
 async function start(t,saveFile=null){
  const server=await createServer({devJump:true,saveFile,random:()=>.99});await new Promise(r=>server.listen(0,'127.0.0.1',r));
@@ -43,11 +44,11 @@ test('description and look boundaries reject malformed input without altering te
 
 test('failed profile save rolls back text and can be retried',async t=>{
  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'profile-rollback-'));t.after(()=>fs.rm(dir,{recursive:true,force:true}));const file=path.join(dir,'save.json'),api=await start(t,file),a=await player(api,'ProfileRollback','Rollback Fox',1),s=await stream(t,api,a);await s.next();
- await api.post('/api/description',{sessionId:a,description:'Old text'});await fs.rename(file,file+'.old');await fs.mkdir(file);
+ await api.post('/api/description',{sessionId:a,description:'Old text'});let restore=breakSave(file);
  const original=console.error;t.mock.method(console,'error',(...args)=>{if(args[0]?.code!=='EISDIR')original(...args);});
- const failed=await api.post('/api/description',{sessionId:a,description:'UNCOMMITTED_DESCRIPTION'});await fs.rmdir(file);await fs.rename(file+'.old',file);assert.equal(failed.status,500);assert.equal((await api.state(a)).identity.description,'Old text');
- await new Promise(r=>setTimeout(r,5));await fs.rename(file,file+'.old');await fs.mkdir(file);const look=await api.post('/api/look',{sessionId:a,playerId:1});await fs.rmdir(file);await fs.rename(file+'.old',file);assert.equal(look.status,500);await s.expectNoChat();const resumed=await stream(t,api,a);await resumed.next();
- assert.equal((await api.post('/api/description',{sessionId:a,description:'New text'})).data.ok,true);assert.equal((await api.state(a)).identity.description,'New text');assert.equal((await fs.readFile(file,'utf8')).includes('UNCOMMITTED_DESCRIPTION'),false);
+ const failed=await api.post('/api/description',{sessionId:a,description:'UNCOMMITTED_DESCRIPTION'});restore();assert.equal(failed.status,500);assert.equal((await api.state(a)).identity.description,'Old text');
+ await new Promise(r=>setTimeout(r,5));restore=breakSave(file);const look=await api.post('/api/look',{sessionId:a,playerId:1});restore();assert.equal(look.status,500);await s.expectNoChat();const resumed=await stream(t,api,a);await resumed.next();
+ assert.equal((await api.post('/api/description',{sessionId:a,description:'New text'})).data.ok,true);assert.equal((await api.state(a)).identity.description,'New text');assert.equal(savedText(file).includes('UNCOMMITTED_DESCRIPTION'),false);
 });
 
 test('profile controls are served with a description editor and inspection result',async t=>{const api=await start(t),html=await(await fetch(api.origin+'/')).text();for(const id of ['description-form','description-text','description-submit','inspection-result'])assert.ok(html.includes(`id="${id}"`),id);});

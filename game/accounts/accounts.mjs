@@ -78,7 +78,7 @@ export class SharedAccounts {
     if(passErr)return {ok:false,message:passErr};
     const lower=username.toLowerCase();
     if(this.accounts.has(lower))return {ok:false,message:'Username already exists.'};
-    if(this.accounts.size>=2048)return {ok:false,message:'Account limit reached.'};
+    if(this.accounts.size>=10000)return {ok:false,message:'Account limit reached.'};
     const emailErr=this.validateEmail(email);if(emailErr)return {ok:false,message:emailErr};
     const account={username,passwordHash:this.hashPassword(password),email:email.toLowerCase(),access:0,createdAt:this.now(),character:null,gender:undefined,sprite:undefined,activeSessions:new Set()};
     this.accounts.set(lower,account);
@@ -224,7 +224,7 @@ export class SharedAccounts {
     const invalid=()=>{throw new Error('Invalid saved account state.');};
     if(!record(data)||!record(data.accounts)||!record(data.sessions))invalid();
     const entries=Object.entries(data.accounts),tokens=Object.entries(data.sessions);
-    if(entries.length>2048||tokens.length>2048)invalid();
+    if(entries.length>10000||tokens.length>10000)invalid();
     for(const [lower,acc] of entries){
       if(!record(acc)||this.validateUsername(acc.username)||lower!==acc.username.toLowerCase()||!/^scrypt2?\$[0-9a-f]{32}\$[0-9a-f]{64}$/.test(acc.passwordHash)||typeof acc.email!=='string'||acc.email.length>255||!Number.isInteger(acc.access)||acc.access<0||acc.access>255||!Number.isFinite(acc.createdAt)||!Array.isArray(acc.activeSessions)||acc.activeSessions.length>1)invalid();
       if(Object.hasOwn(acc,'player')&&!record(acc.player))invalid();

@@ -5,6 +5,7 @@ import {reduceWorldEvents} from '../../public/world-protocol.mjs';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import {breakSave,readSave,savedText} from '../helpers/save-files.mjs';
 
 async function start(t,saveFile=null){
  const server=await createServer({devJump:true,saveFile,random:()=>.99,joinGame:false});await new Promise(r=>server.listen(0,'127.0.0.1',r));
@@ -38,18 +39,18 @@ test('public chat rejects forged routing, unsupported text and unavailable sessi
 test('failed public-chat commit publishes nothing and rolls back shared flood debt; text never persists',async t=>{
  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'map-chat-rollback-'));t.after(()=>fs.rm(dir,{recursive:true,force:true}));const file=path.join(dir,'save.json'),api=await start(t,file);
  const a=await player(api,'RollbackChatA','Rollback Red',1),b=await player(api,'RollbackChatB','Rollback Blue',1),sa=await stream(t,api,a),sb=await stream(t,api,b);await sa.next();await sb.next();
- await new Promise(r=>setTimeout(r,5));await fs.rename(file,file+'.backup');await fs.mkdir(file);
+ await new Promise(r=>setTimeout(r,5));const restore=breakSave(file);
  const originalError=console.error,expectedErrors=[];t.mock.method(console,'error',(...args)=>{if(args[0]?.code==='EISDIR')expectedErrors.push(args[0]);else originalError(...args);});
  const failed=await api.post('/api/chat',{sessionId:a,channel:'emote',text:'UNCOMMITTED_PUBLIC_TEXT'});
  assert.ok(expectedErrors.length>=1,'exercised real filesystem commit failure');
- await fs.rmdir(file);await fs.rename(file+'.backup',file);assert.equal(failed.status,500);await sb.expectNoChat();
+ restore();assert.equal(failed.status,500);await sb.expectNoChat();
  // The flood budget wears off with time: on a slow machine the sends themselves take a while, so
  // the squelch is looked for over a few more lines (it must not come before the seventh).
  for(let i=0;i<6;i++)assert.equal((await api.post('/api/chat',{sessionId:a,channel:'emote',text:'COMMITTED_PUBLIC_TEXT'})).data.ok,true,'failed send must not consume flood budget');
  let squelched=false;for(let i=0;i<6&&!squelched;i++)squelched=(await api.post('/api/chat',{sessionId:a,channel:'yell',text:'too fast'})).data.event==='blocked';
  assert.ok(squelched,'continued fast lines autosquelch');
  await sa.until(s=>s.mapChat?.some(m=>m.text==='COMMITTED_PUBLIC_TEXT'));
- const saved=await fs.readFile(file,'utf8');for(const forbidden of ['UNCOMMITTED_PUBLIC_TEXT','COMMITTED_PUBLIC_TEXT','tellFloodAt','mapChat'])assert.equal(saved.includes(forbidden),false);
+ const saved=savedText(file);for(const forbidden of ['UNCOMMITTED_PUBLIC_TEXT','COMMITTED_PUBLIC_TEXT','tellFloodAt','mapChat'])assert.equal(saved.includes(forbidden),false);
  assert.deepEqual((await api.state(a)).mapChat,[],'state snapshots are not a message archive');
 });
 

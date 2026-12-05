@@ -1,7 +1,8 @@
 import {tmpdir as osTmpdir} from 'node:os';
 import {at} from '../helpers/live-world.mjs'; // original map positions in world coordinates
 import test from 'node:test';
-import {renameSync,mkdirSync} from 'node:fs';
+import {breakSave,readSave} from '../helpers/save-files.mjs';
+import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {createServer} from '../../server.mjs';
 import {reduceWorldEvents} from '../../public/world-protocol.mjs';
@@ -102,10 +103,12 @@ test('live save corruption recovers state without leaking shared actor runtimes'
   const tmp=path.join(dir,'tmp');await rm(tmp,{recursive:true,force:true});await mkdir(tmp);const tempFile=path.join(tmp,'save.json');await writeFile(tempFile,'{}');await rename(tempFile,file);
   // Server overwrites corrupted save with current valid state
   const failed=await api.post('/api/move',{sessionId:a,direction:'right'});assert.equal(failed.status,200);
-  // Verify save file was repaired (a plain step's save follows within half a second)
-  let saved=null;for(let i=0;i<40&&!(saved?.sessions?.length===2);i++){await new Promise(r=>setTimeout(r,50));try{saved=JSON.parse(await readFile(file,'utf8'));}catch{}}
-  assert.equal(saved.sessions.length,2);
-  assert.ok(saved.sessions.every(([,s])=>!Object.hasOwn(s,'combat')),'shared actor runtimes must not leak into player saves');
+  // The step is saved (as a journal line, within half a second) without the shared actor runtimes
+  // (the base is rewritten whole when the journal is folded in or the server stops).
+  const journaled=()=>{try{return readFileSync(file+'.journal','utf8').split('\n').slice(1).filter(Boolean).map(l=>JSON.parse(l)).flatMap(r=>Object.values(r.s??{}));}catch{return [];}};
+  let saved=[];for(let i=0;i<40&&!saved.some(x=>x?.state?.x===beforeA.state.x+1);i++){await new Promise(r=>setTimeout(r,50));saved=journaled();}
+  assert.ok(saved.some(x=>x?.state?.x===beforeA.state.x+1),'the step was saved');
+  assert.ok(saved.every(x=>!Object.hasOwn(x,'combat')),'shared actor runtimes must not leak into player saves');
   // Both players still have valid sessions
   const afterA=await get(a);const afterB=await get(b);
   assert.ok(afterA.state.mapId===at(119).mapId && afterB.state.mapId===at(119).mapId);
@@ -131,10 +134,10 @@ test('unchanged rare-drop helper publishes with ordinary loot only after a durab
   await api.post('/api/move',{sessionId:a,direction:'right'});
   const attack=()=>api.post('/api/combat',{sessionId:a,action:'attack',instanceId:actorId});
   assert.equal((await attack()).data.event,'hit');await new Promise(r=>setTimeout(r,900));force=true;
-  const before=await get(a);swapForDirectory(file,backup);
+  const before=await get(a);const restore=breakSave(file);
   const savedLog=console.error;console.error=error=>{if(error?.code!=='EISDIR'||error.dest!==file)savedLog(error);};
   try{assert.equal((await attack()).status,500);for(const id of ids){const s=await get(id);assert.deepEqual(s.groundItems,before.groundItems);assert.equal(s.character.experience,0);assert.ok(s.combat.monsters.some(m=>m.instanceId===actorId));}}
-  finally{try{await rm(file,{recursive:true});await rename(backup,file);}finally{console.error=savedLog;}}
+  finally{try{restore();}finally{console.error=savedLog;}}
   assert.equal((await attack()).data.event,'kill');
   const hasRare=s=>s.groundItems?.some(i=>!i.mapGround&&i.objectId===356);
   const own=await until(sa,hasRare),peer=await until(sb,hasRare);
@@ -169,7 +172,7 @@ test('ordinary kill loot publishes to both peers, rolls back on save failure, an
   assert.equal((await attack()).data.event,'hit');
   await new Promise(r=>setTimeout(r,900));
   const beforeA=await get(a),beforeB=await get(b);
-  swapForDirectory(file,backup);
+  const restore=breakSave(file);
   const log=console.error;console.error=()=>{};
   try{
     assert.equal((await attack()).status,500);
@@ -178,7 +181,7 @@ test('ordinary kill loot publishes to both peers, rolls back on save failure, an
     assert.deepEqual(rolledA.combat.monsters,beforeA.combat.monsters);
     assert.deepEqual(rolledA.groundItems,beforeA.groundItems);
     assert.deepEqual(rolledB.groundItems,beforeB.groundItems);
-  }finally{try{await rm(file,{recursive:true});await rename(backup,file);}finally{console.error=log;}}
+  }finally{try{restore();}finally{console.error=log;}}
   assert.equal((await attack()).data.event,'kill');
   const isDrop=s=>s.groundItems?.some(i=>!i.mapGround&&i.objectId===27);
   const peer=await until(sb,isDrop),own=await until(sa,isDrop);
@@ -199,14 +202,11 @@ test('ordinary kill loot publishes to both peers, rolls back on save failure, an
   const after=await Promise.all(ids.map(get));
   assert.equal(after.flatMap(s=>s.inventory.items).filter(i=>i.objectId===27).length,1);
   assert.ok(after.every(s=>!s.groundItems.some(i=>i.key===drop.key)));
-  const saved=JSON.parse(await readFile(file,'utf8'));
+  const saved=readSave(file);
   assert.equal(saved.sessions.flatMap(([,s])=>s.inventory.items).filter(i=>i.objectId===27).length,1);
   sa.close();sb.close();
 });
 
-// Replace the save file with a directory (so the next save fails), synchronously so that
-// no server tick can write the file between the rename and the mkdir.
-function swapForDirectory(file,backup){renameSync(file,backup);mkdirSync(file);}
 
 test('a failed durable shared kill rolls back both observers and succeeds on retry',async t=>{
   const {mkdtemp,readFile,rename,mkdir,rm}=await import('node:fs/promises');
@@ -237,7 +237,7 @@ test('a failed durable shared kill rolls back both observers and succeeds on ret
   }
   await new Promise(r=>setTimeout(r,900));
   const beforeA=await get(a),beforeB=await get(b);assert.ok(beforeA.combat.monsters.find(m=>m.instanceId===actorId).hp<=damage);
-  swapForDirectory(file,backup);
+  const restore=breakSave(file);
   const expectedErrors=[],log=console.error;console.error=e=>expectedErrors.push(e);
   try{
     const failed=await attack();assert.equal(failed.status,500,'real rename-to-directory failure must not acknowledge a kill');
@@ -246,14 +246,14 @@ test('a failed durable shared kill rolls back both observers and succeeds on ret
     assert.deepEqual(rolledA.combat.monsters,beforeA.combat.monsters);
     assert.deepEqual(rolledB.combat.monsters,beforeB.combat.monsters);
     assert.deepEqual(rolledA.inventory,beforeA.inventory);
-  }finally{console.error=log;await rm(file,{recursive:true});await rename(backup,file);}
+  }finally{console.error=log;restore();}
   assert.ok(expectedErrors.length>0);
   const retried=await attack();assert.equal(retried.data.event,'kill');
   const afterA=await get(a),afterB=await get(b);
   assert.equal(afterA.character.experience,beforeA.character.experience+60);
   assert.ok(!afterA.combat.monsters.some(m=>m.instanceId===actorId));
   assert.ok(!afterB.combat.monsters.some(m=>m.instanceId===actorId));
-  const saved=JSON.parse(await readFile(file,'utf8'));
+  const saved=readSave(file);
   assert.ok(saved.sessions.every(([,s])=>!Object.hasOwn(s,'combat')));
   sa.close();sb.close();
 });

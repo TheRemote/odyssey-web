@@ -7,6 +7,7 @@ import path from 'node:path';
 import {mkdtempSync,chmodSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {start,player,settle,at} from '../helpers/live-world.mjs';
+import {breakSave,readSave,savedText} from '../helpers/save-files.mjs';
 
 const tempSave=()=>path.join(mkdtempSync(path.join(tmpdir(),'odyssey-live-')),'sessions.json');
 const gold=value=>({slot:1,objectId:6,quantity:value,value,durability:null,equipped:false});
@@ -36,13 +37,13 @@ test('a failed save rolls the whole action back in memory',async t=>{
   Object.assign(a.session.state,{...at(5,5,5)});a.session.inventory.items=[gold(100)];
   await api.post('/api/bank',{sessionId:a.id,action:'depositMoney',amount:10});
   const before=structuredClone(a.session.inventory.items);
-  chmodSync(path.dirname(saveFile),0o500);t.after(()=>chmodSync(path.dirname(saveFile),0o700));
+  const restore=breakSave(saveFile);t.after(()=>{try{restore();}catch{}});
   const r=await api.post('/api/bank',{sessionId:a.id,action:'depositMoney',amount:50});
   assert.equal(r.status,500);
   const now=api.internals.sessions.get(a.id);
   assert.deepEqual(now.inventory.items,before,'gold is back in the bag');
   assert.equal(now.bank.balance,10);
-  chmodSync(path.dirname(saveFile),0o700);
+  restore();
 });
 
 test('shop trades run the original GETOBJ script: Granny Korgins refuses a sixth ration item',async t=>{

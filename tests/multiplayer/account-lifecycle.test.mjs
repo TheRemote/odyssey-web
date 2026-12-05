@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {mkdtemp,rm,readFile,rename,mkdir,writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import {createServer} from '../../server.mjs';
+import {savedText} from '../helpers/save-files.mjs';
 
 async function start(t,saveFile,options={}){
   const server=await createServer({devJump:true,saveFile,random:()=>0.99,...options});
@@ -115,5 +116,5 @@ test('account registration is durable before login; restart and re-login retain 
   assert.equal((await api.state(id)).status,404,'old credential is revoked');
   const after=(await api.state(next.data.sessionId)).data;
   for(const key of ['state','inventory','bank','character','appearance'])assert.deepEqual(after[key],before[key],key);
-  const disk=await readFile(file,'utf8');assert.ok(!disk.includes(credentials.password));
+  const disk=savedText(file);assert.ok(!disk.includes(credentials.password));
 });
