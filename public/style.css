@@ -145,7 +145,7 @@ legend{color:var(--accent);padding:0 4px}
 .spell-list li{padding:2px 6px;cursor:pointer;display:flex;justify-content:space-between;gap:4px;white-space:nowrap}
 .spell-list li span{overflow:hidden;text-overflow:ellipsis}
 .spell-list li:hover{background:#ffffff12}
-.spell-list li[aria-selected="true"]{background:#3d3570;color:#fff}
+.spell-list li[aria-current="true"]{background:#3d3570;color:#fff}
 .spell-list li.unsupported{color:var(--ink-faint)}
 .spell-list li kbd{font:10px var(--font);color:var(--gold)}
 .spell-list li.skill{flex-wrap:wrap;row-gap:1px;padding-bottom:3px}
@@ -322,7 +322,7 @@ legend{color:var(--accent);padding:0 4px}
 .chat-log[data-tab="party"] li:not([data-kind="party"]),.chat-log[data-tab="guild"] li:not([data-kind="guild"]),
 .chat-log[data-tab="tell"] li:not([data-kind="tell"]),.chat-log[data-tab="system"] li:not([data-kind="system"]),.chat-log[data-tab="combat"] li:not([data-kind="combat"]){display:none}
 .chat-log[data-tab="all"] li[data-kind="combat"]{display:none}
-.chat-time{display:none;color:#6c7290;font-size:10px;margin-right:5px}
+.chat-time{display:none;color:#a4a9c4;font-size:10px;margin-right:5px}
 .chat-log.times .chat-time{display:inline}
 .chat-name{cursor:pointer;text-decoration:underline dotted;text-underline-offset:2px}
 .chat-name:hover{color:#fff}
@@ -486,7 +486,7 @@ legend{color:var(--gold);font-family:var(--serif);font-size:13px;letter-spacing:
 .spell-list,.stats-panel{background:#140c07;border-color:#000}
 .spell-list-title{background:linear-gradient(#8a3a1c,#5a2612);color:#f6dcc0;font-family:var(--serif);letter-spacing:.06em}
 .spell-list li:hover{background:#b5532d22}
-.spell-list li[aria-selected="true"]{background:#7a3518;color:#fff}
+.spell-list li[aria-current="true"]{background:#7a3518;color:#fff}
 .spell-hint{border-top-color:#3d2715}
 .quest-actions button,.quest-guide{background:#4e200e;border-color:#b5532d;color:#f6dcc0}
 .quest-actions button:hover:not(:disabled),.quest-guide:hover{background:#6e2e14}

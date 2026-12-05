@@ -207,7 +207,7 @@ function levelRow(
     'li',
     {
       class: unsupported ? 'skill unsupported' : 'skill',
-      'aria-selected': String(ui.selectedSpell === id),
+      'aria-current': String(ui.selectedSpell === id),
       title,
       onclick: () => {
         ui.selectedSpell = id;

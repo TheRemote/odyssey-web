@@ -316,7 +316,7 @@ function renderQuests() {
             'li',
             {
               class: `quest${q.completed ? ' done' : ''}${ui.quests.waypoint === q.id ? ' waypoint' : ''}`,
-              'aria-selected': String(ui.selectedSpell === `quest:${q.id}`),
+              'aria-current': String(ui.selectedSpell === `quest:${q.id}`),
               title: questText(q.description),
               onclick: () => {
                 ui.selectedSpell = `quest:${q.id}`;

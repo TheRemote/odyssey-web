@@ -271,7 +271,7 @@ function regionTools() {
     h(
       'li',
       {
-        'aria-selected': String(ed.sel?.index === i && ed.sel.mode === mode),
+        'aria-current': String(ed.sel?.index === i && ed.sel.mode === mode),
         onclick: () => {
           select(mode, i);
           const c = x.x1 !== undefined ? [(x.x1 + x.x2) / 2, (x.y1 + x.y2) / 2] : [x.x, x.y];

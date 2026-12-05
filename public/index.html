@@ -14,7 +14,7 @@
   <div id="stage" class="stage">
 
     <!-- ===================== Login (frmLogin / frmAccount) ===================== -->
-    <section id="login-screen" class="screen login-screen" aria-labelledby="login-title">
+    <main id="login-screen" class="screen login-screen" aria-labelledby="login-title">
       <div class="dialog login-dialog">
         <header class="dialog-title"><h1 id="login-title">The Odyssey Online Classic</h1></header>
         <div class="dialog-body">
@@ -48,16 +48,16 @@
             <p id="welcome-online" class="welcome-online"></p>
             <p id="welcome-motd" class="welcome-motd"></p>
             <h2>What’s new</h2>
-            <ul id="welcome-news" class="welcome-news"></ul>
+            <ul id="welcome-news" class="welcome-news" tabindex="0" aria-label="News"></ul>
           </div>
         </div>
       </div>
       <div class="login-loading" id="loading" hidden><span id="loading-text">Loading…</span></div>
-    </section>
+    </main>
 
     <!-- ===================== Main game screen (frmMain) ===================== -->
     <div id="update-banner" class="update-banner" role="status" hidden>The game has been updated. <button type="button" id="update-reload" class="primary">Reload</button> to get the new version.</div>
-    <section id="game-screen" class="screen game-screen" hidden>
+    <main id="game-screen" class="screen game-screen" hidden>
       <!-- Top bar: where you are, the waypoint, and the screen buttons. -->
       <header class="topbar">
         <div id="location" class="location" title="Current map">[—]</div>
@@ -137,7 +137,7 @@
             <p class="quest-distance" id="quest-distance" hidden></p><div class="party-actions" id="party-actions" hidden></div><div class="quest-actions" id="quest-actions" hidden><button id="quest-waypoint" type="button" disabled>Set waypoint</button><a id="quest-guide" class="quest-guide" href="/quests/" target="_blank" rel="noopener" hidden>Guide</a></div>
           </div>
         </div>
-        <div class="item-box">
+        <div class="item-box" tabindex="0" aria-label="Selected item">
           <canvas id="cur-object" class="cur-object" width="32" height="32" aria-hidden="true"></canvas>
           <div id="cur-object-name" class="cur-object-name"></div>
           <div id="detail-icons" class="detail-icons" hidden></div>
@@ -147,10 +147,10 @@
 
       <!-- Chat -->
       <section class="panel chat" aria-label="Chat">
-        <div class="chat-tabs" role="tablist" aria-label="Chat channels">
+        <div class="chat-tabs" role="group" aria-label="Chat channels">
           <button type="button" data-chat-tab="all" class="active">All</button><button type="button" data-chat-tab="party">Party</button><button type="button" data-chat-tab="guild">Guild</button><button type="button" data-chat-tab="tell">Tells</button><button type="button" data-chat-tab="system">System</button><button type="button" data-chat-tab="combat">Combat</button>
         </div>
-        <ol id="chat-log" class="chat-log" role="log" aria-live="polite" data-tab="all"></ol>
+        <ol id="chat-log" class="chat-log" aria-live="polite" aria-label="Chat messages" data-tab="all"></ol>
         <form id="chat-form" class="chat-form" autocomplete="off">
           <label for="chat-input" class="sr-only">Chat</label>
           <input id="chat-input" maxlength="255" placeholder="Press Space to talk · Esc to cancel · /help for commands" spellcheck="false">
@@ -345,7 +345,7 @@
 
       <div id="death-banner" class="death-banner" hidden>You have died.<div id="death-detail" class="death-detail"></div><span id="death-wait">Waiting to be resurrected…</span></div>
       <div id="connection-banner" class="connection-banner" hidden><span id="connection-text">Reconnecting…</span><button id="retry" type="button">Retry</button></div>
-    </section>
+    </main>
   </div>
   <!-- Touch controls -->
   <div class="touch-pad" id="touch-pad" hidden aria-label="Movement">

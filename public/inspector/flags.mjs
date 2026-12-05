@@ -46,7 +46,7 @@ function renderFlagList() {
     'li',
     {
       class: 'world-options-item',
-      'aria-selected': String(ui.selected === 'options'),
+      'aria-current': String(ui.selected === 'options'),
       onclick: () => {
         if (!leaveWorldEditor()) return;
         ui.selected = 'options';
@@ -64,7 +64,7 @@ function renderFlagList() {
       return h(
         'li',
         {
-          'aria-selected': String(ui.selected === r.i),
+          'aria-current': String(ui.selected === r.i),
           onclick: () => {
             if (ui.selected !== r.i && !leaveWorldEditor()) return;
             ui.selected = r.i;

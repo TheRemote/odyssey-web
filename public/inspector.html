@@ -12,7 +12,7 @@
   <header class="top">
     <div class="brand">Odyssey <span>Inspector</span></div>
     <nav id="tabs" class="tabs" aria-label="Editors">
-      <button data-tab="maps" aria-selected="true">Maps</button>
+      <button data-tab="maps" aria-current="true">Maps</button>
       <button data-tab="objects">Objects</button>
       <button data-tab="monsters">Monsters</button>
       <button data-tab="npcs">NPCs</button>
@@ -29,7 +29,7 @@
     <div class="who"><span id="who"></span> <a href="/" class="link">Game</a></div>
   </header>
 
-  <section id="login" class="login" hidden>
+  <main id="login" class="login" hidden>
     <form id="login-form" class="card">
       <h1>Staff sign-in</h1>
       <p class="muted">The inspector edits the live world. It needs an account with staff access (level 1 or higher).</p>
@@ -38,7 +38,7 @@
       <button class="primary" type="submit">Sign in</button>
       <p id="login-status" class="status" role="status"></p>
     </form>
-  </section>
+  </main>
 
   <main id="app" class="app" hidden>
     <aside class="sidebar">

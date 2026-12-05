@@ -30,7 +30,7 @@ function renderList() {
         .map(n =>
           h(
             'li',
-            {'aria-selected': String(ui.selected === n), onclick: () => openScript(n)},
+            {'aria-current': String(ui.selected === n), onclick: () => openScript(n)},
             h('span', {class: 'name'}, n),
             edits.has(n) ? h('span', {class: 'edited'}, 'edited') : null,
           ),
@@ -75,7 +75,7 @@ function renderList() {
           : null;
       return h(
         'li',
-        {'aria-selected': String(ui.selected === id), onclick: () => openRecord(id)},
+        {'aria-current': String(ui.selected === id), onclick: () => openRecord(id)},
         h('span', {class: 'id'}, id),
         pic,
         h('span', {class: 'name'}, nameOf(ui.tab, r) || '(unnamed)'),
@@ -100,7 +100,7 @@ function switchTab(next) {
   ui.filter = '';
   $('search').value = '';
   for (const b of document.querySelectorAll('#tabs button'))
-    b.setAttribute('aria-selected', String(b.dataset.tab === ui.tab));
+    b.setAttribute('aria-current', String(b.dataset.tab === ui.tab));
   $('new-record').hidden = ui.tab === 'world' || ui.tab === 'dashboard' || ui.tab === 'reports';
   $('show-deleted').hidden = ui.tab !== 'maps';
   $('search').placeholder =
