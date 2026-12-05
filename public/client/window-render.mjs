@@ -1,9 +1,10 @@
+import {calls} from './calls.mjs';
 // The browser client's window rendering (split from public/app.mjs; app.mjs wires the page).
-import {$, KEY_DEFAULTS, KEY_LABELS, coarse, creatorChoice, prefs, shown, sidePanel} from '../app.mjs';
+import {$} from './dom.mjs';
 import {FX_LABELS} from '../fx.mjs';
+import {KEY_DEFAULTS, KEY_LABELS, keyName, prefs, savePrefs, syncLoad} from './settings.mjs';
 import {chat} from './chat-log.mjs';
-import {closeWindow} from './window-control.mjs';
-import {command} from './commands.mjs';
+import {coarse, shown} from './page.mjs';
 import {
   context,
   inspected,
@@ -17,23 +18,19 @@ import {
   renderSession,
   renderSpells,
 } from './panels.mjs';
-import {deathCountdown, renderDeathDetail, trackHp} from './chat-commands.mjs';
 import {drawWorld, exploreTick} from './getting-around.mjs';
-import {finishCreator} from './creation.mjs';
 import {
   h,
-  renderTrade,
-  renderSell,
   renderBank,
-  renderRepair,
   renderGuilds,
   renderInspect,
+  renderRepair,
+  renderSell,
   renderStats,
+  renderTrade,
 } from '../windows.mjs';
-import {loadEmail} from './session.mjs';
-import {quests, questsTick, startTick} from './quests.mjs';
+import {questsTick, startTick} from './quests.mjs';
 import {renderCard, renderClock, renderHotbar, renderHud, renderLights, renderServices} from './hud.mjs';
-import {savePrefs, syncLoad} from './utils.mjs';
 import {ui} from './state.mjs';
 
 function renderNpcBar() {
@@ -62,12 +59,12 @@ function renderNpcBar() {
   if (ui.openWindow === 'npc') {
     const n = nearNpc();
     $('npc-title').textContent = n?.name ?? 'Talk';
-    if (!n) closeWindow();
+    if (!n) calls.closeWindow();
   }
 }
 
 async function talkToNpc() {
-  const r = await command('/api/npc', {action: 'talk'});
+  const r = await calls.command('/api/npc', {action: 'talk'});
   if (r?.npcLine) {
     ui.npcChat = {npc: r.npcLine.npc, text: r.npcLine.text};
     renderNpcBar();
@@ -98,7 +95,7 @@ function renderWindow() {
 function renderOptions() {
   if (ui.current?.account && !renderOptions.emailLoaded) {
     renderOptions.emailLoaded = true;
-    loadEmail();
+    calls.loadEmail();
   }
   $('options-account').textContent = ui.current?.account
     ? `Logged in as ${ui.current.account.username}.`
@@ -140,10 +137,6 @@ function keyOf(e) {
   const m = /^(?:Digit|Numpad)(\d)$/.exec(e.code ?? '');
   return m ? m[1] : e.key.toLowerCase();
 }
-
-const keyName = k =>
-  ({' ': 'Space', enter: 'Enter', control: 'Ctrl', alt: 'Alt', "'": "' (quote)", ';': '; (semicolon)'})[k] ??
-  (k.length === 1 ? k.toUpperCase() : k);
 
 function renderKeys() {
   $('key-list').replaceChildren(
@@ -214,7 +207,7 @@ function renderCreator() {
   $('creator-class').hidden = hasClass;
   $('creator-gender').hidden = !!ui.current.appearance;
   $('identity-form').hidden = !!ui.current.identity?.name;
-  const classId = ui.current.character?.classId ?? creatorChoice.classId;
+  const classId = ui.current.character?.classId ?? ui.creatorChoice.classId;
   if (!hasClass)
     $('class-grid').replaceChildren(
       ...ui.characterConfig.classes.map(c => {
@@ -225,9 +218,9 @@ function renderCreator() {
           {
             type: 'button',
             class: 'class-card',
-            'aria-pressed': String(creatorChoice.classId === c.id),
+            'aria-pressed': String(ui.creatorChoice.classId === c.id),
             onclick: () => {
-              creatorChoice.classId = c.id;
+              ui.creatorChoice.classId = c.id;
               renderCreator();
             },
           },
@@ -262,9 +255,9 @@ function renderCreator() {
           'button',
           {
             type: 'button',
-            'aria-pressed': String(creatorChoice.gender === g),
+            'aria-pressed': String(ui.creatorChoice.gender === g),
             onclick: () => {
-              creatorChoice.gender = g;
+              ui.creatorChoice.gender = g;
               renderCreator();
             },
           },
@@ -276,19 +269,19 @@ function renderCreator() {
   // The chosen character, larger.
   const pv = $('creator-preview'),
     pc = pv.getContext('2d'),
-    g = ui.current.appearance?.gender ?? creatorChoice.gender ?? 0;
+    g = ui.current.appearance?.gender ?? ui.creatorChoice.gender ?? 0;
   pc.clearRect(0, 0, 64, 64);
   pc.imageSmoothingEnabled = false;
   if (classId && ui.sheets)
     pc.drawImage(ui.sheets.sprites, 96, (classId * 2 + g - 2) * 32, 32, 32, 0, 0, 64, 64);
   $('creator-preview-label').textContent = classId
-    ? `${ui.characterConfig.classes.find(c => c.id === classId)?.name ?? ''}${creatorChoice.gender !== null || ui.current.appearance ? ` · ${g ? 'Female' : 'Male'}` : ''}`
+    ? `${ui.characterConfig.classes.find(c => c.id === classId)?.name ?? ''}${ui.creatorChoice.gender !== null || ui.current.appearance ? ` · ${g ? 'Female' : 'Male'}` : ''}`
     : 'Choose a class';
   const blocked =
     !ui.ready ||
     ui.busy ||
-    (!hasClass && !creatorChoice.classId) ||
-    (!ui.current.appearance && creatorChoice.gender === null);
+    (!hasClass && !ui.creatorChoice.classId) ||
+    (!ui.current.appearance && ui.creatorChoice.gender === null);
   $('identity-submit').disabled = blocked && !ui.current.identity?.name;
   if (ui.current.identity?.name && (!hasClass || !ui.current.appearance)) {
     // Name already chosen but class/appearance unfinished: offer a plain confirm button.
@@ -296,7 +289,7 @@ function renderCreator() {
     if (!go) {
       go = h(
         'button',
-        {id: 'creator-go', type: 'button', class: 'primary', onclick: finishCreator},
+        {id: 'creator-go', type: 'button', class: 'primary', onclick: (...a) => calls.finishCreator(...a)},
         'Continue',
       );
       $('creator-status').before(h('div', {class: 'button-row'}, go));
@@ -349,7 +342,7 @@ function refresh() {
       ui.current.character,
       ui.current.inventory,
       ui.selectedSlot,
-      sidePanel,
+      ui.sidePanel,
       ui.panelDetail,
       prefs.keys,
       ui.current.groundItems?.filter(i => i.x === s.x && i.y === s.y),
@@ -373,12 +366,12 @@ function refresh() {
   )
     renderCard();
   if (changed('hotbar', [prefs.hotkeys, ui.current.spells, ui.current.skills])) renderHotbar();
-  $('spell-list').hidden = ['inventory', 'stats'].includes(sidePanel);
-  $('inventory').hidden = sidePanel !== 'inventory';
-  $('stats-panel').hidden = sidePanel !== 'stats';
-  document.querySelector('.side-panel').classList.toggle('stats', sidePanel === 'stats');
+  $('spell-list').hidden = ['inventory', 'stats'].includes(ui.sidePanel);
+  $('inventory').hidden = ui.sidePanel !== 'inventory';
+  $('stats-panel').hidden = ui.sidePanel !== 'stats';
+  document.querySelector('.side-panel').classList.toggle('stats', ui.sidePanel === 'stats');
   if (
-    sidePanel === 'stats' &&
+    ui.sidePanel === 'stats' &&
     changed('statsPanel', [
       ui.current.character,
       ui.current.state,
@@ -401,20 +394,20 @@ function refresh() {
     renderServices();
   if (changed('clock', [ui.current.clock])) renderClock();
   if (changed('nextEvent', [ui.current.nextEvent])) renderNextEvent();
-  document.querySelector('.side-panel').classList.toggle('lists', sidePanel !== 'inventory');
-  document.querySelector('.side-panel').classList.toggle('quests', sidePanel === 'quests');
+  document.querySelector('.side-panel').classList.toggle('lists', ui.sidePanel !== 'inventory');
+  document.querySelector('.side-panel').classList.toggle('quests', ui.sidePanel === 'quests');
   if (
-    !['inventory', 'stats'].includes(sidePanel) &&
+    !['inventory', 'stats'].includes(ui.sidePanel) &&
     changed('spells', [
-      sidePanel,
+      ui.sidePanel,
       ui.current.spells,
       ui.current.skills,
       ui.selectedSpell,
       prefs.hotkeys,
-      sidePanel === 'party'
-        ? [ui.current.party, ui.current.self, ui.busy, quests.waypoint]
-        : sidePanel === 'quests'
-          ? [ui.current.inventory, ui.current.character?.experience, quests.waypoint]
+      ui.sidePanel === 'party'
+        ? [ui.current.party, ui.current.self, ui.busy, ui.quests.waypoint]
+        : ui.sidePanel === 'quests'
+          ? [ui.current.inventory, ui.current.character?.experience, ui.quests.waypoint]
           : null,
     ])
   )
@@ -436,9 +429,9 @@ function refresh() {
   )
     renderWindow();
   $('death-banner').hidden = !(ui.current.state.hp <= 0 || ui.current.death);
-  trackHp();
-  deathCountdown();
-  renderDeathDetail();
+  calls.trackHp();
+  calls.deathCountdown();
+  calls.renderDeathDetail();
   exploreTick();
   levelTick();
   startTick();
@@ -447,4 +440,7 @@ function refresh() {
   $('touch-actions').hidden = $('touch-pad').hidden;
 }
 
-export {keyName, keyOf, loadWelcome, refresh, renderKeys, renderOptions, renderWindow, showNews};
+export {keyOf, loadWelcome, refresh, renderKeys, renderOptions, renderWindow, showNews};
+
+// Called from lower parts of the client through calls (client/calls.mjs).
+Object.assign(calls, {refresh, renderOptions, renderWindow, showNews});

@@ -1,31 +1,32 @@
+import {calls} from './calls.mjs';
 // The browser client's Quests (game/quests/quests.mjs) (split from public/app.mjs; app.mjs wires the page).
-import {$, canvas, sidePanel} from '../app.mjs';
+import {$} from './dom.mjs';
 import {announce} from './status.mjs';
-import {api, queueSync, storage} from './utils.mjs';
+import {api, storage} from './utils.mjs';
+import {canvas} from './page.mjs';
 import {chat} from './chat-log.mjs';
-import {command} from './commands.mjs';
 import {h} from '../windows.mjs';
 import {questDistance} from './getting-around.mjs';
+import {queueSync} from './settings.mjs';
 import {renderDetails} from './hud.mjs';
-import {renderSpells} from './panels.mjs';
 import {ui} from './state.mjs';
 
 // The Quests panel lists every quest with its recommended level, PK area and whether this
 // character has completed it; a quest can be set as the waypoint, and the game then draws
 // the way there (questRoute: the server's path, [[map, x, y], ...], next step first).
-let quests = {list: null, waypoint: 0, version: null, loading: false},
-  questRoute = null,
-  routeAsked = 0,
+let routeAsked = 0,
   routeTimer = null;
+ui.quests = {list: null, waypoint: 0, version: null, loading: false};
+ui.questRoute = null;
 
 async function loadQuests() {
-  if (!ui.sessionId || quests.loading) return;
-  quests.loading = true;
+  if (!ui.sessionId || ui.quests.loading) return;
+  ui.quests.loading = true;
   const asked = ui.current?.questState;
   try {
     const r = await api('/api/quests');
-    quests = {
-      ...quests,
+    ui.quests = {
+      ...ui.quests,
       list: r.quests,
       waypoint: r.waypoint,
       version: r.version,
@@ -34,9 +35,9 @@ async function loadQuests() {
   } catch (error) {
     announce(error.message, true);
   } finally {
-    quests.loading = false;
+    ui.quests.loading = false;
   }
-  if (sidePanel === 'quests') renderSpells();
+  if (ui.sidePanel === 'quests') calls.renderSpells();
   questDistance();
 }
 
@@ -53,15 +54,15 @@ function fetchRoute() {
 
 async function fetchRouteOnce() {
   routeAsked = performance.now();
-  if (!ui.sessionId || !quests.waypoint) {
-    questRoute = null;
+  if (!ui.sessionId || !ui.quests.waypoint) {
+    ui.questRoute = null;
     return;
   }
   try {
     const r = await api('/api/quests?route=1');
-    const told = questRoute?.quest === r.route?.quest ? questRoute.told : new Set();
-    questRoute =
-      r.route && r.route.quest === quests.waypoint
+    const told = ui.questRoute?.quest === r.route?.quest ? ui.questRoute.told : new Set();
+    ui.questRoute =
+      r.route && r.route.quest === ui.quests.waypoint
         ? {quest: r.route.quest, path: r.route.path, notes: r.route.notes ?? [], told, arrived: false}
         : null;
     // No way from here (staff walking through walls, a gate shut for now...): no message, just
@@ -85,75 +86,80 @@ function retryRoute() {
       retryRoute();
       return;
     }
-    if (quests.waypoint) fetchRoute();
+    if (ui.quests.waypoint) fetchRoute();
   }, wait);
 }
 
-const questName = id => quests.list?.find(q => q.id === id)?.name ?? `quest ${id}`;
+const questName = id => ui.quests.list?.find(q => q.id === id)?.name ?? `quest ${id}`;
 
 async function setWaypoint(id, {quiet = false} = {}) {
-  const r = await command('/api/quests', {waypoint: id});
+  const r = await calls.command('/api/quests', {waypoint: id});
   if (!r) return;
-  quests.waypoint = id;
-  questRoute = null;
+  ui.quests.waypoint = id;
+  ui.questRoute = null;
   questDistance();
   if (!quiet) announce(id ? `Waypoint set: ${questName(id)}.` : 'Waypoint cleared.');
   if (id) fetchRoute();
-  if (sidePanel === 'quests') renderSpells();
+  if (ui.sidePanel === 'quests') calls.renderSpells();
 }
 
 // The waypoint quest's next step: the first note still ahead on the way, else "Follow the line".
 let nextStepMemo = {key: null, value: null};
 
 function nextStep() {
-  if (!questRoute?.path?.length || !quests.waypoint) return null;
-  const key = `${questRoute.quest}:${questRoute.path.length}:${questRoute.told.size}`;
+  if (!ui.questRoute?.path?.length || !ui.quests.waypoint) return null;
+  const key = `${ui.questRoute.quest}:${ui.questRoute.path.length}:${ui.questRoute.told.size}`;
   if (nextStepMemo.key === key) return nextStepMemo.value;
   nextStepMemo = {key, value: findNextStep()};
   return nextStepMemo.value;
 }
 
 function findNextStep() {
-  const ahead = new Set(questRoute.path.map(([m, x, y]) => `${m}:${x}:${y}`));
-  const n = (questRoute.notes ?? []).find(
+  const ahead = new Set(ui.questRoute.path.map(([m, x, y]) => `${m}:${x}:${y}`));
+  const n = (ui.questRoute.notes ?? []).find(
     n =>
       n.text &&
       n.at &&
       ahead.has(n.at.join(':')) &&
-      !questRoute.told.has(`${n.kind}:${n.at.join(':')}`) &&
+      !ui.questRoute.told.has(`${n.kind}:${n.at.join(':')}`) &&
       !['warp', 'edge'].includes(n.kind),
   );
-  return n ? n.text : `follow the line to ${questName(questRoute.quest)}`;
+  return n ? n.text : `follow the line to ${questName(ui.questRoute.quest)}`;
 }
 
 // Keep the route in step with the player: drop the steps already taken; ask again when they
 // leave the path (at most every 0.7 s).
 function trimRoute() {
-  if (!questRoute?.path || !ui.current) return;
+  if (!ui.questRoute?.path || !ui.current) return;
   const s = ui.current.state,
-    i = questRoute.path.findIndex(([m, x, y]) => m === s.mapId && x === s.x && y === s.y);
+    i = ui.questRoute.path.findIndex(([m, x, y]) => m === s.mapId && x === s.x && y === s.y);
   // What to do here (pick up a key, use it on a door, step on a script tile, defeat a monster):
   // told once, when the player reaches that point of the way or the tile before it.
-  for (const n of questRoute.notes ?? []) {
+  for (const n of ui.questRoute.notes ?? []) {
     const [m, x, y] = n.at ?? [];
     const key = `${n.kind}:${m}:${x}:${y}`;
-    if (!questRoute.told.has(key) && m === s.mapId && Math.abs(x - s.x) + Math.abs(y - s.y) <= 1 && n.text) {
-      questRoute.told.add(key);
+    if (
+      !ui.questRoute.told.has(key) &&
+      m === s.mapId &&
+      Math.abs(x - s.x) + Math.abs(y - s.y) <= 1 &&
+      n.text
+    ) {
+      ui.questRoute.told.add(key);
       announce(n.text);
     }
   }
-  if (i >= 0) questRoute.path = questRoute.path.slice(i + 1);
+  if (i >= 0) ui.questRoute.path = ui.questRoute.path.slice(i + 1);
   else {
-    const [m, x, y] = questRoute.path[0] ?? [];
-    const nextTo = questRoute.path.length && m === s.mapId && Math.abs(x - s.x) + Math.abs(y - s.y) <= 1;
+    const [m, x, y] = ui.questRoute.path[0] ?? [];
+    const nextTo = ui.questRoute.path.length && m === s.mapId && Math.abs(x - s.x) + Math.abs(y - s.y) <= 1;
     // Off the line: within 4 tiles of a point of it, join it there (the line is drawn from the
     // player to that point) with no new route; farther, ask the server again - at most every 3 s
     // (each is a search on the server; it was every 0.7 s while a player wandered off the line).
-    if (!nextTo && questRoute.path.length) {
+    if (!nextTo && ui.questRoute.path.length) {
       let best = -1,
         bestD = 5;
-      for (let k = 0; k < questRoute.path.length && k < 400; k++) {
-        const [pm, px, py] = questRoute.path[k];
+      for (let k = 0; k < ui.questRoute.path.length && k < 400; k++) {
+        const [pm, px, py] = ui.questRoute.path[k];
         if (pm !== s.mapId) continue;
         const d = Math.max(Math.abs(px - s.x), Math.abs(py - s.y));
         if (d < bestD) {
@@ -161,7 +167,7 @@ function trimRoute() {
           best = k;
         }
       }
-      if (best > 0) questRoute.path = questRoute.path.slice(best);
+      if (best > 0) ui.questRoute.path = ui.questRoute.path.slice(best);
       else if (best < 0) {
         clearTimeout(routeTimer);
         routeTimer = setTimeout(fetchRoute, Math.max(0, 3000 - (performance.now() - routeAsked)));
@@ -170,30 +176,30 @@ function trimRoute() {
   }
   // Arriving ends the guidance: the waypoint is cleared (the panel offers Set waypoint again).
   questDistance();
-  if (!questRoute.path.length && !questRoute.arrived) {
-    questRoute.arrived = true;
-    announce(`You have reached ${questName(questRoute.quest)}.`);
-    if (quests.waypoint === questRoute.quest) setWaypoint(0, {quiet: true});
+  if (!ui.questRoute.path.length && !ui.questRoute.arrived) {
+    ui.questRoute.arrived = true;
+    announce(`You have reached ${questName(ui.questRoute.quest)}.`);
+    if (ui.quests.waypoint === ui.questRoute.quest) setWaypoint(0, {quiet: true});
   }
 }
 
 // Called on every state update: progress changes reload the list; a new waypoint gets a route.
 function questsTick() {
   // The waypoint's name is shown in the top bar: the list is needed even with the panel closed.
-  if (ui.current?.questState?.waypoint && !quests.list && !quests.loading) loadQuests();
+  if (ui.current?.questState?.waypoint && !ui.quests.list && !ui.quests.loading) loadQuests();
   questDistance();
   const q = ui.current?.questState;
   if (!q) return;
   const key = `${q.version}:${q.completed}:${q.waypoint}`;
-  if (quests.seen !== key) {
-    const waypointChanged = quests.seenWaypoint !== q.waypoint;
-    quests.seen = key;
-    quests.seenWaypoint = q.waypoint;
-    quests.waypoint = q.waypoint;
+  if (ui.quests.seen !== key) {
+    const waypointChanged = ui.quests.seenWaypoint !== q.waypoint;
+    ui.quests.seen = key;
+    ui.quests.seenWaypoint = q.waypoint;
+    ui.quests.waypoint = q.waypoint;
     // (not again for the state the list was just loaded for: it was fetched twice at sign-in)
-    if ((sidePanel === 'quests' || quests.list) && quests.loadedKey !== key) loadQuests();
+    if ((ui.sidePanel === 'quests' || ui.quests.list) && ui.quests.loadedKey !== key) loadQuests();
     if (waypointChanged) {
-      questRoute = null;
+      ui.questRoute = null;
       if (q.waypoint) fetchRoute();
     }
   }
@@ -221,7 +227,7 @@ function startDone(step) {
   s.data[step] = 1;
   storage(() => localStorage.setItem(s.key, JSON.stringify(s.data)));
   queueSync();
-  if (sidePanel === 'quests') renderSpells();
+  if (ui.sidePanel === 'quests') calls.renderSpells();
 }
 
 function startSteps() {
@@ -230,7 +236,7 @@ function startSteps() {
   const auto = {
     weapon: inv.some(i => i.equipped && [1, 10].includes(ui.catalog.get(i.objectId)?.type)),
     kill: (ui.current?.character?.experience ?? 0) > 0 || (ui.current?.inventory?.level ?? 1) > 1,
-    waypoint: quests.waypoint > 0 && quests.waypoint !== autoWaypoint.quest,
+    waypoint: ui.quests.waypoint > 0 && ui.quests.waypoint !== autoWaypoint.quest,
   };
   return START_STEPS.map(([k, text]) => ({k, text, done: !!(done[k] || auto[k])}));
 }
@@ -243,12 +249,12 @@ function startTick() {
   if (!ui.current?.identity?.name || (ui.current.inventory?.level ?? 1) >= 10) return;
   const s = startState();
   if (s.data.auto) return;
-  if (!quests.list) {
-    if (!quests.loading) loadQuests();
+  if (!ui.quests.list) {
+    if (!ui.quests.loading) loadQuests();
     return;
   }
   if (autoWaypoint.quest) {
-    if (questRoute?.quest === autoWaypoint.quest && questRoute.path?.length) {
+    if (ui.questRoute?.quest === autoWaypoint.quest && ui.questRoute.path?.length) {
       s.data.auto = 1;
       storage(() => localStorage.setItem(s.key, JSON.stringify(s.data)));
       chat(
@@ -257,13 +263,15 @@ function startTick() {
       );
       autoWaypoint = {quest: 0, at: 0};
     } else if (performance.now() - autoWaypoint.at > 8000) {
-      if (quests.waypoint === autoWaypoint.quest) setWaypoint(0, {quiet: true});
+      if (ui.quests.waypoint === autoWaypoint.quest) setWaypoint(0, {quiet: true});
       autoWaypoint = {quest: 0, at: performance.now() + 52000};
     }
     return;
   }
-  if (quests.waypoint || performance.now() < autoWaypoint.at) return;
-  const first = quests.list.filter(q => q.located && !q.completed).sort((a, b) => a.minLevel - b.minLevel)[0];
+  if (ui.quests.waypoint || performance.now() < autoWaypoint.at) return;
+  const first = ui.quests.list
+    .filter(q => q.located && !q.completed)
+    .sort((a, b) => a.minLevel - b.minLevel)[0];
   if (first) {
     autoWaypoint = {quest: first.id, at: performance.now()};
     setWaypoint(first.id, {quiet: true});
@@ -281,7 +289,7 @@ function renderQuests() {
   const list = $('spell-items'),
     button = $('quest-waypoint');
   $('spell-list-title').textContent = 'Quests';
-  if (!quests.list) {
+  if (!ui.quests.list) {
     list.replaceChildren(h('li', {class: 'unsupported'}, 'Loading quests…'));
     button.disabled = true;
     return;
@@ -302,12 +310,12 @@ function renderQuests() {
       : [];
   list.replaceChildren(
     ...checklist,
-    ...(quests.list.length
-      ? quests.list.map(q =>
+    ...(ui.quests.list.length
+      ? ui.quests.list.map(q =>
           h(
             'li',
             {
-              class: `quest${q.completed ? ' done' : ''}${quests.waypoint === q.id ? ' waypoint' : ''}`,
+              class: `quest${q.completed ? ' done' : ''}${ui.quests.waypoint === q.id ? ' waypoint' : ''}`,
               'aria-selected': String(ui.selectedSpell === `quest:${q.id}`),
               title: questText(q.description),
               onclick: () => {
@@ -328,7 +336,7 @@ function renderQuests() {
                     .join('\n'),
                   icons: q.rewardObjects ?? [],
                 };
-                renderSpells();
+                calls.renderSpells();
                 renderDetails();
               },
               ondblclick: () => {
@@ -351,8 +359,8 @@ function renderQuests() {
       : [h('li', {class: 'unsupported'}, 'No quests yet.')]),
   );
   const id = Number(String(ui.selectedSpell ?? '').replace('quest:', '')) || 0,
-    q = quests.list.find(x => x.id === id);
-  const clearing = q && quests.waypoint === q.id;
+    q = ui.quests.list.find(x => x.id === id);
+  const clearing = q && ui.quests.waypoint === q.id;
   button.textContent = clearing ? 'Clear waypoint' : 'Set waypoint';
   button.disabled = !q || (!clearing && !q.located);
   button.onclick = () => {
@@ -384,7 +392,7 @@ function mapPlayers() {
   ];
 }
 
-const party = (action, more = {}) => command('/api/party', {action, ...more});
+const party = (action, more = {}) => calls.command('/api/party', {action, ...more});
 
 export {
   loadQuests,
@@ -393,11 +401,12 @@ export {
   party,
   partyIds,
   questName,
-  questRoute,
-  quests,
   questsTick,
   renderQuests,
   setWaypoint,
   startDone,
   startTick,
 };
+
+// Called from lower parts of the client through calls (client/calls.mjs).
+Object.assign(calls, {mapPlayers, nextStep, partyIds, questName});

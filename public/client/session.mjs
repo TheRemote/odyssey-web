@@ -1,10 +1,12 @@
+import {calls} from './calls.mjs';
 // The browser client's session lifecycle (split from public/app.mjs; app.mjs wires the page).
-import {$, animations, canvas, music, publicChat, shown, tells, updateMusic} from '../app.mjs';
+import {$} from './dom.mjs';
+import {animations, canvas, music, publicChat, shown, tells, updateMusic} from './page.mjs';
 import {api, clearSession, loadArtwork, readSession} from './utils.mjs';
 import {closeWindow} from './window-control.mjs';
 import {createConnection} from './connection.mjs';
-import {setMoney} from '../windows.mjs';
 import {refresh, renderOptions} from './window-render.mjs';
+import {setMoney} from '../windows.mjs';
 import {ui} from './state.mjs';
 import {welcomeVoice} from './sound.mjs';
 
@@ -154,3 +156,6 @@ async function start() {
 }
 
 export {accountMode, endSession, loadEmail, logout, setAccountMode, start, startupDone};
+
+// Called from lower parts of the client through calls (client/calls.mjs).
+Object.assign(calls, {endSession, loadEmail});

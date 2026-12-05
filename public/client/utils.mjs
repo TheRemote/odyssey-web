@@ -1,179 +1,5 @@
 // The browser client's utils (split from public/app.mjs; app.mjs wires the page).
-import {$, KEY_DEFAULTS, PREFS_KEY, SESSION_KEY, prefs} from '../app.mjs';
-import {FX_DEFAULTS, FX_ALWAYS} from '../fx.mjs';
-import {frameCache, tileCache} from './viewport.mjs';
-import {maybeWelcome} from './hud.mjs';
-import {renderLegend, setMinimapZoom} from './getting-around.mjs';
-import {renderOptions, showNews} from './window-render.mjs';
-import {retimeChat} from './chat-log.mjs';
 import {ui} from './state.mjs';
-
-function storage(fn, fallback = null) {
-  try {
-    return fn();
-  } catch {
-    return fallback;
-  }
-}
-
-// Graphics settings saved before fxVersion() are replaced by the defaults (everything on) once;
-// after that a saved choice is kept, and options added later start on.
-// (Functions, not constants: loadPrefs runs before this line is reached.)
-function fxFrom(saved) {
-  const fx =
-    (saved?.fxVersion ?? 0) >= fxVersion() ? {...FX_DEFAULTS, ...(saved?.fx ?? {})} : {...FX_DEFAULTS};
-  for (const k of FX_ALWAYS) fx[k] = true;
-  return fx;
-}
-
-function fxVersion() {
-  return 2;
-}
-
-function loadPrefs() {
-  const saved = storage(() => JSON.parse(localStorage.getItem(PREFS_KEY) || '{}'), {}) ?? {};
-  const p = {
-    footsteps: true,
-    broadcasts: true,
-    names: true,
-    lighting: true,
-    damageNumbers: true,
-    chatTimes: true,
-    chat24h: false,
-    chatSeconds: false,
-    minimapZoom: 1,
-    zoom: 0,
-    hotkeys: {},
-    ...saved,
-    fx: fxFrom(saved),
-  };
-  p.fxVersion = fxVersion();
-  delete p.macros; // macros were removed
-  // Hotbar bindings were F1-F10 before; they are slots 1-10 now.
-  p.hotkeys = Object.fromEntries(
-    Object.entries(p.hotkeys ?? {})
-      .map(([k, v]) => [/^F(\d+)$/.exec(k)?.[1] ?? k, v])
-      .filter(([k]) => /^([1-9]|10)$/.test(k)),
-  );
-  p.keys = {
-    ...KEY_DEFAULTS,
-    ...Object.fromEntries(
-      Object.entries(saved.keys ?? {}).filter(
-        ([a, k]) =>
-          Object.hasOwn(KEY_DEFAULTS, a) && typeof k === 'string' && k.length >= 1 && k.length <= 12,
-      ),
-    ),
-  };
-  // Keys version 2: pick up moved from G to Enter, and Space / '/' open the chat. A saved pick-up
-  // key still on the old default moves too; one the player chose stays.
-  if ((saved.keysVersion ?? 0) < 3 && p.keys.pickup === 'g') p.keys.pickup = 'enter';
-  p.keysVersion = 3;
-  // Volumes are 0–100; the old on/off checkboxes become 0 (off) or the usual level.
-  const level = (v, fallback) => (Number.isFinite(v) ? Math.max(0, Math.min(100, Math.round(v))) : fallback);
-  // Defaults: sound 70%, music 50%. Players still on an earlier default (sound 100 or 80,
-  // music 60) move to the new ones once (volVersion 2); a level someone chose is kept.
-  p.soundVolume = level(saved.soundVolume, saved.sound === false ? 0 : 70);
-  p.musicVolume = level(saved.musicVolume, saved.music === false ? 0 : 50);
-  if ((saved.volVersion ?? 0) < 2) {
-    if ([100, 80].includes(p.soundVolume)) p.soundVolume = 70;
-    if (p.musicVolume === 60) p.musicVolume = 50;
-  }
-  p.volVersion = 2;
-  delete p.sound;
-  delete p.music;
-  return p;
-}
-
-function savePrefs() {
-  storage(() => localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)));
-  queueSync();
-}
-
-// Settings kept with the character on the server (/api/prefs): options and keys, the explored
-// map and the getting-started list. Loaded once the character's name is known (newer than this
-// browser's copy wins), sent back 3 s after a change.
-let syncState = {name: null, loaded: false, timer: null};
-
-const SYNC_AT = 'odyssey.synced';
-
-function syncBlob() {
-  const name = ui.current?.identity?.name ?? '';
-  const read = k => storage(() => JSON.parse(localStorage.getItem(k) || 'null'), null);
-  return {prefs, explored: read(`odyssey.explored.${name}`), start: read(`odyssey.start.${name}`)};
-}
-
-function queueSync() {
-  if (!syncState.loaded || !ui.sessionId) return;
-  clearTimeout(syncState.timer);
-  // Too big with the explored map (a well-travelled character): the settings go without it.
-  syncState.timer = setTimeout(() => {
-    let blob = syncBlob(),
-      data = JSON.stringify(blob);
-    if (data.length > 200000) {
-      blob = {...blob, explored: null};
-      data = JSON.stringify(blob);
-    }
-    if (data.length > 200000) return;
-    // Unchanged since the last sent or loaded: nothing to send (every sign-in sent them back).
-    if (data === syncState.lastSent) return;
-    api('/api/prefs', {sessionId: ui.sessionId, data})
-      .then(() => {
-        syncState.lastSent = data;
-      })
-      .then(() =>
-        storage(() => localStorage.setItem(`${SYNC_AT}.${ui.current?.identity?.name}`, String(Date.now()))),
-      )
-      .catch(() => {});
-  }, 3000);
-}
-
-async function syncLoad() {
-  const name = ui.current?.identity?.name;
-  if (!name || syncState.name === name) return;
-  syncState = {name, loaded: false, timer: null};
-  try {
-    const r = await api('/api/prefs');
-    const local = Number(storage(() => localStorage.getItem(`${SYNC_AT}.${name}`)) ?? 0) || 0;
-    if (typeof r?.data === 'string') syncState.lastSent = r.data; // what the server holds: no need to send it back
-    if (r?.data && r.at > local) {
-      const b = JSON.parse(r.data);
-      if (b.prefs && typeof b.prefs === 'object') {
-        Object.assign(prefs, b.prefs);
-        prefs.fx = fxFrom(b.prefs);
-        prefs.fxVersion = fxVersion();
-        // keys: the new actions start at their defaults; an old default pick-up key moves to Enter
-        prefs.keys = {...KEY_DEFAULTS, ...(b.prefs.keys ?? {})};
-        if ((b.prefs.keysVersion ?? 0) < 3 && prefs.keys.pickup === 'g') prefs.keys.pickup = 'enter';
-        prefs.keysVersion = 3;
-        if ((b.prefs.volVersion ?? 0) < 2) {
-          if ([100, 80].includes(prefs.soundVolume)) prefs.soundVolume = 70;
-          if (prefs.musicVolume === 60) prefs.musicVolume = 50;
-        }
-        prefs.volVersion = 2;
-        frameCache.clear();
-        tileCache.images.clear();
-        storage(() => localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)));
-      }
-      if (b.explored)
-        storage(() => localStorage.setItem(`odyssey.explored.${name}`, JSON.stringify(b.explored)));
-      if (b.start) storage(() => localStorage.setItem(`odyssey.start.${name}`, JSON.stringify(b.start)));
-      storage(() => localStorage.setItem(`${SYNC_AT}.${name}`, String(r.at)));
-      ui.explored = {key: null, maps: new Map(), dirty: false, savedAt: 0};
-      renderOptions?.();
-      renderLegend?.();
-      $('chat-log').classList.toggle('times', !!prefs.chatTimes);
-      retimeChat?.();
-      setMinimapZoom?.(prefs.minimapZoom ?? 1);
-      try {
-        syncState.lastSent = JSON.stringify(syncBlob());
-      } catch {}
-    }
-  } catch {}
-  syncState.loaded = true;
-  queueSync();
-  maybeWelcome();
-  showNews();
-}
 
 const saveSession = id => storage(() => localStorage.setItem(SESSION_KEY, id));
 
@@ -263,16 +89,27 @@ async function loadArtwork() {
   };
 }
 
-export {
-  api,
-  clearSession,
-  fxVersion,
-  loadArtwork,
-  loadPrefs,
-  queueSync,
-  readSession,
-  savePrefs,
-  saveSession,
-  storage,
-  syncLoad,
-};
+const SESSION_KEY = 'odyssey.exploration.sessionId';
+
+// Tile layers are drawn once per 12x12 block into a cached image: 'below' (ground,
+// ground 2, background) under the actors and 'above' (foreground) over them, so a
+// frame draws a few block images instead of ~1,000 tiles. A block with animated
+// tiles (bg2/fg2) keeps one image per animation frame; opening or closing a door
+// redraws only its block; an edited or different map starts afresh.
+const BLOCK = 12 * 32,
+  tileCache = {map: null, opened: new Set(), images: new Map(), animated: new Map()};
+
+// One 32x32 frame of a sheet as its own small canvas (cached): drawn scaled, a frame cut
+// straight from the sheet can show a sliver of its neighbour at its edge (the scaler reads one
+// texel past the frame); on its own it has nothing next to it to read.
+const frameCache = new Map();
+
+function storage(fn, fallback = null) {
+  try {
+    return fn();
+  } catch {
+    return fallback;
+  }
+}
+
+export {BLOCK, api, clearSession, frameCache, loadArtwork, readSession, saveSession, storage, tileCache};

@@ -1,6 +1,8 @@
+import {calls} from './calls.mjs';
 // The browser client's rendering: viewport (split from public/app.mjs; app.mjs wires the page).
+import {$} from './dom.mjs';
+import {BLOCK, frameCache, tileCache} from './utils.mjs';
 import {
-  $,
   FORCED_WEATHER,
   PERF,
   ambient,
@@ -11,49 +13,45 @@ import {
   ctx,
   edgeSweep,
   floatTexts,
-  hoverAt,
   indoorFade,
   leaves,
   life,
   lighting,
   particles,
-  prefs,
   skyFade,
   splashes,
   stepMarks,
   transition,
   visualEffects,
+  water,
   weather,
-} from '../app.mjs';
+} from './page.mjs';
 import {GLOWING_GROUND} from '../lighting.mjs';
+import {RARITY, rarity} from '../hud.mjs';
+import {drawCompass, routeTarget} from '../navigation.mjs';
 import {
-  WaterShimmer,
-  overrideOf,
-  zoneWeather,
-  drawHeatHaze,
-  drawWetSheen,
-  isWaterTile,
-  drawReflection,
-  drawTileHighlight,
-  drawShadow,
-  drawOutline,
   drawDropGlow,
   drawGlows,
+  drawHeatHaze,
+  drawLevelFlash,
+  drawOutline,
+  drawReflection,
+  drawShadow,
+  drawTileHighlight,
   drawTint,
   drawVignette,
-  drawLevelFlash,
+  drawWetSheen,
+  isWaterTile,
+  overrideOf,
+  zoneWeather,
 } from '../fx.mjs';
-import {ZOOMS, drawSideMinimap, drawWorld, viewCamera} from './getting-around.mjs';
-import {animateStats} from './hud.mjs';
 import {drawEffect, sampleEffect} from '../projectile-effects.mjs';
 import {footsteps, playSound} from './sound.mjs';
+import {mapAnimationFrame, tileAnimationLayers} from '../map-animation.mjs';
 import {playerSprite} from '../character.mjs';
+import {prefs} from './settings.mjs';
 import {prepare} from './scaling.mjs';
-import {questRoute} from './quests.mjs';
-import {rarity, RARITY} from '../hud.mjs';
-import {routeTarget, drawCompass} from '../navigation.mjs';
 import {sampleActor} from '../animation.mjs';
-import {tileAnimationLayers, mapAnimationFrame} from '../map-animation.mjs';
 import {tileAt} from '../world-map.mjs';
 import {ui} from './state.mjs';
 
@@ -70,14 +68,6 @@ function drawTile(tile, layer, opened, target = ctx, ox = 0, oy = 0) {
   else target.drawImage(sheet, sx, sy, 32, 32, tile.x * 32 - ox, tile.y * 32 - oy, 32, 32);
   return true;
 }
-
-// Tile layers are drawn once per 12x12 block into a cached image: 'below' (ground,
-// ground 2, background) under the actors and 'above' (foreground) over them, so a
-// frame draws a few block images instead of ~1,000 tiles. A block with animated
-// tiles (bg2/fg2) keeps one image per animation frame; opening or closing a door
-// redraws only its block; an edited or different map starts afresh.
-const BLOCK = 12 * 32,
-  tileCache = {map: null, opened: new Set(), images: new Map(), animated: new Map()};
 
 // build=false: only a cached image (or undefined if it is not built yet).
 function blockImage(map, bx, by, kind, frame, opened, build = true) {
@@ -142,20 +132,6 @@ function syncDoors(opened) {
 // reaches them.
 let buildsLeft = 0,
   idleQueued = false;
-
-// Water in view shimmers where its pixels are water (fx.mjs WaterShimmer), edge tiles too.
-const water = new WaterShimmer((c, t) => {
-  for (const [v, sheet] of [
-    [t.ground, ui.sheets.tiles],
-    [t.ground2, ui.sheets.overlays],
-    [t.bg1, ui.sheets.overlays],
-  ]) {
-    if (!(v > 0)) continue;
-    const sx = ((v - 1) % 7) * 32,
-      sy = Math.floor((v - 1) / 7) * 32;
-    if (sy + 32 <= sheet.height) c.drawImage(sheet, sx, sy, 32, 32, 0, 0, 32, 32);
-  }
-});
 
 // The world clock's weather as this zone shows it (fx.mjs), outdoors only.
 function drawAmbient(now, size, cam = null) {
@@ -512,7 +488,7 @@ function displayOf(tile) {
 // on this map, pulsing towards the quest; a diamond on the quest tile, or an arrow where the
 // way leaves this map (a warp or map edge).
 function drawRoute(now) {
-  const path = questRoute?.path;
+  const path = ui.questRoute?.path;
   if (!path?.length || !ui.current) return;
   const here = ui.current.state.mapId,
     steps = [];
@@ -543,7 +519,7 @@ function drawRoute(now) {
   ctx.stroke();
   ctx.setLineDash([]);
   // Places on this map where something is to be done: a yellow ring.
-  for (const n of questRoute.notes ?? []) {
+  for (const n of ui.questRoute.notes ?? []) {
     const [m, x, y] = n.at ?? [];
     if (m !== here || ['warp', 'edge'].includes(n.kind)) continue;
     ctx.strokeStyle = 'rgba(255,214,77,0.95)';
@@ -607,11 +583,6 @@ function drawDisplays(map, cam) {
 function drawBody(tx, ty) {
   blit(sheetFrame(ui.sheets.overlays, 0, 89 * 32), tx * 32, ty * 32);
 }
-
-// One 32x32 frame of a sheet as its own small canvas (cached): drawn scaled, a frame cut
-// straight from the sheet can show a sliver of its neighbour at its edge (the scaler reads one
-// texel past the frame); on its own it has nothing next to it to read.
-const frameCache = new Map();
 
 const blit = (frame, x, y) => ctx.drawImage(frame, x, y, 32, 32);
 
@@ -835,15 +806,15 @@ function render() {
   // Zoom (mouse wheel or +/-): fewer tiles, drawn larger; the camera works in the zoomed view.
   const zoom = ZOOMS[prefs.zoom] ?? 1,
     size = 384 / zoom;
-  const cam = viewCamera(map.width, map.height, pose?.x ?? state.x * 32, pose?.y ?? state.y * 32, size);
+  const cam = calls.viewCamera(map.width, map.height, pose?.x ?? state.x * 32, pose?.y ?? state.y * 32, size);
   ui.deviceScale = (canvas.width / 384) * zoom;
   cam.x = Math.round(cam.x * ui.deviceScale) / ui.deviceScale;
   cam.y = Math.round(cam.y * ui.deviceScale) / ui.deviceScale;
   cam.zoom = zoom;
   view = cam;
   // The tile under the mouse, from where it rests on the view (it changes as the view scrolls).
-  ui.hoverTile = hoverAt
-    ? {x: Math.floor((hoverAt.fx * size + cam.x) / 32), y: Math.floor((hoverAt.fy * size + cam.y) / 32)}
+  ui.hoverTile = ui.hoverAt
+    ? {x: Math.floor((ui.hoverAt.fx * size + cam.x) / 32), y: Math.floor((ui.hoverAt.fy * size + cam.y) / 32)}
     : null;
   if (PERF && PERF.frames.length < 5000) PERF.frames.push([now, cam.x, cam.y, state.x, state.y]);
   transition.note(map.id, state.x, state.y, now);
@@ -937,19 +908,18 @@ function render() {
   // Screen overlays (fx.mjs): ambient weather and the sky outdoors, a red edge when hurt, warp fades.
   drawWeatherAndScreen({cam, map, now, zoom});
   // Getting around: the waypoint compass, the corner minimap, and the world map window when open.
-  const target = routeTarget(questRoute?.path, map.id);
-  if (target) drawCompass(ctx, {cam, state: ui.current.state, target, steps: questRoute.path.length, zoom});
+  const target = routeTarget(ui.questRoute?.path, map.id);
+  if (target)
+    drawCompass(ctx, {cam, state: ui.current.state, target, steps: ui.questRoute.path.length, zoom});
   // The minimap: every frame while you move (it scrolls with you), else ten times a second
   // (monsters and others moving on it) - it costs as much as a third of a frame's work.
   updateMinimap({map, now, pose});
-  animateStats(now);
+  calls.animateStats(now);
   if (ui.openWindow === 'worldmap' && now - ui.worldMapDrawn > 200) {
     ui.worldMapDrawn = now;
-    drawWorld();
+    calls.drawWorld();
   }
 }
-
-export {frameCache, nameColor, render, tileCache, view, water};
 
 // Each frame: the monsters, with their attack poses and health bars.
 function drawMonsters({now}) {
@@ -1204,7 +1174,13 @@ function updateMinimap({map, now, pose}) {
     if (key !== ui.minimapKey || now - ui.minimapAt > 100) {
       ui.minimapKey = key;
       ui.minimapAt = now;
-      drawSideMinimap(map, pose ? {x: pose.x / 32, y: pose.y / 32} : null);
+      calls.drawSideMinimap(map, pose ? {x: pose.x / 32, y: pose.y / 32} : null);
     }
   }
 }
+
+// The overview of the current map (one pixel per tile), built when the browser is idle.
+// The game view's zoom levels (fewer tiles, larger): 12, 10 and 8 tiles across.
+const ZOOMS = [1, 1.2, 1.5];
+
+export {ZOOMS, nameColor, render, view};

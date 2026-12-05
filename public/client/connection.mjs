@@ -1,6 +1,7 @@
+import {calls} from './calls.mjs';
 // The browser client's connection (split from public/app.mjs; app.mjs wires the page).
+import {$} from './dom.mjs';
 import {
-  $,
   DIRS,
   animations,
   attackedMonsters,
@@ -11,18 +12,13 @@ import {
   transition,
   updateMusic,
   visualEffects,
-} from '../app.mjs';
+} from './page.mjs';
 import {WorldConnection} from '../world-connection.mjs';
 import {announce, setConnection} from './status.mjs';
 import {api, saveSession} from './utils.mjs';
-import {chained} from './commands.mjs';
 import {chat, receiveChat} from './chat-log.mjs';
-import {closeWindow} from './window-control.mjs';
-import {combatLine, sessionTrack} from './panels.mjs';
-import {createMotion, createAttack, monsterAttackPose} from '../animation.mjs';
-import {endSession} from './session.mjs';
+import {createAttack, createMotion, monsterAttackPose} from '../animation.mjs';
 import {playSound} from './sound.mjs';
-import {refresh} from './window-render.mjs';
 import {ui} from './state.mjs';
 
 function createConnection() {
@@ -40,13 +36,13 @@ function createConnection() {
     status: (state, message) => {
       ui.ready = state === 'connected';
       if (state === 'logged-out') {
-        endSession(message || 'Your session has ended. Please log in again.');
+        calls.endSession(message || 'Your session has ended. Please log in again.');
         return;
       }
       setConnection(
         ui.ready ? '' : state === 'error' ? message || 'World update failed.' : 'Reconnecting to the server…',
       );
-      refresh();
+      calls.refresh();
     },
   });
 }
@@ -115,7 +111,7 @@ function accept(data) {
       animations.set(id, {
         ...old,
         lastStepAt: now,
-        motion: createMotion({...before, mapId: previousMap}, next, chained(old.motion, now), {
+        motion: createMotion({...before, mapId: previousMap}, next, calls.chained(old.motion, now), {
           walkFrame: old.walkFrame,
           step,
         }),
@@ -156,12 +152,12 @@ function accept(data) {
         attack: createAttack(e.kind === 'cast' ? 'player-projectile' : 'player-hit-monster', now),
       });
     }
-  sessionTrack(previous, data);
+  calls.sessionTrack(previous, data);
   for (const e of data.monsterAttacks ?? []) {
     const actor = data.combat?.monsters.find(m => m.instanceId === e.instanceId);
     // The combat log: a monster's blow at you.
     if (e.target?.kind === 'player' && e.target.player === data.self && actor)
-      combatLine(
+      calls.combatLine(
         e.outcome === 'miss'
           ? `The ${actor.name} misses you.`
           : `The ${actor.name} hits you${e.damage > 0 ? ` for ${e.damage}` : ''}.`,
@@ -214,7 +210,7 @@ function accept(data) {
   saveSession(ui.sessionId);
   ui.current = data;
   if (previousMap !== state.mapId) {
-    if (previousMap !== undefined) closeWindow();
+    if (previousMap !== undefined) calls.closeWindow();
     attackedMonsters.clear(); // HP bars are per monster instance on this map
   }
   // The location name, its friendly/PK colour and the music follow the zone underfoot.
@@ -238,7 +234,7 @@ function scheduleRefresh() {
   refreshQueued = true;
   requestAnimationFrame(() => {
     refreshQueued = false;
-    refresh();
+    calls.refresh();
   });
 }
 

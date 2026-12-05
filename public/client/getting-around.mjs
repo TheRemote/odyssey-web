@@ -1,19 +1,14 @@
+import {calls} from './calls.mjs';
 // The browser client's getting around (split from public/app.mjs; app.mjs wires the page).
-import {$, PERF, lighting, mapTip, minimapCtx, movement, prefs, sidePanel} from '../app.mjs';
+import {$} from './dom.mjs';
+import {PERF, lighting, mapTip, minimapCtx, movement} from './page.mjs';
+import {TileColors, buildOverview, drawMinimap, drawWorldMap, heading, routeTarget} from '../navigation.mjs';
+import {ZOOMS, render} from './viewport.mjs';
 import {announce} from './status.mjs';
-import {api, queueSync, savePrefs, storage} from './utils.mjs';
-import {attackFacing, move} from './commands.mjs';
-import {closeWindow, showWindow} from './window-control.mjs';
-import {drawMinimap, routeTarget, TileColors, buildOverview, heading, drawWorldMap} from '../navigation.mjs';
-import {mapPlayers, nextStep, partyIds, questName, questRoute, quests} from './quests.mjs';
+import {api, storage} from './utils.mjs';
+import {prefs, queueSync, savePrefs} from './settings.mjs';
 import {prepare} from './scaling.mjs';
-import {renderWindow} from './window-render.mjs';
-import {render} from './viewport.mjs';
 import {ui} from './state.mjs';
-
-// The overview of the current map (one pixel per tile), built when the browser is idle.
-// The game view's zoom levels (fewer tiles, larger): 12, 10 and 8 tiles across.
-const ZOOMS = [1, 1.2, 1.5];
 
 function viewCamera(width, height, px, py, size) {
   const clamp = (v, n) => (n * 32 <= size ? (n * 32 - size) / 2 : Math.max(0, Math.min(n * 32 - size, v)));
@@ -50,13 +45,13 @@ function drawSideMinimap(map, centre) {
       map,
       state: ui.current.state,
       centre,
-      players: mapPlayers(),
-      party: partyIds(),
+      players: calls.mapPlayers(),
+      party: calls.partyIds(),
       landmarks: landmarksFor(map),
       explored: exploredFor(map),
       monsters: ui.current.combat?.monsters,
       npcs: ui.current.npcs,
-      route: questRoute?.path,
+      route: ui.questRoute?.path,
       at: {x: 0, y: 0},
       size: 240,
       tiles: MINIMAP_TILES[prefs.minimapZoom] ?? 36,
@@ -69,12 +64,12 @@ function drawSideMinimap(map, centre) {
   }
   const zone = ui.current.zone?.name;
   // With a waypoint: the quest's next step (its guide's note ahead on the way) instead.
-  const next = nextStep(),
+  const next = calls.nextStep(),
     cap = $('minimap-caption'),
     text = next ? `Next: ${next}` : zone || map.name || ''; // the position is on the stats panel
   if (cap.textContent !== text) {
     cap.textContent = text;
-    cap.title = next ? `${questName(questRoute.quest)} — ${next}` : '';
+    cap.title = next ? `${calls.questName(ui.questRoute.quest)} — ${next}` : '';
     cap.classList.toggle('next-step', !!next);
   }
 }
@@ -168,13 +163,13 @@ function markAt(t, r) {
     const dist = d(x, y);
     if (dist <= r) best.push({dist, rank, text});
   };
-  const target = routeTarget(questRoute?.path, map.id),
-    q = questRoute && quests.list?.find(q => q.id === questRoute.quest);
-  if (target && questRoute)
+  const target = routeTarget(ui.questRoute?.path, map.id),
+    q = ui.questRoute && ui.quests.list?.find(q => q.id === ui.questRoute.quest);
+  if (target && ui.questRoute)
     add(
       target.x,
       target.y,
-      `Waypoint: ${questName(questRoute.quest)}${q ? ` (level ${q.minLevel}${q.pk ? ', PK' : ''})` : ''}${target && questRoute.path.at(-1)?.[0] !== map.id ? ' — the way leaves this map here' : ''}`,
+      `Waypoint: ${calls.questName(ui.questRoute.quest)}${q ? ` (level ${q.minLevel}${q.pk ? ', PK' : ''})` : ''}${target && ui.questRoute.path.at(-1)?.[0] !== map.id ? ' — the way leaves this map here' : ''}`,
       0,
     );
   add(ui.current.state.x, ui.current.state.y, 'You', 1);
@@ -187,12 +182,12 @@ function markAt(t, r) {
       2,
     );
   for (const x of lm?.quests ?? []) add(x.x, x.y, `Quest: ${x.name} (level ${x.minLevel})`, 2);
-  for (const p of mapPlayers())
-    if (p.name && !p.dead) add(p.x, p.y, `${p.name}${partyIds().has(p.id) ? ' (party)' : ''}`, 3);
+  for (const p of calls.mapPlayers())
+    if (p.name && !p.dead) add(p.x, p.y, `${p.name}${calls.partyIds().has(p.id) ? ' (party)' : ''}`, 3);
   for (const n of ui.current.npcs ?? []) add(n.x, n.y, n.name, 4);
   for (const m of ui.current.combat?.monsters ?? []) add(m.x, m.y, m.name, 4);
-  if (!best.length && questRoute?.path?.some(([m, x, y]) => m === map.id && d(x, y) <= r))
-    return `The way to ${questName(questRoute.quest)}`;
+  if (!best.length && ui.questRoute?.path?.some(([m, x, y]) => m === map.id && d(x, y) <= r))
+    return `The way to ${calls.questName(ui.questRoute.quest)}`;
   best.sort((a, b) => a.dist - b.dist || a.rank - b.rank);
   return best[0]?.text ?? null;
 }
@@ -260,7 +255,7 @@ function zoomWorld(factor, at = null) {
   worldZoom.zoom = z;
   worldZoom.cx = c.x + (v.W / 2 - sx) / ns;
   worldZoom.cy = c.y + (v.H / 2 - sy) / ns;
-  renderWindow();
+  calls.renderWindow();
 }
 
 const worldPoint = e => {
@@ -272,24 +267,24 @@ const worldPoint = e => {
 function questDistance() {
   const el = $('quest-distance');
   if (!el) return;
-  const steps = questRoute?.path?.length ?? 0,
-    target = ui.current && routeTarget(questRoute?.path, ui.current.state.mapId);
-  const on = !!(quests.waypoint && steps);
+  const steps = ui.questRoute?.path?.length ?? 0,
+    target = ui.current && routeTarget(ui.questRoute?.path, ui.current.state.mapId);
+  const on = !!(ui.quests.waypoint && steps);
   $('topbar-waypoint').hidden = !on;
-  el.hidden = !on || sidePanel !== 'quests';
+  el.hidden = !on || ui.sidePanel !== 'quests';
   if (!on) return;
   const way = target ? heading(target.x - ui.current.state.x, target.y - ui.current.state.y) : '';
-  el.textContent = `${questName(quests.waypoint)}: ${steps} step${steps === 1 ? '' : 's'} away${way && way !== 'here' ? `, ${way}` : ''}`;
+  el.textContent = `${calls.questName(ui.quests.waypoint)}: ${steps} step${steps === 1 ? '' : 's'} away${way && way !== 'here' ? `, ${way}` : ''}`;
   $('topbar-waypoint').textContent = `◆ ${el.textContent}`;
 }
 
 function toggleWorldMap() {
-  if (ui.openWindow === 'worldmap') closeWindow();
+  if (ui.openWindow === 'worldmap') calls.closeWindow();
   else {
     worldZoom.zoom = 1;
     worldZoom.cx = null;
     worldZoom.cy = null;
-    showWindow('worldmap');
+    calls.showWindow('worldmap');
   }
 }
 
@@ -307,14 +302,14 @@ function drawWorld() {
     layers: prefs.mapLayers,
     map,
     state: ui.current.state,
-    players: mapPlayers(),
-    party: partyIds(),
+    players: calls.mapPlayers(),
+    party: calls.partyIds(),
     landmarks: landmarksFor(map),
     explored: exploredFor(map),
     monsters: ui.current.combat?.monsters,
     npcs: ui.current.npcs,
-    route: questRoute?.path,
-    target: routeTarget(questRoute?.path, map.id),
+    route: ui.questRoute?.path,
+    target: routeTarget(ui.questRoute?.path, map.id),
   });
   const zone = ui.current.zone?.name || map.name || '';
   $('worldmap-title').textContent = zone && zone !== map.name ? `${map.name} — ${zone}` : map.name || 'Map';
@@ -374,7 +369,7 @@ function stepWalk() {
     dx = x - s.x,
     dy = y - s.y;
   if (m === s.mapId && Math.abs(dx) + Math.abs(dy) === 1) {
-    move(dx > 0 ? 'right' : dx < 0 ? 'left' : dy > 0 ? 'down' : 'up');
+    calls.move(dx > 0 ? 'right' : dx < 0 ? 'left' : dy > 0 ? 'down' : 'up');
     return;
   }
   // Not next to the way (a warp still landing, or pushed off): wait a moment, then ask again.
@@ -424,8 +419,8 @@ function showNetstats() {
 function animate(now) {
   movement.poll();
   stepWalk();
-  if (ui.touchDir) move(ui.touchDir, {running: ui.touchRun});
-  if (ui.ctrlHeld) attackFacing();
+  if (ui.touchDir) calls.move(ui.touchDir, {running: ui.touchRun});
+  if (ui.ctrlHeld) calls.attackFacing();
   // Every display frame: the view scrolls with the player, so a capped rate shows as judder.
   if (ui.current) {
     const t0 = PERF ? performance.now() : 0,
@@ -456,7 +451,6 @@ function animate(now) {
 
 export {
   MINIMAP_TILES,
-  ZOOMS,
   animate,
   drawSideMinimap,
   drawWorld,
@@ -477,3 +471,6 @@ export {
   worldZoom,
   zoomWorld,
 };
+
+// Called from lower parts of the client through calls (client/calls.mjs).
+Object.assign(calls, {drawSideMinimap, drawWorld, renderLegend, setMinimapZoom, viewCamera});

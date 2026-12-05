@@ -1,9 +1,9 @@
 // The browser client's sound (original WAVs) (split from public/app.mjs; app.mjs wires the page).
 import {dustTile, groundKind} from '../fx.mjs';
-import {prefs, stepMarks} from '../app.mjs';
+import {prefs} from './settings.mjs';
+import {stepMarks, water} from './page.mjs';
 import {tileAt} from '../world-map.mjs';
 import {ui} from './state.mjs';
-import {water} from './viewport.mjs';
 
 // The original WAVs (modSound.bas PlayWav), each fetched and decoded once and then played
 // from memory, so a burst of hits starts at once and makes no new audio element per

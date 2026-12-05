@@ -1,11 +1,14 @@
+import {calls} from './calls.mjs';
 // The browser client's chat commands (frmMain Form_KeyPress) (split from public/app.mjs; app.mjs wires the page).
-import {$, prefs, tells} from '../app.mjs';
+import {$} from './dom.mjs';
 import {announce} from './status.mjs';
-import {api, savePrefs} from './utils.mjs';
+import {api} from './utils.mjs';
 import {chat} from './chat-log.mjs';
 import {command} from './commands.mjs';
 import {openBounties, openEvents} from './panels.mjs';
+import {prefs, savePrefs} from './settings.mjs';
 import {showWindow} from './window-control.mjs';
+import {tells} from './page.mjs';
 import {ui} from './state.mjs';
 
 // /help: every command, by group (/help <group> for one).
@@ -378,3 +381,6 @@ export {
   submitChat,
   trackHp,
 };
+
+// Called from lower parts of the client through calls (client/calls.mjs).
+Object.assign(calls, {deathCountdown, renderDeathDetail, trackHp});

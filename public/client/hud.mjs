@@ -1,24 +1,21 @@
+import {calls} from './calls.mjs';
 // The browser client's rendering: HUD + windows (split from public/app.mjs; app.mjs wires the page).
-import {$, barAnim, canvas, curCtx, invCtx, invTip, prefs, sidePanel, statsCtx} from '../app.mjs';
-import {cast} from './commands.mjs';
-import {closeWindow, showWindow} from './window-control.mjs';
-import {h, MONEY} from '../windows.mjs';
+import {$} from './dom.mjs';
+import {MONEY, h} from '../windows.mjs';
 import {
-  itemAtSlot,
-  nextLevelXp,
-  drawStats,
+  RARITY,
+  compareItem,
+  describeItem,
   drawInventory,
   drawObject,
-  describeItem,
-  compareItem,
-  RARITY,
+  drawStats,
+  itemAtSlot,
+  nextLevelXp,
   rarity,
 } from '../hud.mjs';
-import {keyName} from './window-render.mjs';
-import {nearNpc} from './panels.mjs';
+import {barAnim, canvas, curCtx, invCtx, invTip, statsCtx} from './page.mjs';
+import {keyName, prefs, savePrefs} from './settings.mjs';
 import {prepare} from './scaling.mjs';
-import {renderEquipment, showItemTip} from './mouse.mjs';
-import {savePrefs} from './utils.mjs';
 import {ui} from './state.mjs';
 
 function selectedItem() {
@@ -98,7 +95,7 @@ function renderHud() {
 ui.panelDetail = null;
 
 function renderDetails() {
-  const item = sidePanel === 'inventory' ? selectedItem() : null,
+  const item = ui.sidePanel === 'inventory' ? selectedItem() : null,
     object = item && ui.catalog.get(item.objectId);
   prepare(curCtx, 32, 32);
   if (object) drawObject(curCtx, ui.sheets.objects, object.sprite, 0, 0);
@@ -110,7 +107,7 @@ function renderDetails() {
     const cmp = compareItem(item, object, ui.current.inventory, ui.catalog);
     if (cmp?.changes.length)
       body += `\nCompared with ${cmp.worn ? `your ${cmp.worn}` : 'nothing worn'}: ${cmp.changes.map(([k, v]) => `${v > 0 ? '+' : ''}${v} ${k}`).join(', ')}`;
-  } else if (sidePanel !== 'inventory' && ui.panelDetail) {
+  } else if (ui.sidePanel !== 'inventory' && ui.panelDetail) {
     ({title, body} = ui.panelDetail);
   } else body = helpText();
   const box = document.querySelector('.item-box');
@@ -131,7 +128,7 @@ function renderDetails() {
     info.textContent = body;
   }
   // A quest's reward objects, with their pictures.
-  const icons = sidePanel !== 'inventory' && ui.panelDetail?.icons?.length ? ui.panelDetail.icons : [],
+  const icons = ui.sidePanel !== 'inventory' && ui.panelDetail?.icons?.length ? ui.panelDetail.icons : [],
     strip = $('detail-icons'),
     key = icons.map(o => o.id).join();
   if (strip.dataset.key !== key) {
@@ -163,7 +160,7 @@ function renderDetails() {
           {
             class: 'detail-item',
             onmousemove: e => {
-              if (def) showItemTip(sample, e);
+              if (def) calls.showItemTip(sample, e);
             },
             onmouseleave: () => {
               invTip.hidden = true;
@@ -308,7 +305,7 @@ function renderCard() {
         )
       : '',
   );
-  renderEquipment();
+  calls.renderEquipment();
 }
 
 // The hotbar: ten slots (keys 1-0 unless changed) and what each is bound to (select a spell or
@@ -336,7 +333,7 @@ function renderHotbar() {
             : `${key}: select a spell or skill, then press ${key} to bind it`,
           onclick: () => {
             canvas.focus();
-            if (bound) cast(id);
+            if (bound) calls.cast(id);
           },
         },
         h('kbd', {}, key),
@@ -364,7 +361,7 @@ function renderServices() {
       ['bank', 'Bank', !!ui.current?.bank],
       ['repair', 'Repair', !!ui.current?.repair],
     ].filter(([, , on]) => on);
-  const who = npc?.name ?? nearNpc()?.name ?? '',
+  const who = npc?.name ?? calls.nearNpc()?.name ?? '',
     row = $('hud-services');
   row.classList.toggle('none', !services.length);
   row.replaceChildren(
@@ -377,7 +374,7 @@ function renderServices() {
               {
                 type: 'button',
                 class: 'service',
-                onclick: () => (ui.openWindow === w ? closeWindow() : showWindow(w)),
+                onclick: () => (ui.openWindow === w ? calls.closeWindow() : calls.showWindow(w)),
               },
               label,
             ),
@@ -409,18 +406,21 @@ function renderLights() {
   const npc = ui.current?.shop?.npc,
     flags = npc?.flags ?? 0;
   void flags;
-  setLight('stats', sidePanel === 'stats' ? 'active' : ui.current && !ui.current.character ? 'on' : 'dim');
-  setLight('party', sidePanel === 'party' ? 'active' : ui.current?.party?.invite ? 'on' : 'dim');
+  setLight('stats', ui.sidePanel === 'stats' ? 'active' : ui.current && !ui.current.character ? 'on' : 'dim');
+  setLight('party', ui.sidePanel === 'party' ? 'active' : ui.current?.party?.invite ? 'on' : 'dim');
   setLight('guilds', ui.openWindow === 'guilds' ? 'active' : ui.current?.guild?.invite ? 'on' : 'dim');
   for (const w of ['worldmap', 'book', 'bounties', 'report'])
     setLight(w, ui.openWindow === w ? 'active' : 'dim');
   setLight('options', ui.openWindow === 'options' ? 'active' : 'dim');
-  setLight('inventory', sidePanel === 'inventory' ? 'active' : 'dim');
-  setLight('magic', sidePanel === 'magic' ? 'active' : 'dim');
-  setLight('skills', sidePanel === 'skills' ? 'active' : 'dim');
-  setLight('quests', sidePanel === 'quests' ? 'active' : 'dim');
+  setLight('inventory', ui.sidePanel === 'inventory' ? 'active' : 'dim');
+  setLight('magic', ui.sidePanel === 'magic' ? 'active' : 'dim');
+  setLight('skills', ui.sidePanel === 'skills' ? 'active' : 'dim');
+  setLight('quests', ui.sidePanel === 'quests' ? 'active' : 'dim');
   for (const b of document.querySelectorAll('.menu-button'))
-    b.setAttribute('aria-pressed', String(b.dataset.menu === ui.openWindow || b.dataset.menu === sidePanel));
+    b.setAttribute(
+      'aria-pressed',
+      String(b.dataset.menu === ui.openWindow || b.dataset.menu === ui.sidePanel),
+    );
 }
 
 export {
@@ -435,3 +435,6 @@ export {
   renderServices,
   slotKey,
 };
+
+// Called from lower parts of the client through calls (client/calls.mjs).
+Object.assign(calls, {animateStats, maybeWelcome});

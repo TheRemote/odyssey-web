@@ -1,23 +1,25 @@
+import {calls} from './calls.mjs';
 // The browser client's mouse (split from public/app.mjs; app.mjs wires the page).
-import {$, inv, invTip, monTip, sidePanel} from '../app.mjs';
+import {$} from './dom.mjs';
+import {
+  RARITY,
+  compareItem,
+  describeItem,
+  drawObject,
+  durabilityPercent,
+  equipmentRow,
+  itemAtSlot,
+  rarity,
+  slotAt,
+} from '../hud.mjs';
 import {api} from './utils.mjs';
 import {chat} from './chat-log.mjs';
 import {h} from '../windows.mjs';
+import {inv, invTip, monTip} from './page.mjs';
 import {inventoryUse} from './commands.mjs';
 import {mapAnimationFrame} from '../map-animation.mjs';
 import {nameColor} from './viewport.mjs';
 import {refresh} from './window-render.mjs';
-import {
-  slotAt,
-  equipmentRow,
-  durabilityPercent,
-  drawObject,
-  itemAtSlot,
-  describeItem,
-  compareItem,
-  RARITY,
-  rarity,
-} from '../hud.mjs';
 import {ui} from './state.mjs';
 
 function invSlot(e) {
@@ -28,15 +30,6 @@ function invSlot(e) {
 // Hovering a slot shows the item's full description; dragging a bag item onto another bag slot
 // swaps them (a web-port convenience; equipment slots 21-25 are not dragged).
 ui.invDrag = null;
-
-// Hovering a monster: its name in a colour for how dangerous it is for you, and its health.
-const DANGER = [
-  ['Trivial', '#9a9a9a'],
-  ['Easy', '#6cdc6c'],
-  ['Fair', '#ffe066'],
-  ['Hard', '#ff9a3c'],
-  ['Deadly ☠', '#ff4a4a'],
-];
 
 // The player card (server /api/player-card: what the inspect window shows, without CLICKPLAYER),
 // fetched once per player every 10 s while hovered; click still opens the inspect window.
@@ -156,7 +149,7 @@ function renderEquipment() {
           onclick: () => {
             if (!item) return;
             ui.selectedSlot = 21 + i;
-            if (sidePanel !== 'inventory') document.querySelector('[data-menu="inventory"]').click();
+            if (ui.sidePanel !== 'inventory') document.querySelector('[data-menu="inventory"]').click();
             else refresh();
           },
           ondblclick: () => {
@@ -267,4 +260,7 @@ function showItemTip(item, e) {
 ui.touchDir = null;
 ui.touchRun = false;
 
-export {DANGER, invSlot, renderEquipment, showInvTip, showItemTip, showPlayerCard, sourcesOf};
+export {invSlot, renderEquipment, showInvTip, showItemTip, showPlayerCard, sourcesOf};
+
+// Called from lower parts of the client through calls (client/calls.mjs).
+Object.assign(calls, {renderEquipment, showItemTip, sourcesOf});

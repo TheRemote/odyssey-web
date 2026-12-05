@@ -1,6 +1,6 @@
+import {calls} from './calls.mjs';
 // The browser client's status line (split from public/app.mjs; app.mjs wires the page).
-import {$} from '../app.mjs';
-import {chat} from './chat-log.mjs';
+import {$} from './dom.mjs';
 
 let lastAnnounce = {text: '', at: 0};
 
@@ -9,7 +9,7 @@ function announce(text, error = false) {
   const now = performance.now();
   if (text === lastAnnounce.text && now - lastAnnounce.at < 600) return;
   lastAnnounce = {text, at: now};
-  chat(text, error ? 12 : 14);
+  calls.chat(text, error ? 12 : 14);
 }
 
 function setConnection(text) {

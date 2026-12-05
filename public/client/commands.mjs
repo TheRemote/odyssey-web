@@ -1,11 +1,12 @@
+import {calls} from './calls.mjs';
 // The browser client's commands (split from public/app.mjs; app.mjs wires the page).
-import {$, DELTA, DIRS, animations, attackedMonsters} from '../app.mjs';
+import {$} from './dom.mjs';
+import {DELTA, DIRS, animations, attackedMonsters} from './page.mjs';
 import {announce} from './status.mjs';
 import {api} from './utils.mjs';
+import {canStartMove, createMotion, motionEnd} from '../animation.mjs';
 import {edgeAt, tileAt} from '../world-map.mjs';
-import {endSession} from './session.mjs';
 import {itemAtSlot} from '../hud.mjs';
-import {motionEnd, canStartMove, createMotion} from '../animation.mjs';
 import {notePing} from './getting-around.mjs';
 import {refreshGuilds} from './window-control.mjs';
 import {refresh} from './window-render.mjs';
@@ -77,7 +78,7 @@ async function run(path, body, fallback, {exclusive = true} = {}) {
   } catch (error) {
     announce(error.message, true);
     if (error.status === 401 || error.status === 404 || error.status === 410)
-      endSession('Your session has ended. Please log in again.');
+      calls.endSession('Your session has ended. Please log in again.');
     return null;
   } finally {
     if (exclusive) ui.busy = false;
@@ -206,7 +207,7 @@ async function sendPredictedMove(step, direction, running, free = false) {
     if (!ui.pendingMoves.length) settleMove();
     announce(error.message, true);
     if (error.status === 401 || error.status === 404 || error.status === 410)
-      endSession('Your session has ended. Please log in again.');
+      calls.endSession('Your session has ended. Please log in again.');
     return;
   }
   step.revision = receipt.revision;
@@ -257,11 +258,11 @@ function facingMonster() {
 let lastAttackAt = 0;
 ui.ctrlHeld = false;
 
-let lastTarget = null;
+ui.lastTarget = null;
 
 function attack(monster) {
   if (!monster) return;
-  lastTarget = monster.name;
+  ui.lastTarget = monster.name;
   // The full instance id: serial numbers repeat across the areas in view (world merge).
   command('/api/combat', {action: 'attack', instanceId: String(monster.instanceId)}).then(r => {
     if (r) attackedMonsters.add(monster.instanceId);
@@ -364,4 +365,7 @@ function promptAmount(title, max, callback) {
   input.select();
 }
 
-export {attackFacing, cast, chained, command, inventoryDrop, inventoryUse, lastTarget, move, pickup};
+export {attackFacing, cast, chained, command, inventoryDrop, inventoryUse, move, pickup};
+
+// Called from lower parts of the client through calls (client/calls.mjs).
+Object.assign(calls, {attackFacing, cast, chained, command, move});

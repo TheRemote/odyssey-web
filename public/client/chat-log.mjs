@@ -1,9 +1,11 @@
+import {calls} from './calls.mjs';
 // The browser client's chat log (split from public/app.mjs; app.mjs wires the page).
-import {$, prefs, publicChat, tells} from '../app.mjs';
+import {$} from './dom.mjs';
+import {CHANNEL_COLORS, formatMapChat, formatTell} from '../chat.mjs';
 import {announce} from './status.mjs';
-import {formatMapChat, CHANNEL_COLORS, formatTell} from '../chat.mjs';
 import {h} from '../windows.mjs';
-import {inspectPlayer} from './panels.mjs';
+import {prefs} from './settings.mjs';
+import {publicChat, tells} from './page.mjs';
 import {ui} from './state.mjs';
 
 const MAX_LINES = 300;
@@ -53,7 +55,7 @@ function chat(text, color = 14, {kind = 'system', name = null} = {}) {
           oncontextmenu: e => {
             e.preventDefault();
             const p = ui.current?.players?.find(p => p.name?.toUpperCase() === name.toUpperCase());
-            if (p) inspectPlayer(p.id);
+            if (p) calls.inspectPlayer(p.id);
             else announce(`${name} is not nearby.`);
           },
         },
@@ -98,3 +100,6 @@ function receiveChat(data) {
 }
 
 export {chat, receiveChat, retimeChat};
+
+// Called from lower parts of the client through calls (client/calls.mjs).
+Object.assign(calls, {chat, retimeChat});

@@ -1,8 +1,10 @@
+import {calls} from './calls.mjs';
 // The browser client's windows (split from public/app.mjs; app.mjs wires the page).
-import {$, shown} from '../app.mjs';
+import {$} from './dom.mjs';
 import {announce} from './status.mjs';
 import {api} from './utils.mjs';
 import {refresh, renderWindow} from './window-render.mjs';
+import {shown} from './page.mjs';
 import {startDone} from './quests.mjs';
 import {ui} from './state.mjs';
 
@@ -46,3 +48,6 @@ async function refreshGuilds() {
 }
 
 export {closeWindow, refreshGuilds, showWindow};
+
+// Called from lower parts of the client through calls (client/calls.mjs).
+Object.assign(calls, {closeWindow, refreshGuilds, showWindow});

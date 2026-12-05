@@ -1,32 +1,11 @@
+import './client/connection.mjs';
 // Odyssey Classic browser client: a 1280×720 game screen scaled to fit the window.
 // The server owns all gameplay; this file renders snapshots and sends intents.
-import {sampleEffect} from './projectile-effects.mjs';
-import {FloatTexts} from './float-text.mjs';
-import {bindMovementInput} from './movement-input.mjs';
-import {MapChatHistory, TellHistory} from './chat.mjs';
-import {validatePasswordChange} from './password-change.mjs';
-import {itemAtSlot} from './hud.mjs';
-import {VisualEffects} from './visual-effects.mjs';
-import {
-  FallingLeaves,
-  RainSplashes,
-  BarAnim,
-  AmbientLife,
-  StepMarks,
-  EdgeSweep,
-  FX_DEFAULTS,
-  FX_LABELS,
-  SkyFade,
-  AmbientWeather,
-  CombatFx,
-  Particles,
-  Transition,
-} from './fx.mjs';
-import {Lighting, Weather} from './lighting.mjs';
-import {MapMusic} from './music.mjs';
-import {h, bankOptions} from './windows.mjs';
+import {$} from './client/dom.mjs';
 import {CHAT_HISTORY_KEY, lastTeller, openReport, reportKind, submitChat} from './client/chat-commands.mjs';
-import {DANGER, invSlot, showInvTip, showPlayerCard} from './client/mouse.mjs';
+import {DANGER, inspectPlayer, openBook, openBounties, openEvents, renderSpells} from './client/panels.mjs';
+import {FX_DEFAULTS, FX_LABELS} from './fx.mjs';
+import {KEY_DEFAULTS, SLOTS, fxVersion, keyName, prefs, savePrefs} from './client/settings.mjs';
 import {
   MINIMAP_TILES,
   animate,
@@ -45,16 +24,17 @@ import {
 } from './client/getting-around.mjs';
 import {accountMode, endSession, logout, setAccountMode, start, startupDone} from './client/session.mjs';
 import {announce} from './client/status.mjs';
-import {api, fxVersion, loadPrefs, savePrefs, saveSession, storage} from './client/utils.mjs';
+import {api, frameCache, saveSession, storage, tileCache} from './client/utils.mjs';
 import {attackFacing, cast, command, inventoryDrop, inventoryUse, move, pickup} from './client/commands.mjs';
 import {audio, playSound} from './client/sound.mjs';
+import {bankOptions, h} from './windows.mjs';
+import {canvas, combatFx, inv, invTip, mapTip, monTip, particles, updateMusic} from './client/page.mjs';
 import {closeWindow, showWindow} from './client/window-control.mjs';
 import {finishCreator} from './client/creation.mjs';
 import {fit} from './client/scaling.mjs';
-import {frameCache, render, tileCache, view} from './client/viewport.mjs';
-import {inspectPlayer, openBook, openBounties, openEvents, renderSpells} from './client/panels.mjs';
+import {invSlot, showInvTip, showPlayerCard} from './client/mouse.mjs';
+import {itemAtSlot} from './hud.mjs';
 import {
-  keyName,
   keyOf,
   loadWelcome,
   refresh,
@@ -63,26 +43,14 @@ import {
   renderWindow,
 } from './client/window-render.mjs';
 import {loadQuests} from './client/quests.mjs';
+import {render, view} from './client/viewport.mjs';
 import {renderHotbar, slotKey} from './client/hud.mjs';
 import {retimeChat} from './client/chat-log.mjs';
+import {sampleEffect} from './projectile-effects.mjs';
 import {ui} from './client/state.mjs';
+import {validatePasswordChange} from './password-change.mjs';
 
-const $ = id => document.getElementById(id);
-const DIRS = ['up', 'down', 'left', 'right'];
-const DELTA = {up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0]};
-const SESSION_KEY = 'odyssey.exploration.sessionId';
-const PREFS_KEY = 'odyssey.preferences';
 ui.DEV = false; // set from /api/health (server started with ODYSSEY_DEV=1)
-// ?perf in the URL records each drawn frame's time and camera (for frame-pacing checks).
-const PERF = new URLSearchParams(location.search).has('perf')
-  ? (globalThis.odysseyPerf = {frames: [], slow: [], built: 0})
-  : null;
-
-const canvas = $('world'),
-  ctx = canvas.getContext('2d');
-const statsCtx = $('stats').getContext('2d'),
-  invCtx = $('inventory').getContext('2d'),
-  curCtx = $('cur-object').getContext('2d');
 
 ui.build = null;
 ui.sheets = null;
@@ -97,66 +65,17 @@ ui.connection = null;
 ui.ready = false;
 ui.busy = false;
 ui.startupRunning = false;
-const attackedMonsters = new Set(); // monsters you have attacked (their HP bar shows)
-// What each HUD panel last drew (see refresh()).
-const shown = {};
-let sidePanel = 'inventory';
+// monsters you have attacked (their HP bar shows)
+
 ui.nextMoveAt = 0;
 ui.selectedSlot = 0;
 ui.selectedSpell = null;
 ui.openWindow = null;
-let creatorChoice = {classId: null, gender: null};
-const animations = new Map(),
-  seenMonsterAttacks = new Set(),
-  floatTexts = new FloatTexts(),
-  visualEffects = new VisualEffects();
-const tells = new TellHistory(),
-  publicChat = new MapChatHistory();
-// Keys the player can change (Options): movement besides the arrows, and single-key actions.
-// Hotbar slots 1-10 are keys 1-9 and 0 unless changed.
-const SLOTS = Array.from({length: 10}, (_, i) => i + 1);
-const KEY_DEFAULTS = Object.freeze({
-  up: 'w',
-  down: 's',
-  left: 'a',
-  right: 'd',
-  attack: 'control',
-  pickup: 'enter',
-  chat: ' ',
-  command: '/',
-  reply: 'r',
-  tell: "'",
-  broadcast: ';',
-  map: 'm',
-  minimap: 'n',
-  ...Object.fromEntries(SLOTS.map(n => [`slot${n}`, String(n % 10)])),
-});
-const KEY_LABELS = {
-  up: 'Move up',
-  down: 'Move down',
-  left: 'Move left',
-  right: 'Move right',
-  attack: 'Attack (hold)',
-  pickup: 'Pick up',
-  chat: 'Talk (open the chat)',
-  command: 'Chat command (types /)',
-  reply: 'Reply to last tell',
-  tell: 'Tell',
-  broadcast: 'Broadcast',
-  map: 'World map',
-  minimap: 'Minimap zoom',
-  ...Object.fromEntries(SLOTS.map(n => [`slot${n}`, `Hotbar ${n}`])),
-};
-const prefs = loadPrefs();
+
 ui.rangedAt = -1e9;
-const barAnim = new BarAnim(),
-  life = new AmbientLife(),
-  stepMarks = new StepMarks(),
-  edgeSweep = new EdgeSweep(),
-  indoorFade = new SkyFade();
+
 ui.levelUpAt = -1e9;
-const leaves = new FallingLeaves(),
-  splashes = new RainSplashes();
+
 // A slain monster's dissolve throws a few sparks (fx.mjs CombatFx.onDeath).
 queueMicrotask(() => {
   combatFx.onDeath = (x, y) => {
@@ -164,7 +83,7 @@ queueMicrotask(() => {
       particles.emit(x, y, {color: '255,225,160', count: 14, spread: 18, rise: 0.03, life: 700});
   };
 });
-let hoverAt = null;
+
 ui.minimapAt = 0;
 ui.minimapKey = '';
 ui.deviceScale = 1;
@@ -174,35 +93,8 @@ ui.wet = 0;
 ui.wetAt = 0;
 ui.hazeCanvas = null;
 ui.seeCanvas = null;
-const skyFade = new SkyFade(),
-  lighting = new Lighting(),
-  weather = new Weather(),
-  ambient = new AmbientWeather(),
-  combatFx = new CombatFx(),
-  particles = new Particles(),
-  transition = new Transition(); // ?weather=rain|snow|fog|sand shows that weather (for checking how it looks).
-const FORCED_WEATHER = (w => (['rain', 'storm', 'snow', 'fog', 'sand'].includes(w) ? w : null))(
-  new URLSearchParams(location.search).get('weather'),
-);
-const music = new MapMusic();
-// ShowMap -> PlayMidi(Map.MIDI): music changes only when the number changes; 0 stops.
-// World merge: the music is the zone's (docs/world-merge.md).
-// The title (login) screen plays mus16; in the game, the zone's music.
-const TITLE_MUSIC = 16;
-function updateMusic() {
-  const volume = prefs.musicVolume / 100;
-  music.setVolume(volume);
-  const n =
-    volume > 0
-      ? ui.current
-        ? (ui.current.zone?.music ?? 0)
-        : $('login-screen').hidden
-          ? 0
-          : TITLE_MUSIC
-      : 0;
-  if (n) music.play(n);
-  else music.stop();
-}
+// ?weather=rain|snow|fog|sand shows that weather (for checking how it looks).
+
 ui.lastZoneKey = null;
 // The first key or click also unlocks sound effects (browsers need a gesture first).
 const unlockAudio = () => {
@@ -212,20 +104,6 @@ const unlockAudio = () => {
 };
 addEventListener('pointerdown', unlockAudio, {passive: true});
 addEventListener('keydown', unlockAudio, {passive: true});
-const movement = bindMovementInput(
-  document,
-  window,
-  (direction, options) => {
-    ui.walk = null;
-    move(direction, options);
-  },
-  () => ({
-    [prefs.keys.up]: 'up',
-    [prefs.keys.down]: 'down',
-    [prefs.keys.left]: 'left',
-    [prefs.keys.right]: 'right',
-  }),
-);
 
 /* ------------------------------------------------------------------ utils */
 
@@ -259,9 +137,6 @@ canvas.addEventListener(
   {passive: false},
 );
 
-// The minimap panel (its own canvas beside the view): 52×52 tiles around you.
-const minimapCtx = $('minimap').getContext('2d');
-
 // The map window's legend toggles which kinds of marks are drawn (kept in the options).
 prefs.mapLayers ??= {};
 
@@ -275,9 +150,6 @@ for (const b of document.querySelectorAll('#map-legend [data-layer]'))
   });
 renderLegend();
 
-// Hovering a mark on the minimap or the map: what it is (the waypoint, a quest, an NPC and
-// what it offers, a player, a monster).
-const mapTip = document.createElement('div');
 mapTip.className = 'item-tooltip map-tooltip';
 mapTip.hidden = true;
 document.body.append(mapTip);
@@ -391,9 +263,6 @@ requestAnimationFrame(animate);
 
 // a hidden tab asks again later, not now
 
-// Session stats (since logging in) and the combat log (chat's Combat tab).
-const session0 = {at: performance.now(), xp: 0, kills: 0, dealt: 0, taken: 0, gold: null, goldNow: 0};
-
 $('open-stats-session').addEventListener('click', () => showWindow('session'));
 
 $('next-event').addEventListener('click', openEvents);
@@ -482,11 +351,11 @@ for (const b of document.querySelectorAll('.menu-button'))
     // Side panels: focus goes back to the game so the arrow keys keep moving the player
     // (movement ignores keys while a button has focus).
     if (['inventory', 'magic', 'skills', 'quests', 'party', 'stats'].includes(m)) {
-      if (sidePanel !== m) {
+      if (ui.sidePanel !== m) {
         ui.selectedSpell = null;
         ui.panelDetail = null;
       }
-      sidePanel = m;
+      ui.sidePanel = m;
       if (m === 'quests') loadQuests();
       if (m === 'stats') $('description-text').value = ui.current?.identity?.description ?? '';
       refresh();
@@ -670,7 +539,7 @@ document.addEventListener('keydown', e => {
   if (slot) {
     e.preventDefault();
     if (
-      (sidePanel === 'magic' || sidePanel === 'skills') &&
+      (ui.sidePanel === 'magic' || ui.sidePanel === 'skills') &&
       ui.selectedSpell !== null &&
       prefs.hotkeys[slot] !== ui.selectedSpell
     ) {
@@ -693,7 +562,6 @@ addEventListener('blur', () => {
 });
 
 /* ------------------------------------------------------------------ mouse */
-const inv = $('inventory');
 
 inv.addEventListener('mousedown', e => {
   if (!ui.current) return;
@@ -708,7 +576,6 @@ inv.addEventListener('mousedown', e => {
     ui.invDrag = {from: ui.selectedSlot, x: e.clientX, y: e.clientY, moved: false};
 });
 
-const monTip = document.createElement('div');
 monTip.className = 'item-tooltip monster-tooltip';
 monTip.hidden = true;
 document.body.append(monTip);
@@ -721,7 +588,7 @@ canvas.addEventListener('mousemove', e => {
     z = view.zoom ?? 1,
     x = Math.floor(((((e.clientX - r.left) / r.width) * 384) / z + view.x) / 32),
     y = Math.floor(((((e.clientY - r.top) / r.height) * 384) / z + view.y) / 32);
-  hoverAt = {fx: (e.clientX - r.left) / r.width, fy: (e.clientY - r.top) / r.height};
+  ui.hoverAt = {fx: (e.clientX - r.left) / r.width, fy: (e.clientY - r.top) / r.height};
   const m = ui.current.combat?.monsters?.find(m => m.x === x && m.y === y);
   if (!m) {
     // Hovering another player: their card (playerCard), like a monster's.
@@ -758,11 +625,10 @@ canvas.addEventListener('mousemove', e => {
 canvas.addEventListener('mouseleave', () => {
   monTip.hidden = true;
   ui.hoveredPlayer = null;
-  hoverAt = null;
+  ui.hoverAt = null;
   ui.hoverTile = null;
 });
 
-const invTip = document.createElement('div');
 invTip.className = 'item-tooltip';
 invTip.hidden = true;
 document.body.append(invTip);
@@ -871,7 +737,7 @@ document.querySelector('#touch-actions [data-touch="chat"]').addEventListener('c
   const i = $('chat-input');
   i.focus();
 });
-const coarse = matchMedia('(pointer: coarse)').matches;
+
 $('fullscreen').addEventListener('click', () => {
   document.fullscreenElement
     ? document.exitFullscreen()
@@ -1143,7 +1009,7 @@ Object.defineProperty(window, '__debug', {
         combat: ui.current?.combat ? structuredClone(ui.current.combat) : null,
         mapId: ui.current?.state.mapId ?? null,
         openWindow: ui.openWindow,
-        sidePanel,
+        sidePanel: ui.sidePanel,
         effect: ui.current?.projectileEffect ? sampleEffect(ui.current.projectileEffect, Date.now()) : null,
         chat: [...$('chat-log').children].map(li => li.textContent).slice(-30),
         ready: ui.ready,
@@ -1155,55 +1021,3 @@ Object.defineProperty(window, '__debug', {
 start();
 
 // What the client's modules (public/client/) use from here.
-export {
-  $,
-  DELTA,
-  DIRS,
-  FORCED_WEATHER,
-  KEY_DEFAULTS,
-  KEY_LABELS,
-  PERF,
-  PREFS_KEY,
-  SESSION_KEY,
-  ambient,
-  animations,
-  attackedMonsters,
-  barAnim,
-  canvas,
-  coarse,
-  combatFx,
-  creatorChoice,
-  ctx,
-  curCtx,
-  edgeSweep,
-  floatTexts,
-  hoverAt,
-  indoorFade,
-  inv,
-  invCtx,
-  invTip,
-  leaves,
-  life,
-  lighting,
-  mapTip,
-  minimapCtx,
-  monTip,
-  movement,
-  music,
-  particles,
-  prefs,
-  publicChat,
-  seenMonsterAttacks,
-  session0,
-  shown,
-  sidePanel,
-  skyFade,
-  splashes,
-  statsCtx,
-  stepMarks,
-  tells,
-  transition,
-  updateMusic,
-  visualEffects,
-  weather,
-};

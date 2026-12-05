@@ -1,16 +1,15 @@
+import {calls} from './calls.mjs';
 // The browser client's window panels (split from public/app.mjs; app.mjs wires the page).
-import {$, prefs, session0, sidePanel} from '../app.mjs';
-import {DANGER, sourcesOf} from './mouse.mjs';
+import {$} from './dom.mjs';
+import {MONEY, goalBar, h} from '../windows.mjs';
 import {api} from './utils.mjs';
-import {cast, command, lastTarget} from './commands.mjs';
 import {chat} from './chat-log.mjs';
-import {h, MONEY, goalBar} from '../windows.mjs';
-import {loadQuests, party, questName, quests, renderQuests, setWaypoint} from './quests.mjs';
+import {loadQuests, party, questName, renderQuests, setWaypoint} from './quests.mjs';
 import {nextLevelXp} from '../hud.mjs';
 import {npcNear} from '../world-map.mjs';
-import {refreshGuilds, showWindow} from './window-control.mjs';
+import {prefs} from './settings.mjs';
 import {renderDetails, slotKey} from './hud.mjs';
-import {renderWindow} from './window-render.mjs';
+import {session0} from './page.mjs';
 import {ui} from './state.mjs';
 
 function renderParty() {
@@ -91,7 +90,7 @@ function renderParty() {
   );
   // The loot rule (the leader switches it) and the leader's waypoint for the others to follow.
   const loot = p.loot === 'turns',
-    leaderQuest = p.waypoint > 0 && !lead && quests.waypoint !== p.waypoint ? p.waypoint : 0;
+    leaderQuest = p.waypoint > 0 && !lead && ui.quests.waypoint !== p.waypoint ? p.waypoint : 0;
   actions.replaceChildren(
     ...[
       lead
@@ -137,15 +136,15 @@ function renderParty() {
 function renderSpells() {
   const view = ui.current?.spells,
     list = $('spell-items');
-  $('spell-hint').hidden = ['quests', 'party'].includes(sidePanel);
-  $('quest-actions').hidden = sidePanel !== 'quests';
-  $('party-actions').hidden = sidePanel !== 'party';
-  if (sidePanel === 'quests') return renderQuests();
-  if (sidePanel === 'party') return renderParty();
-  $('spell-list-title').textContent = sidePanel === 'skills' ? 'Skills' : 'Magic';
+  $('spell-hint').hidden = ['quests', 'party'].includes(ui.sidePanel);
+  $('quest-actions').hidden = ui.sidePanel !== 'quests';
+  $('party-actions').hidden = ui.sidePanel !== 'party';
+  if (ui.sidePanel === 'quests') return renderQuests();
+  if (ui.sidePanel === 'party') return renderParty();
+  $('spell-list-title').textContent = ui.sidePanel === 'skills' ? 'Skills' : 'Magic';
   const spells = view?.spells ?? [];
   const key = Object.fromEntries(Object.entries(prefs.hotkeys).map(([k, v]) => [v, slotKey(k)]));
-  if (sidePanel === 'skills') {
+  if (ui.sidePanel === 'skills') {
     list.replaceChildren(
       ...(ui.current?.skills ?? []).map(s =>
         levelRow(
@@ -180,7 +179,7 @@ function renderSpells() {
               unsupported: !s.supported,
               title: `${s.description}${s.supported ? '' : ' (this spell has no effect, as in the original)'}`,
               info: `Needs character level ${s.level}\n${s.description}${s.supported ? '' : '\nThis spell has no effect (it had no script in the original either).'}\nSelect it, then press a hotbar key to put this spell on the hotbar.`,
-              use: () => cast(s.id),
+              use: () => calls.cast(s.id),
             },
             key,
           ),
@@ -232,7 +231,7 @@ function levelRow(
 }
 
 function useSkill(n) {
-  if (ui.current) command('/api/skill', {skillId: n});
+  if (ui.current) calls.command('/api/skill', {skillId: n});
 }
 
 function context() {
@@ -242,13 +241,13 @@ function context() {
     objects: ui.sheets?.objects,
     selected: ui.selectedSlot,
     busy: !ui.ready || ui.busy,
-    act: command,
+    act: (...a) => calls.command(...a),
     guildList: ui.guildList,
     guildRanking: ui.guildRanking,
-    refreshList: refreshGuilds,
+    refreshList: (...a) => calls.refreshGuilds(...a),
     sources: id =>
-      sourcesOf(id, () => {
-        if (ui.openWindow) renderWindow();
+      calls.sourcesOf(id, () => {
+        if (ui.openWindow) calls.renderWindow();
       }),
   };
 }
@@ -281,10 +280,12 @@ function levelTick() {
     ].filter(([, v]) => v > 0),
     gear: [...new Set(gear)],
     spells,
-    quests: (quests.list ?? []).filter(q => within(q.minLevel)).map(q => `${q.name} (level ${q.minLevel})`),
+    quests: (ui.quests.list ?? [])
+      .filter(q => within(q.minLevel))
+      .map(q => `${q.name} (level ${q.minLevel})`),
   };
-  if (!quests.list) loadQuests();
-  showWindow('levelup');
+  if (!ui.quests.list) loadQuests();
+  calls.showWindow('levelup');
 }
 
 function renderLevelUp(root) {
@@ -333,7 +334,7 @@ function sessionTrack(previous, data) {
   // Your own blows (the attack's result): hit, miss or kill.
   // (Each update starts as event 'state'; an attack's result names its own event once.)
   if (['hit', 'miss', 'kill'].includes(data.event)) {
-    const who = lastTarget ? `the ${lastTarget}` : 'it';
+    const who = ui.lastTarget ? `the ${ui.lastTarget}` : 'it';
     if (data.event === 'miss') combatLine(`You miss ${who}.`);
     else if (Number.isInteger(data.damage)) {
       session0.dealt += data.damage;
@@ -377,13 +378,13 @@ let book = null;
 
 async function openBook() {
   book = null;
-  showWindow('book');
+  calls.showWindow('book');
   try {
     book = await api('/api/bestiary');
   } catch (error) {
     book = {error: error.message};
   }
-  if (ui.openWindow === 'book') renderWindow();
+  if (ui.openWindow === 'book') calls.renderWindow();
 }
 
 // How long a monster takes to come back, and when anyone last defeated it.
@@ -427,13 +428,13 @@ let worldEventList = null;
 
 async function openEvents() {
   worldEventList = null;
-  showWindow('events');
+  calls.showWindow('events');
   try {
     worldEventList = await api('/api/world-events');
   } catch (error) {
     worldEventList = {error: error.message};
   }
-  if (ui.openWindow === 'events') renderWindow();
+  if (ui.openWindow === 'events') calls.renderWindow();
 }
 
 function renderEvents(root) {
@@ -466,21 +467,21 @@ let bountyList = null;
 
 async function openBounties() {
   bountyList = null;
-  showWindow('bounties');
+  calls.showWindow('bounties');
   try {
     bountyList = await api('/api/bounties');
   } catch (error) {
     bountyList = {error: error.message};
   }
-  if (ui.openWindow === 'bounties') renderWindow();
+  if (ui.openWindow === 'bounties') calls.renderWindow();
 }
 
 async function claimBounty(key) {
-  await command('/api/bounties', {action: 'claim', key});
+  await calls.command('/api/bounties', {action: 'claim', key});
   try {
     bountyList = await api('/api/bounties');
   } catch {}
-  if (ui.openWindow === 'bounties') renderWindow();
+  if (ui.openWindow === 'bounties') calls.renderWindow();
 }
 
 function renderBounties(root) {
@@ -601,11 +602,11 @@ function renderBook(root) {
 let inspected = null;
 
 async function inspectPlayer(id) {
-  const r = await command('/api/look', {playerId: id});
+  const r = await calls.command('/api/look', {playerId: id});
   if (r?.inspection) {
     inspected = r.inspection;
-    if (ui.openWindow === 'inspect') renderWindow();
-    else showWindow('inspect');
+    if (ui.openWindow === 'inspect') calls.renderWindow();
+    else calls.showWindow('inspect');
   }
 }
 
@@ -619,7 +620,17 @@ function nearNpc() {
   return n ? (ui.current.npcs?.find(c => c.id === n.id) ?? null) : null;
 }
 
+// Hovering a monster: its name in a colour for how dangerous it is for you, and its health.
+const DANGER = [
+  ['Trivial', '#9a9a9a'],
+  ['Easy', '#6cdc6c'],
+  ['Fair', '#ffe066'],
+  ['Hard', '#ff9a3c'],
+  ['Deadly ☠', '#ff4a4a'],
+];
+
 export {
+  DANGER,
   combatLine,
   context,
   inspectPlayer,
@@ -639,3 +650,6 @@ export {
   sessionTrack,
   useSkill,
 };
+
+// Called from lower parts of the client through calls (client/calls.mjs).
+Object.assign(calls, {combatLine, inspectPlayer, nearNpc, renderSpells, sessionTrack});

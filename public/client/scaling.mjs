@@ -1,6 +1,7 @@
+import {calls} from './calls.mjs';
 // The browser client's scaling (split from public/app.mjs; app.mjs wires the page).
-import {$, shown} from '../app.mjs';
-import {refresh} from './window-render.mjs';
+import {$} from './dom.mjs';
+import {shown} from './page.mjs';
 import {ui} from './state.mjs';
 
 // Canvases get a backing store at the real on-screen resolution so text stays
@@ -29,7 +30,7 @@ function sharpen(scale) {
   }
   // Resizing clears the canvases: redraw every panel.
   for (const k of Object.keys(shown)) delete shown[k];
-  if (ui.current) refresh();
+  if (ui.current) calls.refresh();
 }
 
 function prepare(context, w, h) {
