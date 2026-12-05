@@ -1,9 +1,8 @@
+import {calls} from './calls.mjs';
 // The inspector: dashboard (inspector.mjs wires the page).
-import {$, api, h, q, toast} from '../inspector.mjs';
-import {renderWorldOptions} from './world-options.mjs';
+import {$, api, h, q, toast} from './base.mjs';
 import {showOpenReports} from './reports.mjs';
-import {ui} from './state.mjs';
-import {worldView} from './flags.mjs';
+import {ui, worldView} from './state.mjs';
 
 async function loadDashboard() {
   let d;
@@ -134,7 +133,7 @@ async function openWorldOptions() {
   worldView.draft = structuredClone(worldView.data.options);
   worldView.dirty = false;
   worldView.errors = {};
-  renderWorldOptions();
+  calls.renderWorldOptions();
 }
 
 export {loadDashboard, openWorldOptions};

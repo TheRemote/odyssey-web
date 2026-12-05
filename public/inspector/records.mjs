@@ -1,5 +1,6 @@
+import {calls} from './calls.mjs';
 // The inspector: record editors (inspector.mjs wires the page).
-import {$, api, ed, h, q, toast} from '../inspector.mjs';
+import {$, api, ed, h, q, toast} from './base.mjs';
 import {
   CLASSES,
   MOD_TYPES,
@@ -12,16 +13,14 @@ import {
   RING,
 } from './vocabulary.mjs';
 import {bits, inferred, kindKey, nameOf, num, objectOptions, pick, txt} from './helpers.mjs';
-import {edited, renderList, revert, save, switchTab} from './shell.mjs';
 import {icon} from './artwork.mjs';
 import {openMapEditor, revertWorldMap} from './map-editor.mjs';
-import {openScript} from './scripts.mjs';
 import {scrollToTile} from './map-drawing.mjs';
 import {ui} from './state.mjs';
 
 async function openRecord(id) {
   ui.selected = id;
-  renderList();
+  calls.renderList();
   if (ui.tab === 'maps') {
     try {
       const r = await api('/api/inspector/map' + q({id}));
@@ -66,7 +65,7 @@ async function deleteNpc(id) {
     ui.content = await api('/api/inspector/content' + q({}));
     ui.selected = null;
     ui.draft = null;
-    renderList();
+    calls.renderList();
     $('editor').replaceChildren(
       h('p', {class: 'muted'}, 'Select a record on the left, or create a new one.'),
     );
@@ -81,15 +80,15 @@ function header(title, kind, id, isNew, extra = []) {
     h(
       'div',
       {class: 'bar'},
-      h('button', {class: 'primary', onclick: () => save(kind, id)}, isNew ? 'Create' : 'Save'),
-      edited(kind, id)
+      h('button', {class: 'primary', onclick: () => calls.save(kind, id)}, isNew ? 'Create' : 'Save'),
+      calls.edited(kind, id)
         ? h(
             'button',
-            {class: 'danger', onclick: () => revert(kind, id)},
+            {class: 'danger', onclick: () => calls.revert(kind, id)},
             kind === 'quests' ? 'Delete quest' : 'Revert to original',
           )
         : null,
-      edited(kind, id) ? h('span', {class: 'pill'}, 'edited') : null,
+      calls.edited(kind, id) ? h('span', {class: 'pill'}, 'edited') : null,
       ...extra,
       kind === 'npcs' && !isNew
         ? h('button', {class: 'danger', onclick: () => deleteNpc(id)}, 'Delete NPC')
@@ -118,7 +117,7 @@ function renderRecord(isNew = false) {
   let body;
   if (ui.tab === 'objects') body = objectForm({isNew, mark});
   else if (ui.tab === 'monsters') body = monsterForm({mark});
-  else if (ui.tab === 'npcs') body = npcForm({mark});
+  else if (ui.tab === 'npcs') body = npcRecordForm({mark});
   else if (ui.tab === 'magic') body = spellForm({id, mark});
   else if (ui.tab === 'prefix' || ui.tab === 'suffix') body = affixForm({mark});
   else if (ui.tab === 'quests') body = questForm({id, mark});
@@ -147,7 +146,7 @@ function renderRecord(isNew = false) {
 
 // Where this object/monster is used (server: game/editor/usage.mjs), with links.
 async function goToTile(mapId, x, y) {
-  switchTab('maps');
+  calls.switchTab('maps');
   await openRecord(mapId);
   requestAnimationFrame(() =>
     requestAnimationFrame(() => {
@@ -182,7 +181,7 @@ async function showUsage(box, kind, id) {
       text,
     );
   const open = (t, rid) => () => {
-    switchTab(t);
+    calls.switchTab(t);
     openRecord(rid);
   };
   const groups = [
@@ -250,8 +249,8 @@ async function showUsage(box, kind, id) {
           'li',
           {},
           link(u.name, () => {
-            switchTab('scripts');
-            openScript(u.name);
+            calls.switchTab('scripts');
+            calls.openScript(u.name);
           }),
           ` — ${u.lines.map(l => `${l.call} line ${l.line}`).join(', ')}${u.count > u.lines.length ? ' …' : ''}`,
         ),
@@ -278,8 +277,6 @@ async function showUsage(box, kind, id) {
         ]),
   );
 }
-
-export {goToTile, openRecord, renderRecord};
 
 // The object editor's fields (original frmObject).
 function objectForm({isNew, mark}) {
@@ -419,7 +416,7 @@ function monsterForm({mark}) {
 }
 
 // The NPC editor's fields (original frmNPC).
-function npcForm({mark}) {
+function npcRecordForm({mark}) {
   let body;
   mark('id', 'name', 'greeting', 'farewell', 'sayings', 'flags', 'offers');
   body = [
@@ -487,8 +484,8 @@ function spellForm({id, mark}) {
           class: 'link',
           onclick: e => {
             e.preventDefault();
-            switchTab('scripts');
-            openScript(`SPELL${id}`);
+            calls.switchTab('scripts');
+            calls.openScript(`SPELL${id}`);
           },
         },
         `SPELL${id}`,
@@ -559,7 +556,7 @@ function questForm({id, mark}) {
                   class: 'link',
                   onclick: e => {
                     e.preventDefault();
-                    switchTab('maps');
+                    calls.switchTab('maps');
                     openRecord(l.mapId);
                   },
                 },
@@ -606,3 +603,8 @@ function hallForm({mark}) {
   ];
   return body;
 }
+
+export {goToTile, openRecord, renderRecord};
+
+// Called from lower parts through calls (inspector/calls.mjs).
+Object.assign(calls, {goToTile, openRecord});

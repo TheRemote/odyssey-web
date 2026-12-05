@@ -1,11 +1,11 @@
+import {calls} from './calls.mjs';
 // The inspector: map tiles (inspector.mjs wires the page).
 import {ATT_NAMES, MAP_FLAGS} from './vocabulary.mjs';
 import {SLOT, blankPacked, inMap, key, packedAt} from './map-state.mjs';
 import {TS, draw} from './map-drawing.mjs';
 import {beginUndo, markChunk, rememberChunk} from './map-undo.mjs';
-import {ed, toast} from '../inspector.mjs';
+import {ed, toast} from './base.mjs';
 import {randomizeTiles} from '../randomize-tiles.mjs';
-import {renderSide} from './map-forms.mjs';
 import {ui} from './state.mjs';
 
 // erase (Ctrl+click/drag): clear the current layer instead of painting it.
@@ -112,7 +112,7 @@ function eyedrop(x, y) {
     ed.attData = t.slice(7, 11);
   } else if (ed.layer === 'att2') ed.att = t[11];
   else ed.tile = t[SLOT[ed.layer]];
-  renderSide();
+  calls.renderSide();
 }
 
 function zoneStack(x, y) {

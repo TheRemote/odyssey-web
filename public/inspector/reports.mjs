@@ -1,7 +1,6 @@
 // The inspector: reports (inspector.mjs wires the page).
-import {$, api, h, q, toast} from '../inspector.mjs';
-import {reportView} from './flags.mjs';
-import {ui} from './state.mjs';
+import {$, api, h, q, toast} from './base.mjs';
+import {reportView, ui} from './state.mjs';
 
 async function loadReports() {
   let d;

@@ -1,7 +1,7 @@
+import {calls} from './calls.mjs';
 // The inspector: world options (inspector.mjs wires the page).
-import {$, api, h, toast} from '../inspector.mjs';
-import {ui} from './state.mjs';
-import {worldView} from './flags.mjs';
+import {$, api, h, toast} from './base.mjs';
+import {ui, worldView} from './state.mjs';
 
 function renderWorldOptions() {
   const {fields, groups, defaults, editable} = worldView.data,
@@ -137,3 +137,6 @@ function renderWorldOptions() {
 }
 
 export {renderWorldOptions};
+
+// Called from lower parts through calls (inspector/calls.mjs).
+Object.assign(calls, {renderWorldOptions});

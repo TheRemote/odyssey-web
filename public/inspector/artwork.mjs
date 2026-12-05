@@ -1,5 +1,6 @@
 // The inspector: artwork (inspector.mjs wires the page).
-import {h, sheets} from '../inspector.mjs';
+import {h} from './base.mjs';
+import {ui} from './state.mjs';
 
 const img = src =>
   new Promise((res, rej) => {
@@ -41,12 +42,12 @@ function icon(kind, number, size = 24) {
   c.style.width = c.style.height = size + 'px';
   const x = c.getContext('2d');
   if (kind === 'object' && number > 0)
-    x.drawImage(sheets.objects, 0, (number - 1) * 32, 32, 32, 0, 0, 32, 32);
+    x.drawImage(ui.sheets.objects, 0, (number - 1) * 32, 32, 32, 0, 0, 32, 32);
   if (kind === 'sprite' && number > 0)
-    x.drawImage(sheets.sprites, 96, (number - 1) * 32, 32, 32, 0, 0, 32, 32);
+    x.drawImage(ui.sheets.sprites, 96, (number - 1) * 32, 32, 32, 0, 0, 32, 32);
   if (kind === 'att' && number > 0)
     x.drawImage(
-      sheets.atts,
+      ui.sheets.atts,
       ((number - 1) % 7) * 32,
       Math.floor((number - 1) / 7) * 32,
       32,
@@ -58,7 +59,7 @@ function icon(kind, number, size = 24) {
     );
   if (kind === 'tile' && number > 0)
     x.drawImage(
-      sheets.tiles,
+      ui.sheets.tiles,
       ((number - 1) % 7) * 32,
       Math.floor((number - 1) / 7) * 32,
       32,

@@ -1,9 +1,9 @@
+import {calls} from './calls.mjs';
 // The inspector: map side panel (inspector.mjs wires the page).
-import {ATT_NAMES} from './vocabulary.mjs';
-import {LAYERS} from './map-state.mjs';
+import {ATT_NAMES, LAYERS} from './vocabulary.mjs';
 import {LIGHT_COLOURS} from '../fx.mjs';
 import {draw} from './map-drawing.mjs';
-import {ed, h, sheets} from '../inspector.mjs';
+import {ed, h} from './base.mjs';
 import {icon} from './artwork.mjs';
 import {objectOptions} from './helpers.mjs';
 import {randomizeBlock} from './map-tiles.mjs';
@@ -292,8 +292,6 @@ function bitBoxes(obj, prop, names, allowed = 0xff) {
   );
 }
 
-export {bitBoxes, inheritable, numField, rectFields, tileTools};
-
 // The attribute editor: each attribute and the function that makes its fields.
 const ATT_FIELDS = new Map([
   [2, warpFields],
@@ -402,9 +400,9 @@ function displaySpriteFields({d, field}) {
   preview.style.cssText =
     'width:64px;height:64px;image-rendering:pixelated;background:#000;border:1px solid var(--line)';
   const pc = preview.getContext('2d');
-  if (n > 0 && n * 32 <= sheets.sprites.height)
+  if (n > 0 && n * 32 <= ui.sheets.sprites.height)
     pc.drawImage(
-      sheets.sprites,
+      ui.sheets.sprites,
       ((d[2] & 3) * 3 + Math.min(2, d[3] & 3)) * 32,
       (n - 1) * 32,
       32,
@@ -432,7 +430,7 @@ function displaySpriteFields({d, field}) {
         options.map(([v, t]) => h('option', {value: v, selected: v === get(d[i])}, t)),
       ),
     );
-  const rows = Math.floor(sheets.sprites.height / 32);
+  const rows = Math.floor(ui.sheets.sprites.height / 32);
   return [
     field(`Sprite (1–${rows})`, n, rows, v => {
       d[0] = v & 255;
@@ -549,3 +547,8 @@ function lightDampeningFields({bit, d, field, set}) {
     field('Y', d[2], 255, v => set(2, v)),
   ];
 }
+
+export {bitBoxes, inheritable, numField, rectFields, tileTools};
+
+// Called from lower parts through calls (inspector/calls.mjs).
+Object.assign(calls, {bitBoxes, inheritable, numField, rectFields, tileTools});

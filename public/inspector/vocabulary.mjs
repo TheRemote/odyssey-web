@@ -113,9 +113,24 @@ const ATT_NAMES = {
   23: 'Quest',
 };
 
+// World maps (docs/world-merge.md): the original 12x12 maps stitched into one scrolling
+// map. Tiles are kept as 12x12 chunks of packed tiles (public/world-map.mjs packTile);
+// zones, NPC placements, spawn areas and edges are rectangles/points over the map.
+const LAYERS = [
+  ['ground', 'Ground'],
+  ['ground2', 'Ground 2'],
+  ['bg1', 'Background 1'],
+  ['bg2', 'Background 2'],
+  ['fg1', 'Foreground 1'],
+  ['fg2', 'Foreground 2'],
+  ['att', 'Attribute'],
+  ['att2', 'Attribute 2'],
+];
+
 export {
   ATT_NAMES,
   CLASSES,
+  LAYERS,
   MAP_FLAGS,
   MAP_FLAGS2,
   MOD_TYPES,

@@ -1,9 +1,9 @@
+import {calls} from './calls.mjs';
 // The inspector: world flags (inspector.mjs wires the page).
-import {$, api, h, q, toast} from '../inspector.mjs';
+import {$, api, h, q, toast} from './base.mjs';
 import {openScript} from './scripts.mjs';
 import {openWorldOptions} from './dashboard.mjs';
-import {switchTab} from './shell.mjs';
-import {ui} from './state.mjs';
+import {ui, worldView} from './state.mjs';
 
 // World.Flag(0–255): the server-wide table scripts share through GetFlag/SetFlag
 // (quests, events, scores). Values change live, so the list refreshes itself.
@@ -132,7 +132,7 @@ function renderFlag(i) {
                   onclick: e => {
                     e.preventDefault();
                     if (!leaveWorldEditor()) return;
-                    switchTab('scripts');
+                    calls.switchTab('scripts');
                     openScript(n);
                   },
                 },
@@ -188,9 +188,6 @@ function renderFlag(i) {
   );
 }
 
-// World options: the original server's "Odyssey Server Options" form (the Data row).
-const worldView = {data: null, draft: null, dirty: false, errors: {}};
-
 function leaveWorldEditor() {
   if ((flagView.dirty || worldView.dirty) && !confirm('Discard your unsaved changes?')) return false;
   flagView.dirty = false;
@@ -198,10 +195,4 @@ function leaveWorldEditor() {
   return true;
 }
 
-// The staff dashboard: who is online and where, recent script errors, deaths and valuable
-// items picked up or dropped, and a backup button (refreshed every 5 seconds).
-// Reports from players (player reports and bug reports): newest first, open ones by default;
-// staff set each one's status and a note. The tab shows how many are open.
-const reportView = {show: 'open', search: ''};
-
-export {flagView, leaveWorldEditor, loadFlags, renderFlagList, reportView, worldView};
+export {flagView, leaveWorldEditor, loadFlags, renderFlagList};

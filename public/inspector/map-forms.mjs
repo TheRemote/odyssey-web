@@ -1,10 +1,10 @@
+import {calls} from './calls.mjs';
 // The inspector: map region forms (inspector.mjs wires the page).
-import {$, ed, h, toast} from '../inspector.mjs';
+import {$, ed, h, toast} from './base.mjs';
 import {MAP_FLAGS, MAP_FLAGS2} from './vocabulary.mjs';
 import {MODES, ZOOMS, regionList, selectedRegion} from './map-state.mjs';
 import {WEATHER_OVERRIDES, overrideOf} from '../fx.mjs';
 import {beginUndo, markChunk, metaJSON, rememberChunk, snapshotMeta} from './map-undo.mjs';
-import {bitBoxes, inheritable, numField, rectFields, tileTools} from './map-panel.mjs';
 import {draw, scrollToTile, setZoom, sizeSpace} from './map-drawing.mjs';
 import {monsterOptions} from './helpers.mjs';
 import {removeSelected, reorder, select} from './map-regions.mjs';
@@ -18,8 +18,8 @@ function zoneForm(z) {
       {class: 'muted'},
       `Hooks: JOINZONE${z.id}, PARTZONE${z.id}, ZONESAY${z.id}. Where zones overlap, the topmost one (later in the list) that sets a property wins.`,
     ),
-    rectFields(z),
-    inheritable(z, 'name', 'Name', () =>
+    calls.rectFields(z),
+    calls.inheritable(z, 'name', 'Name', () =>
       h('input', {
         maxlength: 60,
         value: z.name,
@@ -30,13 +30,15 @@ function zoneForm(z) {
         },
       }),
     ),
-    inheritable(z, 'music', 'Music', () => numField(z, 'music', 'Music (mus<N>.mid, 0 = none)', {max: 255})),
-    inheritable(z, 'flags', 'Flags', () => bitBoxes(z, 'flags', MAP_FLAGS)),
-    inheritable(z, 'flags2', 'Weather', () =>
+    calls.inheritable(z, 'music', 'Music', () =>
+      calls.numField(z, 'music', 'Music (mus<N>.mid, 0 = none)', {max: 255}),
+    ),
+    calls.inheritable(z, 'flags', 'Flags', () => calls.bitBoxes(z, 'flags', MAP_FLAGS)),
+    calls.inheritable(z, 'flags2', 'Weather', () =>
       h(
         'div',
         {},
-        bitBoxes(z, 'flags2', MAP_FLAGS2, 0b11),
+        calls.bitBoxes(z, 'flags2', MAP_FLAGS2, 0b11),
         // Weather override (fx.mjs: Flags2 bits 3-6). "Follow the world" uses the world clock's weather.
         h(
           'label',
@@ -79,9 +81,9 @@ function zoneForm(z) {
         ? h(
             'div',
             {class: 'form'},
-            numField(z.boot, 'map', 'Map', {min: 1, max: 3000}),
-            numField(z.boot, 'x', 'X'),
-            numField(z.boot, 'y', 'Y'),
+            calls.numField(z.boot, 'map', 'Map', {min: 1, max: 3000}),
+            calls.numField(z.boot, 'x', 'X'),
+            calls.numField(z.boot, 'y', 'Y'),
           )
         : null,
     ),
@@ -96,10 +98,10 @@ function spawnForm(a) {
       {class: 'muted'},
       'Monsters spawn inside the area. It has its own 21 monster slots, 80 ground-item slots, doors and reset timer (as one original map had). Areas should not overlap: the first one listed wins.',
     ),
-    rectFields(a),
+    calls.rectFields(a),
     h('h3', {}, 'Flags'),
-    bitBoxes(a, 'flags', MAP_FLAGS, 8 | 16),
-    bitBoxes(a, 'flags2', MAP_FLAGS2, 4),
+    calls.bitBoxes(a, 'flags', MAP_FLAGS, 8 | 16),
+    calls.bitBoxes(a, 'flags2', MAP_FLAGS2, 4),
     h('h3', {}, 'Monster spawns'),
     h(
       'div',
@@ -129,7 +131,7 @@ function spawnForm(a) {
               ].map(([v, t]) => h('option', {value: v, selected: v === s.monster}, t)),
             ),
           ),
-          numField(s, 'rate', 'Rate (1 in N)', {max: 255}),
+          calls.numField(s, 'rate', 'Rate (1 in N)', {max: 255}),
         ),
       ),
     ),
@@ -163,9 +165,9 @@ function npcForm(n) {
     h(
       'div',
       {class: 'form'},
-      numField(n, 'x', 'X', {max: ui.draft.width - 1}),
-      numField(n, 'y', 'Y', {max: ui.draft.height - 1}),
-      numField(n, 'radius', 'Radius (tiles)', {max: 64}),
+      calls.numField(n, 'x', 'X', {max: ui.draft.width - 1}),
+      calls.numField(n, 'y', 'Y', {max: ui.draft.height - 1}),
+      calls.numField(n, 'radius', 'Radius (tiles)', {max: 64}),
     ),
   ];
 }
@@ -182,9 +184,9 @@ function edgeForm(e) {
     h(
       'div',
       {class: 'form'},
-      numField(e, 'x', 'X', {max: ui.draft.width - 1}),
-      numField(e, 'y', 'Y', {max: ui.draft.height - 1}),
-      numField(e, 'length', 'Length', {min: 1, max: 1200}),
+      calls.numField(e, 'x', 'X', {max: ui.draft.width - 1}),
+      calls.numField(e, 'y', 'Y', {max: ui.draft.height - 1}),
+      calls.numField(e, 'length', 'Length', {min: 1, max: 1200}),
       h(
         'label',
         {class: 'field'},
@@ -244,9 +246,9 @@ function edgeForm(e) {
       ? h(
           'div',
           {class: 'form'},
-          numField(e.to, 'map', 'Map', {min: 1, max: 3000}),
-          numField(e.to, 'x', 'X'),
-          numField(e.to, 'y', 'Y'),
+          calls.numField(e.to, 'map', 'Map', {min: 1, max: 3000}),
+          calls.numField(e.to, 'x', 'X'),
+          calls.numField(e.to, 'y', 'Y'),
         )
       : null,
   ];
@@ -455,7 +457,7 @@ function renderSide() {
   );
   box.replaceChildren(
     modes,
-    ...(ed.mode === 'tiles' ? tileTools() : ed.mode === 'map' ? mapTools() : regionTools())
+    ...(ed.mode === 'tiles' ? calls.tileTools() : ed.mode === 'map' ? mapTools() : regionTools())
       .flat()
       .filter(Boolean),
   );
@@ -500,3 +502,6 @@ function renderBar() {
 }
 
 export {renderBar, renderSide};
+
+// Called from lower parts through calls (inspector/calls.mjs).
+Object.assign(calls, {renderBar, renderSide});

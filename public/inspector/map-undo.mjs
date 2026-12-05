@@ -1,7 +1,6 @@
+import {calls} from './calls.mjs';
 // The inspector: map undo (inspector.mjs wires the page).
-import {draw, sizeSpace} from './map-drawing.mjs';
-import {ed} from '../inspector.mjs';
-import {renderSide} from './map-forms.mjs';
+import {ed} from './base.mjs';
 import {selectedRegion} from './map-state.mjs';
 import {ui} from './state.mjs';
 
@@ -51,11 +50,11 @@ function applyUndo(from, to) {
   if (e.meta) {
     Object.assign(ui.draft, JSON.parse(e.meta));
     if (ed.sel && !selectedRegion()) ed.sel = null;
-    renderSide();
+    calls.renderSide();
   }
   to.push(back);
-  sizeSpace();
-  draw();
+  calls.sizeSpace();
+  calls.draw();
 }
 
 function markChunk(k) {

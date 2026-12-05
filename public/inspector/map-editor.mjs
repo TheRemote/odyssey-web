@@ -1,11 +1,10 @@
+import {calls} from './calls.mjs';
 // The inspector: map editor window (inspector.mjs wires the page).
-import {$, api, ed, h, q, toast} from '../inspector.mjs';
+import {$, api, ed, h, q, toast} from './base.mjs';
 import {ZOOMS, inMap, key} from './map-state.mjs';
 import {applyUndo, beginUndo} from './map-undo.mjs';
 import {describe, eyedrop, fillTiles, paintTile} from './map-tiles.mjs';
 import {draw, scrollToTile, setZoom, sizeSpace, tileFromEvent} from './map-drawing.mjs';
-import {edited, renderList} from './shell.mjs';
-import {goToTile, openRecord} from './records.mjs';
 import {regionDown, regionMove} from './map-regions.mjs';
 import {renderBar, renderSide} from './map-forms.mjs';
 import {ui} from './state.mjs';
@@ -126,7 +125,7 @@ function openMapEditor(map, {isNew = false, stored = true, free, original = fals
       'div',
       {class: 'bar'},
       h('button', {class: 'primary', onclick: () => saveWorldMap(id)}, isNew || !stored ? 'Create' : 'Save'),
-      edited('maps', id)
+      calls.edited('maps', id)
         ? h(
             'button',
             {class: 'danger', onclick: () => revertWorldMap(id)},
@@ -136,7 +135,7 @@ function openMapEditor(map, {isNew = false, stored = true, free, original = fals
       stored && original
         ? h('button', {class: 'danger', onclick: () => deleteWorldMap(id, ui.draft.name)}, 'Delete map')
         : null,
-      edited('maps', id) ? h('span', {class: 'pill'}, 'edited') : null,
+      calls.edited('maps', id) ? h('span', {class: 'pill'}, 'edited') : null,
       h('button', {onclick: () => applyUndo(ed.undo, ed.redo)}, 'Undo'),
       h('button', {onclick: () => applyUndo(ed.redo, ed.undo)}, 'Redo'),
       stored && !isNew
@@ -230,7 +229,7 @@ async function showReach(box, id) {
       },
       text,
     );
-  const tile = (m, x, y) => link(`${x},${y}`, () => goToTile(m, x, y));
+  const tile = (m, x, y) => link(`${x},${y}`, () => calls.goToTile(m, x, y));
   const here = r.start,
     from = `${here.name} (${here.x}, ${here.y})`;
   const status =
@@ -247,7 +246,7 @@ async function showReach(box, id) {
     h(
       'li',
       {},
-      link(`${w.mapName || 'Map'} #${w.map}`, () => goToTile(w.map, ...w.at[0])),
+      link(`${w.mapName || 'Map'} #${w.map}`, () => calls.goToTile(w.map, ...w.at[0])),
       ` — ${w.kind === 'edge' ? `${w.dir} edge` : w.kind === 'kill' ? `${w.monster ?? 'a monster'} (warps on death)` : (WAY_KIND[w.kind] ?? w.kind)}${w.count > 1 ? ` ×${w.count}` : ''}: `,
       ...w.at.flatMap(([x, y], i) => [i ? ', ' : '', tile(w.map, x, y)]),
       w.count > w.at.length ? ' …' : '',
@@ -327,9 +326,9 @@ async function saveWorldMap(id) {
       ui.content.maps.push(entry);
       ui.content.maps.sort((a, b) => a.id - b.id);
     }
-    if (!edited('maps', id)) ui.content.edited.maps.push(id);
+    if (!calls.edited('maps', id)) ui.content.edited.maps.push(id);
     toast(r.message);
-    renderList();
+    calls.renderList();
     const h2 = document.querySelector('#editor h2');
     if (h2) h2.textContent = `${ui.draft.name || '(unnamed)'} · #${id}`;
   } catch (e) {
@@ -353,9 +352,9 @@ async function deleteWorldMap(id, name) {
     toast(r.message);
     ui.content.maps = ui.content.maps.filter(m => m.id !== id);
     (ui.content.deletedMaps ??= []).push({id, name: name ?? ''});
-    if (!edited('maps', id)) ui.content.edited.maps.push(id);
-    renderList();
-    openRecord(id);
+    if (!calls.edited('maps', id)) ui.content.edited.maps.push(id);
+    calls.renderList();
+    calls.openRecord(id);
   } catch (e) {
     toast(e.message, true);
   }
@@ -378,13 +377,13 @@ async function revertWorldMap(id, restore = false) {
       });
       ui.content.maps.sort((a, b) => a.id - b.id);
     }
-    if (r.record) openRecord(id);
+    if (r.record) calls.openRecord(id);
     else {
       ui.content.maps = ui.content.maps.filter(m => m.id !== id);
       ui.selected = null;
       $('editor').replaceChildren(h('p', {class: 'muted'}, 'Map deleted; its number is blank again.'));
     }
-    renderList();
+    calls.renderList();
   } catch (e) {
     toast(e.message, true);
   }

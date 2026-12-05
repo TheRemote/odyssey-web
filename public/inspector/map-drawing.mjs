@@ -1,7 +1,8 @@
+import {calls} from './calls.mjs';
 // The inspector: map drawing (inspector.mjs wires the page).
-import {LAYERS, SLOT, key, regionList} from './map-state.mjs';
-import {ed, sheets} from '../inspector.mjs';
-import {renderBar} from './map-forms.mjs';
+import {LAYERS} from './vocabulary.mjs';
+import {SLOT, key, regionList} from './map-state.mjs';
+import {ed} from './base.mjs';
 import {ui} from './state.mjs';
 
 const TS = () => 32 * ed.zoom;
@@ -24,7 +25,7 @@ function chunkCanvas(k) {
   for (const [l] of LAYERS.slice(0, 6)) {
     if (!ed.show[l]) continue;
     const s = SLOT[l],
-      sheet = l === 'ground' ? sheets.tiles : sheets.overlay;
+      sheet = l === 'ground' ? ui.sheets.tiles : ui.sheets.overlay;
     c.tiles.forEach((t, i) => {
       const v = t[s];
       if (v > 0)
@@ -49,13 +50,13 @@ function chunkCanvas(k) {
           d = t.slice(7, 11);
         if (t[6] === 21) {
           const o = ui.content.objects.find(o => o.id === d[0] + d[1] * 256);
-          if (o?.sprite > 0) x.drawImage(sheets.objects, 0, (o.sprite - 1) * 32, 32, 32, dx, dy, ts, ts);
+          if (o?.sprite > 0) x.drawImage(ui.sheets.objects, 0, (o.sprite - 1) * 32, 32, 32, dx, dy, ts, ts);
         }
         if (t[6] === 18) {
           const n = d[0] + d[1] * 256;
-          if (n > 0 && n * 32 <= sheets.sprites.height)
+          if (n > 0 && n * 32 <= ui.sheets.sprites.height)
             x.drawImage(
-              sheets.sprites,
+              ui.sheets.sprites,
               ((d[2] & 3) * 3 + Math.min(2, d[3] & 3)) * 32,
               (n - 1) * 32,
               32,
@@ -78,7 +79,7 @@ function chunkCanvas(k) {
         b = full ? ts : Math.max(4, ts * 0.4);
       if (ed.show.att && t[6] > 0)
         x.drawImage(
-          sheets.atts,
+          ui.sheets.atts,
           ((t[6] - 1) % 7) * 32,
           Math.floor((t[6] - 1) / 7) * 32,
           32,
@@ -90,7 +91,7 @@ function chunkCanvas(k) {
         );
       if (ed.show.att2 && t[11] > 0)
         x.drawImage(
-          sheets.atts,
+          ui.sheets.atts,
           ((t[11] - 1) % 7) * 32,
           Math.floor((t[11] - 1) / 7) * 32,
           32,
@@ -337,8 +338,11 @@ function setZoom(z, at) {
   sizeSpace();
   s.scrollLeft = wx * TS() - ax;
   s.scrollTop = wy * TS() - ay;
-  renderBar();
+  calls.renderBar();
   draw();
 }
 
 export {TS, draw, scrollToTile, setZoom, sizeSpace, tileFromEvent};
+
+// Called from lower parts through calls (inspector/calls.mjs).
+Object.assign(calls, {draw, sizeSpace});

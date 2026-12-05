@@ -1,13 +1,14 @@
+import {calls} from './calls.mjs';
 // The inspector: shell (inspector.mjs wires the page).
-import {$, api, h, toast} from '../inspector.mjs';
+import {$, api, h, toast} from './base.mjs';
 import {confirmDiscard, openScript, script} from './scripts.mjs';
-import {flagView, leaveWorldEditor, loadFlags, renderFlagList, worldView} from './flags.mjs';
+import {flagView, leaveWorldEditor, loadFlags, renderFlagList} from './flags.mjs';
 import {icon} from './artwork.mjs';
 import {kindKey, nameOf} from './helpers.mjs';
 import {loadDashboard, openWorldOptions} from './dashboard.mjs';
 import {loadReports} from './reports.mjs';
 import {openRecord, renderRecord} from './records.mjs';
-import {ui} from './state.mjs';
+import {ui, worldView} from './state.mjs';
 
 function edited(kind, id) {
   return ui.content.edited[kind]?.includes(id);
@@ -216,3 +217,6 @@ async function revert(kind, id) {
 }
 
 export {edited, renderList, revert, save, switchTab};
+
+// Called from lower parts through calls (inspector/calls.mjs).
+Object.assign(calls, {edited, renderList, revert, save, switchTab});

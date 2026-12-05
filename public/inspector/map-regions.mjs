@@ -1,8 +1,8 @@
+import {calls} from './calls.mjs';
 // The inspector: map regions (inspector.mjs wires the page).
 import {draw} from './map-drawing.mjs';
-import {ed} from '../inspector.mjs';
+import {ed} from './base.mjs';
 import {regionList, selectedRegion} from './map-state.mjs';
-import {renderSide} from './map-forms.mjs';
 import {snapshotMeta} from './map-undo.mjs';
 import {ui} from './state.mjs';
 
@@ -41,7 +41,7 @@ function regionsAt(mode, x, y) {
 
 function select(mode, index) {
   ed.sel = index === null || index < 0 ? null : {mode, index};
-  renderSide();
+  calls.renderSide();
   draw();
 }
 
@@ -167,7 +167,7 @@ function regionUp() {
     }
     return;
   }
-  renderSide();
+  calls.renderSide();
 }
 
 function nextId(kind) {

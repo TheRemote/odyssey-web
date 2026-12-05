@@ -1,5 +1,5 @@
 // The inspector: generic helpers (inspector.mjs wires the page).
-import {h} from '../inspector.mjs';
+import {h} from './base.mjs';
 import {ui} from './state.mjs';
 
 const kindKey = k => (['magic', 'prefix', 'suffix'].includes(k) ? 'Number' : 'id');

@@ -1,6 +1,6 @@
+import {calls} from './calls.mjs';
 // The inspector: scripts (original EDITSCRIPT) (inspector.mjs wires the page).
-import {$, api, h, q, toast} from '../inspector.mjs';
-import {renderList} from './shell.mjs';
+import {$, api, h, q, toast} from './base.mjs';
 import {ui} from './state.mjs';
 
 // Staff with access 2+ edit and save scripts; every save is syntax- and
@@ -24,7 +24,7 @@ function confirmDiscard() {
 async function openScript(name) {
   if (!confirmDiscard()) return;
   ui.selected = name;
-  renderList();
+  calls.renderList();
   try {
     const r = await api('/api/inspector/script' + q({name}));
     renderScript({name: r.name, source: r.source, edited: r.edited, original: r.original});
@@ -36,7 +36,7 @@ async function openScript(name) {
 function newScript() {
   if (!confirmDiscard()) return;
   ui.selected = null;
-  renderList();
+  calls.renderList();
   renderScript({
     name: '',
     source: 'Sub Main(Player As Long)\r\n\r\nEnd Sub\r\n',
@@ -254,7 +254,7 @@ function afterScriptChange(r) {
   ui.content.edited.scripts = [...edited];
   script.dirty = false;
   ui.selected = r.exists ? r.name : null;
-  renderList();
+  calls.renderList();
   if (r.exists) renderScript({name: r.name, source: r.source, edited: r.edited, original: r.original});
   else
     $('editor').replaceChildren(
@@ -338,3 +338,6 @@ function hookHelp(n) {
 }
 
 export {confirmDiscard, newScript, openScript, script};
+
+// Called from lower parts through calls (inspector/calls.mjs).
+Object.assign(calls, {openScript});
