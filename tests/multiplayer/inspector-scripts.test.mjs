@@ -178,3 +178,37 @@ test('new scripts become live hooks, and saving an empty script deletes it', asy
       name,
     );
 });
+
+test("the script search finds text in every script's lines, edits included, for staff only", async t => {
+  const api = await start(t);
+  const gm = await player(t, api, 'Searcher');
+  gm.session.access = 2;
+  const search = (who, text) =>
+    get(api, `/api/inspector/script-search?sessionId=${who}&text=${encodeURIComponent(text)}`);
+  // The death message on the ToF run: monster 104 (Touch of Frost) kills with this script.
+  const fank = await search(gm.id, 'touch of FANK');
+  assert.equal(fank.status, 200);
+  assert.deepEqual(
+    fank.data.matches.find(m => m.name === 'MONSTERKILL104'),
+    {
+      name: 'MONSTERKILL104',
+      line: 5,
+      text: 'PlayerMessage(Player, "You have been killed by a Touch of Fank!", BrightRed)',
+    },
+  );
+  // An edit is searched as it is now.
+  const source = (await get(api, `/api/inspector/script?sessionId=${gm.id}&name=USEOBJ1`)).data.source;
+  const saved = await api.post('/api/inspector/script-save', {
+    sessionId: gm.id,
+    name: 'USEOBJ1',
+    source: source.replace(/\r\n/, "\r\n' a searchable marker zqxj\r\n"),
+  });
+  assert.equal(saved.status, 200, JSON.stringify(saved.data));
+  assert.deepEqual(
+    (await search(gm.id, 'ZQXJ')).data.matches.map(m => [m.name, m.line]),
+    [['USEOBJ1', 2]],
+  );
+  assert.equal((await search(gm.id, 'x')).status, 400, 'too short');
+  const nobody = await player(t, api, 'Nobody');
+  assert.equal((await search(nobody.id, 'Fank')).status, 403, 'staff only');
+});

@@ -58,6 +58,8 @@ export async function inspectorRoutes(ctx, h) {
     if (route === 'reach' && !post) return await getReach(ctx, {data, json});
     if (route === 'map' && !post) return getMap(ctx, {data, json});
     if (route === 'script' && !post) return getScript(ctx, {data, json});
+    // Text in the scripts: every line that contains it (the Scripts tab's search).
+    if (route === 'script-search' && !post) return searchScripts(ctx, {data, json});
     // Syntax and compile check (the original client compiled with MBSC before upload).
     if (route === 'script-check' && post) return checkScriptSource(ctx, {data, json});
     // modProcess.bas Case 60 Change Script: access 2+, an empty script deletes it.
@@ -237,6 +239,34 @@ function getScript(ctx, {data, json}) {
     edited: Object.hasOwn(contentEdits.scripts, name),
     original: originalScripts.has(name),
   });
+}
+
+// GET script-search?text=: the lines of the scripts (as they are now, edits included) that contain
+// the text, ignoring case: [{name, line, text}], at most 300 (truncated says if there were more).
+const SEARCH_LIMIT = 300;
+function searchScripts(ctx, {data, json}) {
+  const {presentHooks, scriptSource} = ctx;
+  const text = String(data.text ?? '');
+  if (text.trim().length < 2 || text.length > 100)
+    throw new HttpError(400, 'Search for 2 to 100 characters.');
+  const want = text.toLowerCase(),
+    matches = [];
+  let truncated = false;
+  for (const name of [...presentHooks].sort()) {
+    const source = scriptSource(name);
+    if (!source?.toLowerCase().includes(want)) continue;
+    const lines = source.split(/\r?\n/);
+    for (let i = 0; i < lines.length; i++)
+      if (lines[i].toLowerCase().includes(want)) {
+        if (matches.length === SEARCH_LIMIT) {
+          truncated = true;
+          break;
+        }
+        matches.push({name, line: i + 1, text: lines[i].trim().slice(0, 200)});
+      }
+    if (truncated) break;
+  }
+  return json(200, {text, matches, truncated});
 }
 
 // POST script-check: the checker's diagnostics for a source.

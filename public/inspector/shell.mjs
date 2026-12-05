@@ -14,6 +14,48 @@ function edited(kind, id) {
   return ui.content.edited[kind]?.includes(id);
 }
 
+// The Scripts tab's search also finds text inside the scripts (2+ characters): the lines that
+// contain it, under the names that match; a click opens the script with the text selected.
+let textTimer = null;
+function scriptTextResults() {
+  const text = ui.filter.trim();
+  if (text.length < 2) return [];
+  const found = ui.scriptText;
+  if (found?.text !== text) {
+    clearTimeout(textTimer);
+    textTimer = setTimeout(async () => {
+      try {
+        const r = await api('/api/inspector/script-search?text=' + encodeURIComponent(text));
+        if (ui.tab === 'scripts' && ui.filter.trim() === text) {
+          ui.scriptText = r;
+          renderList();
+        }
+      } catch (e) {
+        toast(e.message, true);
+      }
+    }, 250);
+    return [h('li', {class: 'list-heading'}, 'Searching the scripts’ text…')];
+  }
+  const head = found.matches.length
+    ? `Text in scripts: ${found.matches.length}${found.truncated ? '+' : ''} line${found.matches.length === 1 ? '' : 's'}`
+    : 'No script contains this text';
+  return [
+    h('li', {class: 'list-heading'}, head),
+    ...found.matches.map(m =>
+      h(
+        'li',
+        {
+          class: 'text-match',
+          title: `${m.name}, line ${m.line}`,
+          onclick: () => openScript(m.name, {line: m.line, text}),
+        },
+        h('span', {class: 'name'}, `${m.name}:${m.line}`),
+        h('span', {class: 'muted snippet'}, m.text),
+      ),
+    ),
+  ];
+}
+
 function renderList() {
   const list = $('list'),
     f = ui.filter.toLowerCase();
@@ -35,6 +77,7 @@ function renderList() {
             edits.has(n) ? h('span', {class: 'edited'}, 'edited') : null,
           ),
         ),
+      ...scriptTextResults(),
     );
     return;
   }
@@ -108,7 +151,9 @@ function switchTab(next) {
       ? 'Flag number or script name'
       : ui.tab === 'maps'
         ? 'Name, map or original map number (#123)'
-        : 'Search by name or number';
+        : ui.tab === 'scripts'
+          ? 'Script name, or text in the scripts'
+          : 'Search by name or number';
   worldView.dirty = false;
   $('editor').replaceChildren(
     h(

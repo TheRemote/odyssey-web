@@ -21,13 +21,19 @@ function confirmDiscard() {
   return !script.dirty || confirm(`Discard unsaved changes to ${script.name || 'the new script'}?`);
 }
 
-async function openScript(name) {
+// find: {line, text} from the text search: the script opens with that text selected.
+async function openScript(name, find = null) {
   if (!confirmDiscard()) return;
   ui.selected = name;
   calls.renderList();
   try {
     const r = await api('/api/inspector/script' + q({name}));
     renderScript({name: r.name, source: r.source, edited: r.edited, original: r.original});
+    if (find) {
+      const row = r.source.split(/\r?\n/)[find.line - 1] ?? '',
+        at = row.toLowerCase().indexOf(find.text.toLowerCase());
+      jumpTo(find.line, at + 1, at >= 0 ? find.text.length : 0);
+    }
   } catch (e) {
     toast(e.message, true);
   }
@@ -182,7 +188,7 @@ function showErrors(errors) {
   );
 }
 
-function jumpTo(line, column) {
+function jumpTo(line, column, length = 0) {
   const area = $('script-source');
   if (!area) return;
   const rows = area.value.split('\n');
@@ -190,7 +196,7 @@ function jumpTo(line, column) {
   for (let i = 0; i < Math.min(line - 1, rows.length); i++) at += rows[i].length + 1;
   at += Math.max(0, Math.min(column - 1, (rows[line - 1] ?? '').length));
   area.focus();
-  area.setSelectionRange(at, at);
+  area.setSelectionRange(at, at + length);
   const lineHeight = parseFloat(getComputedStyle(area).lineHeight) || 17;
   area.scrollTop = Math.max(0, (line - 4) * lineHeight);
 }

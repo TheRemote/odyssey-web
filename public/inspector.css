@@ -686,3 +686,18 @@ ul.plain li {
   flex: 1;
   min-width: 200px;
 }
+/* Script text search: the script and line, then the line itself. */
+.list li.text-match {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 1px;
+}
+.list li.text-match .name {
+  font-variant-numeric: tabular-nums;
+}
+.list li.text-match .snippet {
+  font: 11px var(--mono, monospace);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
