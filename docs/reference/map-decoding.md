@@ -58,10 +58,10 @@ From the project root:
 ```sh
 mkdir -p data/source/maps data/source/game/maps data/source/decoded-maps
 cc -Wall -Wextra tools/extract_maps.c \
-  -I/home/james/.local/mdb/extract/usr/include \
+  -I$HOME/.local/mdb/extract/usr/include \
   $(pkg-config --cflags --libs glib-2.0) \
-  -L/home/james/.local/mdb/extract/usr/lib/x86_64-linux-gnu \
-  -Wl,-rpath,/home/james/.local/mdb/extract/usr/lib/x86_64-linux-gnu \
+  -L$HOME/.local/mdb/extract/usr/lib/x86_64-linux-gnu \
+  -Wl,-rpath,$HOME/.local/mdb/extract/usr/lib/x86_64-linux-gnu \
   -lmdb -o tools/extract_maps
 tools/extract_maps originalsource/OdysseyClassic-master/Server/server.dat data/source/maps
 python tools/decode_maps.py data/source/maps data/source/game/maps data/source/decoded-maps

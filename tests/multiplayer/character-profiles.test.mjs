@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 async function start(t,saveFile=null){
- const server=await createServer({saveFile,random:()=>.99});await new Promise(r=>server.listen(0,'127.0.0.1',r));
+ const server=await createServer({devJump:true,saveFile,random:()=>.99});await new Promise(r=>server.listen(0,'127.0.0.1',r));
  let closed=false;const close=async()=>{if(closed)return;closed=true;server.closeAllConnections();await new Promise(r=>server.close(r));};t.after(close);
  const origin=`http://127.0.0.1:${server.address().port}`;
  const post=async(route,data)=>{const r=await fetch(origin+route,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});return {status:r.status,data:await r.json()};};
@@ -28,8 +28,8 @@ async function stream(t,api,id){
 test('old absent descriptions load without writes and malformed present descriptions fail closed',async t=>{
  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'profile-validation-'));t.after(()=>fs.rm(dir,{recursive:true,force:true}));const file=path.join(dir,'save.json'),api=await start(t,file);await player(api,'ProfileValid','Validate Fox',1);await api.close();
  const original=await fs.readFile(file,'utf8'),payload=JSON.parse(original);assert.equal(Object.hasOwn(payload.sessions[0][1],'description'),false);
- const loaded=await createServer({saveFile:file});await new Promise(r=>loaded.close(r));assert.equal(await fs.readFile(file,'utf8'),original);
- for(const description of [null,123,{},'x'.repeat(256),'tab\t']){const bad=structuredClone(payload);bad.sessions[0][1].description=description;const raw=JSON.stringify(bad);await fs.writeFile(file,raw);await assert.rejects(createServer({saveFile:file}),/Invalid saved session/);assert.equal(await fs.readFile(file,'utf8'),raw);}
+ const loaded=await createServer({devJump:true,saveFile:file});await new Promise(r=>loaded.close(r));assert.equal(await fs.readFile(file,'utf8'),original);
+ for(const description of [null,123,{},'x'.repeat(256),'tab\t']){const bad=structuredClone(payload);bad.sessions[0][1].description=description;const raw=JSON.stringify(bad);await fs.writeFile(file,raw);await assert.rejects(createServer({devJump:true,saveFile:file}),/Invalid saved session/);assert.equal(await fs.readFile(file,'utf8'),raw);}
 });
 
 test('description and look boundaries reject malformed input without altering text',async t=>{

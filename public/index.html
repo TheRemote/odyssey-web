@@ -23,10 +23,10 @@
             <label for="account-username">Name</label>
             <input id="account-username" name="username" minlength="3" maxlength="15" pattern="[A-Za-z][A-Za-z0-9_]{2,14}" autocomplete="username" required>
             <label for="account-password">Password</label>
-            <input id="account-password" name="password" type="password" maxlength="15" autocomplete="current-password" required>
+            <input id="account-password" name="password" type="password" maxlength="64" autocomplete="current-password" required>
             <div id="account-new-fields" class="account-new-fields" hidden>
               <label for="account-confirm">Confirm password</label>
-              <input id="account-confirm" name="confirm" type="password" maxlength="15" autocomplete="new-password">
+              <input id="account-confirm" name="confirm" type="password" minlength="8" maxlength="64" autocomplete="new-password">
               <label for="account-email">Email <span class="fine">(optional: to reset a forgotten password)</span></label>
               <input id="account-email" name="email" type="email" maxlength="254" autocomplete="email">
             </div>
@@ -39,11 +39,11 @@
           <div class="button-row"><button id="account-forgot" type="button" class="link-button">Forgot password?</button></div>
           <form id="reset-form" class="stack" hidden>
             <p class="fine">Choose a new password for <b id="reset-user"></b>.</p>
-            <label for="reset-new">New password</label><input id="reset-new" type="password" maxlength="15" autocomplete="new-password" required>
-            <label for="reset-confirm">Confirm new password</label><input id="reset-confirm" type="password" maxlength="15" autocomplete="new-password" required>
+            <label for="reset-new">New password</label><input id="reset-new" type="password" minlength="8" maxlength="64" autocomplete="new-password" required>
+            <label for="reset-confirm">Confirm new password</label><input id="reset-confirm" type="password" minlength="8" maxlength="64" autocomplete="new-password" required>
             <div class="button-row"><button id="reset-submit" type="submit" class="primary">Set new password</button></div>
           </form>
-          <p class="fine">Account names are 3–15 letters, numbers or underscores. Use a password you don’t use anywhere else.</p>
+          <p class="fine">Account names are 3–15 letters, numbers or underscores. Passwords are 8–64 characters and case-sensitive; use one you don’t use anywhere else.</p>
           <div id="login-news" class="login-news" hidden>
             <p id="welcome-online" class="welcome-online"></p>
             <p id="welcome-motd" class="welcome-motd"></p>
@@ -286,7 +286,7 @@
               <p class="fine">Optional. Used only to send you a link if you forget your password; nobody else sees it. Leave it blank to remove it.</p>
               <input class="account-username" type="text" name="username" autocomplete="username" hidden readonly tabindex="-1" aria-hidden="true">
               <label for="email-address">Email</label><input id="email-address" type="email" maxlength="254" autocomplete="email">
-              <label for="email-password">Password</label><input id="email-password" type="password" maxlength="15" autocomplete="current-password" required>
+              <label for="email-password">Password</label><input id="email-password" type="password" maxlength="64" autocomplete="current-password" required>
               <span id="email-feedback" class="fine" role="status" aria-live="polite"></span>
               <div class="button-row"><button id="email-submit" type="submit">Save email</button></div>
             </form>
@@ -295,9 +295,9 @@
             <legend>Change password</legend>
             <form id="password-change-form" class="stack">
               <input class="account-username" type="text" name="username" autocomplete="username" hidden readonly tabindex="-1" aria-hidden="true">
-              <label for="password-current">Current password</label><input id="password-current" type="password" maxlength="15" autocomplete="current-password" required>
-              <label for="password-new">New password</label><input id="password-new" type="password" maxlength="15" autocomplete="new-password" required>
-              <label for="password-confirm">Confirm new password</label><input id="password-confirm" type="password" maxlength="15" autocomplete="new-password" required>
+              <label for="password-current">Current password</label><input id="password-current" type="password" maxlength="64" autocomplete="current-password" required>
+              <label for="password-new">New password</label><input id="password-new" type="password" minlength="8" maxlength="64" autocomplete="new-password" required>
+              <label for="password-confirm">Confirm new password</label><input id="password-confirm" type="password" minlength="8" maxlength="64" autocomplete="new-password" required>
               <span id="password-feedback" class="fine" role="status" aria-live="polite"></span>
               <div class="button-row"><button id="password-submit" type="submit">Change password</button></div>
             </form>

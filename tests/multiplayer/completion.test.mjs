@@ -90,7 +90,7 @@ test('guild founders reset the guild kill and death totals',async t=>{
 
 test('accounts cannot be deleted from the game',async t=>{
   const api=await start(t);const a=await player(t,api,'Long Lived');
-  const r=await api.post('/api/account',{action:'delete',sessionId:a.id,password:'pw'});
+  const r=await api.post('/api/account',{action:'delete',sessionId:a.id,password:'pw-secret'});
   assert.equal(r.status,400);assert.ok(api.internals.sharedAccounts.accounts.has(a.username));assert.ok(api.internals.sessions.has(a.id));
 });
 

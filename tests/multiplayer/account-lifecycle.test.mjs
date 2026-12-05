@@ -6,7 +6,7 @@ import path from 'node:path';
 import {createServer} from '../../server.mjs';
 
 async function start(t,saveFile,options={}){
-  const server=await createServer({saveFile,random:()=>0.99,...options});
+  const server=await createServer({devJump:true,saveFile,random:()=>0.99,...options});
   await new Promise(r=>server.listen(0,'127.0.0.1',r));
   let closed=false;const close=async()=>{if(closed)return;closed=true;server.closeAllConnections();await new Promise(r=>server.close(r));};t.after(close);
   const origin=`http://127.0.0.1:${server.address().port}`;

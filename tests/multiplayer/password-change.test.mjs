@@ -6,7 +6,7 @@ import path from 'node:path';
 import {createServer} from '../../server.mjs';
 
 async function start(t,saveFile,options={}){
-  const server=await createServer({saveFile,random:()=>0.99,...options});
+  const server=await createServer({devJump:true,saveFile,random:()=>0.99,...options});
   await new Promise(r=>server.listen(0,'127.0.0.1',r));
   let closed=false;const close=async()=>{if(closed)return;closed=true;server.closeAllConnections();await new Promise(r=>server.close(r));};t.after(close);
   const origin=`http://127.0.0.1:${server.address().port}`;
@@ -52,7 +52,7 @@ test('authenticated password change revokes the old token and preserves the enti
  const changed=await api.post('/api/account',{action:'password',sessionId:id,currentPassword:credentials.password,newPassword:'NewPassword456'});assert.equal(changed.status,200);assert.equal(changed.data.ok,true);
  assert.equal((await api.state(id)).status,404);assert.equal((await api.post('/api/account',{action:'login',...credentials})).status,401);
  const controller2=new AbortController();t.after(()=>controller2.abort());const streamResp=await fetch(`${api.origin}/api/events?sessionId=${id}`,{signal:controller2.signal});assert.ok([404,409].includes(streamResp.status));
- const login=await api.post('/api/account',{action:'login',username:credentials.username,password:'newpassword456'});assert.equal(login.status,200);
+ const login=await api.post('/api/account',{action:'login',username:credentials.username,password:'NewPassword456'});assert.equal(login.status,200);
  const after=(await api.state(login.data.sessionId)).data;for(const key of ['state','character','inventory','bank','appearance'])assert.deepEqual(after[key],before[key],key);
  // Identity is kept; only the new-adventurer status (2) ends with the old session, as in the original.
  assert.deepEqual(after.identity,{...before.identity,status:0});assert.equal(before.identity.status,2);

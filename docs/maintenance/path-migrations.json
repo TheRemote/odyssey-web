@@ -1,6 +1,6 @@
 {
   "description": "Paths before cleanup (including interrupted feature moves) to feature-based destinations. @recovery paths are retained in the external recovery snapshot, not active project tools. Live saves and private corpus paths are deliberately unchanged.",
-  "recoverySnapshot": "/home/james/.hermes/cache/scratch/odyssey-layout-recovery-mibdfbtb",
+  "recoverySnapshot": "(local scratch snapshot, not kept)",
   "paths": {
     "tests/features/api/command-api.test.mjs": "tests/server/command-api.test.mjs",
     "tests/features/api/consumables-api.test.mjs": "tests/consumables/consumables-api.test.mjs",

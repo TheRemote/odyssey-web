@@ -4,7 +4,7 @@ import {createServer} from '../../server.mjs';
 import {WorldConnection} from '../../public/world-connection.mjs';
 
 test('every live gameplay endpoint acknowledges a commit and the event consumer reconstructs authoritative owned views',async t=>{
-  const server=await createServer({random:()=>0.99});await new Promise(r=>server.listen(0,'127.0.0.1',r));
+  const server=await createServer({devJump:true,random:()=>0.99});await new Promise(r=>server.listen(0,'127.0.0.1',r));
   const origin=`http://127.0.0.1:${server.address().port}`,controller=new AbortController();
   t.after(()=>{controller.abort();server.closeAllConnections();return new Promise(r=>server.close(r));});
   const post=async(path,data,status=200)=>{const r=await fetch(origin+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});assert.equal(r.status,status,path);return r.json();};

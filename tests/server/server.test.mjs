@@ -42,10 +42,10 @@ test('real HTTP API serves maps and per-account players without exposing private
 
 test('behind a trusted local proxy the client address is the last X-Forwarded-For entry',async t=>{
   const {createServer}=await import('../../server.mjs');
-  const make=async trustProxy=>{const server=await createServer({joinGame:false,exposeInternals:true,trustProxy});await new Promise(r=>server.listen(0,'127.0.0.1',r));t.after(()=>new Promise(r=>{server.closeAllConnections();server.close(r);}));return {server,origin:`http://127.0.0.1:${server.address().port}`};};
+  const make=async trustProxy=>{const server=await createServer({devJump:true,joinGame:false,exposeInternals:true,trustProxy});await new Promise(r=>server.listen(0,'127.0.0.1',r));t.after(()=>new Promise(r=>{server.closeAllConnections();server.close(r);}));return {server,origin:`http://127.0.0.1:${server.address().port}`};};
   const login=async(origin,xff,username)=>{
-    await fetch(origin+'/api/account',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'register',username,password:'pw'})});
-    const r=await fetch(origin+'/api/account',{method:'POST',headers:{'Content-Type':'application/json','X-Forwarded-For':xff},body:JSON.stringify({action:'login',username,password:'pw'})});
+    await fetch(origin+'/api/account',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'register',username,password:'pw-secret'})});
+    const r=await fetch(origin+'/api/account',{method:'POST',headers:{'Content-Type':'application/json','X-Forwarded-For':xff},body:JSON.stringify({action:'login',username,password:'pw-secret'})});
     const id=(await r.json()).sessionId;
     // The address is recorded when the event stream connects (GetPlayerIP).
     const controller=new AbortController();t.after(()=>controller.abort());
@@ -61,7 +61,7 @@ test('behind a trusted local proxy the client address is the last X-Forwarded-Fo
 
 test('map music streams byte ranges and revalidates (a replaced track reaches everyone)',async t=>{
   const {createServer}=await import('../../server.mjs');
-  const server=await createServer({joinGame:false});await new Promise(r=>server.listen(0,'127.0.0.1',r));
+  const server=await createServer({devJump:true,joinGame:false});await new Promise(r=>server.listen(0,'127.0.0.1',r));
   t.after(()=>new Promise(r=>{server.closeAllConnections();server.close(r);}));
   const origin=`http://127.0.0.1:${server.address().port}`;
   const whole=await fetch(origin+'/music/mus2.opus');assert.equal(whole.status,200);assert.equal(whole.headers.get('accept-ranges'),'bytes');assert.match(whole.headers.get('cache-control'),/no-cache/);const etag=whole.headers.get('etag');assert.ok(etag);

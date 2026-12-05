@@ -92,8 +92,8 @@ test('guides on the site: /quests pages, the public guide API, and the in-game r
   const origin=`http://127.0.0.1:${server.address().port}`;
   const call=async(route,body)=>{const r=await fetch(origin+route,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{});return {status:r.status,data:await r.json().catch(()=>null)};};
   const user=`g${crypto.randomUUID().replaceAll('-','').slice(0,12)}`;
-  await call('/api/account',{action:'register',username:user,password:'pw'});
-  const gm=(await call('/api/account',{action:'login',username:user,password:'pw'})).data.sessionId;server.internals.sessions.get(gm).access=2;
+  await call('/api/account',{action:'register',username:user,password:'pw-secret'});
+  const gm=(await call('/api/account',{action:'login',username:user,password:'pw-secret'})).data.sessionId;server.internals.sessions.get(gm).access=2;
   const {data:{record}}=await call('/api/inspector/new',{sessionId:gm,kind:'quests'});
   Object.assign(record,{name:"Lord Bob's Errand",description:'Visit Lord Bob.',minLevel:3,pk:false});
   assert.equal((await call('/api/inspector/save',{sessionId:gm,kind:'quests',id:record.id,record})).status,200);
@@ -143,8 +143,8 @@ test('guides are kept on disk: a restart with nothing changed uses them; a chang
     const stop=()=>new Promise(r=>{server.closeAllConnections();server.close(r);});return {server,call,stop};};
   let {server,call,stop}=await start();
   const user=`k${crypto.randomUUID().replaceAll('-','').slice(0,12)}`;
-  await call('/api/account',{action:'register',username:user,password:'pw'});
-  const gm=(await call('/api/account',{action:'login',username:user,password:'pw'})).data.sessionId;server.internals.sessions.get(gm).access=2;
+  await call('/api/account',{action:'register',username:user,password:'pw-secret'});
+  const gm=(await call('/api/account',{action:'login',username:user,password:'pw-secret'})).data.sessionId;server.internals.sessions.get(gm).access=2;
   const {data:{record}}=await call('/api/inspector/new',{sessionId:gm,kind:'quests'});
   Object.assign(record,{name:'Kept Errand',description:'Visit Lord Bob.',minLevel:3,pk:false});
   assert.equal((await call('/api/inspector/save',{sessionId:gm,kind:'quests',id:record.id,record})).status,200);

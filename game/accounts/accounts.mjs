@@ -3,7 +3,14 @@
 import {randomBytes,scryptSync,scrypt,timingSafeEqual,randomUUID,createHash} from 'node:crypto';
 const scryptAsync=(password,salt,len)=>new Promise((ok,fail)=>scrypt(password,salt,len,(error,key)=>error?fail(error):ok(key)));
 const USERNAME_PATTERN=/^[A-Za-z][A-Za-z0-9_]{2,14}$/;
-const PASSWORD_MAX=15;
+// Passwords are case-sensitive, up to 64 characters (a new one at least 8). The original
+// game upper-cased passwords and allowed 15: hashes made that way ("scrypt$") still sign in,
+// and are replaced with an exact-case hash ("scrypt2$") at the next successful sign-in.
+const PASSWORD_MAX=64,PASSWORD_MIN_NEW=8;
+const LEGACY='scrypt',CURRENT='scrypt2';
+const hashInput=(password,tag)=>tag===LEGACY?password.toUpperCase():password;
+// Checked when a name has no account, so a wrong name costs the same time as a wrong password.
+const DUMMY_HASH=`${CURRENT}$${'0'.repeat(32)}$${'0'.repeat(64)}`;
 const TTL=30*24*60*60*1000;
 // An optional email for account recovery (a web-port addition): plain address form, 254 at most.
 const EMAIL_PATTERN=/^[^\s@<>()\[\],;:"]+@[^\s@<>()\[\],;:"]+\.[A-Za-z]{2,}$/;
@@ -22,26 +29,31 @@ export class SharedAccounts {
   passKey(password){return sha256(String(password));}
   async preverify(password,hash){
     if(typeof password!=='string'||typeof hash!=='string')return;
-    const [,salt,key]=hash.split('$');if(!salt||!key)return;
-    try{const k=await scryptAsync(password.toUpperCase(),salt,32);if(timingSafeEqual(k,Buffer.from(key,'hex')))(this.verified??=new Map()).set(`${hash}:${this.passKey(password)}`,Date.now()+10000);}catch{}
+    const [tag,salt,key]=hash.split('$');if(!salt||!key)return;
+    try{const k=await scryptAsync(hashInput(password,tag),salt,32);if(timingSafeEqual(k,Buffer.from(key,'hex')))(this.verified??=new Map()).set(`${hash}:${this.passKey(password)}`,Date.now()+10000);}catch{}
   }
   async prehash(password){
     if(typeof password!=='string')return;const salt=randomBytes(16).toString('hex');
-    try{const k=await scryptAsync(password.toUpperCase(),salt,32);(this.prehashed??=new Map()).set(this.passKey(password),{value:`scrypt$${salt}$${k.toString('hex')}`,until:Date.now()+10000});}catch{}
+    try{const k=await scryptAsync(password,salt,32);(this.prehashed??=new Map()).set(this.passKey(password),{value:`${CURRENT}$${salt}$${k.toString('hex')}`,until:Date.now()+10000});}catch{}
   }
   hashPassword(password){
     const key=this.passKey(password),ready=this.prehashed?.get(key);
     if(ready){this.prehashed.delete(key);if(ready.until>Date.now())return ready.value;}
     const salt=randomBytes(16).toString('hex');
-    return `scrypt$${salt}$${scryptSync(password.toUpperCase(),salt,32).toString('hex')}`;
+    return `${CURRENT}$${salt}$${scryptSync(password,salt,32).toString('hex')}`;
+  }
+  // The same work as checking a password, for a name with no account (no timing difference).
+  async verifyNothing(password){if(typeof password==='string')await this.preverify(password,DUMMY_HASH);}
+  // A hash made the original game's way (upper-cased): replaced after a correct sign-in.
+  isLegacyHash(hash){return typeof hash==='string'&&hash.startsWith(`${LEGACY}$`);
   }
   verifyPassword(password,hash){
-    const [,salt,key]=hash.split('$');
-    if(!salt||!key)return false;
+    const [tag,salt,key]=hash.split('$');
+    if(!salt||!key||(tag!==LEGACY&&tag!==CURRENT))return false;
     const memo=`${hash}:${this.passKey(password)}`,until=this.verified?.get(memo);
     if(until!==undefined){if(until>Date.now())return true;this.verified.delete(memo);}
     if(this.verified?.size>1000)for(const [k,t] of this.verified)if(t<=Date.now())this.verified.delete(k);
-    return timingSafeEqual(scryptSync(password.toUpperCase(),salt,32),Buffer.from(key,'hex'));
+    return timingSafeEqual(scryptSync(hashInput(password,tag),salt,32),Buffer.from(key,'hex'));
   }
   validateUsername(username){
     if(!username||typeof username!=='string')return 'Username is required.';
@@ -53,10 +65,16 @@ export class SharedAccounts {
     if(password.length>PASSWORD_MAX)return `Password must be ${PASSWORD_MAX} characters or fewer.`;
     return null;
   }
+  // A password being set (new account, change, reset).
+  validateNewPassword(password){
+    const err=this.validatePassword(password);if(err)return err;
+    if(password.length<PASSWORD_MIN_NEW)return `Password must be at least ${PASSWORD_MIN_NEW} characters.`;
+    return null;
+  }
   create(username,password,email=''){
     const userErr=this.validateUsername(username);
     if(userErr)return {ok:false,message:userErr};
-    const passErr=this.validatePassword(password);
+    const passErr=this.validateNewPassword(password);
     if(passErr)return {ok:false,message:passErr};
     const lower=username.toLowerCase();
     if(this.accounts.has(lower))return {ok:false,message:'Username already exists.'};
@@ -76,6 +94,7 @@ export class SharedAccounts {
     const lower=username.toLowerCase();
     const account=this.accounts.get(lower);
     if(!account||!this.verifyPassword(password,account.passwordHash))return {ok:false,message:'Invalid username or password.'};
+    if(this.isLegacyHash(account.passwordHash))account.passwordHash=this.hashPassword(password); // now case-sensitive, as typed
     // Kick existing sessions for this account
     if(account.activeSessions){
       for(const sid of account.activeSessions){
@@ -125,7 +144,7 @@ export class SharedAccounts {
     if(!reset||reset.until<this.now())return fail;
     const a=Buffer.from(sha256(token),'hex'),b=Buffer.from(reset.hash,'hex');
     if(a.length!==b.length||!timingSafeEqual(a,b))return fail;
-    const err=this.validatePassword(newPassword);if(err)return {ok:false,message:err};
+    const err=this.validateNewPassword(newPassword);if(err)return {ok:false,message:err};
     account.passwordHash=this.hashPassword(newPassword);delete account.reset;
     const revoked=[...(account.activeSessions??[])];for(const id of revoked)this.logout(id);
     return {ok:true,revoked,username:account.username};
@@ -133,7 +152,8 @@ export class SharedAccounts {
   changePassword(sessionId,currentPassword,newPassword){
     const session=this.sessions.get(sessionId),account=session?this.accounts.get(session.accountUsername):null;
     if(!account||!account.activeSessions?.has(sessionId)||this.now()-session.touched>TTL)return {ok:false,message:'Session expired. Please log in again.'};
-    if(this.validatePassword(currentPassword)||this.validatePassword(newPassword))return {ok:false,message:'Passwords must contain 1–15 characters.'};
+    if(this.validatePassword(currentPassword))return {ok:false,message:'Current password is incorrect.'};
+    const err=this.validateNewPassword(newPassword);if(err)return {ok:false,message:err};
     if(!this.verifyPassword(currentPassword,account.passwordHash))return {ok:false,message:'Current password is incorrect.'};
     const passwordHash=this.hashPassword(newPassword),revoked=[...account.activeSessions];
     account.passwordHash=passwordHash;
@@ -206,7 +226,7 @@ export class SharedAccounts {
     const entries=Object.entries(data.accounts),tokens=Object.entries(data.sessions);
     if(entries.length>2048||tokens.length>2048)invalid();
     for(const [lower,acc] of entries){
-      if(!record(acc)||this.validateUsername(acc.username)||lower!==acc.username.toLowerCase()||!/^scrypt\$[0-9a-f]{32}\$[0-9a-f]{64}$/.test(acc.passwordHash)||typeof acc.email!=='string'||acc.email.length>255||!Number.isInteger(acc.access)||acc.access<0||acc.access>255||!Number.isFinite(acc.createdAt)||!Array.isArray(acc.activeSessions)||acc.activeSessions.length>1)invalid();
+      if(!record(acc)||this.validateUsername(acc.username)||lower!==acc.username.toLowerCase()||!/^scrypt2?\$[0-9a-f]{32}\$[0-9a-f]{64}$/.test(acc.passwordHash)||typeof acc.email!=='string'||acc.email.length>255||!Number.isInteger(acc.access)||acc.access<0||acc.access>255||!Number.isFinite(acc.createdAt)||!Array.isArray(acc.activeSessions)||acc.activeSessions.length>1)invalid();
       if(Object.hasOwn(acc,'player')&&!record(acc.player))invalid();
       for(const id of acc.activeSessions)if(!idPattern.test(id)||data.sessions[id]?.accountUsername!==lower)invalid();
     }

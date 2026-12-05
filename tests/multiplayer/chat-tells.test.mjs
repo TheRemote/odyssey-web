@@ -7,7 +7,7 @@ import {createServer} from '../../server.mjs';
 import {reduceWorldEvents} from '../../public/world-protocol.mjs';
 
 async function start(t,saveFile=null){
- const server=await createServer({saveFile,random:()=>.99,joinGame:false});await new Promise(r=>server.listen(0,'127.0.0.1',r));
+ const server=await createServer({devJump:true,saveFile,random:()=>.99,joinGame:false});await new Promise(r=>server.listen(0,'127.0.0.1',r));
  let closed=false;const close=async()=>{if(closed)return;closed=true;server.closeAllConnections();await new Promise(r=>server.close(r));};t.after(close);
  const origin=`http://127.0.0.1:${server.address().port}`;
  const post=async(route,data)=>{const r=await fetch(origin+route,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});return {status:r.status,data:await r.json()};};

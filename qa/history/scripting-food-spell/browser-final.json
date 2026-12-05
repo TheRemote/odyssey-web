@@ -1,8 +1,0 @@
-{
-  "origin": "http://127.0.0.1:8092",
-  "postRestartOriginalUIDenial": true,
-  "inventoryUnchanged": true,
-  "stateUnchanged": true,
-  "errorsDuringPostRestartDenialAndPolling": [],
-  "fullHistoryErrorCapture": false
-}

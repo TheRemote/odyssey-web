@@ -55,7 +55,7 @@ odyssey-web/
     fixtures/                Original fixture inputs, unchanged
   tools/                     Extraction/export/audit commands
     debug/                   Manual diagnostic probes, not automated tests
-  qa/                        Reports; qa/scripting holds the current coverage summaries
+  qa/                        Local tool output (script coverage summaries); not kept in git
   .saves/                    Live saves, backups and archive (git-ignored, never served)
   originalsource/            OdysseyClassic VB6 source, read by exporters (git-ignored)
 ```
@@ -67,7 +67,7 @@ Moved on 2026-11-28 (old → new): `game/*.json` → `data/game/`; `maps-decoded
 `data/source/maps/`; `.private/batch06/memos/` → `data/source/script-memos/`; `data/Halls.csv`
 is exported to `data/game/halls.json`. The legacy `maps/` exports and the rest of `.private/`
 (work-batch reports, probes and old save snapshots) were archived to `.saves/archive/`.
-Paths in `docs/history/` and older `qa/` reports describe the layout of their time.
+Older agent briefs and QA reports were removed from the repository (they are in git history).
 
 ## Naming rules
 
@@ -105,7 +105,7 @@ root; exporters that promise cwd-independent execution are tested for it.
 Game data was consolidated under `data/` on 2026-11-28 (see the move list above).
 Live saves keep their `.saves/` names: renaming live storage is a separate migration.
 
-The old long README and roadmap are preserved under `docs/history/`. Original
+The old long README and roadmap are in git history (docs/history, removed). Original
 QA log/image/JSON bytes are retained, except mutable summaries can be refreshed
 by their tools. Documentation references and archived helper imports were
 updated. Historical browser helpers are not safe current-main test recipes and

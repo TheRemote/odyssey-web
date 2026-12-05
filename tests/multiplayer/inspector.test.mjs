@@ -19,8 +19,8 @@ async function start(t,saveFile){
 }
 async function staff(api,access=1){
   const username=`s${crypto.randomUUID().replaceAll('-','').slice(0,12)}`;
-  await api.call('/api/account',{action:'register',username,password:'pw'});
-  const id=(await api.call('/api/account',{action:'login',username,password:'pw'})).data.sessionId;
+  await api.call('/api/account',{action:'register',username,password:'pw-secret'});
+  const id=(await api.call('/api/account',{action:'login',username,password:'pw-secret'})).data.sessionId;
   api.internals.sessions.get(id).access=access;
   return id;
 }

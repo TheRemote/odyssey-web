@@ -91,7 +91,7 @@ async function body(req,limit=4096) {
   return parsed;
 }
 
-export async function createServer({warmQuestGuides=false,saveFile=null,publicRoot=path.join(ROOT,'public'),random=()=>Math.random(),testGrants=false,devJump=true,exposeInternals=false,joinGame=true,admins={},reconnectGrace=5000,trustProxy=false}={}) {
+export async function createServer({warmQuestGuides=false,saveFile=null,publicRoot=path.join(ROOT,'public'),random=()=>Math.random(),testGrants=false,devJump=false,exposeInternals=false,joinGame=true,admins={},reconnectGrace=5000,trustProxy=false}={}) {
   // The client's address. Behind a reverse proxy on this machine (Apache in front, the
   // game on 127.0.0.1) every request comes from loopback: with trustProxy, a loopback
   // request's address is the last X-Forwarded-For entry, the one the proxy added (a
@@ -1097,7 +1097,30 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
         durableCache.auth=seen.auth;durableCache.ids=seen.ids;
       }
       randomDraws=null;
-    }catch(error){randomReplay.unshift(...randomDraws);randomDraws=null;{if(inScope){for(const sid of inScope)sessions.delete(sid);}else sessions.clear();for(const [sid,s] of previous.sessions)sessions.set(sid,s);combatEngine.shared.maps=previous.shared.maps;combatEngine.shared.parameters=previous.shared.parameters;combatEngine.scriptFlags=previous.shared.scriptFlags;combatEngine.scriptIni=previous.shared.scriptIni;combatEngine.outdoorLight=previous.shared.outdoorLight;const guilds=new SharedGuilds({now:combatEngine.now});guilds.deserialize(previous.shared.guilds);combatEngine.shared.guilds=guilds;if(inScope){for(const [lower,a] of previous.shared.scopedAccounts)sharedAccounts.accounts.set(lower,a);}else sharedAccounts.deserialize(previous.shared.accounts);combatEngine.shared.accounts=sharedAccounts;combatEngine.shared.mapTicks=previous.shared.mapTicks;combatEngine.shared.ground.maps=previous.shared.ground.maps;combatEngine.shared.ground.now=previous.shared.ground.now;combatEngine.shared.ground.rng=previous.shared.ground.rng;combatEngine.shared.ground.resetTime=previous.shared.ground.resetTime;combatEngine.shared.doors.maps=previous.shared.doors.maps;combatEngine.shared.doors.now=previous.shared.doors.now;combatEngine.shared.doors.rng=previous.shared.doors.rng;
+    }catch(error){randomReplay.unshift(...randomDraws);
+      randomDraws=null;
+      {if(inScope){for(const sid of inScope)sessions.delete(sid);
+      }else sessions.clear();
+      for(const [sid,s] of previous.sessions)sessions.set(sid,s);
+      combatEngine.shared.maps=previous.shared.maps;
+      combatEngine.shared.parameters=previous.shared.parameters;
+      combatEngine.scriptFlags=previous.shared.scriptFlags;
+      combatEngine.scriptIni=previous.shared.scriptIni;
+      combatEngine.outdoorLight=previous.shared.outdoorLight;
+      const guilds=new SharedGuilds({now:combatEngine.now});
+      guilds.deserialize(previous.shared.guilds);
+      combatEngine.shared.guilds=guilds;
+      if(inScope){for(const [lower,a] of previous.shared.scopedAccounts)sharedAccounts.accounts.set(lower,a);
+      }else sharedAccounts.deserialize(previous.shared.accounts);
+      combatEngine.shared.accounts=sharedAccounts;
+      combatEngine.shared.mapTicks=previous.shared.mapTicks;
+      combatEngine.shared.ground.maps=previous.shared.ground.maps;
+      combatEngine.shared.ground.now=previous.shared.ground.now;
+      combatEngine.shared.ground.rng=previous.shared.ground.rng;
+      combatEngine.shared.ground.resetTime=previous.shared.ground.resetTime;
+      combatEngine.shared.doors.maps=previous.shared.doors.maps;
+      combatEngine.shared.doors.now=previous.shared.doors.now;
+      combatEngine.shared.doors.rng=previous.shared.doors.rng;
       // Re-alias every restored session's combat view onto the restored shared state.
       for(const s of sessions.values())if(s.combat){s.combat.maps=combatEngine.shared.maps;s.combat.parameters=combatEngine.shared.parameters;s.combat.monsters=combatEngine.shared.maps[s.combat.areaId]?.monsters??[];}
       combatEngine.rebind();}throw error;}
@@ -1148,8 +1171,29 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
     const open=combatEngine.shared.doors.listOpen(session.state.mapId);
     const ordinaryDoors=open.filter(d=>d.type==='ordinary').map(d=>d.key),unlockedDoors=open.filter(d=>d.type==='key').map(d=>d.key);
     const worldState=combatEngine.shared.world.getState(session.state.mapId);
-    return {identity:{...identity.describe(session),status:session.status??0},...({account:session.accountUsername?{username:sharedAccounts.getByUsername(session.accountUsername)?.username}:null,ok:true,event:'state',inspection:null,tells:[],mapChat:[],floatTexts:[],visualEffects:[],monsterAttacks:[],actorEvent:null,moveStep:null}),sessionId,...({revision:Math.max(revision,liveRuntime?.revision??0),worldEpoch,self:liveRuntime?.slot(session),players:liveRuntime?.peers(session)??[],projectiles:liveRuntime?.effects(session,projectiles)??[],mapRef:{id:map.id,version:versionOf(map.id)},worldState,guild:guildService.describe(session),outdoorLight:combatEngine.outdoorLight??0,clock:worldClock(),nextEvent:eventSummary(worldEvents()),spriteOverride:session.spriteOverride||0}),state:session.state,ordinaryDoors,projectileEffect:projectiles.describe(session),repair:repairs.describe(session,place),unlockedDoors,spells:spells.describe(session),skills:skillsEngine.describe(session),access:session.access??0,death:session.death?{...session.death,seconds:Math.max(0,Math.ceil((session.death.respawnAt-Date.now())/1000))}:null,inventory,groundItems:ground,shop:shops.describe(place),bank:(b=>b&&guildVaultView(session,b))(bankEngine.describe(session,place)),
-      zone:{name:zone.name,music:zone.music,flags:zone.flags,flags2:zone.flags2},party:parties.describe(session),questState:{version:questsVersion,completed:session.quests?.completed.length??0,waypoint:session.quests?.waypoint??0},npcs:(map.npcs??[]).filter(n=>inSight(x,y,n.x,n.y)).map(n=>{const def=npcDef(n.npc);return {id:n.id,npc:n.npc,name:npcName(n.npc),x:n.x,y:n.y,radius:n.radius,greeting:def?.greeting??'',talk:(def?.sayings??[]).filter(t=>typeof t==='string'&&t.trim()).length};}),character:charactersEngine.describe(session),appearance:appearance.describe(session),combat,persistence:saveFile?'local':'memory',message:'',...extra};
+    return {identity:{...identity.describe(session),status:session.status??0},
+      ...({account:session.accountUsername?{username:sharedAccounts.getByUsername(session.accountUsername)?.username}:null,ok:true,event:'state',inspection:null,tells:[],mapChat:[],floatTexts:[],visualEffects:[],monsterAttacks:[],actorEvent:null,moveStep:null}),
+      sessionId,
+      ...({revision:Math.max(revision,liveRuntime?.revision??0),worldEpoch,self:liveRuntime?.slot(session),players:liveRuntime?.peers(session)??[],projectiles:liveRuntime?.effects(session,projectiles)??[],mapRef:{id:map.id,version:versionOf(map.id)},worldState,guild:guildService.describe(session),outdoorLight:combatEngine.outdoorLight??0,clock:worldClock(),nextEvent:eventSummary(worldEvents()),spriteOverride:session.spriteOverride||0}),
+      state:session.state,
+      ordinaryDoors,
+      projectileEffect:projectiles.describe(session),
+      repair:repairs.describe(session,place),
+      unlockedDoors,
+      spells:spells.describe(session),
+      skills:skillsEngine.describe(session),
+      access:session.access??0,
+      death:session.death?{...session.death,seconds:Math.max(0,Math.ceil((session.death.respawnAt-Date.now())/1000))}:null,
+      inventory,
+      groundItems:ground,
+      shop:shops.describe(place),
+      bank:(b=>b&&guildVaultView(session,b))(bankEngine.describe(session,place)),
+      zone:{name:zone.name,
+        music:zone.music,
+        flags:zone.flags,
+        flags2:zone.flags2},party:parties.describe(session),questState:{version:questsVersion,
+        completed:session.quests?.completed.length??0,
+        waypoint:session.quests?.waypoint??0},npcs:(map.npcs??[]).filter(n=>inSight(x,y,n.x,n.y)).map(n=>{const def=npcDef(n.npc);return {id:n.id,npc:n.npc,name:npcName(n.npc),x:n.x,y:n.y,radius:n.radius,greeting:def?.greeting??'',talk:(def?.sayings??[]).filter(t=>typeof t==='string'&&t.trim()).length};}),character:charactersEngine.describe(session),appearance:appearance.describe(session),combat,persistence:saveFile?'local':'memory',message:'',...extra};
   }
   function advanceSession(session,tick=Date.now(),frameCombat=null){
     const shot=projectiles.advance(session,maps.get(session.state.mapId));
@@ -1442,7 +1486,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
         if(data.action==='password'){
           const s=getSession(data.sessionId);
           if(!s.accountUsername)throw new HttpError(409,'Attach this traveler to an account before changing its password.');
-          if(sharedAccounts.validatePassword(data.currentPassword)||sharedAccounts.validatePassword(data.newPassword))throw new HttpError(400,'Passwords must contain 1–15 characters.');
+          {const err=sharedAccounts.validatePassword(data.currentPassword)?'Current password is incorrect.':sharedAccounts.validateNewPassword(data.newPassword);if(err)throw new HttpError(400,err);}
           // Changing the password logs every session out: leave the game properly first.
           const holder=sharedAccounts.accounts.get(s.accountUsername);
           if(holder&&sharedAccounts.verifyPassword(data.currentPassword,holder.passwordHash))for(const id of [...(holder.activeSessions??[])])try{leaveGame(id);}catch(error){console.error(error);}
@@ -1494,7 +1538,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
         }
         // A new password with the emailed link; every session of the account is signed out.
         if(data.action==='reset'){
-          if(sharedAccounts.validatePassword(data.newPassword))throw new HttpError(400,'Passwords must contain 1–15 characters.');
+          {const err=sharedAccounts.validateNewPassword(data.newPassword);if(err)throw new HttpError(400,err);}
           const holder=typeof data.username==='string'?sharedAccounts.accounts.get(data.username.toLowerCase()):null;
           const before=[...(holder?.activeSessions??[])];
           const r=commit(null,()=>{
@@ -1510,9 +1554,10 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
         if(data.action==='register'){
           // New accounts are limited to 5 an hour per address: there are at most 2048 accounts,
           // and each costs a password hash, so unlimited sign-ups could fill them or tie up the server.
-          // (Not for the machine itself: a local server and the tests see only loopback.)
+          // (Not for the machine itself when it is not behind a proxy: a local server and the tests
+          // see only loopback. Behind one, loopback is the proxy itself and is limited like anyone.)
           const ip=clientIp(req),now=Date.now(),made=(registrations.get(ip)??[]).filter(t=>now-t<3600000);
-          if(made.length>=5&&!['127.0.0.1','::1'].includes(ip))throw new HttpError(429,'Too many new accounts from this address. Try again later.');
+          if(made.length>=5&&(trustProxy||!['127.0.0.1','::1'].includes(ip)))throw new HttpError(429,'Too many new accounts from this address. Try again later.');
           if(!sharedAccounts.validatePassword(data.password))await sharedAccounts.prehash(data.password); // hashed on the thread pool
           const result=commit(null,()=>{
             const created=sharedAccounts.create(data.username,data.password,data.email??'');if(!created.ok)throw new HttpError(400,created.message);
@@ -1522,18 +1567,27 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
           if(registrations.size>10000)for(const [k,list] of registrations)if(list.every(t=>now-t>=3600000))registrations.delete(k);
           return json(201,{ok:true,...result,message:'Account created. You may now log in.'});
         }
-        // Failed sign-ins are limited: 5 a minute per account, 20 a minute per address.
-        const now=Date.now(),throttleKeys=[[`user:${String(data.username).toLowerCase()}`,5],[`ip:${clientIp(req)}`,20]];
+        // Failed sign-ins: 5 a minute for one account from one address, 20 a minute from one address,
+        // then that pair or address waits a minute. Failures on an account from everywhere only slow
+        // its sign-ins down (up to 3 s each), never lock it: anyone could otherwise keep a player out
+        // just by knowing their name.
+        const now=Date.now(),user=String(data.username).toLowerCase(),ip=clientIp(req);
+        const throttleKeys=[[`pair:${user}|${ip}`,5],[`ip:${ip}`,20]],userKey=`user:${user}`;
         if(throttleKeys.some(([k])=>(loginFailures.get(k)?.until??0)>now))throw new HttpError(429,'Too many failed sign-ins. Wait a minute and try again.');
-        const existingAccount=sharedAccounts.accounts.get(String(data.username).toLowerCase());
+        const userFails=loginFailures.get(userKey),slow=userFails&&now-userFails.first<=60000?Math.min(3000,250*Math.max(0,userFails.count-5)):0;
+        if(slow)await new Promise(r=>setTimeout(r,slow));
+        const existingAccount=sharedAccounts.accounts.get(user);
         // The password is checked on the thread pool first; the checks below then find it ready.
-        if(existingAccount)await sharedAccounts.preverify(data.password,existingAccount.passwordHash);
+        // A name with no account costs the same hash (its answer time doesn't tell names apart).
+        if(existingAccount)await sharedAccounts.preverify(data.password,existingAccount.passwordHash);else await sharedAccounts.verifyNothing(data.password);
         if(!existingAccount||sharedAccounts.validatePassword(data.password)||!sharedAccounts.verifyPassword(data.password,existingAccount.passwordHash)){
-          for(const [k,limit] of throttleKeys){const r=loginFailures.get(k),rec=!r||now-r.first>60000?{count:0,first:now,until:0}:r;if(++rec.count>=limit)rec.until=now+60000;loginFailures.set(k,rec);}
+          for(const [k,limit] of [...throttleKeys,[userKey,Infinity]]){const r=loginFailures.get(k),rec=!r||now-r.first>60000?{count:0,first:now,until:0}:r;if(++rec.count>=limit)rec.until=now+60000;loginFailures.set(k,rec);}
           if(loginFailures.size>10000)for(const [k,r] of loginFailures)if(now-r.first>60000&&r.until<now)loginFailures.delete(k);
           throw new HttpError(401,'Invalid username or password.');
         }
         loginFailures.delete(throttleKeys[0][0]);
+        // An original-game (upper-cased) hash is replaced at this sign-in: made on the thread pool.
+        if(sharedAccounts.isLegacyHash(existingAccount.passwordHash))await sharedAccounts.prehash(data.password);
         const revoked=[...(sharedAccounts.getByUsername(data.username)?.activeSessions??[])];
         // Logging in again while online (the password was verified above): the old
         // session leaves the game first (PARTGAME, "has left the game!"), then its
@@ -2396,7 +2450,19 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
   // Keep idle connections (Apache's to this server, browsers' between moves) open a minute rather
   // than Node's 5 s, so they are reused instead of set up again; headers must arrive within it.
   server.keepAliveTimeout=65000;server.headersTimeout=66000;
-  {const close=server.close.bind(server);server.close=(...args)=>{flushLazySave();liveRuntime.stop();perf.stop();try{contentStore.flush();contentStore.background=false;}catch(error){console.error('Could not save content edits:',error.message);}return close(...args);};server.on('listening',()=>{contentStore.background=true;liveRuntime.start();if(warmQuestGuides)setTimeout(warmGuides,3000).unref?.();});server.on('close',()=>{liveRuntime.stop();if(guideSaveTimer){clearTimeout(guideSaveTimer);saveGuides();}});if(worldSaveInterval){server.on('close',()=>{if(worldSaveInterval){clearInterval(worldSaveInterval);perf.stop();worldSaveInterval=null;saveWorldNow();}});}}
+  {const close=server.close.bind(server);
+    server.close=(...args)=>{flushLazySave();
+    liveRuntime.stop();
+    perf.stop();
+    try{contentStore.flush();
+    contentStore.background=false;
+    }catch(error){console.error('Could not save content edits:',error.message);
+    }return close(...args);
+    };
+    server.on('listening',()=>{contentStore.background=true;liveRuntime.start();if(warmQuestGuides)setTimeout(warmGuides,3000).unref?.();});
+    server.on('close',()=>{liveRuntime.stop();if(guideSaveTimer){clearTimeout(guideSaveTimer);saveGuides();}});
+    if(worldSaveInterval){server.on('close',()=>{if(worldSaveInterval){clearInterval(worldSaveInterval);perf.stop();worldSaveInterval=null;saveWorldNow();}});
+    }}
   // Test/tooling only: never enabled by the production entry point.
   // For content tools: save a script edit as the inspector does (checked; an unchanged original
   // drops the edit). Returns {ok, errors}.

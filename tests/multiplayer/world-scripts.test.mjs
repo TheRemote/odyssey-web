@@ -19,8 +19,8 @@ async function start(t,options={}){
 }
 async function player(t,api,name){
   const username=`t${crypto.randomUUID().replaceAll('-','').slice(0,12)}`;
-  await api.post('/api/account',{action:'register',username,password:'pw'});
-  const id=(await api.post('/api/account',{action:'login',username,password:'pw'})).data.sessionId;
+  await api.post('/api/account',{action:'register',username,password:'pw-secret'});
+  const id=(await api.post('/api/account',{action:'login',username,password:'pw-secret'})).data.sessionId;
   await api.post('/api/character',{sessionId:id,classId:1});await api.post('/api/appearance',{sessionId:id,gender:0});await api.post('/api/identity',{sessionId:id,name});
   const controller=new AbortController();t.after(()=>controller.abort());
   const response=await fetch(`${api.origin}/api/events?sessionId=${id}`,{signal:controller.signal});

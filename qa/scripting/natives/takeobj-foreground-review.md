@@ -1,7 +1,0 @@
-# Foreground TakeObj review
-
-Completed foreground review against original Server/modScript.bas:436-472 and modServer.bas:154-163. Existing TakeObj implementation matches positive-amount physical/stack behavior: lowest unequipped slot only; insufficient first stack returns0 without searching/combining later stacks; physical removal returns1 regardless requested positive amount; stack subtraction returns amount. Partial removal preserves modifiers; full removal deletes the slot. Zero/negative amounts intentionally throw instead of reproducing original quantity vulnerabilities. Foreign authority/malformed context throw; later execution errors roll back nested aliases.
-
-Added two characterization tests in tests/scripting/natives/item-consumption-float-text.test.mjs for no stack aggregation/first-slot insufficiency and modifier/unrelated-slot preservation. Both passed immediately against existing implementation: no newly fixed defect, no production changes, no claim of a fresh RED/GREEN cycle. Previous implementation RED evidence remains qa/history/scripting-food-spell/red-takeobj.log.
-
-Fresh execution: native group7/7; full Node239/239; maps2/2. Logs /home/james/.hermes/cache/scratch/takeobj-review-full.log and takeobj-review-maps.log. No background workers, candidate launch, main requests or save changes made for this task. Other batch08 implementation/browser assertions remain separate from this review.

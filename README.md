@@ -9,7 +9,6 @@ See the [active full-game acceptance contract](docs/multiplayer/full-game-port.m
 - [Project layout and naming](docs/project-layout.md)
 - [Documentation index](docs/README.md)
 - [Scripting compatibility requirements](docs/scripting/compatibility-requirements.md)
-- [QA evidence and verification results](qa/README.md)
 
 ## Run
 
@@ -17,7 +16,7 @@ Requires Node.js 22+ and Python for extraction/map tests. No npm dependencies or
 build step are required.
 
 ```sh
-cd /home/james/odyssey-web
+cd odyssey-web
 npm start                 # http://127.0.0.1:8091/
 ODYSSEY_DEV=1 npm start   # also enables the developer map-jump tool (Options window)
 ```
@@ -218,7 +217,7 @@ data/
                   game/ (original 12x12 maps, scripts and positions before stitching)
 tools/            export/decode/audit tools; tools/debug/ manual probes
 tests/            node:test suites (npm test) and tests/maps (npm run test:maps)
-docs/  qa/        reference notes, history and QA reports
+docs/             reference notes (qa/: local tool output, not kept in git)
 .saves/           live saves, backups and the local archive (git-ignored)
 originalsource/   your OdysseyClassic VB6 source, read by some exporters (git-ignored)
 ```

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createServer} from '../../server.mjs';
 
 test('live move returns only a compact commit acknowledgement, not a world snapshot',async t=>{
-  const server=await createServer({});
+  const server=await createServer({devJump:true});
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   const origin=`http://127.0.0.1:${server.address().port}`;
   const controller=new AbortController();

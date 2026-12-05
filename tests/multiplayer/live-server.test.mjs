@@ -7,7 +7,7 @@ import {createServer} from '../../server.mjs';
 import {reduceWorldEvents} from '../../public/world-protocol.mjs';
 
 async function start(t,options={}){
-  const server=await createServer({...options});
+  const server=await createServer({devJump:true,...options});
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   t.after(()=>new Promise(resolve=>{server.closeAllConnections();server.close(resolve);}));
   const origin=`http://127.0.0.1:${server.address().port}`;

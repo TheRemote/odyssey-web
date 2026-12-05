@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync, chmodSync } from 'node:fs';
+import {mkdirSync, readFileSync, writeFileSync, chmodSync } from 'node:fs';
 import { lex, parse } from '../game/scripting/language.mjs';
 const corpus=JSON.parse(readFileSync(new URL('../data/game/scripts.json',import.meta.url)));
 const usage=new Map(), unknown=new Map();
@@ -29,7 +29,7 @@ const {createServer}=await import('../server.mjs');
 const implemented=new Set((await createServer({exposeInternals:true})).internals.combatEngine.scripts.runtime.registry.keys());
 const natives=[...usage].sort().map(([name,scripts])=>({...corpus.natives.find(n=>n.name.toUpperCase()===name),scripts:[...scripts].sort(),status:implemented.has(name)?'bounded single-player binding; see report':'unsupported: explicit runtime error'}));
 const report={schemaVersion:1,provenance:corpus.provenance,counts:{collected:rows.length,lexed:rows.filter(r=>r.lexed).length,parsed:rows.filter(r=>r.parsed).length,failed:rows.filter(r=>!r.parsed).length,diagnostics:rows.filter(r=>r.diagnostic).length,lines:rows.reduce((s,r)=>s+r.lines,0),empty:corpus.rows.filter(r=>!r.source.trim()).length,commentOnly:rows.filter(r=>r.commentOnly).length,nativeUsed:natives.length,nativeImplemented:natives.filter(n=>implemented.has(n.name.toUpperCase())).length,nativeUnsupported:natives.filter(n=>!implemented.has(n.name.toUpperCase())).length},rows,natives,unresolvedCalls:[...unknown].map(([name,scripts])=>({name,scripts:[...scripts]}))};
-const out=new URL('../qa/scripting/coverage-detail.json',import.meta.url);writeFileSync(out,JSON.stringify(report,null,2));
+mkdirSync(new URL('../qa/scripting/',import.meta.url),{recursive:true});const out=new URL('../qa/scripting/coverage-detail.json',import.meta.url);writeFileSync(out,JSON.stringify(report,null,2));
 writeFileSync(new URL('../qa/scripting/coverage-summary.json',import.meta.url),JSON.stringify({counts:report.counts,failures:rows.filter(r=>!r.parsed),nativeStatus:natives.map(({name,index,params,result,status})=>({name,index,params,result,status})),unresolvedCalls:report.unresolvedCalls},null,2)+'\n');
 console.log(JSON.stringify(report.counts));
 console.log(rows.filter(r=>!r.parsed).slice(0,20).map(r=>({name:r.name,...r.diagnostic})));

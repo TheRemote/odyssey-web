@@ -11,7 +11,7 @@ import {LiveServer} from '../../game/live/live-server.mjs';
 const json=f=>JSON.parse(readFileSync(new URL(f,import.meta.url),'utf8'));
 
 async function start(t){
-  const server=await createServer({random:()=>0.9,joinGame:false});
+  const server=await createServer({devJump:true,random:()=>0.9,joinGame:false});
   await new Promise(r=>server.listen(0,'127.0.0.1',r));
   t.after(()=>new Promise(r=>{server.closeAllConnections();server.close(r);}));
   const origin=`http://127.0.0.1:${server.address().port}`;
@@ -21,8 +21,8 @@ async function start(t){
 // A live player with a class, look and name, connected to the event stream.
 async function player(t,api,name,mapId){
   const username=`t${crypto.randomUUID().replaceAll('-','').slice(0,12)}`;
-  await api.post('/api/account',{action:'register',username,password:'pw'});
-  const id=(await api.post('/api/account',{action:'login',username,password:'pw'})).data.sessionId;
+  await api.post('/api/account',{action:'register',username,password:'pw-secret'});
+  const id=(await api.post('/api/account',{action:'login',username,password:'pw-secret'})).data.sessionId;
   await api.post('/api/character',{sessionId:id,classId:1});
   await api.post('/api/appearance',{sessionId:id,gender:0});
   await api.post('/api/identity',{sessionId:id,name});

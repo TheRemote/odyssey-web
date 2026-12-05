@@ -1,7 +1,0 @@
-# Foreground CreatePlayerFloatText review
-
-Compared handler Server/modScript.bas:1183-1186 and client opcode112 DirectXClient/modProcess.bas:1979-1985 with current native and renderer. Native uses actual map/position and color modulo16; renderer intentionally preserves original dropping of single-character text. ASCII-only text and negative-color rejection remain explicit compatibility restrictions. Output count20 and string4096 bounds are port safety policies, not claims of original server limits.
-
-Added characterization tests tests/scripting/natives/item-consumption-float-text.test.mjs: exactly20 effects accepted,21st throws and rolls back previous TakeObj mutation including external bag alias; retry emits only fresh output. Text4096 accepted,4097 rejects atomically after prior item consumption. All passed immediately against existing production code; no defect fixed or production change, no claim of new RED/GREEN implementation.
-
-Fresh native/renderer/durable integration12/12; full Node241/241; maps2/2. Durable test intentionally triggers EISDIR on isolated scratch save and verifies HTTP failure has no effects, items/HP/cooldown rollback, successful retry, other-session isolation and process-restart persistence. Expected error log is fault injection, not a failed test. Logs scratch/floattext-review-full.log and floattext-review-maps.log. No background worker, deployed candidate or main gameplay/save changes made. Tests use ephemeral loopback HTTP server and scratch fixtures only; no real-browser verification claimed for this foreground review.

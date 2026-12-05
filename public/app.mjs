@@ -2318,6 +2318,7 @@ $('account-form').addEventListener('submit',async e=>{
   e.preventDefault();if(busy)return;
   if(startupRunning){$('account-status').textContent='Loading…';await startupDone;if(busy||startupRunning)return;}
   const username=$('account-username').value,password=$('account-password').value,register=accountMode==='new';
+  if(register&&password.length<8){const st=$('account-status');st.textContent='Choose a password of at least 8 characters.';st.classList.add('error');return;}
   if(register&&password!==$('account-confirm').value){const st=$('account-status');st.textContent='The passwords don’t match.';st.classList.add('error');return;}
   const status=$('account-status');status.classList.remove('error');status.textContent=register?'Creating account…':'Logging in…';
   for(const id of ['account-login','account-register'])$(id).disabled=true;

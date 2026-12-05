@@ -22,5 +22,5 @@ for(const name of roots){
  try{const r=scripts.execute(name,c);results.push({name,status:'one-context-execution',value:r.value,sources:r.provenance,scheduledTimers:c.runtimeTimers.filter(Boolean).map(t=>({name:t.name,due:t.due}))});}
  catch(e){results.push({name,status:'explicit-failure',error:e.message});}
 }
-const out=new URL('qa/maintenance/monster-system/services-hook-probe.json',root);fs.writeFileSync(out,JSON.stringify(results,null,2),{mode:0o600});
+fs.mkdirSync(new URL('qa/maintenance/monster-system/',root),{recursive:true});const out=new URL('qa/maintenance/monster-system/services-hook-probe.json',root);fs.writeFileSync(out,JSON.stringify(results,null,2),{mode:0o600});
 console.log(JSON.stringify({scope:'one synthetic level1 non-guild context per root; not complete source coverage',roots:roots.length,executed:results.filter(r=>r.status==='one-context-execution').length,failures:results.filter(r=>r.status==='explicit-failure').map(({name,error})=>({name,error}))},null,2));

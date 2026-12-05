@@ -9,7 +9,7 @@ const legacy=JSON.parse(readFileSync(new URL('../../data/game/legacy.json',impor
 export function at(map,x=0,y=0){const l=legacy[map];return l?{mapId:l.map,x:l.x+x,y:l.y+y}:{mapId:map,x,y};} // other numbers: blank maps
 
 export async function start(t,options={}){
-  const server=await createServer({random:()=>0.9,exposeInternals:true,joinGame:false,...options});
+  const server=await createServer({random:()=>0.9,exposeInternals:true,joinGame:false,devJump:true,...options});
   await new Promise(r=>server.listen(0,'127.0.0.1',r));
   let closed=false;
   const stop=()=>closed?Promise.resolve():new Promise(r=>{closed=true;server.closeAllConnections();server.close(r);});
@@ -21,8 +21,8 @@ export async function start(t,options={}){
 
 // Registers (or logs back in), picks a class and name, and joins the world.
 export async function player(t,api,name,{classId=1,username=`t${crypto.randomUUID().replaceAll('-','').slice(0,12)}`,register=true}={}){
-  if(register)await api.post('/api/account',{action:'register',username,password:'pw'});
-  const login=await api.post('/api/account',{action:'login',username,password:'pw'});
+  if(register)await api.post('/api/account',{action:'register',username,password:'pw-secret'});
+  const login=await api.post('/api/account',{action:'login',username,password:'pw-secret'});
   if(login.status!==200)throw new Error(`login failed: ${JSON.stringify(login.data)}`);
   const id=login.data.sessionId;
   if(register){

@@ -30,7 +30,7 @@ natural browser rewards. General VM/party/guild/artifacts/high-level death/rings
 remain unsupported. Old sections below retain source anchors and milestone
 history, not a claim that these newly implemented mechanics are still blocked.
 
-This document began as a catalog/source audit. Current scope: class-derived stats, plain type1 weapon wear, map119 Wolf Rat and map20 Sand Nymph combat with value loot. Read qa/history/monsters-consumables-persistence/source-notes.md for fresh case-insensitive hook corrections and current boundaries. Earlier QA reports are historical. Original source is read-only at `/home/james/Downloads/OdysseyClassic-master`. All VB6 anchors below are relative to that root. Public catalogs contain no scripts, bytecode, accounts or private database rows.
+This document began as a catalog/source audit. Current scope: class-derived stats, plain type1 weapon wear, map119 Wolf Rat and map20 Sand Nymph combat with value loot. Read qa/history/monsters-consumables-persistence/source-notes.md for fresh case-insensitive hook corrections and current boundaries. Earlier QA reports are historical. Original source is read-only at `the original OdysseyClassic source checkout`. All VB6 anchors below are relative to that root. Public catalogs contain no scripts, bytecode, accounts or private database rows.
 
 ## Implemented AI slice and deviations
 

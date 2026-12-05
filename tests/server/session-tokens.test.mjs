@@ -46,13 +46,14 @@ test('the connection opens its stream with a ticket and, after an error, reconne
   d.connect('gone');await new Promise(r=>setTimeout(r,0));assert.equal(statuses.at(-1),'logged-out');
 });
 
-test('new accounts are limited to 5 an hour per address (behind the proxy; not for loopback)',async t=>{
+test('new accounts are limited to 5 an hour per address (behind the proxy, loopback included)',async t=>{
   const api=await start(t,{trustProxy:true});
-  const register=(name,ip)=>fetch(api.origin+'/api/account',{method:'POST',headers:{'Content-Type':'application/json','X-Forwarded-For':ip},body:JSON.stringify({action:'register',username:name,password:'pw'})}).then(r=>r.status);
+  const register=(name,ip)=>fetch(api.origin+'/api/account',{method:'POST',headers:{'Content-Type':'application/json','X-Forwarded-For':ip},body:JSON.stringify({action:'register',username:name,password:'pw-secret'})}).then(r=>r.status);
   for(let i=0;i<5;i++)assert.equal(await register(`limit${i}x${Date.now()%1000}`,'203.0.113.9'),201);
   assert.equal(await register(`limitz${Date.now()%1000}`,'203.0.113.9'),429,'the sixth from that address');
   assert.equal(await register(`other${Date.now()%1000}`,'198.51.100.4'),201,'another address is not affected');
-  for(let i=0;i<6;i++)assert.equal(await register(`local${i}x${Date.now()%1000}`,'127.0.0.1'),201,'loopback is not limited');
+  for(let i=0;i<5;i++)assert.equal(await register(`local${i}x${Date.now()%1000}`,'127.0.0.1'),201);
+  assert.equal(await register(`localz${Date.now()%1000}`,'127.0.0.1'),429,'behind the proxy, loopback is the proxy: limited like anyone');
 });
 
 test('a player sending far more requests than play needs is refused for a moment',async t=>{
