@@ -2774,3 +2774,22 @@ input[type='range'] {
   padding: 2px 6px;
   background: #0d0805d9;
 }
+/* The details box: the picture and the name side by side on the first row, centred on each
+   other; the details below use the box's whole width. */
+.item-box .cur-object {
+  grid-row: 1;
+  grid-column: 1;
+}
+.item-box .cur-object-name {
+  grid-row: 1;
+  grid-column: 2;
+  align-self: center;
+  white-space: normal;
+}
+.item-box .detail-icons,
+.item-box .object-info {
+  grid-column: 1 / -1;
+}
+.item-box.bare .cur-object-name {
+  grid-column: 1 / -1;
+}

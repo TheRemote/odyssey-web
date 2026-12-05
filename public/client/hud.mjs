@@ -169,7 +169,9 @@ function renderDetails() {
 // The original's item box is empty with nothing selected; one dim line says what it is for (the
 // controls are behind the ? button in the top bar).
 function helpText() {
-  return 'Select an item to see it here.';
+  const what =
+    {magic: 'a spell', skills: 'a skill', quests: 'a quest', party: 'a player'}[ui.sidePanel] ?? 'an item';
+  return `Select ${what} to see it here.`;
 }
 
 // The box's help with nothing selected: the controls, as two short tables (keys as bound).
