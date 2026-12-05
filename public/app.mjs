@@ -44,7 +44,7 @@ import {
 } from './client/window-render.mjs';
 import {loadQuests} from './client/quests.mjs';
 import {render, view} from './client/viewport.mjs';
-import {renderHotbar, slotKey} from './client/hud.mjs';
+import {maybeWelcome, renderHotbar, slotKey} from './client/hud.mjs';
 import {retimeChat} from './client/chat-log.mjs';
 import {sampleEffect} from './projectile-effects.mjs';
 import {ui} from './client/state.mjs';
@@ -335,7 +335,10 @@ for (const [id, key] of [
     retimeChat();
   });
 $('chat-log').classList.toggle('times', !!prefs.chatTimes);
-for (const [id, key] of [['opt-damage-numbers', 'damageNumbers']])
+for (const [id, key] of [
+  ['opt-damage-numbers', 'damageNumbers'],
+  ['opt-netstats', 'netstats'],
+])
   $(id).addEventListener('change', e => {
     prefs[key] = e.target.checked;
     savePrefs();
@@ -345,8 +348,30 @@ loadWelcome();
 
 /* ------------------------------------------------------------------ windows */
 
-for (const b of document.querySelectorAll('.menu-button'))
+// More: the less used half of the menu, in a list that closes after a choice, on Esc or on a
+// click elsewhere.
+const moreList = $('menu-more'),
+  moreButton = $('menu-more-button');
+function showMore(open) {
+  moreList.hidden = !open;
+  moreButton.setAttribute('aria-expanded', String(open));
+}
+moreButton.addEventListener('click', e => {
+  e.stopPropagation();
+  showMore(moreList.hidden);
+  if (!moreList.hidden) moreList.querySelector('button')?.focus();
+});
+document.addEventListener('click', e => {
+  if (!moreList.hidden && !moreList.contains(e.target)) showMore(false);
+});
+moreList.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  showMore(false);
+  moreButton.focus();
+});
+for (const b of document.querySelectorAll('.menu-button[data-menu]'))
   b.addEventListener('click', () => {
+    if (moreList.contains(b)) showMore(false);
     const m = b.dataset.menu;
     // Side panels: focus goes back to the game so the arrow keys keep moving the player
     // (movement ignores keys while a button has focus).
@@ -738,6 +763,7 @@ document.querySelector('#touch-actions [data-touch="chat"]').addEventListener('c
   i.focus();
 });
 
+$('show-help').addEventListener('click', () => maybeWelcome(true));
 $('fullscreen').addEventListener('click', () => {
   document.fullscreenElement
     ? document.exitFullscreen()

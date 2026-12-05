@@ -126,6 +126,15 @@
               <button id="next-event" type="button" class="next-event" title="World events" hidden></button>
               <div class="topbar-buttons">
                 <button
+                  id="show-help"
+                  type="button"
+                  class="topbar-button"
+                  title="How to play: the keys and the mouse"
+                  aria-label="How to play"
+                >
+                  ?
+                </button>
+                <button
                   id="fullscreen"
                   type="button"
                   class="topbar-button"
@@ -237,35 +246,47 @@
               <button class="menu-button" data-menu="party">
                 <span class="light" data-light="party"></span>Party
               </button>
-              <button class="menu-button" data-menu="stats">
-                <span class="light" data-light="stats"></span>Stats
-              </button>
-              <button class="menu-button" data-menu="guilds">
-                <span class="light" data-light="guilds"></span>Guilds
-              </button>
               <button class="menu-button" data-menu="worldmap" title="The map of this area (M)">
                 <span class="light" data-light="worldmap"></span>Map
               </button>
               <button
-                class="menu-button"
-                data-menu="book"
-                title="Monster book: the monsters you have fought, where they live and what they drop"
+                id="menu-more-button"
+                class="menu-button menu-more-button"
+                type="button"
+                aria-expanded="false"
+                aria-controls="menu-more"
               >
-                <span class="light" data-light="book"></span>Monsters
+                <span class="light" data-light="more"></span>More ▾
               </button>
-              <button
-                class="menu-button"
-                data-menu="bounties"
-                title="Bounties: monsters to hunt for gold and experience"
-              >
-                <span class="light" data-light="bounties"></span>Bounties
-              </button>
-              <button class="menu-button" data-menu="report" title="Report a player or a bug to the staff">
-                <span class="light" data-light="report"></span>Report
-              </button>
-              <button class="menu-button" data-menu="options">
-                <span class="light" data-light="options"></span>Options
-              </button>
+              <!-- The rest of the menu, opened by More. -->
+              <div id="menu-more" class="menu-more" hidden>
+                <button class="menu-button" data-menu="stats">
+                  <span class="light" data-light="stats"></span>Stats
+                </button>
+                <button class="menu-button" data-menu="guilds">
+                  <span class="light" data-light="guilds"></span>Guilds
+                </button>
+                <button
+                  class="menu-button"
+                  data-menu="book"
+                  title="Monster book: the monsters you have fought, where they live and what they drop"
+                >
+                  <span class="light" data-light="book"></span>Monsters
+                </button>
+                <button
+                  class="menu-button"
+                  data-menu="bounties"
+                  title="Bounties: monsters to hunt for gold and experience"
+                >
+                  <span class="light" data-light="bounties"></span>Bounties
+                </button>
+                <button class="menu-button" data-menu="report" title="Report a player or a bug to the staff">
+                  <span class="light" data-light="report"></span>Report
+                </button>
+                <button class="menu-button" data-menu="options">
+                  <span class="light" data-light="options"></span>Options
+                </button>
+              </div>
             </nav>
           </section>
 
@@ -334,10 +355,8 @@
           <section class="panel chat" aria-label="Chat">
             <div class="chat-tabs" role="group" aria-label="Chat channels">
               <button type="button" data-chat-tab="all" class="active">All</button
-              ><button type="button" data-chat-tab="party">Party</button
-              ><button type="button" data-chat-tab="guild">Guild</button
-              ><button type="button" data-chat-tab="tell">Tells</button
-              ><button type="button" data-chat-tab="system">System</button
+              ><button type="button" data-chat-tab="social" title="Tells, party and guild chat">
+                Social</button
               ><button type="button" data-chat-tab="combat">Combat</button>
             </div>
             <ol
@@ -352,7 +371,7 @@
               <input
                 id="chat-input"
                 maxlength="255"
-                placeholder="Press Space to talk · Esc to cancel · /help for commands"
+                placeholder="Space to talk · /help for commands"
                 spellcheck="false"
               />
             </form>
@@ -661,6 +680,9 @@
                 <label class="check"
                   ><input type="checkbox" id="opt-damage-numbers" checked /> Damage and experience
                   numbers</label
+                >
+                <label class="check"
+                  ><input type="checkbox" id="opt-netstats" /> Show frame rate and ping</label
                 >
               </fieldset>
               <fieldset id="opt-graphics">

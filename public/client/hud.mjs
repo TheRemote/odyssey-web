@@ -115,18 +115,9 @@ function renderDetails() {
   box.classList.toggle('titled', !!title);
   if ($('cur-object-name').textContent !== title) $('cur-object-name').textContent = title;
   $('cur-object-name').style.color = item ? RARITY[rarity(item, object)] : '';
-  // Nothing selected: the controls (built once; rebuilt when the keys change).
-  const info = $('object-info'),
-    helpKey = !title && !body ? JSON.stringify(prefs.keys) : null;
-  if (helpKey) {
-    if (info.dataset.help !== helpKey) {
-      info.dataset.help = helpKey;
-      info.replaceChildren(helpPanel());
-    }
-  } else if (info.dataset.help || info.textContent !== body) {
-    delete info.dataset.help;
-    info.textContent = body;
-  }
+  const info = $('object-info');
+  if (info.textContent !== body) info.textContent = body;
+  info.classList.toggle('hint', !title);
   // A quest's reward objects, with their pictures.
   const icons = ui.sidePanel !== 'inventory' && ui.panelDetail?.icons?.length ? ui.panelDetail.icons : [],
     strip = $('detail-icons'),
@@ -175,10 +166,10 @@ function renderDetails() {
   strip.hidden = !icons.length;
 }
 
-// The original's item box is empty with nothing selected; a short key reminder is shown
-// instead (chat has its own prompt under the chat box).
+// The original's item box is empty with nothing selected; one dim line says what it is for (the
+// controls are behind the ? button in the top bar).
 function helpText() {
-  return '';
+  return 'Select an item to see it here.';
 }
 
 // The box's help with nothing selected: the controls, as two short tables (keys as bound).
@@ -221,9 +212,9 @@ function helpPanel() {
 }
 
 // A first-time welcome (once per character, kept with the synced settings): how to play, with
-// the keys as bound, over the game view until dismissed.
-function maybeWelcome() {
-  if (prefs.welcomed || $('welcome') || $('game-screen').hidden || !ui.current) return;
+// the keys as bound, over the game view until dismissed. The ? button shows it again (again).
+function maybeWelcome(again = false) {
+  if ((prefs.welcomed && !again) || $('welcome') || $('game-screen').hidden || !ui.current) return;
   const box = h(
     'div',
     {id: 'welcome', class: 'welcome', role: 'dialog', 'aria-label': 'Welcome'},
@@ -337,7 +328,7 @@ function renderHotbar() {
           },
         },
         h('kbd', {}, key),
-        h('span', {class: 'name'}, bound ? nameOf(id) : '—'),
+        bound ? h('span', {class: 'name'}, nameOf(id)) : null,
       );
     }),
   );
@@ -364,6 +355,7 @@ function renderServices() {
   const who = npc?.name ?? calls.nearNpc()?.name ?? '',
     row = $('hud-services');
   row.classList.toggle('none', !services.length);
+  row.hidden = !services.length;
   row.replaceChildren(
     ...(services.length
       ? [
@@ -380,7 +372,7 @@ function renderServices() {
             ),
           ),
         ]
-      : [h('span', {class: 'services-who'}, 'No merchant nearby')]),
+      : []),
   );
 }
 
@@ -416,7 +408,17 @@ function renderLights() {
   setLight('magic', ui.sidePanel === 'magic' ? 'active' : 'dim');
   setLight('skills', ui.sidePanel === 'skills' ? 'active' : 'dim');
   setLight('quests', ui.sidePanel === 'quests' ? 'active' : 'dim');
-  for (const b of document.querySelectorAll('.menu-button'))
+  // More lights up for what is behind it: a guild invitation, or one of its windows open.
+  const behind = ['stats', 'guilds', 'book', 'bounties', 'report', 'options'];
+  setLight(
+    'more',
+    ui.current?.guild?.invite
+      ? 'on'
+      : behind.includes(ui.openWindow) || behind.includes(ui.sidePanel)
+        ? 'active'
+        : 'dim',
+  );
+  for (const b of document.querySelectorAll('.menu-button[data-menu]'))
     b.setAttribute(
       'aria-pressed',
       String(b.dataset.menu === ui.openWindow || b.dataset.menu === ui.sidePanel),
@@ -424,6 +426,7 @@ function renderLights() {
 }
 
 export {
+  maybeWelcome,
   renderCard,
   renderClock,
   renderDetails,

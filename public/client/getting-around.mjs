@@ -62,15 +62,15 @@ function drawSideMinimap(map, centre) {
     minimapCtx.textAlign = 'center';
     minimapCtx.fillText('Drawing the map…', 120, 120);
   }
-  const zone = ui.current.zone?.name;
-  // With a waypoint: the quest's next step (its guide's note ahead on the way) instead.
+  // Under the minimap, only with a waypoint: the quest's next step (its guide's note ahead).
   const next = calls.nextStep(),
     cap = $('minimap-caption'),
-    text = next ? `Next: ${next}` : zone || map.name || ''; // the position is on the stats panel
+    text = next ? `Next: ${next}` : ''; // the map's name is in the top bar
   if (cap.textContent !== text) {
     cap.textContent = text;
     cap.title = next ? `${calls.questName(ui.questRoute.quest)} — ${next}` : '';
     cap.classList.toggle('next-step', !!next);
+    cap.hidden = !next;
   }
 }
 
@@ -398,6 +398,9 @@ const notePing = ms => {
 function showNetstats() {
   const el = $('netstats');
   if (!el || !ui.current) return;
+  // Frame rate and ping are for checking a slow connection: off unless chosen in Options.
+  el.hidden = !prefs.netstats;
+  if (!prefs.netstats) return;
   // The round trip of the moves being sent anyway (notePing); a request of its own only after 15 s
   // without one (standing still).
   if (!document.hidden && performance.now() - pingAt > 15000) {

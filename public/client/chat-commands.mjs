@@ -7,6 +7,7 @@ import {chat} from './chat-log.mjs';
 import {command} from './commands.mjs';
 import {openBounties, openEvents} from './panels.mjs';
 import {prefs, savePrefs} from './settings.mjs';
+import {readNews} from './window-render.mjs';
 import {showWindow} from './window-control.mjs';
 import {tells} from './page.mjs';
 import {ui} from './state.mjs';
@@ -65,6 +66,7 @@ const HELP = [
       ['/desc text', 'your description (others see it when they click you)'],
       ['/report  ·  /report name text  ·  /report bug text', 'report a player or a bug to the staff'],
       ['/motd', 'the message of the day'],
+      ['/news', 'what has changed in the game lately'],
       ['/rules', 'the rules of the game'],
     ],
   ],
@@ -260,6 +262,7 @@ async function submitChat(raw) {
       14,
     );
   }
+  if (cmd === 'NEWS') return readNews();
   if (cmd === 'MOTD') {
     const r = await api('/api/info', {sessionId: ui.sessionId, topic: 'motd'}).catch(() => null);
     if (r) chat(r.motd || 'There is no message of the day.', 15);

@@ -11,17 +11,17 @@ let pixelScale = 1;
 // [canvas, drawing width, drawing height, width on screen (CSS px)]: each canvas's backing
 // store matches its on-screen size, and prepare() scales its drawing to fill it.
 const SHARP = [
-  ['world', 384, 384, 600],
-  ['stats', 175, 45, 350],
+  ['world', 384, 384, 666],
+  ['stats', 175, 45, 286],
   ['inventory', 181, 145, 246],
   ['cur-object', 32, 32, 32],
-  ['minimap', 240, 240, 240],
+  ['minimap', 240, 240, 210],
   ['worldmap-canvas', 830, 556, 830],
 ];
 
 function sharpen(scale) {
   const k = Math.max(1, Math.min(6, scale * (devicePixelRatio || 1)));
-  if (Math.abs(k - pixelScale) < 0.01 && $('world').width === Math.round(600 * k)) return;
+  if (Math.abs(k - pixelScale) < 0.01 && $('world').width === Math.round(666 * k)) return;
   pixelScale = k;
   for (const [id, w, h, css] of SHARP) {
     const c = $(id);

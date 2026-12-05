@@ -53,7 +53,7 @@ export function drawStats(ctx, bars, state, character, inventoryLevel, w = 150, 
       ctx.fillStyle = `rgba(255,40,40,${(0.35 * pulse).toFixed(3)})`;
       ctx.fillRect(0, top, w, 10);
     }
-    if (m > 0) text3d(ctx, `${Math.floor(p * 100)}% ${v}/${m}`, w / 2, top);
+    if (m > 0) text3d(ctx, `${v} / ${m}`, w / 2, top);
   });
 }
 function slotOrigin(slot) {

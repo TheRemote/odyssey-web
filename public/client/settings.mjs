@@ -70,7 +70,8 @@ function loadPrefs() {
     names: true,
     lighting: true,
     damageNumbers: true,
-    chatTimes: true,
+    chatTimes: false,
+    netstats: false,
     chat24h: false,
     chatSeconds: false,
     minimapZoom: 1,
@@ -100,6 +101,10 @@ function loadPrefs() {
   // key still on the old default moves too; one the player chose stays.
   if ((saved.keysVersion ?? 0) < 3 && p.keys.pickup === 'g') p.keys.pickup = 'enter';
   p.keysVersion = 3;
+  // Chat times were shown by default until 2026-12; they are off now (the time is on each line's
+  // tooltip). Once for everyone; Options turns them back on.
+  if ((saved.chatVersion ?? 0) < 1) p.chatTimes = false;
+  p.chatVersion = 1;
   // Volumes are 0–100; the old on/off checkboxes become 0 (off) or the usual level.
   const level = (v, fallback) => (Number.isFinite(v) ? Math.max(0, Math.min(100, Math.round(v))) : fallback);
   // Defaults: sound 70%, music 50%. Players still on an earlier default (sound 100 or 80,
@@ -182,6 +187,8 @@ async function syncLoad() {
           if (prefs.musicVolume === 60) prefs.musicVolume = 50;
         }
         prefs.volVersion = 2;
+        if ((b.prefs.chatVersion ?? 0) < 1) prefs.chatTimes = false;
+        prefs.chatVersion = 1;
         frameCache.clear();
         tileCache.images.clear();
         storage(() => localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)));

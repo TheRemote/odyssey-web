@@ -242,9 +242,10 @@ legend {
 }
 
 /* ---------- game screen: 1280×720, scaled as one unit to fit the window ----------
-   Left: the game view (12×12 tiles at 1.5×) and the hotbar under it. Right: the minimap and
-   the character card, then the inventory/abilities panel and the chat. Windows open over the
-   game view. Nothing is drawn over the view itself except the waypoint arrow. */
+   Left: the game view (12×12 tiles), the full height. Right, in two columns: the minimap and
+   the character card, then the inventory/abilities panel and the chat, then the hotbar under
+   both. Windows open over the game view. Nothing is drawn over the view itself except the
+   waypoint arrow. */
 .game-screen {
   background: radial-gradient(ellipse at 30% 20%, #1d2233 0%, #0c0e15 75%);
 }
@@ -265,7 +266,7 @@ legend {
   top: 6px;
   height: 32px;
   display: grid;
-  grid-template-columns: 604px 1fr;
+  grid-template-columns: 670px 1fr;
   align-items: center;
   gap: 6px;
   padding: 0 4px 0 0;
@@ -324,8 +325,8 @@ legend {
   position: absolute;
   left: 8px;
   top: 44px;
-  width: 604px;
-  height: 604px;
+  width: 670px;
+  height: 670px;
   padding: 1px;
   background: #000;
   border: 1px solid;
@@ -334,8 +335,8 @@ legend {
 }
 .viewport {
   display: block;
-  width: 600px;
-  height: 600px;
+  width: 666px;
+  height: 666px;
   image-rendering: pixelated;
   background: #000;
   cursor: crosshair;
@@ -353,10 +354,10 @@ legend {
 }
 .hotbar {
   position: absolute;
-  left: 8px;
-  top: 654px;
-  width: 604px;
-  height: 60px;
+  left: 684px;
+  top: 660px;
+  width: 588px;
+  height: 54px;
   display: grid;
   grid-template-columns: repeat(10, 1fr);
   gap: 4px;
@@ -400,16 +401,17 @@ legend {
 
 /* minimap */
 .minimap-panel {
-  left: 618px;
+  left: 684px;
   top: 44px;
   width: 250px;
-  height: 270px;
+  height: 236px;
   padding: 4px;
 }
 .minimap {
   display: block;
-  width: 240px;
-  height: 240px;
+  width: 210px;
+  height: 210px;
+  margin: 0 auto;
   background: #05060a;
   cursor: pointer;
   image-rendering: pixelated;
@@ -427,10 +429,10 @@ legend {
 
 /* character card */
 .character-panel {
-  left: 874px;
+  left: 940px;
   top: 44px;
-  width: 398px;
-  height: 270px;
+  width: 332px;
+  height: 236px;
   padding: 5px 8px;
   display: flex;
   flex-direction: column;
@@ -470,8 +472,8 @@ legend {
 }
 .stats {
   display: block;
-  width: 350px;
-  height: 90px;
+  width: 286px;
+  height: 73.5px;
   image-rendering: pixelated;
 }
 .hud-facts {
@@ -532,10 +534,10 @@ legend {
 
 /* side panel: tabs, inventory / lists, the selected item */
 .side-panel {
-  left: 618px;
-  top: 320px;
+  left: 684px;
+  top: 286px;
   width: 250px;
-  height: 394px;
+  height: 368px;
   padding: 2px;
   display: flex;
   flex-direction: column;
@@ -751,10 +753,10 @@ legend {
 
 /* chat */
 .chat {
-  left: 874px;
-  top: 320px;
-  width: 398px;
-  height: 394px;
+  left: 940px;
+  top: 286px;
+  width: 332px;
+  height: 368px;
   background: #05060a;
   display: flex;
   flex-direction: column;
@@ -841,10 +843,10 @@ legend {
 /* ---------- windows over the viewport ---------- */
 .window {
   position: absolute;
-  left: 40px;
-  top: 66px;
+  left: 73px;
+  top: 80px;
   width: 540px;
-  max-height: 560px;
+  max-height: 600px;
   display: flex;
   flex-direction: column;
   background: var(--panel);
@@ -1038,8 +1040,8 @@ legend {
   position: absolute;
   left: 10px;
   top: 46px;
-  width: 600px;
-  height: 600px;
+  width: 666px;
+  height: 666px;
   display: grid;
   place-content: center;
   text-align: center;
@@ -1060,7 +1062,7 @@ legend {
   position: absolute;
   left: 10px;
   top: 46px;
-  width: 600px;
+  width: 666px;
   padding: 6px 8px;
   display: flex;
   justify-content: space-between;
@@ -1623,10 +1625,7 @@ legend {
   background: #262c44;
   color: var(--gold);
 }
-.chat-log[data-tab='party'] li:not([data-kind='party']),
-.chat-log[data-tab='guild'] li:not([data-kind='guild']),
-.chat-log[data-tab='tell'] li:not([data-kind='tell']),
-.chat-log[data-tab='system'] li:not([data-kind='system']),
+.chat-log[data-tab='social'] li:not([data-kind='party'], [data-kind='guild'], [data-kind='tell']),
 .chat-log[data-tab='combat'] li:not([data-kind='combat']) {
   display: none;
 }
@@ -1920,7 +1919,7 @@ legend {
 .window.large {
   left: 8px;
   top: 44px;
-  width: 860px;
+  width: 926px;
   max-height: 670px;
   height: 670px;
 }
@@ -2635,4 +2634,115 @@ input[type='range'] {
   letter-spacing: 0.07em;
   white-space: nowrap;
   text-align: center;
+}
+
+/* ---------- a quieter screen (2026-12) ----------
+   Flat panels with one thin rim (the bronze frames are for the game view and the windows);
+   menu lights only when something wants attention; muted chat colours. */
+.panel,
+.topbar {
+  background: #1b110a;
+  border: 1px solid #3d2715;
+  box-shadow: none;
+}
+.topbar {
+  border-bottom: 1px solid var(--terracotta);
+}
+.hotkey {
+  background: #160d07;
+  border: 1px solid #3d2715;
+}
+.hotkey.empty kbd {
+  color: var(--ink-faint);
+}
+.menu {
+  position: relative;
+}
+.menu-button {
+  padding: 0 4px;
+  text-align: center;
+}
+.light {
+  display: none;
+}
+.light[data-state='on'] {
+  display: block;
+  left: auto;
+  right: 4px;
+  top: 4px;
+  margin: 0;
+  width: 6px;
+  height: 6px;
+}
+.menu-more-button {
+  grid-column: span 2;
+}
+.menu-more-button[aria-expanded='true'] {
+  color: var(--gold);
+}
+.menu-more {
+  position: absolute;
+  right: 0;
+  top: 100%;
+  margin-top: 4px;
+  width: 220px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 6px;
+  background: #1b110a;
+  border: 1px solid var(--bronze);
+  box-shadow: 0 6px 18px #000c;
+  z-index: 20;
+}
+.character-panel .menu-more .menu-button {
+  height: 26px;
+}
+.hud-services[hidden],
+.minimap-caption[hidden] {
+  display: none;
+}
+.object-info.hint {
+  color: var(--ink-faint);
+  font-style: italic;
+}
+.equip-slot.empty {
+  opacity: 0.35;
+}
+.equip-slot {
+  width: 34px;
+}
+.character-panel .card-row {
+  gap: 6px;
+}
+.character-panel .hud-facts {
+  min-width: 0;
+  font-size: 10.5px;
+}
+.chat-log {
+  color: #cfc6b4;
+}
+.chat-log .c7 {
+  color: #cfc6b4;
+}
+.chat-log .c9 {
+  color: #8f9cf0;
+}
+.chat-log .c10 {
+  color: #8fd18f;
+}
+.chat-log .c11 {
+  color: #8cc4cf;
+}
+.chat-log .c12 {
+  color: #ef7a68;
+}
+.chat-log .c13 {
+  color: #d29ad2;
+}
+.chat-log .c14 {
+  color: #e3cf8a;
+}
+.chat-log .c15 {
+  color: #ece3d0;
 }

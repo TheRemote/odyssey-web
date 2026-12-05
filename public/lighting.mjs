@@ -181,10 +181,14 @@ export class Lighting {
       dark = this.darkCache.dark;
     } else {
       dark = new Int16Array(cols * (ty1 - ty0 + 1));
+      // Past the map's edge there is nothing to see: those tiles take the darkness of the nearest
+      // tile on the map. (They were outdoors, so at night a cave's edge darkened in steps.)
+      const inX = tx => Math.max(0, Math.min((map.width ?? 1) - 1, tx)),
+        inY = ty => Math.max(0, Math.min((map.height ?? 1) - 1, ty));
       for (let ty = ty0; ty <= ty1; ty++)
         for (let tx = tx0; tx <= tx1; tx++)
           dark[(ty - ty0) * cols + tx - tx0] = this.darkness(
-            map.zones ? zoneAt(map, tx, ty).flags : flags,
+            map.zones ? zoneAt(map, inX(tx), inY(ty)).flags : flags,
             outdoor,
           );
       // A darker zone's darkness spills a few tiles into the lighter one next to it, fading out
@@ -286,11 +290,29 @@ export class Lighting {
       Math.min(LW, Math.ceil((t.x * 32 - cam.x + 32) / R)),
       Math.min(LH, Math.ceil((t.y * 32 - cam.y + 32) / R)),
     ];
-    for (let ty = Math.floor(cam.y / 32); ty * 32 < cam.y + SH; ty++)
-      for (let tx = Math.floor(cam.x / 32); tx * 32 < cam.x + SW; tx++) {
-        const a = ambientAt(tx, ty),
-          [x0, y0, x1, y1] = cells({x: tx, y: ty});
-        for (let y = y0; y < y1; y++) m.fill(a, y * LW + x0, y * LW + x1);
+    // The ambient light, blended between tile centres: a darker zone's edge (and its spill) fades
+    // smoothly instead of in steps a tile wide. One level everywhere: a plain fill.
+    let level = -1;
+    for (const v of dark)
+      if (level === -1) level = v;
+      else if (v !== level) {
+        level = -2;
+        break;
+      }
+    if (level >= 0) m.fill(255 - level);
+    else
+      for (let y = 0; y < LH; y++) {
+        const v = (cam.y + y * R + HALF) / 32 - 0.5,
+          ty = Math.floor(v),
+          fy = v - ty;
+        for (let x = 0; x < LW; x++) {
+          const u = (cam.x + x * R + HALF) / 32 - 0.5,
+            tx = Math.floor(u),
+            fx = u - tx,
+            top = ambientAt(tx, ty) * (1 - fx) + ambientAt(tx + 1, ty) * fx,
+            bottom = ambientAt(tx, ty + 1) * (1 - fx) + ambientAt(tx + 1, ty + 1) * fx;
+          m[y * LW + x] = top * (1 - fy) + bottom * fy;
+        }
       }
     for (const t of special) {
       const [x0, y0, x1, y1] = cells(t);

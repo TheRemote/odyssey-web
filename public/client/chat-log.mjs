@@ -25,7 +25,7 @@ function chatTime(ms) {
 
 function retimeChat() {
   for (const t of document.querySelectorAll('#chat-log .chat-time'))
-    t.textContent = chatTime(Number(t.dataset.t));
+    t.textContent = t.parentElement.title = chatTime(Number(t.dataset.t));
 }
 
 function chat(text, color = 14, {kind = 'system', name = null} = {}) {
@@ -66,7 +66,7 @@ function chat(text, color = 14, {kind = 'system', name = null} = {}) {
   log.append(
     h(
       'li',
-      {class: `c${color}`, dataset: {kind}},
+      {class: `c${color}`, dataset: {kind}, title: chatTime(time)},
       h('time', {class: 'chat-time', dataset: {t: String(time)}}, chatTime(time)),
       ...parts,
     ),

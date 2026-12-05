@@ -308,7 +308,11 @@ function renderLevelUp(root) {
     ...list('You can now use', u.gear),
     ...list('New spells to learn', u.spells),
     ...list('Quests now at your level', u.quests),
-    h('p', {class: 'fine'}, 'Train your statistics and see your character in Stats.'),
+    h(
+      'p',
+      {class: 'fine'},
+      'Your health, energy and mana rise by themselves with each level. Your character’s details are in More → Stats.',
+    ),
   );
 }
 

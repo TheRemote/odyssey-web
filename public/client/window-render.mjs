@@ -120,6 +120,7 @@ function renderOptions() {
     if (b) b.checked = !!prefs.fx[key];
   }
   $('opt-damage-numbers').checked = prefs.damageNumbers;
+  $('opt-netstats').checked = !!prefs.netstats;
   $('opt-chat-times').checked = !!prefs.chatTimes;
   $('opt-chat-24h').checked = !!prefs.chat24h;
   $('opt-chat-seconds').checked = !!prefs.chatSeconds;
@@ -175,15 +176,26 @@ async function loadWelcome() {
   } catch {}
 }
 
-// News not seen yet, in the chat when entering the game (each item once; a saved session skips
-// the sign-in screen and its What's new list).
+// News not seen yet: one line in the chat when entering the game (the list is on the sign-in
+// screen and behind /news; a saved session skips the sign-in screen).
 let newsItems = [];
+
+// /news: the recent changes, newest first.
+function readNews() {
+  if (!newsItems.length) return chat('There is no news.', 14);
+  chat('What’s new:', 14);
+  for (const n of newsItems.slice(0, 8)) chat(`${n.date}  ${n.text}`, 15);
+}
 
 function showNews() {
   const unseen = newsItems.filter(n => !(prefs.newsSeenList ?? []).includes(`${n.date}|${n.text}`));
   if (!unseen.length) return;
-  chat('What’s new:', 14);
-  for (const n of unseen.slice(0, 6)) chat(`• ${n.text}`, 11);
+  chat(
+    unseen.length === 1
+      ? `What’s new: ${unseen[0].text}`
+      : `What’s new: ${unseen.length} changes since your last visit. Type /news to read them.`,
+    14,
+  );
   prefs.newsSeenList = [
     ...new Set([...(prefs.newsSeenList ?? []), ...newsItems.map(n => `${n.date}|${n.text}`)]),
   ].slice(-50);
@@ -440,7 +452,7 @@ function refresh() {
   $('touch-actions').hidden = $('touch-pad').hidden;
 }
 
-export {keyOf, loadWelcome, refresh, renderKeys, renderOptions, renderWindow};
+export {keyOf, loadWelcome, readNews, refresh, renderKeys, renderOptions, renderWindow};
 
 // Called from lower parts of the client through calls (client/calls.mjs).
 Object.assign(calls, {refresh, renderOptions, renderWindow, showNews});

@@ -162,7 +162,7 @@ function renderEquipment() {
             invTip.hidden = true;
           },
         },
-        item ? cv : h('span', {class: 'equip-label'}, EQUIP_NAMES[i]),
+        item ? cv : null,
         h(
           'div',
           {class: 'equip-bar'},

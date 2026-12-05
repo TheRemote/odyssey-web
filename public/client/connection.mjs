@@ -218,7 +218,7 @@ function accept(data) {
     zoneKey = `${state.mapId}:${zone.name}:${zone.flags}:${zone.music}`;
   if (zoneKey !== ui.lastZoneKey) {
     ui.lastZoneKey = zoneKey;
-    $('location').textContent = `[${zone.name || data.map.name || 'Unnamed'}]`;
+    $('location').textContent = zone.name || data.map.name || 'Unnamed';
     $('location').className = `location${zone.flags & 1 ? ' safe' : zone.flags & 64 ? ' pk' : ''}`;
     updateMusic();
   }
