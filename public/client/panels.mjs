@@ -631,7 +631,6 @@ const DANGER = [
 
 export {
   DANGER,
-  combatLine,
   context,
   inspectPlayer,
   inspected,
@@ -647,7 +646,6 @@ export {
   renderNextEvent,
   renderSession,
   renderSpells,
-  sessionTrack,
   useSkill,
 };
 

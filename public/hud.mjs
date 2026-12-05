@@ -1,6 +1,6 @@
 // Canvas HUD ported from DirectXClient: DrawStats (modOdyssey.bas) and
 // RefreshInventory / DrawSelection / RealDraw*Object (modInterface.bas).
-export const EQUIP_TYPES = [1, 2, 3, 4, 8]; // weapon, shield, armour, helmet, ring → equipment row slots 21–25
+const EQUIP_TYPES = [1, 2, 3, 4, 8]; // weapon, shield, armour, helmet, ring → equipment row slots 21–25
 export const nextLevelXp = level => Math.floor(1000 * level ** 1.3);
 
 function text3d(ctx, text, cx, top) {
@@ -56,7 +56,7 @@ export function drawStats(ctx, bars, state, character, inventoryLevel, w = 150, 
     if (m > 0) text3d(ctx, `${Math.floor(p * 100)}% ${v}/${m}`, w / 2, top);
   });
 }
-export function slotOrigin(slot) {
+function slotOrigin(slot) {
   // Slots 1–20 bag (5×4), 21–25 equipment row (Y+2 offset, as in RealDrawEquippedObject).
   const i = slot - 1,
     x = 2 + 36 * (i % 5),
@@ -176,7 +176,7 @@ export function durabilityPercent(item, object) {
 //   Money [285] · ammunition · "Weapon (+N Damage)" · "Armor (+N Defense, +N Magic Defense)"
 //   · "(Ring) +N Damage" · Condition (DurString) · Requirements, then the object's flags and
 //   its sell price.
-export function durabilityString(item, object) {
+function durabilityString(item, object) {
   if (object.flags & 2) return 'Indestructible';
   const b = durabilityPercent(item, object) ?? 0;
   return `${b >= 88 ? 'Excellent' : b >= 65 ? 'Fair' : b >= 45 ? 'Average' : b >= 20 ? 'Seen Better Days' : 'About to Break'} (${b}%)`;

@@ -548,7 +548,5 @@ function lightDampeningFields({bit, d, field, set}) {
   ];
 }
 
-export {bitBoxes, inheritable, numField, rectFields, tileTools};
-
 // Called from lower parts through calls (inspector/calls.mjs).
 Object.assign(calls, {bitBoxes, inheritable, numField, rectFields, tileTools});

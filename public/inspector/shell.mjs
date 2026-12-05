@@ -216,7 +216,7 @@ async function revert(kind, id) {
   }
 }
 
-export {edited, renderList, revert, save, switchTab};
+export {renderList, switchTab};
 
 // Called from lower parts through calls (inspector/calls.mjs).
 Object.assign(calls, {edited, renderList, revert, save, switchTab});

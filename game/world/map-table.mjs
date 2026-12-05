@@ -10,7 +10,6 @@
 // on demand and kept aside. Storing a map (an inspector edit) replaces its blank;
 // deleting one makes the number blank again.
 import {MAX_MAPS, blankMap} from './map.mjs';
-export {MAX_MAPS};
 
 export class MapTable extends Map {
   constructor(entries, {retired = new Map()} = {}) {

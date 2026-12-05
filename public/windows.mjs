@@ -165,7 +165,7 @@ export function renderTrade(root, {current, catalog, objects, act, busy, sources
 }
 
 // Client GetSellPrice / DisplaySell (modOdyssey.bas) mirrored for display only.
-export function sellPrice(item, object) {
+function sellPrice(item, object) {
   if (!item || !object || !(object.sellPrice > 0)) return 0;
   if ([1, 2, 3, 4, 8].includes(object.type)) {
     const max = ([1, 2, 3, 4].includes(object.type) ? object.data[0] : object.data[1]) * 10;

@@ -604,7 +604,7 @@ function hallForm({mark}) {
   return body;
 }
 
-export {goToTile, openRecord, renderRecord};
+export {openRecord, renderRecord};
 
 // Called from lower parts through calls (inspector/calls.mjs).
 Object.assign(calls, {goToTile, openRecord});

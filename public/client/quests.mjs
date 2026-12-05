@@ -394,19 +394,7 @@ function mapPlayers() {
 
 const party = (action, more = {}) => calls.command('/api/party', {action, ...more});
 
-export {
-  loadQuests,
-  mapPlayers,
-  nextStep,
-  party,
-  partyIds,
-  questName,
-  questsTick,
-  renderQuests,
-  setWaypoint,
-  startDone,
-  startTick,
-};
+export {loadQuests, party, questName, questsTick, renderQuests, setWaypoint, startDone, startTick};
 
 // Called from lower parts of the client through calls (client/calls.mjs).
 Object.assign(calls, {mapPlayers, nextStep, partyIds, questName});

@@ -172,7 +172,7 @@ function drawFog(x, map, explored, bx0, by0, bx1, by1, rect) {
 }
 
 /* ------------------------------------------------------------------ markers */
-export const MARK = {
+const MARK = {
   self: '#ffffff',
   party: '#7dff6a',
   player: '#5fd3ff',

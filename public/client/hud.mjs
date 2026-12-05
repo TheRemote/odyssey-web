@@ -424,8 +424,6 @@ function renderLights() {
 }
 
 export {
-  animateStats,
-  maybeWelcome,
   renderCard,
   renderClock,
   renderDetails,

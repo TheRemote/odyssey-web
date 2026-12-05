@@ -223,7 +223,7 @@ const LAYERS = ['ground', 'ground2', 'bg1', 'bg2', 'fg1', 'fg2'];
 //   retired(n)                 an original map number merged into a bigger map
 // Area ids up to MaxMaps must be the map's own number or a merged-away original map
 // number: any other number is a map of its own (a blank map's one area has its number).
-export const MAX_WORLD = 1200,
+const MAX_WORLD = 1200,
   MAX_REGIONS = 4096;
 export function validateWorldMap(
   map,

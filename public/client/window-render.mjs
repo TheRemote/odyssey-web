@@ -440,7 +440,7 @@ function refresh() {
   $('touch-actions').hidden = $('touch-pad').hidden;
 }
 
-export {keyOf, loadWelcome, refresh, renderKeys, renderOptions, renderWindow, showNews};
+export {keyOf, loadWelcome, refresh, renderKeys, renderOptions, renderWindow};
 
 // Called from lower parts of the client through calls (client/calls.mjs).
 Object.assign(calls, {refresh, renderOptions, renderWindow, showNews});

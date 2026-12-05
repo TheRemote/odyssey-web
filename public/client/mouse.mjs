@@ -260,7 +260,7 @@ function showItemTip(item, e) {
 ui.touchDir = null;
 ui.touchRun = false;
 
-export {invSlot, renderEquipment, showInvTip, showItemTip, showPlayerCard, sourcesOf};
+export {invSlot, showInvTip, showPlayerCard};
 
 // Called from lower parts of the client through calls (client/calls.mjs).
 Object.assign(calls, {renderEquipment, showItemTip, sourcesOf});

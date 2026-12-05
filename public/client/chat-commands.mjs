@@ -371,16 +371,7 @@ const CHAT_HISTORY_KEY = 'odyssey.chatHistory';
 ui.chatRecall = -1;
 ui.chatDraft = '';
 
-export {
-  CHAT_HISTORY_KEY,
-  deathCountdown,
-  lastTeller,
-  openReport,
-  renderDeathDetail,
-  reportKind,
-  submitChat,
-  trackHp,
-};
+export {CHAT_HISTORY_KEY, lastTeller, openReport, reportKind, submitChat};
 
 // Called from lower parts of the client through calls (client/calls.mjs).
 Object.assign(calls, {deathCountdown, renderDeathDetail, trackHp});

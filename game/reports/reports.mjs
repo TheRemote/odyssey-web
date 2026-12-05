@@ -4,8 +4,8 @@ import {readFileSync} from 'node:fs';
 import {randomUUID} from 'node:crypto';
 import {FileWriter} from '../../server/files.mjs';
 
-export const REPORT_KINDS = ['player', 'bug'];
-export const REPORT_STATUS = ['open', 'resolved', 'dismissed'];
+const REPORT_KINDS = ['player', 'bug'];
+const REPORT_STATUS = ['open', 'resolved', 'dismissed'];
 const TEXT_MAX = 1000,
   NOTE_MAX = 500,
   KEEP = 2000,

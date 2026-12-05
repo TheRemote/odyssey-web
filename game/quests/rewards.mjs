@@ -87,7 +87,7 @@ const amount = r =>
   r.min === r.max
     ? r.min.toLocaleString('en-US')
     : `${r.min.toLocaleString('en-US')}–${r.max.toLocaleString('en-US')}`;
-export function describe(r) {
+function describe(r) {
   return [
     r.experience && `${amount(r.experience)} experience${r.below ? ` (below level ${r.below})` : ''}`,
     r.eliteExperience && `${amount(r.eliteExperience)} experience (past level 80)`,

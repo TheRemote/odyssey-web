@@ -136,7 +136,5 @@ function renderWorldOptions() {
   );
 }
 
-export {renderWorldOptions};
-
 // Called from lower parts through calls (inspector/calls.mjs).
 Object.assign(calls, {renderWorldOptions});

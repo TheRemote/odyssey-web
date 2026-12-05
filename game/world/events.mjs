@@ -13,7 +13,7 @@
 // (CARNAGE_ORDER); ToF Run opens at dawn (06:00)
 // when it is closed. A warning goes out about 5 minutes before Carnage opens.
 
-export const DAY_MINUTES = 48; // real minutes in a world day (server.mjs world clock)
+const DAY_MINUTES = 48; // real minutes in a world day (server.mjs world clock)
 const PER_HOUR = DAY_MINUTES / 24;
 export const NIGHTFALL = 18,
   DAWN = 6,
@@ -22,7 +22,7 @@ export const NIGHTFALL = 18,
 // The Carnage games that start from the waiting room (map 68) and make their own teams: a
 // different kind each night in turn (free for all, team carnage, capture the flag, dodgeball),
 // on one of that kind's arenas.
-export const CARNAGE_KINDS = Object.freeze({
+const CARNAGE_KINDS = Object.freeze({
   ffa: {
     name: 'Free For All Carnage',
     scripts: [

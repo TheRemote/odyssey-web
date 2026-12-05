@@ -5,7 +5,7 @@ import {areaAt} from '../world/map.mjs';
 // GuildNewLevel 50, GuildNewPrice 999999, GuildMaxMembers 20, ObjMoney 6.
 // Ranks: 0 member, 1 veteran, 2 lord, 3 founder. Invites are runtime-only
 // (Player.JoinRequest is not saved in the original either).
-export const GUILD_RULES = Object.freeze({
+const GUILD_RULES = Object.freeze({
   joinLevel: 30,
   joinPrice: 1000,
   newLevel: 50,

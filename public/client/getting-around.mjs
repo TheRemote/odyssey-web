@@ -452,7 +452,6 @@ function animate(now) {
 export {
   MINIMAP_TILES,
   animate,
-  drawSideMinimap,
   drawWorld,
   exploreTick,
   markAt,
@@ -464,7 +463,6 @@ export {
   setZoom,
   showMapTip,
   toggleWorldMap,
-  viewCamera,
   walkTo,
   worldMapView,
   worldPoint,

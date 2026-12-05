@@ -155,7 +155,7 @@ async function start() {
   }
 }
 
-export {accountMode, endSession, loadEmail, logout, setAccountMode, start, startupDone};
+export {accountMode, endSession, logout, setAccountMode, start, startupDone};
 
 // Called from lower parts of the client through calls (client/calls.mjs).
 Object.assign(calls, {endSession, loadEmail});

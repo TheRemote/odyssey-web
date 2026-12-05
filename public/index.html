@@ -1,365 +1,862 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#1b1f2a">
-  <title>The Odyssey Online Classic</title>
-  <link rel="icon" href="/favicon.ico">
-  <link rel="stylesheet" href="/style.css">
-  <script type="module" src="/app.mjs"></script>
-</head>
-<body>
-<div id="frame">
-  <div id="stage" class="stage">
-
-    <!-- ===================== Login (frmLogin / frmAccount) ===================== -->
-    <main id="login-screen" class="screen login-screen" aria-labelledby="login-title">
-      <div class="dialog login-dialog">
-        <header class="dialog-title"><h1 id="login-title">The Odyssey Online Classic</h1></header>
-        <div class="dialog-body">
-          <form id="account-form" method="post" action="/" autocomplete="on">
-            <h2 id="account-mode-title" class="account-mode-title" hidden>New account</h2>
-            <label for="account-username">Name</label>
-            <input id="account-username" name="username" minlength="3" maxlength="15" pattern="[A-Za-z][A-Za-z0-9_]{2,14}" autocomplete="username" required>
-            <label for="account-password">Password</label>
-            <input id="account-password" name="password" type="password" maxlength="64" autocomplete="current-password" required>
-            <div id="account-new-fields" class="account-new-fields" hidden>
-              <label for="account-confirm">Confirm password</label>
-              <input id="account-confirm" name="confirm" type="password" minlength="8" maxlength="64" autocomplete="new-password">
-              <label for="account-email">Email <span class="fine">(optional: to reset a forgotten password)</span></label>
-              <input id="account-email" name="email" type="email" maxlength="254" autocomplete="email">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#1b1f2a" />
+    <title>The Odyssey Online Classic</title>
+    <link rel="icon" href="/favicon.ico" />
+    <link rel="stylesheet" href="/style.css" />
+    <script type="module" src="/app.mjs"></script>
+  </head>
+  <body>
+    <div id="frame">
+      <div id="stage" class="stage">
+        <!-- ===================== Login (frmLogin / frmAccount) ===================== -->
+        <main id="login-screen" class="screen login-screen" aria-labelledby="login-title">
+          <div class="dialog login-dialog">
+            <header class="dialog-title"><h1 id="login-title">The Odyssey Online Classic</h1></header>
+            <div class="dialog-body">
+              <form id="account-form" method="post" action="/" autocomplete="on">
+                <h2 id="account-mode-title" class="account-mode-title" hidden>New account</h2>
+                <label for="account-username">Name</label>
+                <input
+                  id="account-username"
+                  name="username"
+                  minlength="3"
+                  maxlength="15"
+                  pattern="[A-Za-z][A-Za-z0-9_]{2,14}"
+                  autocomplete="username"
+                  required
+                />
+                <label for="account-password">Password</label>
+                <input
+                  id="account-password"
+                  name="password"
+                  type="password"
+                  maxlength="64"
+                  autocomplete="current-password"
+                  required
+                />
+                <div id="account-new-fields" class="account-new-fields" hidden>
+                  <label for="account-confirm">Confirm password</label>
+                  <input
+                    id="account-confirm"
+                    name="confirm"
+                    type="password"
+                    minlength="8"
+                    maxlength="64"
+                    autocomplete="new-password"
+                  />
+                  <label for="account-email"
+                    >Email <span class="fine">(optional: to reset a forgotten password)</span></label
+                  >
+                  <input id="account-email" name="email" type="email" maxlength="254" autocomplete="email" />
+                </div>
+                <div class="button-row">
+                  <button
+                    id="account-login"
+                    type="submit"
+                    name="action"
+                    value="login"
+                    class="primary"
+                    disabled
+                  >
+                    Log in
+                  </button>
+                  <button id="account-register" type="button" disabled>New account</button>
+                </div>
+              </form>
+              <p id="account-status" class="status" role="status" aria-live="polite"></p>
+              <div class="button-row">
+                <button id="account-forgot" type="button" class="link-button">Forgot password?</button>
+              </div>
+              <form id="reset-form" class="stack" hidden>
+                <p class="fine">Choose a new password for <b id="reset-user"></b>.</p>
+                <label for="reset-new">New password</label
+                ><input
+                  id="reset-new"
+                  type="password"
+                  minlength="8"
+                  maxlength="64"
+                  autocomplete="new-password"
+                  required
+                />
+                <label for="reset-confirm">Confirm new password</label
+                ><input
+                  id="reset-confirm"
+                  type="password"
+                  minlength="8"
+                  maxlength="64"
+                  autocomplete="new-password"
+                  required
+                />
+                <div class="button-row">
+                  <button id="reset-submit" type="submit" class="primary">Set new password</button>
+                </div>
+              </form>
+              <p class="fine">
+                Account names are 3–15 letters, numbers or underscores. Passwords are 8–64 characters and
+                case-sensitive; use one you don’t use anywhere else.
+              </p>
+              <div id="login-news" class="login-news" hidden>
+                <p id="welcome-online" class="welcome-online"></p>
+                <p id="welcome-motd" class="welcome-motd"></p>
+                <h2>What’s new</h2>
+                <ul id="welcome-news" class="welcome-news" tabindex="0" aria-label="News"></ul>
+              </div>
             </div>
-            <div class="button-row">
-              <button id="account-login" type="submit" name="action" value="login" class="primary" disabled>Log in</button>
-              <button id="account-register" type="button" disabled>New account</button>
+          </div>
+          <div class="login-loading" id="loading" hidden><span id="loading-text">Loading…</span></div>
+        </main>
+
+        <!-- ===================== Main game screen (frmMain) ===================== -->
+        <div id="update-banner" class="update-banner" role="status" hidden>
+          The game has been updated.
+          <button type="button" id="update-reload" class="primary">Reload</button> to get the new version.
+        </div>
+        <main id="game-screen" class="screen game-screen" hidden>
+          <!-- Top bar: where you are, the waypoint, and the screen buttons. -->
+          <header class="topbar">
+            <div id="location" class="location" title="Current map">[—]</div>
+            <div class="topbar-right">
+              <div id="topbar-waypoint" class="topbar-waypoint" hidden></div>
+              <div id="netstats" class="netstats" title="Frames per second · round trip to the server"></div>
+              <div id="clock" class="clock" title="Time of day (it follows the daylight)"></div>
+              <button id="next-event" type="button" class="next-event" title="World events" hidden></button>
+              <div class="topbar-buttons">
+                <button
+                  id="fullscreen"
+                  type="button"
+                  class="topbar-button"
+                  title="Toggle full screen"
+                  aria-label="Toggle full screen"
+                >
+                  ⛶
+                </button>
+                <button
+                  id="account-logout"
+                  type="button"
+                  class="topbar-button"
+                  title="Log out"
+                  aria-label="Log out"
+                >
+                  ⏻
+                </button>
+              </div>
             </div>
-          </form>
-          <p id="account-status" class="status" role="status" aria-live="polite"></p>
-          <div class="button-row"><button id="account-forgot" type="button" class="link-button">Forgot password?</button></div>
-          <form id="reset-form" class="stack" hidden>
-            <p class="fine">Choose a new password for <b id="reset-user"></b>.</p>
-            <label for="reset-new">New password</label><input id="reset-new" type="password" minlength="8" maxlength="64" autocomplete="new-password" required>
-            <label for="reset-confirm">Confirm new password</label><input id="reset-confirm" type="password" minlength="8" maxlength="64" autocomplete="new-password" required>
-            <div class="button-row"><button id="reset-submit" type="submit" class="primary">Set new password</button></div>
-          </form>
-          <p class="fine">Account names are 3–15 letters, numbers or underscores. Passwords are 8–64 characters and case-sensitive; use one you don’t use anywhere else.</p>
-          <div id="login-news" class="login-news" hidden>
-            <p id="welcome-online" class="welcome-online"></p>
-            <p id="welcome-motd" class="welcome-motd"></p>
-            <h2>What’s new</h2>
-            <ul id="welcome-news" class="welcome-news" tabindex="0" aria-label="News"></ul>
+          </header>
+
+          <!-- The game view: 12×12 tiles (fewer when zoomed in); only the waypoint arrow is drawn over it. -->
+          <div class="view-frame">
+            <canvas
+              id="world"
+              class="viewport"
+              width="384"
+              height="384"
+              tabindex="0"
+              aria-label="Game world"
+            ></canvas>
+            <div id="viewport-banner" class="viewport-banner" hidden></div>
+            <div id="zoom-badge" class="zoom-badge" hidden></div>
           </div>
-        </div>
-      </div>
-      <div class="login-loading" id="loading" hidden><span id="loading-text">Loading…</span></div>
-    </main>
 
-    <!-- ===================== Main game screen (frmMain) ===================== -->
-    <div id="update-banner" class="update-banner" role="status" hidden>The game has been updated. <button type="button" id="update-reload" class="primary">Reload</button> to get the new version.</div>
-    <main id="game-screen" class="screen game-screen" hidden>
-      <!-- Top bar: where you are, the waypoint, and the screen buttons. -->
-      <header class="topbar">
-        <div id="location" class="location" title="Current map">[—]</div>
-        <div class="topbar-right">
-          <div id="topbar-waypoint" class="topbar-waypoint" hidden></div>
-          <div id="netstats" class="netstats" title="Frames per second · round trip to the server"></div>
-          <div id="clock" class="clock" title="Time of day (it follows the daylight)"></div>
-          <button id="next-event" type="button" class="next-event" title="World events" hidden></button>
-          <div class="topbar-buttons">
-            <button id="fullscreen" type="button" class="topbar-button" title="Toggle full screen" aria-label="Toggle full screen">⛶</button>
-            <button id="account-logout" type="button" class="topbar-button" title="Log out" aria-label="Log out">⏻</button>
-          </div>
-        </div>
-      </header>
+          <!-- Hotbar: keys 1–0 by default (bind a spell or skill: select it, then press the key). -->
+          <div id="hotbar" class="hotbar" aria-label="Hotbar"></div>
 
-      <!-- The game view: 12×12 tiles (fewer when zoomed in); only the waypoint arrow is drawn over it. -->
-      <div class="view-frame">
-        <canvas id="world" class="viewport" width="384" height="384" tabindex="0" aria-label="Game world"></canvas>
-        <div id="viewport-banner" class="viewport-banner" hidden></div>
-        <div id="zoom-badge" class="zoom-badge" hidden></div>
-      </div>
+          <!-- Minimap panel -->
+          <section class="panel minimap-panel" aria-label="Minimap">
+            <div class="minimap-wrap">
+              <canvas
+                id="minimap"
+                class="minimap"
+                width="240"
+                height="240"
+                aria-label="Minimap. Click for the world map; the mouse wheel zooms."
+              ></canvas>
+              <div class="minimap-zoom">
+                <button
+                  type="button"
+                  id="minimap-out"
+                  title="Zoom the minimap out (wider)"
+                  aria-label="Zoom minimap out"
+                >
+                  −</button
+                ><button
+                  type="button"
+                  id="minimap-in"
+                  title="Zoom the minimap in (closer)"
+                  aria-label="Zoom minimap in"
+                >
+                  +
+                </button>
+              </div>
+            </div>
+            <p id="minimap-caption" class="minimap-caption"></p>
+          </section>
 
-      <!-- Hotbar: keys 1–0 by default (bind a spell or skill: select it, then press the key). -->
-      <div id="hotbar" class="hotbar" aria-label="Hotbar"></div>
+          <!-- Character card: vitals and the windows. -->
+          <section class="panel character-panel" aria-label="Character">
+            <div class="character-head">
+              <span id="hud-name" class="hud-name"></span><span id="hud-level" class="hud-level"></span>
+            </div>
+            <div class="vitals">
+              <div class="vital-labels" aria-hidden="true">
+                <span>HP</span><span>EN</span><span>MP</span><span>XP</span>
+              </div>
+              <canvas
+                id="stats"
+                class="stats"
+                width="175"
+                height="45"
+                aria-label="Health, energy, mana and experience"
+              ></canvas>
+            </div>
+            <div class="card-row">
+              <div
+                id="equip-strip"
+                class="equip-strip"
+                aria-label="Equipped items. Click for details, double-click to take off."
+              ></div>
+              <div id="hud-facts" class="hud-facts card-facts"></div>
+            </div>
+            <div id="hud-services" class="hud-services" aria-live="polite"></div>
+            <nav class="menu" aria-label="Game menu">
+              <button class="menu-button" data-menu="inventory">
+                <span class="light" data-light="inventory"></span>Items
+              </button>
+              <button class="menu-button" data-menu="magic">
+                <span class="light" data-light="magic"></span>Magic
+              </button>
+              <button class="menu-button" data-menu="skills">
+                <span class="light" data-light="skills"></span>Skills
+              </button>
+              <button class="menu-button" data-menu="quests">
+                <span class="light" data-light="quests"></span>Quests
+              </button>
+              <button class="menu-button" data-menu="party">
+                <span class="light" data-light="party"></span>Party
+              </button>
+              <button class="menu-button" data-menu="stats">
+                <span class="light" data-light="stats"></span>Stats
+              </button>
+              <button class="menu-button" data-menu="guilds">
+                <span class="light" data-light="guilds"></span>Guilds
+              </button>
+              <button class="menu-button" data-menu="worldmap" title="The map of this area (M)">
+                <span class="light" data-light="worldmap"></span>Map
+              </button>
+              <button
+                class="menu-button"
+                data-menu="book"
+                title="Monster book: the monsters you have fought, where they live and what they drop"
+              >
+                <span class="light" data-light="book"></span>Monsters
+              </button>
+              <button
+                class="menu-button"
+                data-menu="bounties"
+                title="Bounties: monsters to hunt for gold and experience"
+              >
+                <span class="light" data-light="bounties"></span>Bounties
+              </button>
+              <button class="menu-button" data-menu="report" title="Report a player or a bug to the staff">
+                <span class="light" data-light="report"></span>Report
+              </button>
+              <button class="menu-button" data-menu="options">
+                <span class="light" data-light="options"></span>Options
+              </button>
+            </nav>
+          </section>
 
-      <!-- Minimap panel -->
-      <section class="panel minimap-panel" aria-label="Minimap">
-        <div class="minimap-wrap"><canvas id="minimap" class="minimap" width="240" height="240" aria-label="Minimap. Click for the world map; the mouse wheel zooms."></canvas>
-          <div class="minimap-zoom"><button type="button" id="minimap-out" title="Zoom the minimap out (wider)" aria-label="Zoom minimap out">−</button><button type="button" id="minimap-in" title="Zoom the minimap in (closer)" aria-label="Zoom minimap in">+</button></div></div>
-        <p id="minimap-caption" class="minimap-caption"></p>
-      </section>
+          <!-- Side panel: inventory, magic, skills, quests; the selected item below. -->
+          <section class="panel side-panel" aria-label="Inventory and abilities">
+            <div class="side-body">
+              <canvas
+                id="inventory"
+                class="inventory"
+                width="181"
+                height="145"
+                tabindex="0"
+                aria-label="Inventory. Click to select, double-click to use or equip, right-click to drop."
+              ></canvas>
+              <div id="stats-panel" class="stats-panel" hidden>
+                <p class="char-name" id="traveler-name">—</p>
+                <dl class="stat-grid" id="stat-grid"></dl>
+                <div class="button-row">
+                  <button type="button" id="open-stats-session">Session stats</button>
+                </div>
+                <form id="description-form" class="stack">
+                  <label for="description-text"
+                    >Description <span class="fine">(shown when others look at you)</span></label
+                  >
+                  <textarea id="description-text" maxlength="255" rows="3" required></textarea>
+                  <div class="button-row">
+                    <button id="description-submit" type="submit">Save description</button>
+                  </div>
+                </form>
+              </div>
+              <div id="spell-list" class="spell-list" hidden>
+                <div class="spell-list-title" id="spell-list-title">Magic</div>
+                <ol
+                  id="spell-items"
+                  tabindex="0"
+                  aria-label="Spells and skills. Double-click to cast; select one and press a hotbar key to bind it."
+                ></ol>
+                <p class="spell-hint" id="spell-hint">
+                  Double-click to use · select, then press a hotbar key (1–0) to bind
+                </p>
+                <p class="quest-distance" id="quest-distance" hidden></p>
+                <div class="party-actions" id="party-actions" hidden></div>
+                <div class="quest-actions" id="quest-actions" hidden>
+                  <button id="quest-waypoint" type="button" disabled>Set waypoint</button
+                  ><a
+                    id="quest-guide"
+                    class="quest-guide"
+                    href="/quests/"
+                    target="_blank"
+                    rel="noopener"
+                    hidden
+                    >Guide</a
+                  >
+                </div>
+              </div>
+            </div>
+            <div class="item-box" tabindex="0" aria-label="Selected item">
+              <canvas id="cur-object" class="cur-object" width="32" height="32" aria-hidden="true"></canvas>
+              <div id="cur-object-name" class="cur-object-name"></div>
+              <div id="detail-icons" class="detail-icons" hidden></div>
+              <div id="object-info" class="object-info" aria-live="polite"></div>
+            </div>
+          </section>
 
-      <!-- Character card: vitals and the windows. -->
-      <section class="panel character-panel" aria-label="Character">
-        <div class="character-head"><span id="hud-name" class="hud-name"></span><span id="hud-level" class="hud-level"></span></div>
-        <div class="vitals"><div class="vital-labels" aria-hidden="true"><span>HP</span><span>EN</span><span>MP</span><span>XP</span></div>
-        <canvas id="stats" class="stats" width="175" height="45" aria-label="Health, energy, mana and experience"></canvas></div>
-        <div class="card-row">
-          <div id="equip-strip" class="equip-strip" aria-label="Equipped items. Click for details, double-click to take off."></div>
-          <div id="hud-facts" class="hud-facts card-facts"></div>
-        </div>
-        <div id="hud-services" class="hud-services" aria-live="polite"></div>
-        <nav class="menu" aria-label="Game menu">
-          <button class="menu-button" data-menu="inventory"><span class="light" data-light="inventory"></span>Items</button>
-          <button class="menu-button" data-menu="magic"><span class="light" data-light="magic"></span>Magic</button>
-          <button class="menu-button" data-menu="skills"><span class="light" data-light="skills"></span>Skills</button>
-          <button class="menu-button" data-menu="quests"><span class="light" data-light="quests"></span>Quests</button>
-          <button class="menu-button" data-menu="party"><span class="light" data-light="party"></span>Party</button>
-          <button class="menu-button" data-menu="stats"><span class="light" data-light="stats"></span>Stats</button>
-          <button class="menu-button" data-menu="guilds"><span class="light" data-light="guilds"></span>Guilds</button>
-          <button class="menu-button" data-menu="worldmap" title="The map of this area (M)"><span class="light" data-light="worldmap"></span>Map</button>
-          <button class="menu-button" data-menu="book" title="Monster book: the monsters you have fought, where they live and what they drop"><span class="light" data-light="book"></span>Monsters</button>
-          <button class="menu-button" data-menu="bounties" title="Bounties: monsters to hunt for gold and experience"><span class="light" data-light="bounties"></span>Bounties</button>
-          <button class="menu-button" data-menu="report" title="Report a player or a bug to the staff"><span class="light" data-light="report"></span>Report</button>
-          <button class="menu-button" data-menu="options"><span class="light" data-light="options"></span>Options</button>
-        </nav>
-      </section>
-
-      <!-- Side panel: inventory, magic, skills, quests; the selected item below. -->
-      <section class="panel side-panel" aria-label="Inventory and abilities">
-        <div class="side-body">
-          <canvas id="inventory" class="inventory" width="181" height="145" tabindex="0" aria-label="Inventory. Click to select, double-click to use or equip, right-click to drop."></canvas>
-          <div id="stats-panel" class="stats-panel" hidden>
-          <p class="char-name" id="traveler-name">—</p>
-          <dl class="stat-grid" id="stat-grid"></dl>
-          <div class="button-row"><button type="button" id="open-stats-session">Session stats</button></div>
-          <form id="description-form" class="stack">
-            <label for="description-text">Description <span class="fine">(shown when others look at you)</span></label>
-            <textarea id="description-text" maxlength="255" rows="3" required></textarea>
-            <div class="button-row"><button id="description-submit" type="submit">Save description</button></div>
-          </form>
-        </div>
-          <div id="spell-list" class="spell-list" hidden>
-            <div class="spell-list-title" id="spell-list-title">Magic</div>
-            <ol id="spell-items" tabindex="0" aria-label="Spells and skills. Double-click to cast; select one and press a hotbar key to bind it."></ol>
-            <p class="spell-hint" id="spell-hint">Double-click to use · select, then press a hotbar key (1–0) to bind</p>
-            <p class="quest-distance" id="quest-distance" hidden></p><div class="party-actions" id="party-actions" hidden></div><div class="quest-actions" id="quest-actions" hidden><button id="quest-waypoint" type="button" disabled>Set waypoint</button><a id="quest-guide" class="quest-guide" href="/quests/" target="_blank" rel="noopener" hidden>Guide</a></div>
-          </div>
-        </div>
-        <div class="item-box" tabindex="0" aria-label="Selected item">
-          <canvas id="cur-object" class="cur-object" width="32" height="32" aria-hidden="true"></canvas>
-          <div id="cur-object-name" class="cur-object-name"></div>
-          <div id="detail-icons" class="detail-icons" hidden></div>
-          <div id="object-info" class="object-info" aria-live="polite"></div>
-        </div>
-      </section>
-
-      <!-- Chat -->
-      <section class="panel chat" aria-label="Chat">
-        <div class="chat-tabs" role="group" aria-label="Chat channels">
-          <button type="button" data-chat-tab="all" class="active">All</button><button type="button" data-chat-tab="party">Party</button><button type="button" data-chat-tab="guild">Guild</button><button type="button" data-chat-tab="tell">Tells</button><button type="button" data-chat-tab="system">System</button><button type="button" data-chat-tab="combat">Combat</button>
-        </div>
-        <ol id="chat-log" class="chat-log" aria-live="polite" aria-label="Chat messages" data-tab="all"></ol>
-        <form id="chat-form" class="chat-form" autocomplete="off">
-          <label for="chat-input" class="sr-only">Chat</label>
-          <input id="chat-input" maxlength="255" placeholder="Press Space to talk · Esc to cancel · /help for commands" spellcheck="false">
-        </form>
-      </section>
-
-      <!-- ============ Windows (picBuy / picBank / picRepair / … overlay the viewport) ============ -->
-
-      <section class="window" id="window-trade" data-window="trade" hidden aria-labelledby="trade-title">
-        <header class="window-title"><h2 id="trade-title">Trade</h2><button class="window-close" aria-label="Close">×</button></header>
-        <div class="npc-bar" hidden></div>
-        <div class="window-body" id="trade-body"></div>
-      </section>
-
-      <section class="window" id="window-sell" data-window="sell" hidden aria-labelledby="sell-title">
-        <header class="window-title"><h2 id="sell-title">Sell</h2><button class="window-close" aria-label="Close">×</button></header>
-        <div class="npc-bar" hidden></div>
-        <div class="window-body" id="sell-body"></div>
-      </section>
-
-      <section class="window" id="window-bank" data-window="bank" hidden aria-labelledby="bank-title">
-        <header class="window-title"><h2 id="bank-title">Bank</h2><button class="window-close" aria-label="Close">×</button></header>
-        <div class="npc-bar" hidden></div>
-        <div class="window-body" id="bank-body"></div>
-      </section>
-
-      <section class="window" id="window-repair" data-window="repair" hidden aria-labelledby="repair-title">
-        <header class="window-title"><h2 id="repair-title">Repair</h2><button class="window-close" aria-label="Close">×</button></header>
-        <div class="npc-bar" hidden></div>
-        <div class="window-body" id="repair-body"></div>
-      </section>
-
-      <section class="window" id="window-guilds" data-window="guilds" hidden aria-labelledby="guilds-title">
-        <header class="window-title"><h2 id="guilds-title">Guilds</h2><button class="window-close" aria-label="Close">×</button></header>
-        <div class="window-body" id="guilds-body"></div>
-      </section>
-
-      <section class="window levelup" id="window-levelup" data-window="levelup" hidden aria-labelledby="levelup-title">
-        <header class="window-title"><h2 id="levelup-title">Level up!</h2><button class="window-close" aria-label="Close">×</button></header>
-        <div class="window-body" id="levelup-body"></div>
-      </section>
-
-      <section class="window" id="window-report" data-window="report" hidden aria-labelledby="report-title">
-        <header class="window-title"><h2 id="report-title">Report</h2><button class="window-close" aria-label="Close">×</button></header>
-        <form class="window-body stack" id="report-form">
-          <div class="button-row" role="radiogroup" aria-label="What are you reporting?">
-            <label class="check"><input type="radio" name="report-kind" value="bug" checked> A bug</label>
-            <label class="check"><input type="radio" name="report-kind" value="player"> A player</label>
-          </div>
-          <label for="report-target" id="report-target-label">Player's name</label><input id="report-target" maxlength="15" autocomplete="off">
-          <label for="report-text">What happened?</label>
-          <textarea id="report-text" rows="6" maxlength="1000" placeholder="Describe what happened. For a bug: what you did, what you expected and what happened instead."></textarea>
-          <p class="fine">Reports go to the staff, with where you are now. Thank you for helping keep the game fair and working.</p>
-          <div class="button-row"><button type="submit" class="primary" id="report-send">Send report</button></div>
-        </form>
-      </section>
-      <section class="window" id="window-session" data-window="session" hidden aria-labelledby="session-title">
-        <header class="window-title"><h2 id="session-title">Session stats</h2><button class="window-close" aria-label="Close">×</button></header>
-        <div class="window-body" id="session-body"></div>
-      </section>
-
-      <section class="window large bounties" id="window-bounties" data-window="bounties" hidden aria-labelledby="bounties-title">
-        <header class="window-title"><h2 id="bounties-title">Bounties</h2><button class="window-close" aria-label="Close">×</button></header>
-        <div class="window-body" id="bounties-body"></div>
-      </section>
-      <section class="window events" id="window-events" data-window="events" hidden aria-labelledby="events-title">
-        <header class="window-title"><h2 id="events-title">World events</h2><button class="window-close" aria-label="Close">×</button></header>
-        <div class="window-body" id="events-body"></div>
-      </section>
-      <section class="window large book" id="window-book" data-window="book" hidden aria-labelledby="book-title">
-        <header class="window-title"><h2 id="book-title">Monster book</h2><button class="window-close" aria-label="Close">×</button></header>
-        <div class="window-body" id="book-body"></div>
-      </section>
-
-      <section class="window" id="window-inspect" data-window="inspect" hidden aria-labelledby="inspect-title">
-        <header class="window-title"><h2 id="inspect-title">Inspect</h2><button class="window-close" aria-label="Close">×</button></header>
-        <div class="window-body" id="inspect-body"><div id="inspection-result" class="inspection" role="status"></div></div>
-      </section>
-
-      <section class="window worldmap large" id="window-worldmap" data-window="worldmap" hidden aria-labelledby="worldmap-title">
-        <header class="window-title"><h2 id="worldmap-title">Map</h2><button class="window-close" aria-label="Close">×</button></header>
-        <div class="window-body">
-          <div class="worldmap-wrap"><canvas id="worldmap-canvas" class="worldmap-canvas" width="830" height="556" aria-label="Map of the area. Click a place to walk there."></canvas><div class="minimap-zoom worldmap-zoom"><button type="button" id="worldmap-out" aria-label="Zoom the map out" title="Zoom out (mouse wheel)">−</button><button type="button" id="worldmap-in" aria-label="Zoom the map in" title="Zoom in (mouse wheel); drag to move around">+</button></div></div>
-          <p class="legend fine" id="map-legend"><span class="key self"></span>You
-            <button type="button" data-layer="players"><span class="key player"></span>Players</button><button type="button" data-layer="party"><span class="key party"></span>Party</button><button type="button" data-layer="npcs"><span class="key npc"></span>NPCs</button><button type="button" data-layer="monsters"><span class="key monster"></span>Monsters</button><button type="button" data-layer="route"><span class="key route"></span>Waypoint</button><button type="button" data-layer="shop"><b class="glyph shop">$</b>Shops</button><button type="button" data-layer="trade"><b class="glyph trade">T</b>Trades</button><button type="button" data-layer="bank"><b class="glyph bank">B</b>Banks</button><button type="button" data-layer="repair"><b class="glyph repair">R</b>Repair</button><button type="button" data-layer="quest"><b class="glyph quest">!</b>Quests</button>
-            <span class="legend-hint">Click to show or hide · click the map to walk there · M closes</span></p>
-        </div>
-      </section>
-
-      <section class="window npc-window" id="window-npc" data-window="npc" hidden aria-labelledby="npc-title">
-        <header class="window-title"><h2 id="npc-title">Talk</h2><button class="window-close" aria-label="Close">×</button></header>
-        <div class="npc-bar" hidden></div>
-        <div class="window-body"><p class="fine">Press Talk to hear what they have to say; each press says the next thing.</p></div>
-      </section>
-
-      <section class="window options large" id="window-options" data-window="options" hidden aria-labelledby="options-title">
-        <header class="window-title"><h2 id="options-title">Options</h2><button class="window-close" aria-label="Close">×</button></header>
-        <div class="window-body">
-          <p id="options-account" class="fine"></p>
-          <fieldset>
-            <legend>Display &amp; sound</legend>
-            <label class="slider"><span>Sound effects</span><input type="range" id="opt-sound-volume" min="0" max="100" step="5" aria-describedby="opt-sound-volume-value"><output id="opt-sound-volume-value" for="opt-sound-volume">100%</output></label>
-            <label class="slider"><span>Music</span><input type="range" id="opt-music-volume" min="0" max="100" step="5" aria-describedby="opt-music-volume-value"><output id="opt-music-volume-value" for="opt-music-volume">60%</output></label>
-            <label class="check"><input type="checkbox" id="opt-footsteps" checked> Footsteps (other players' from where they are)</label>
-            <label class="check"><input type="checkbox" id="opt-broadcasts" checked> Show broadcasts</label>
-            <label class="check"><input type="checkbox" id="opt-names" checked> Show player names</label>
-            <label class="check"><input type="checkbox" id="opt-lighting" checked> Lighting</label>
-            <label class="check"><input type="checkbox" id="opt-damage-numbers" checked> Damage and experience numbers</label>
-          </fieldset>
-          <fieldset id="opt-graphics">
-            <legend>Graphics</legend>
-          </fieldset>
-          <fieldset>
-            <legend>Chat</legend>
-            <label class="check"><input type="checkbox" id="opt-chat-times"> Show the time on chat lines</label>
-            <label class="check"><input type="checkbox" id="opt-chat-24h"> 24-hour time</label>
-            <label class="check"><input type="checkbox" id="opt-chat-seconds"> Show seconds</label>
-          </fieldset>
-          <fieldset>
-            <legend>Keys</legend>
-            <div id="key-list" class="key-list"></div>
-            <p class="fine">Click a key, then press the new one (Esc cancels). The arrow keys always move; Shift runs, Ctrl attacks.</p>
-            <div class="button-row"><button id="keys-reset" type="button">Reset keys</button></div>
-          </fieldset>
-          <fieldset>
-            <legend>Report a problem</legend>
-            <p class="fine">Tell the staff about a bug, or about a player breaking the rules (also /report).</p>
-            <div class="button-row"><button id="report-bug" type="button">Report a bug</button><button id="report-player" type="button">Report a player</button></div>
-          </fieldset>
-          <fieldset>
-            <legend>Recovery email</legend>
-            <form id="email-form" class="stack">
-              <p class="fine">Optional. Used only to send you a link if you forget your password; nobody else sees it. Leave it blank to remove it.</p>
-              <input class="account-username" type="text" name="username" autocomplete="username" hidden readonly tabindex="-1" aria-hidden="true">
-              <label for="email-address">Email</label><input id="email-address" type="email" maxlength="254" autocomplete="email">
-              <label for="email-password">Password</label><input id="email-password" type="password" maxlength="64" autocomplete="current-password" required>
-              <span id="email-feedback" class="fine" role="status" aria-live="polite"></span>
-              <div class="button-row"><button id="email-submit" type="submit">Save email</button></div>
+          <!-- Chat -->
+          <section class="panel chat" aria-label="Chat">
+            <div class="chat-tabs" role="group" aria-label="Chat channels">
+              <button type="button" data-chat-tab="all" class="active">All</button
+              ><button type="button" data-chat-tab="party">Party</button
+              ><button type="button" data-chat-tab="guild">Guild</button
+              ><button type="button" data-chat-tab="tell">Tells</button
+              ><button type="button" data-chat-tab="system">System</button
+              ><button type="button" data-chat-tab="combat">Combat</button>
+            </div>
+            <ol
+              id="chat-log"
+              class="chat-log"
+              aria-live="polite"
+              aria-label="Chat messages"
+              data-tab="all"
+            ></ol>
+            <form id="chat-form" class="chat-form" autocomplete="off">
+              <label for="chat-input" class="sr-only">Chat</label>
+              <input
+                id="chat-input"
+                maxlength="255"
+                placeholder="Press Space to talk · Esc to cancel · /help for commands"
+                spellcheck="false"
+              />
             </form>
-          </fieldset>
-          <fieldset>
-            <legend>Change password</legend>
-            <form id="password-change-form" class="stack">
-              <input class="account-username" type="text" name="username" autocomplete="username" hidden readonly tabindex="-1" aria-hidden="true">
-              <label for="password-current">Current password</label><input id="password-current" type="password" maxlength="64" autocomplete="current-password" required>
-              <label for="password-new">New password</label><input id="password-new" type="password" minlength="8" maxlength="64" autocomplete="new-password" required>
-              <label for="password-confirm">Confirm new password</label><input id="password-confirm" type="password" minlength="8" maxlength="64" autocomplete="new-password" required>
-              <span id="password-feedback" class="fine" role="status" aria-live="polite"></span>
-              <div class="button-row"><button id="password-submit" type="submit">Change password</button></div>
+          </section>
+
+          <!-- ============ Windows (picBuy / picBank / picRepair / … overlay the viewport) ============ -->
+
+          <section class="window" id="window-trade" data-window="trade" hidden aria-labelledby="trade-title">
+            <header class="window-title">
+              <h2 id="trade-title">Trade</h2>
+              <button class="window-close" aria-label="Close">×</button>
+            </header>
+            <div class="npc-bar" hidden></div>
+            <div class="window-body" id="trade-body"></div>
+          </section>
+
+          <section class="window" id="window-sell" data-window="sell" hidden aria-labelledby="sell-title">
+            <header class="window-title">
+              <h2 id="sell-title">Sell</h2>
+              <button class="window-close" aria-label="Close">×</button>
+            </header>
+            <div class="npc-bar" hidden></div>
+            <div class="window-body" id="sell-body"></div>
+          </section>
+
+          <section class="window" id="window-bank" data-window="bank" hidden aria-labelledby="bank-title">
+            <header class="window-title">
+              <h2 id="bank-title">Bank</h2>
+              <button class="window-close" aria-label="Close">×</button>
+            </header>
+            <div class="npc-bar" hidden></div>
+            <div class="window-body" id="bank-body"></div>
+          </section>
+
+          <section
+            class="window"
+            id="window-repair"
+            data-window="repair"
+            hidden
+            aria-labelledby="repair-title"
+          >
+            <header class="window-title">
+              <h2 id="repair-title">Repair</h2>
+              <button class="window-close" aria-label="Close">×</button>
+            </header>
+            <div class="npc-bar" hidden></div>
+            <div class="window-body" id="repair-body"></div>
+          </section>
+
+          <section
+            class="window"
+            id="window-guilds"
+            data-window="guilds"
+            hidden
+            aria-labelledby="guilds-title"
+          >
+            <header class="window-title">
+              <h2 id="guilds-title">Guilds</h2>
+              <button class="window-close" aria-label="Close">×</button>
+            </header>
+            <div class="window-body" id="guilds-body"></div>
+          </section>
+
+          <section
+            class="window levelup"
+            id="window-levelup"
+            data-window="levelup"
+            hidden
+            aria-labelledby="levelup-title"
+          >
+            <header class="window-title">
+              <h2 id="levelup-title">Level up!</h2>
+              <button class="window-close" aria-label="Close">×</button>
+            </header>
+            <div class="window-body" id="levelup-body"></div>
+          </section>
+
+          <section
+            class="window"
+            id="window-report"
+            data-window="report"
+            hidden
+            aria-labelledby="report-title"
+          >
+            <header class="window-title">
+              <h2 id="report-title">Report</h2>
+              <button class="window-close" aria-label="Close">×</button>
+            </header>
+            <form class="window-body stack" id="report-form">
+              <div class="button-row" role="radiogroup" aria-label="What are you reporting?">
+                <label class="check"
+                  ><input type="radio" name="report-kind" value="bug" checked /> A bug</label
+                >
+                <label class="check"><input type="radio" name="report-kind" value="player" /> A player</label>
+              </div>
+              <label for="report-target" id="report-target-label">Player's name</label
+              ><input id="report-target" maxlength="15" autocomplete="off" />
+              <label for="report-text">What happened?</label>
+              <textarea
+                id="report-text"
+                rows="6"
+                maxlength="1000"
+                placeholder="Describe what happened. For a bug: what you did, what you expected and what happened instead."
+              ></textarea>
+              <p class="fine">
+                Reports go to the staff, with where you are now. Thank you for helping keep the game fair and
+                working.
+              </p>
+              <div class="button-row">
+                <button type="submit" class="primary" id="report-send">Send report</button>
+              </div>
             </form>
-          </fieldset>
-          <fieldset id="dev-tools" hidden>
-            <legend>Developer</legend>
-            <label class="check"><input type="checkbox" id="overlay"> Tile attributes</label>
-            <label for="map-jump">Jump to map</label>
-            <div class="button-row"><input id="map-jump" type="number" min="1" max="5000" inputmode="numeric"><button id="jump" type="button">Jump</button></div>
-          </fieldset>
-          <div class="button-row"><button id="options-logout" type="button">Log out</button></div>
-        </div>
-      </section>
+          </section>
+          <section
+            class="window"
+            id="window-session"
+            data-window="session"
+            hidden
+            aria-labelledby="session-title"
+          >
+            <header class="window-title">
+              <h2 id="session-title">Session stats</h2>
+              <button class="window-close" aria-label="Close">×</button>
+            </header>
+            <div class="window-body" id="session-body"></div>
+          </section>
 
-      <!-- Small prompts (picDrop) -->
-      <section class="prompt" id="amount-prompt" hidden aria-labelledby="amount-title">
-        <form id="amount-form" class="stack">
-          <label id="amount-title" for="amount-input">How many?</label>
-          <input id="amount-input" type="number" min="1" step="1" required>
-          <div class="button-row"><button type="submit" class="primary">OK</button><button type="button" id="amount-cancel">Cancel</button></div>
-        </form>
-      </section>
+          <section
+            class="window large bounties"
+            id="window-bounties"
+            data-window="bounties"
+            hidden
+            aria-labelledby="bounties-title"
+          >
+            <header class="window-title">
+              <h2 id="bounties-title">Bounties</h2>
+              <button class="window-close" aria-label="Close">×</button>
+            </header>
+            <div class="window-body" id="bounties-body"></div>
+          </section>
+          <section
+            class="window events"
+            id="window-events"
+            data-window="events"
+            hidden
+            aria-labelledby="events-title"
+          >
+            <header class="window-title">
+              <h2 id="events-title">World events</h2>
+              <button class="window-close" aria-label="Close">×</button>
+            </header>
+            <div class="window-body" id="events-body"></div>
+          </section>
+          <section
+            class="window large book"
+            id="window-book"
+            data-window="book"
+            hidden
+            aria-labelledby="book-title"
+          >
+            <header class="window-title">
+              <h2 id="book-title">Monster book</h2>
+              <button class="window-close" aria-label="Close">×</button>
+            </header>
+            <div class="window-body" id="book-body"></div>
+          </section>
 
-      <!-- Character creation (frmNewCharacter) -->
-      <section class="window creator" id="creator" hidden aria-labelledby="creator-title">
-        <header class="window-title"><h2 id="creator-title">New character</h2></header>
-        <div class="window-body">
-          <div id="creator-class" class="stack">
-            <p class="fine">Choose your class. This cannot be changed later.</p>
-            <div class="creator-preview"><canvas id="creator-preview" width="64" height="64" aria-hidden="true"></canvas><span id="creator-preview-label"></span></div>
-            <div class="class-grid" id="class-grid"></div>
+          <section
+            class="window"
+            id="window-inspect"
+            data-window="inspect"
+            hidden
+            aria-labelledby="inspect-title"
+          >
+            <header class="window-title">
+              <h2 id="inspect-title">Inspect</h2>
+              <button class="window-close" aria-label="Close">×</button>
+            </header>
+            <div class="window-body" id="inspect-body">
+              <div id="inspection-result" class="inspection" role="status"></div>
+            </div>
+          </section>
+
+          <section
+            class="window worldmap large"
+            id="window-worldmap"
+            data-window="worldmap"
+            hidden
+            aria-labelledby="worldmap-title"
+          >
+            <header class="window-title">
+              <h2 id="worldmap-title">Map</h2>
+              <button class="window-close" aria-label="Close">×</button>
+            </header>
+            <div class="window-body">
+              <div class="worldmap-wrap">
+                <canvas
+                  id="worldmap-canvas"
+                  class="worldmap-canvas"
+                  width="830"
+                  height="556"
+                  aria-label="Map of the area. Click a place to walk there."
+                ></canvas>
+                <div class="minimap-zoom worldmap-zoom">
+                  <button
+                    type="button"
+                    id="worldmap-out"
+                    aria-label="Zoom the map out"
+                    title="Zoom out (mouse wheel)"
+                  >
+                    −</button
+                  ><button
+                    type="button"
+                    id="worldmap-in"
+                    aria-label="Zoom the map in"
+                    title="Zoom in (mouse wheel); drag to move around"
+                  >
+                    +
+                  </button>
+                </div>
+              </div>
+              <p class="legend fine" id="map-legend">
+                <span class="key self"></span>You
+                <button type="button" data-layer="players"><span class="key player"></span>Players</button
+                ><button type="button" data-layer="party"><span class="key party"></span>Party</button
+                ><button type="button" data-layer="npcs"><span class="key npc"></span>NPCs</button
+                ><button type="button" data-layer="monsters"><span class="key monster"></span>Monsters</button
+                ><button type="button" data-layer="route"><span class="key route"></span>Waypoint</button
+                ><button type="button" data-layer="shop"><b class="glyph shop">$</b>Shops</button
+                ><button type="button" data-layer="trade"><b class="glyph trade">T</b>Trades</button
+                ><button type="button" data-layer="bank"><b class="glyph bank">B</b>Banks</button
+                ><button type="button" data-layer="repair"><b class="glyph repair">R</b>Repair</button
+                ><button type="button" data-layer="quest"><b class="glyph quest">!</b>Quests</button>
+                <span class="legend-hint"
+                  >Click to show or hide · click the map to walk there · M closes</span
+                >
+              </p>
+            </div>
+          </section>
+
+          <section
+            class="window npc-window"
+            id="window-npc"
+            data-window="npc"
+            hidden
+            aria-labelledby="npc-title"
+          >
+            <header class="window-title">
+              <h2 id="npc-title">Talk</h2>
+              <button class="window-close" aria-label="Close">×</button>
+            </header>
+            <div class="npc-bar" hidden></div>
+            <div class="window-body">
+              <p class="fine">Press Talk to hear what they have to say; each press says the next thing.</p>
+            </div>
+          </section>
+
+          <section
+            class="window options large"
+            id="window-options"
+            data-window="options"
+            hidden
+            aria-labelledby="options-title"
+          >
+            <header class="window-title">
+              <h2 id="options-title">Options</h2>
+              <button class="window-close" aria-label="Close">×</button>
+            </header>
+            <div class="window-body">
+              <p id="options-account" class="fine"></p>
+              <fieldset>
+                <legend>Display &amp; sound</legend>
+                <label class="slider"
+                  ><span>Sound effects</span
+                  ><input
+                    type="range"
+                    id="opt-sound-volume"
+                    min="0"
+                    max="100"
+                    step="5"
+                    aria-describedby="opt-sound-volume-value"
+                  /><output id="opt-sound-volume-value" for="opt-sound-volume">100%</output></label
+                >
+                <label class="slider"
+                  ><span>Music</span
+                  ><input
+                    type="range"
+                    id="opt-music-volume"
+                    min="0"
+                    max="100"
+                    step="5"
+                    aria-describedby="opt-music-volume-value"
+                  /><output id="opt-music-volume-value" for="opt-music-volume">60%</output></label
+                >
+                <label class="check"
+                  ><input type="checkbox" id="opt-footsteps" checked /> Footsteps (other players' from where
+                  they are)</label
+                >
+                <label class="check"
+                  ><input type="checkbox" id="opt-broadcasts" checked /> Show broadcasts</label
+                >
+                <label class="check"
+                  ><input type="checkbox" id="opt-names" checked /> Show player names</label
+                >
+                <label class="check"><input type="checkbox" id="opt-lighting" checked /> Lighting</label>
+                <label class="check"
+                  ><input type="checkbox" id="opt-damage-numbers" checked /> Damage and experience
+                  numbers</label
+                >
+              </fieldset>
+              <fieldset id="opt-graphics">
+                <legend>Graphics</legend>
+              </fieldset>
+              <fieldset>
+                <legend>Chat</legend>
+                <label class="check"
+                  ><input type="checkbox" id="opt-chat-times" /> Show the time on chat lines</label
+                >
+                <label class="check"><input type="checkbox" id="opt-chat-24h" /> 24-hour time</label>
+                <label class="check"><input type="checkbox" id="opt-chat-seconds" /> Show seconds</label>
+              </fieldset>
+              <fieldset>
+                <legend>Keys</legend>
+                <div id="key-list" class="key-list"></div>
+                <p class="fine">
+                  Click a key, then press the new one (Esc cancels). The arrow keys always move; Shift runs,
+                  Ctrl attacks.
+                </p>
+                <div class="button-row"><button id="keys-reset" type="button">Reset keys</button></div>
+              </fieldset>
+              <fieldset>
+                <legend>Report a problem</legend>
+                <p class="fine">
+                  Tell the staff about a bug, or about a player breaking the rules (also /report).
+                </p>
+                <div class="button-row">
+                  <button id="report-bug" type="button">Report a bug</button
+                  ><button id="report-player" type="button">Report a player</button>
+                </div>
+              </fieldset>
+              <fieldset>
+                <legend>Recovery email</legend>
+                <form id="email-form" class="stack">
+                  <p class="fine">
+                    Optional. Used only to send you a link if you forget your password; nobody else sees it.
+                    Leave it blank to remove it.
+                  </p>
+                  <input
+                    class="account-username"
+                    type="text"
+                    name="username"
+                    autocomplete="username"
+                    hidden
+                    readonly
+                    tabindex="-1"
+                    aria-hidden="true"
+                  />
+                  <label for="email-address">Email</label
+                  ><input id="email-address" type="email" maxlength="254" autocomplete="email" />
+                  <label for="email-password">Password</label
+                  ><input
+                    id="email-password"
+                    type="password"
+                    maxlength="64"
+                    autocomplete="current-password"
+                    required
+                  />
+                  <span id="email-feedback" class="fine" role="status" aria-live="polite"></span>
+                  <div class="button-row"><button id="email-submit" type="submit">Save email</button></div>
+                </form>
+              </fieldset>
+              <fieldset>
+                <legend>Change password</legend>
+                <form id="password-change-form" class="stack">
+                  <input
+                    class="account-username"
+                    type="text"
+                    name="username"
+                    autocomplete="username"
+                    hidden
+                    readonly
+                    tabindex="-1"
+                    aria-hidden="true"
+                  />
+                  <label for="password-current">Current password</label
+                  ><input
+                    id="password-current"
+                    type="password"
+                    maxlength="64"
+                    autocomplete="current-password"
+                    required
+                  />
+                  <label for="password-new">New password</label
+                  ><input
+                    id="password-new"
+                    type="password"
+                    minlength="8"
+                    maxlength="64"
+                    autocomplete="new-password"
+                    required
+                  />
+                  <label for="password-confirm">Confirm new password</label
+                  ><input
+                    id="password-confirm"
+                    type="password"
+                    minlength="8"
+                    maxlength="64"
+                    autocomplete="new-password"
+                    required
+                  />
+                  <span id="password-feedback" class="fine" role="status" aria-live="polite"></span>
+                  <div class="button-row">
+                    <button id="password-submit" type="submit">Change password</button>
+                  </div>
+                </form>
+              </fieldset>
+              <fieldset id="dev-tools" hidden>
+                <legend>Developer</legend>
+                <label class="check"><input type="checkbox" id="overlay" /> Tile attributes</label>
+                <label for="map-jump">Jump to map</label>
+                <div class="button-row">
+                  <input id="map-jump" type="number" min="1" max="5000" inputmode="numeric" /><button
+                    id="jump"
+                    type="button"
+                  >
+                    Jump
+                  </button>
+                </div>
+              </fieldset>
+              <div class="button-row"><button id="options-logout" type="button">Log out</button></div>
+            </div>
+          </section>
+
+          <!-- Small prompts (picDrop) -->
+          <section class="prompt" id="amount-prompt" hidden aria-labelledby="amount-title">
+            <form id="amount-form" class="stack">
+              <label id="amount-title" for="amount-input">How many?</label>
+              <input id="amount-input" type="number" min="1" step="1" required />
+              <div class="button-row">
+                <button type="submit" class="primary">OK</button
+                ><button type="button" id="amount-cancel">Cancel</button>
+              </div>
+            </form>
+          </section>
+
+          <!-- Character creation (frmNewCharacter) -->
+          <section class="window creator" id="creator" hidden aria-labelledby="creator-title">
+            <header class="window-title"><h2 id="creator-title">New character</h2></header>
+            <div class="window-body">
+              <div id="creator-class" class="stack">
+                <p class="fine">Choose your class. This cannot be changed later.</p>
+                <div class="creator-preview">
+                  <canvas id="creator-preview" width="64" height="64" aria-hidden="true"></canvas
+                  ><span id="creator-preview-label"></span>
+                </div>
+                <div class="class-grid" id="class-grid"></div>
+              </div>
+              <div id="creator-gender" class="stack">
+                <p class="fine">Choose your appearance.</p>
+                <div class="gender-grid" id="gender-grid"></div>
+              </div>
+              <form id="identity-form" class="stack">
+                <label for="identity-name"
+                  >Character name <span class="fine">(3–15 letters, numbers, spaces or _)</span></label
+                >
+                <input
+                  id="identity-name"
+                  minlength="3"
+                  maxlength="15"
+                  pattern="[A-Za-z0-9_ ]{3,15}"
+                  autocomplete="off"
+                  required
+                />
+                <div class="button-row">
+                  <button id="identity-submit" type="submit" class="primary">Enter the world</button>
+                </div>
+              </form>
+              <p id="creator-status" class="status" role="status"></p>
+            </div>
+          </section>
+
+          <div id="death-banner" class="death-banner" hidden>
+            You have died.
+            <div id="death-detail" class="death-detail"></div>
+            <span id="death-wait">Waiting to be resurrected…</span>
           </div>
-          <div id="creator-gender" class="stack">
-            <p class="fine">Choose your appearance.</p>
-            <div class="gender-grid" id="gender-grid"></div>
+          <div id="connection-banner" class="connection-banner" hidden>
+            <span id="connection-text">Reconnecting…</span><button id="retry" type="button">Retry</button>
           </div>
-          <form id="identity-form" class="stack">
-            <label for="identity-name">Character name <span class="fine">(3–15 letters, numbers, spaces or _)</span></label>
-            <input id="identity-name" minlength="3" maxlength="15" pattern="[A-Za-z0-9_ ]{3,15}" autocomplete="off" required>
-            <div class="button-row"><button id="identity-submit" type="submit" class="primary">Enter the world</button></div>
-          </form>
-          <p id="creator-status" class="status" role="status"></p>
-        </div>
-      </section>
-
-      <div id="death-banner" class="death-banner" hidden>You have died.<div id="death-detail" class="death-detail"></div><span id="death-wait">Waiting to be resurrected…</span></div>
-      <div id="connection-banner" class="connection-banner" hidden><span id="connection-text">Reconnecting…</span><button id="retry" type="button">Retry</button></div>
-    </main>
-  </div>
-  <!-- Touch controls -->
-  <div class="touch-pad" id="touch-pad" hidden aria-label="Movement">
-    <button data-direction="up" aria-label="Move up">▲</button>
-    <button data-direction="left" aria-label="Move left">◀</button>
-    <button data-direction="right" aria-label="Move right">▶</button>
-    <button data-direction="down" aria-label="Move down">▼</button>
-  </div>
-  <div class="touch-actions" id="touch-actions" hidden aria-label="Actions">
-    <button data-touch="attack" aria-label="Attack (hold)">⚔</button>
-    <button data-touch="pickup" aria-label="Pick up">✋</button>
-    <button data-touch="run" aria-label="Run" aria-pressed="false">🏃</button>
-    <button data-touch="chat" aria-label="Chat">💬</button>
-  </div>
-</div>
-</body>
+        </main>
+      </div>
+      <!-- Touch controls -->
+      <div class="touch-pad" id="touch-pad" hidden aria-label="Movement">
+        <button data-direction="up" aria-label="Move up">▲</button>
+        <button data-direction="left" aria-label="Move left">◀</button>
+        <button data-direction="right" aria-label="Move right">▶</button>
+        <button data-direction="down" aria-label="Move down">▼</button>
+      </div>
+      <div class="touch-actions" id="touch-actions" hidden aria-label="Actions">
+        <button data-touch="attack" aria-label="Attack (hold)">⚔</button>
+        <button data-touch="pickup" aria-label="Pick up">✋</button>
+        <button data-touch="run" aria-label="Run" aria-pressed="false">🏃</button>
+        <button data-touch="chat" aria-label="Chat">💬</button>
+      </div>
+    </div>
+  </body>
 </html>

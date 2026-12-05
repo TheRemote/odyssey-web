@@ -1,34 +1,177 @@
-:root{--bg:#0f0d18;--panel:#1a1728;--line:#3a3358;--text:#e4e1ef;--muted:#a29cbb;--accent:#4da3ff;--gold:#ffd64d;--pk:#ff6b6b}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 Verdana,Tahoma,sans-serif}
-a{color:var(--accent)}
-header.site{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 20px;background:#151225;border-bottom:1px solid var(--line)}
-.brand{color:var(--text);text-decoration:none;font-weight:bold;font-size:18px}
-.brand span{color:var(--gold);font-weight:normal;margin-left:6px}
-.play{color:#fff;background:#2a2448;border:1px solid #4a4280;padding:5px 14px;text-decoration:none;font-weight:bold}
-.play:hover{background:#3a3260}
-main{max-width:860px;margin:0 auto;padding:20px 16px 60px}
-h1{font-size:24px;margin:8px 0 4px}
-h2{font-size:17px;margin:0 0 6px}
-.muted{color:var(--muted)}
-.badges{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 12px}
-.badge{border:1px solid var(--line);background:var(--panel);padding:1px 9px;font-size:13px}
-.badge.pk{border-color:#7a2f3a;color:var(--pk)}
-.quest-list{list-style:none;padding:0;margin:16px 0;display:grid;gap:10px}
-.quest-list a{display:block;text-decoration:none;color:var(--text);background:var(--panel);border:1px solid var(--line);padding:12px 14px}
-.quest-list a:hover{border-color:var(--accent)}
-.quest-list .name{font-weight:bold;font-size:16px}
-.quest-list .desc{color:var(--muted);font-size:14px;margin-top:2px}
-.quest-list .meta{float:right;color:var(--gold);font-size:13px}
-ol.steps{list-style:none;counter-reset:step;padding:0;margin:20px 0}
-ol.steps>li{counter-increment:step;background:var(--panel);border:1px solid var(--line);padding:14px;margin-bottom:16px}
-ol.steps>li h2::before{content:"Step " counter(step) ": ";color:var(--gold)}
-.shot{display:block;width:100%;height:auto;image-rendering:pixelated;background:#000;border:1px solid #000;margin:10px 0 6px}
-.monsters{font-size:13px;color:var(--muted)}
-.legend{font-size:13px;color:var(--muted);margin:4px 0 0}
-.legend b{color:var(--text);font-weight:normal}
-.back{display:inline-block;margin-bottom:6px}
-.needs-title{margin-top:18px}
-ul.needs{margin:4px 0 6px;padding-left:20px}
-ul.needs li{margin:2px 0}
-ul.needs b{color:var(--gold);font-weight:normal}
+:root {
+  --bg: #0f0d18;
+  --panel: #1a1728;
+  --line: #3a3358;
+  --text: #e4e1ef;
+  --muted: #a29cbb;
+  --accent: #4da3ff;
+  --gold: #ffd64d;
+  --pk: #ff6b6b;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font:
+    15px/1.55 Verdana,
+    Tahoma,
+    sans-serif;
+}
+a {
+  color: var(--accent);
+}
+header.site {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 20px;
+  background: #151225;
+  border-bottom: 1px solid var(--line);
+}
+.brand {
+  color: var(--text);
+  text-decoration: none;
+  font-weight: bold;
+  font-size: 18px;
+}
+.brand span {
+  color: var(--gold);
+  font-weight: normal;
+  margin-left: 6px;
+}
+.play {
+  color: #fff;
+  background: #2a2448;
+  border: 1px solid #4a4280;
+  padding: 5px 14px;
+  text-decoration: none;
+  font-weight: bold;
+}
+.play:hover {
+  background: #3a3260;
+}
+main {
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 20px 16px 60px;
+}
+h1 {
+  font-size: 24px;
+  margin: 8px 0 4px;
+}
+h2 {
+  font-size: 17px;
+  margin: 0 0 6px;
+}
+.muted {
+  color: var(--muted);
+}
+.badges {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 6px 0 12px;
+}
+.badge {
+  border: 1px solid var(--line);
+  background: var(--panel);
+  padding: 1px 9px;
+  font-size: 13px;
+}
+.badge.pk {
+  border-color: #7a2f3a;
+  color: var(--pk);
+}
+.quest-list {
+  list-style: none;
+  padding: 0;
+  margin: 16px 0;
+  display: grid;
+  gap: 10px;
+}
+.quest-list a {
+  display: block;
+  text-decoration: none;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  padding: 12px 14px;
+}
+.quest-list a:hover {
+  border-color: var(--accent);
+}
+.quest-list .name {
+  font-weight: bold;
+  font-size: 16px;
+}
+.quest-list .desc {
+  color: var(--muted);
+  font-size: 14px;
+  margin-top: 2px;
+}
+.quest-list .meta {
+  float: right;
+  color: var(--gold);
+  font-size: 13px;
+}
+ol.steps {
+  list-style: none;
+  counter-reset: step;
+  padding: 0;
+  margin: 20px 0;
+}
+ol.steps > li {
+  counter-increment: step;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  padding: 14px;
+  margin-bottom: 16px;
+}
+ol.steps > li h2::before {
+  content: 'Step ' counter(step) ': ';
+  color: var(--gold);
+}
+.shot {
+  display: block;
+  width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+  background: #000;
+  border: 1px solid #000;
+  margin: 10px 0 6px;
+}
+.monsters {
+  font-size: 13px;
+  color: var(--muted);
+}
+.legend {
+  font-size: 13px;
+  color: var(--muted);
+  margin: 4px 0 0;
+}
+.legend b {
+  color: var(--text);
+  font-weight: normal;
+}
+.back {
+  display: inline-block;
+  margin-bottom: 6px;
+}
+.needs-title {
+  margin-top: 18px;
+}
+ul.needs {
+  margin: 4px 0 6px;
+  padding-left: 20px;
+}
+ul.needs li {
+  margin: 2px 0;
+}
+ul.needs b {
+  color: var(--gold);
+  font-weight: normal;
+}

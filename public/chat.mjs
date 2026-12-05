@@ -3,7 +3,7 @@
 // The server side is game/chat/ (public.mjs, tells.mjs, flood.mjs).
 // Wording/colors follow DirectXClient PrintChat calls (modProcess.bas 27/28/11/26/79,
 // frmMain.frm own-echo lines): say 7, emote 11, yell 7, broadcast 13, guild 15.
-export const PUBLIC_CHANNELS = Object.freeze(['say', 'emote', 'yell', 'broadcast', 'guild']);
+const PUBLIC_CHANNELS = Object.freeze(['say', 'emote', 'yell', 'broadcast', 'guild']);
 export const CHANNEL_COLORS = Object.freeze({say: 7, emote: 11, yell: 7, broadcast: 13, guild: 15});
 export class MapChatHistory {
   constructor() {

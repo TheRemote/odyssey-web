@@ -6,7 +6,7 @@
 // everyone sees "<name> has been autosquelched!". Staff are never squelched.
 // Jailed (Flag 40), squelched (Flag 41) or dead players are told "Nobody hears
 // your pitiful cries." (tells are allowed while dead).
-export const FLOOD_COST = Object.freeze({
+const FLOOD_COST = Object.freeze({
   say: 1000,
   tell: 1000,
   emote: 1000,
@@ -14,7 +14,7 @@ export const FLOOD_COST = Object.freeze({
   yell: 1200,
   broadcast: 1500,
 });
-export const PITIFUL = Object.freeze({text: 'Nobody hears your pitiful cries.', color: 7});
+const PITIFUL = Object.freeze({text: 'Nobody hears your pitiful cries.', color: 7});
 
 // Returns a blocked result when this line may not be said, or null after charging it.
 // players: the live roster {slot: session}, for the autosquelch announcement.

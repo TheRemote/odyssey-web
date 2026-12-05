@@ -18,7 +18,7 @@ const TIERS = [
   {name: 'hard', from: 0.75, to: 1, count: 12},
 ];
 const WEEKLY = {from: 0.7, to: 1, count: 40, factor: 2};
-export const toughness = m =>
+const toughness = m =>
   m.hp * Math.max(1, m.strength) * (1 + (m.armor ?? 0) / 60) * (1 + (m.agility ?? 0) / 100);
 const quartile = a => {
   const s = [...a].sort((x, y) => x - y);

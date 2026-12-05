@@ -1,56 +1,60 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Odyssey Inspector</title>
-  <link rel="icon" href="/favicon.ico">
-  <link rel="stylesheet" href="/inspector.css">
-  <script type="module" src="/inspector.mjs"></script>
-</head>
-<body>
-  <header class="top">
-    <div class="brand">Odyssey <span>Inspector</span></div>
-    <nav id="tabs" class="tabs" aria-label="Editors">
-      <button data-tab="maps" aria-current="true">Maps</button>
-      <button data-tab="objects">Objects</button>
-      <button data-tab="monsters">Monsters</button>
-      <button data-tab="npcs">NPCs</button>
-      <button data-tab="magic">Spells</button>
-      <button data-tab="prefix">Prefixes</button>
-      <button data-tab="suffix">Suffixes</button>
-      <button data-tab="halls">Halls</button>
-      <button data-tab="quests">Quests</button>
-      <button data-tab="scripts">Scripts</button>
-      <button data-tab="world">World</button>
-      <button data-tab="dashboard">Dashboard</button>
-      <button data-tab="reports" id="reports-tab">Reports</button>
-    </nav>
-    <div class="who"><span id="who"></span> <a href="/" class="link">Game</a></div>
-  </header>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Odyssey Inspector</title>
+    <link rel="icon" href="/favicon.ico" />
+    <link rel="stylesheet" href="/inspector.css" />
+    <script type="module" src="/inspector.mjs"></script>
+  </head>
+  <body>
+    <header class="top">
+      <div class="brand">Odyssey <span>Inspector</span></div>
+      <nav id="tabs" class="tabs" aria-label="Editors">
+        <button data-tab="maps" aria-current="true">Maps</button>
+        <button data-tab="objects">Objects</button>
+        <button data-tab="monsters">Monsters</button>
+        <button data-tab="npcs">NPCs</button>
+        <button data-tab="magic">Spells</button>
+        <button data-tab="prefix">Prefixes</button>
+        <button data-tab="suffix">Suffixes</button>
+        <button data-tab="halls">Halls</button>
+        <button data-tab="quests">Quests</button>
+        <button data-tab="scripts">Scripts</button>
+        <button data-tab="world">World</button>
+        <button data-tab="dashboard">Dashboard</button>
+        <button data-tab="reports" id="reports-tab">Reports</button>
+      </nav>
+      <div class="who"><span id="who"></span> <a href="/" class="link">Game</a></div>
+    </header>
 
-  <main id="login" class="login" hidden>
-    <form id="login-form" class="card">
-      <h1>Staff sign-in</h1>
-      <p class="muted">The inspector edits the live world. It needs an account with staff access (level 1 or higher).</p>
-      <label>Account <input id="login-user" autocomplete="username" required></label>
-      <label>Password <input id="login-pass" type="password" autocomplete="current-password" required></label>
-      <button class="primary" type="submit">Sign in</button>
-      <p id="login-status" class="status" role="status"></p>
-    </form>
-  </main>
+    <main id="login" class="login" hidden>
+      <form id="login-form" class="card">
+        <h1>Staff sign-in</h1>
+        <p class="muted">
+          The inspector edits the live world. It needs an account with staff access (level 1 or higher).
+        </p>
+        <label>Account <input id="login-user" autocomplete="username" required /></label>
+        <label
+          >Password <input id="login-pass" type="password" autocomplete="current-password" required
+        /></label>
+        <button class="primary" type="submit">Sign in</button>
+        <p id="login-status" class="status" role="status"></p>
+      </form>
+    </main>
 
-  <main id="app" class="app" hidden>
-    <aside class="sidebar">
-      <div class="sidebar-head">
-        <input id="search" type="search" placeholder="Search by name or number" aria-label="Search">
-        <button id="new-record" title="Create a new record">New</button>
-      </div>
-      <label id="show-deleted" class="sidebar-opt"><input type="checkbox"> Show deleted maps</label>
-      <ol id="list" class="list" aria-label="Records"></ol>
-    </aside>
-    <section id="editor" class="editor" aria-live="polite"></section>
-  </main>
-  <div id="toast" class="toast" role="status" hidden></div>
-</body>
+    <main id="app" class="app" hidden>
+      <aside class="sidebar">
+        <div class="sidebar-head">
+          <input id="search" type="search" placeholder="Search by name or number" aria-label="Search" />
+          <button id="new-record" title="Create a new record">New</button>
+        </div>
+        <label id="show-deleted" class="sidebar-opt"><input type="checkbox" /> Show deleted maps</label>
+        <ol id="list" class="list" aria-label="Records"></ol>
+      </aside>
+      <section id="editor" class="editor" aria-live="polite"></section>
+    </main>
+    <div id="toast" class="toast" role="status" hidden></div>
+  </body>
 </html>

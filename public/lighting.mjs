@@ -21,7 +21,7 @@ const bit = (v, b) => (v & (1 << b)) !== 0;
 // Ground tiles that give off light (strength in AttData(0) terms): bright lava, ember ground.
 // Fire graphics (either animation frame; tools/light_fires.mjs FIRES): torches, campfires,
 // braziers, candles, fireplaces, flames, lanterns. Embers rise only from these and lava.
-export const FIRE_GRAPHICS = new Set([
+const FIRE_GRAPHICS = new Set([
   256, 257, 112, 119, 136, 137, 138, 139, 197, 204, 153, 894, 893, 152, 1175, 1176, 1230, 1231, 300, 123, 627,
   620, 716, 709, 202, 203, 1087, 135, 134, 333, 334, 963, 964, 1272, 1273, 1274, 1275, 1276, 1227, 1225, 1226,
 ]);

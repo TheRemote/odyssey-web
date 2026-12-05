@@ -365,7 +365,7 @@ function promptAmount(title, max, callback) {
   input.select();
 }
 
-export {attackFacing, cast, chained, command, inventoryDrop, inventoryUse, move, pickup};
+export {attackFacing, cast, command, inventoryDrop, inventoryUse, move, pickup};
 
 // Called from lower parts of the client through calls (client/calls.mjs).
 Object.assign(calls, {attackFacing, cast, chained, command, move});

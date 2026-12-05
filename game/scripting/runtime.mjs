@@ -3,8 +3,8 @@ import {parse, ScriptDiagnostic} from './language.mjs';
 // Windows-1252 text (the original's ANSI strings): ASCII, Latin-1 and the 27 extra letters.
 const CP1252_EXTRA =
   '\u20ac\u201a\u0192\u201e\u2026\u2020\u2021\u02c6\u2030\u0160\u2039\u0152\u017d\u2018\u2019\u201c\u201d\u2022\u2013\u2014\u02dc\u2122\u0161\u203a\u0153\u017e\u0178';
-export const ansiChar = ch => ch <= '\xff' || CP1252_EXTRA.includes(ch);
-export const ansiText = s => [...s].every(ansiChar);
+const ansiChar = ch => ch <= '\xff' || CP1252_EXTRA.includes(ch);
+const ansiText = s => [...s].every(ansiChar);
 import {registerExpansion} from './natives.mjs';
 import {contextBag} from './bag.mjs';
 // Shared by authoritative adapters staging more than one script callback.
@@ -12,7 +12,7 @@ export {commit as commitScriptContext};
 const upper = s => s.toUpperCase();
 const LONG_MIN = -2147483648,
   LONG_MAX = 2147483647;
-export class ScriptExecutionError extends ScriptDiagnostic {
+class ScriptExecutionError extends ScriptDiagnostic {
   constructor(message, node, sourceName) {
     super(message, node?.loc ?? {line: 1, column: 1, offset: 0}, sourceName);
     this.name = 'ScriptExecutionError';

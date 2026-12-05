@@ -5,14 +5,14 @@
 //   guild.weekly = {week:'YYYY-MM-DD' (its Monday, UTC), kills, target, done, last:{week, kills, target, done}|null}
 
 const MAX = 2147483647;
-export const weekOf = now => {
+const weekOf = now => {
   const d = new Date(now);
   d.setUTCHours(0, 0, 0, 0);
   d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
   return d.toISOString().slice(0, 10);
 };
 export const targetFor = members => Math.min(5000, Math.max(750, 250 * members));
-export const REWARD_PER_KILL = 25;
+const REWARD_PER_KILL = 25;
 
 // The guild's record for this week (a new week starts over and keeps last week's result).
 // write false: only read (a ranking outside a change leaves the record alone).

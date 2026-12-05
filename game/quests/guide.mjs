@@ -15,7 +15,7 @@ const list = items =>
 // "the Blood Key", but "The Old Raft" as it is (names that start with an article keep it).
 const the = name => (/^(the|a|an)\s/i.test(name) ? name : `the ${name}`);
 const an = name => (/^(the|a|an)\s/i.test(name) ? name : `${/^[aeiou]/i.test(name) ? 'an' : 'a'} ${name}`);
-export function requirementText(requires, names) {
+function requirementText(requires, names) {
   if (!requires) return '';
   const parts = [];
   if (requires.level) parts.push(`level ${requires.level} or higher`);
