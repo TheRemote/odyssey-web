@@ -1,0 +1,403 @@
+// The browser client's Quests (game/quests/quests.mjs) (split from public/app.mjs; app.mjs wires the page).
+import {$, canvas, sidePanel} from '../app.mjs';
+import {announce} from './status.mjs';
+import {api, queueSync, storage} from './utils.mjs';
+import {chat} from './chat-log.mjs';
+import {command} from './commands.mjs';
+import {h} from '../windows.mjs';
+import {questDistance} from './getting-around.mjs';
+import {renderDetails} from './hud.mjs';
+import {renderSpells} from './panels.mjs';
+import {ui} from './state.mjs';
+
+// The Quests panel lists every quest with its recommended level, PK area and whether this
+// character has completed it; a quest can be set as the waypoint, and the game then draws
+// the way there (questRoute: the server's path, [[map, x, y], ...], next step first).
+let quests = {list: null, waypoint: 0, version: null, loading: false},
+  questRoute = null,
+  routeAsked = 0,
+  routeTimer = null;
+
+async function loadQuests() {
+  if (!ui.sessionId || quests.loading) return;
+  quests.loading = true;
+  const asked = ui.current?.questState;
+  try {
+    const r = await api('/api/quests');
+    quests = {
+      ...quests,
+      list: r.quests,
+      waypoint: r.waypoint,
+      version: r.version,
+      loadedKey: asked ? `${asked.version}:${asked.completed}:${asked.waypoint}` : null,
+    };
+  } catch (error) {
+    announce(error.message, true);
+  } finally {
+    quests.loading = false;
+  }
+  if (sidePanel === 'quests') renderSpells();
+  questDistance();
+}
+
+// One route request at a time: a second ask while one is out waits for that one.
+let routeFlight = null;
+
+function fetchRoute() {
+  if (!routeFlight)
+    routeFlight = fetchRouteOnce().finally(() => {
+      routeFlight = null;
+    });
+  return routeFlight;
+}
+
+async function fetchRouteOnce() {
+  routeAsked = performance.now();
+  if (!ui.sessionId || !quests.waypoint) {
+    questRoute = null;
+    return;
+  }
+  try {
+    const r = await api('/api/quests?route=1');
+    const told = questRoute?.quest === r.route?.quest ? questRoute.told : new Set();
+    questRoute =
+      r.route && r.route.quest === quests.waypoint
+        ? {quest: r.route.quest, path: r.route.path, notes: r.route.notes ?? [], told, arrived: false}
+        : null;
+    // No way from here (staff walking through walls, a gate shut for now...): no message, just
+    // ask again every 2 s while the waypoint is set; the line comes back once there is a way.
+    if (r.route && !r.route.path) retryRoute();
+    else if (r.route?.path) routeRetries = 0;
+    trimRoute();
+  } catch {
+    retryRoute();
+  }
+}
+
+// No way yet: ask again, less often each time (2 s, 4 s, … up to 30 s; reset by a route).
+let routeRetries = 0;
+
+function retryRoute() {
+  clearTimeout(routeTimer);
+  const wait = Math.min(30000, 2000 * 2 ** Math.min(4, routeRetries++));
+  routeTimer = setTimeout(() => {
+    if (document.hidden) {
+      retryRoute();
+      return;
+    }
+    if (quests.waypoint) fetchRoute();
+  }, wait);
+}
+
+const questName = id => quests.list?.find(q => q.id === id)?.name ?? `quest ${id}`;
+
+async function setWaypoint(id, {quiet = false} = {}) {
+  const r = await command('/api/quests', {waypoint: id});
+  if (!r) return;
+  quests.waypoint = id;
+  questRoute = null;
+  questDistance();
+  if (!quiet) announce(id ? `Waypoint set: ${questName(id)}.` : 'Waypoint cleared.');
+  if (id) fetchRoute();
+  if (sidePanel === 'quests') renderSpells();
+}
+
+// The waypoint quest's next step: the first note still ahead on the way, else "Follow the line".
+let nextStepMemo = {key: null, value: null};
+
+function nextStep() {
+  if (!questRoute?.path?.length || !quests.waypoint) return null;
+  const key = `${questRoute.quest}:${questRoute.path.length}:${questRoute.told.size}`;
+  if (nextStepMemo.key === key) return nextStepMemo.value;
+  nextStepMemo = {key, value: findNextStep()};
+  return nextStepMemo.value;
+}
+
+function findNextStep() {
+  const ahead = new Set(questRoute.path.map(([m, x, y]) => `${m}:${x}:${y}`));
+  const n = (questRoute.notes ?? []).find(
+    n =>
+      n.text &&
+      n.at &&
+      ahead.has(n.at.join(':')) &&
+      !questRoute.told.has(`${n.kind}:${n.at.join(':')}`) &&
+      !['warp', 'edge'].includes(n.kind),
+  );
+  return n ? n.text : `follow the line to ${questName(questRoute.quest)}`;
+}
+
+// Keep the route in step with the player: drop the steps already taken; ask again when they
+// leave the path (at most every 0.7 s).
+function trimRoute() {
+  if (!questRoute?.path || !ui.current) return;
+  const s = ui.current.state,
+    i = questRoute.path.findIndex(([m, x, y]) => m === s.mapId && x === s.x && y === s.y);
+  // What to do here (pick up a key, use it on a door, step on a script tile, defeat a monster):
+  // told once, when the player reaches that point of the way or the tile before it.
+  for (const n of questRoute.notes ?? []) {
+    const [m, x, y] = n.at ?? [];
+    const key = `${n.kind}:${m}:${x}:${y}`;
+    if (!questRoute.told.has(key) && m === s.mapId && Math.abs(x - s.x) + Math.abs(y - s.y) <= 1 && n.text) {
+      questRoute.told.add(key);
+      announce(n.text);
+    }
+  }
+  if (i >= 0) questRoute.path = questRoute.path.slice(i + 1);
+  else {
+    const [m, x, y] = questRoute.path[0] ?? [];
+    const nextTo = questRoute.path.length && m === s.mapId && Math.abs(x - s.x) + Math.abs(y - s.y) <= 1;
+    // Off the line: within 4 tiles of a point of it, join it there (the line is drawn from the
+    // player to that point) with no new route; farther, ask the server again - at most every 3 s
+    // (each is a search on the server; it was every 0.7 s while a player wandered off the line).
+    if (!nextTo && questRoute.path.length) {
+      let best = -1,
+        bestD = 5;
+      for (let k = 0; k < questRoute.path.length && k < 400; k++) {
+        const [pm, px, py] = questRoute.path[k];
+        if (pm !== s.mapId) continue;
+        const d = Math.max(Math.abs(px - s.x), Math.abs(py - s.y));
+        if (d < bestD) {
+          bestD = d;
+          best = k;
+        }
+      }
+      if (best > 0) questRoute.path = questRoute.path.slice(best);
+      else if (best < 0) {
+        clearTimeout(routeTimer);
+        routeTimer = setTimeout(fetchRoute, Math.max(0, 3000 - (performance.now() - routeAsked)));
+      }
+    }
+  }
+  // Arriving ends the guidance: the waypoint is cleared (the panel offers Set waypoint again).
+  questDistance();
+  if (!questRoute.path.length && !questRoute.arrived) {
+    questRoute.arrived = true;
+    announce(`You have reached ${questName(questRoute.quest)}.`);
+    if (quests.waypoint === questRoute.quest) setWaypoint(0, {quiet: true});
+  }
+}
+
+// Called on every state update: progress changes reload the list; a new waypoint gets a route.
+function questsTick() {
+  // The waypoint's name is shown in the top bar: the list is needed even with the panel closed.
+  if (ui.current?.questState?.waypoint && !quests.list && !quests.loading) loadQuests();
+  questDistance();
+  const q = ui.current?.questState;
+  if (!q) return;
+  const key = `${q.version}:${q.completed}:${q.waypoint}`;
+  if (quests.seen !== key) {
+    const waypointChanged = quests.seenWaypoint !== q.waypoint;
+    quests.seen = key;
+    quests.seenWaypoint = q.waypoint;
+    quests.waypoint = q.waypoint;
+    // (not again for the state the list was just loaded for: it was fetched twice at sign-in)
+    if ((sidePanel === 'quests' || quests.list) && quests.loadedKey !== key) loadQuests();
+    if (waypointChanged) {
+      questRoute = null;
+      if (q.waypoint) fetchRoute();
+    }
+  }
+  trimRoute();
+}
+
+// Getting started (characters below level 10): five first steps, ticked off as they happen;
+// the first quest becomes the waypoint on a new character's first visit.
+const START_STEPS = [
+  ['talk', 'Talk to someone: click an NPC (a name over a figure)'],
+  ['buy', "Buy something in a shop (an NPC's Shop button)"],
+  ['weapon', 'Equip a weapon: double-click it in Items'],
+  ['kill', 'Defeat a monster: face it and hold Ctrl'],
+  ['waypoint', 'Set a quest waypoint and follow the line'],
+];
+
+function startState() {
+  const key = `odyssey.start.${ui.current?.identity?.name ?? ''}`;
+  return {key, data: storage(() => JSON.parse(localStorage.getItem(key) || '{}'), {}) ?? {}};
+}
+
+function startDone(step) {
+  const s = startState();
+  if (s.data[step]) return;
+  s.data[step] = 1;
+  storage(() => localStorage.setItem(s.key, JSON.stringify(s.data)));
+  queueSync();
+  if (sidePanel === 'quests') renderSpells();
+}
+
+function startSteps() {
+  const done = startState().data,
+    inv = ui.current?.inventory?.items ?? [];
+  const auto = {
+    weapon: inv.some(i => i.equipped && [1, 10].includes(ui.catalog.get(i.objectId)?.type)),
+    kill: (ui.current?.character?.experience ?? 0) > 0 || (ui.current?.inventory?.level ?? 1) > 1,
+    waypoint: quests.waypoint > 0 && quests.waypoint !== autoWaypoint.quest,
+  };
+  return START_STEPS.map(([k, text]) => ({k, text, done: !!(done[k] || auto[k])}));
+}
+
+// (Tried quietly: kept, and announced, once there is a way from here; a starting area that
+// must be finished first, such as the tutorial, has none, so it is tried again a minute later.)
+let autoWaypoint = {quest: 0, at: 0};
+
+function startTick() {
+  if (!ui.current?.identity?.name || (ui.current.inventory?.level ?? 1) >= 10) return;
+  const s = startState();
+  if (s.data.auto) return;
+  if (!quests.list) {
+    if (!quests.loading) loadQuests();
+    return;
+  }
+  if (autoWaypoint.quest) {
+    if (questRoute?.quest === autoWaypoint.quest && questRoute.path?.length) {
+      s.data.auto = 1;
+      storage(() => localStorage.setItem(s.key, JSON.stringify(s.data)));
+      chat(
+        `Your first quest, ${questName(autoWaypoint.quest)}, is set as your waypoint: follow the line on the map. The Quests panel has a getting-started list.`,
+        15,
+      );
+      autoWaypoint = {quest: 0, at: 0};
+    } else if (performance.now() - autoWaypoint.at > 8000) {
+      if (quests.waypoint === autoWaypoint.quest) setWaypoint(0, {quiet: true});
+      autoWaypoint = {quest: 0, at: performance.now() + 52000};
+    }
+    return;
+  }
+  if (quests.waypoint || performance.now() < autoWaypoint.at) return;
+  const first = quests.list.filter(q => q.located && !q.completed).sort((a, b) => a.minLevel - b.minLevel)[0];
+  if (first) {
+    autoWaypoint = {quest: first.id, at: performance.now()};
+    setWaypoint(first.id, {quiet: true});
+  }
+}
+
+// A quest's description without its own PK note ("A PK area." / "Not a PK area."): the panel
+// says whether it is a PK area on its own line.
+const questText = d =>
+  String(d ?? '')
+    .replace(/\s*(?:It is |This is )?(?:a |not a )?PK area\.?\s*$/i, '')
+    .trim();
+
+function renderQuests() {
+  const list = $('spell-items'),
+    button = $('quest-waypoint');
+  $('spell-list-title').textContent = 'Quests';
+  if (!quests.list) {
+    list.replaceChildren(h('li', {class: 'unsupported'}, 'Loading quests…'));
+    button.disabled = true;
+    return;
+  }
+  const level = ui.current?.character?.level ?? ui.current?.inventory?.level ?? 1;
+  const steps = (ui.current?.inventory?.level ?? 1) < 10 ? startSteps() : [],
+    left = steps.filter(x => !x.done).length;
+  const checklist =
+    steps.length && left
+      ? [
+          h(
+            'li',
+            {class: 'start-list'},
+            h('b', {}, `Getting started (${steps.length - left}/${steps.length})`),
+            ...steps.map(x => h('div', {class: x.done ? 'done' : ''}, `${x.done ? '✓' : '○'} ${x.text}`)),
+          ),
+        ]
+      : [];
+  list.replaceChildren(
+    ...checklist,
+    ...(quests.list.length
+      ? quests.list.map(q =>
+          h(
+            'li',
+            {
+              class: `quest${q.completed ? ' done' : ''}${quests.waypoint === q.id ? ' waypoint' : ''}`,
+              'aria-selected': String(ui.selectedSpell === `quest:${q.id}`),
+              title: questText(q.description),
+              onclick: () => {
+                ui.selectedSpell = `quest:${q.id}`;
+                ui.panelDetail = {
+                  title: q.name,
+                  body: [
+                    questText(q.description),
+                    `Recommended level: ${q.minLevel}${level < q.minLevel ? ' (above yours)' : ''}${q.pk ? ' · PK area: other players can attack you there' : ''}`,
+                    `Reward: ${q.rewards?.length ? q.rewards.join(', ') : 'none listed'}`,
+                    q.completed
+                      ? 'Completed.'
+                      : q.located
+                        ? 'Double-click or Set waypoint to be guided; Guide opens the step-by-step guide.'
+                        : 'This quest has no location yet.',
+                  ]
+                    .filter(Boolean)
+                    .join('\n'),
+                  icons: q.rewardObjects ?? [],
+                };
+                renderSpells();
+                renderDetails();
+              },
+              ondblclick: () => {
+                if (q.located) setWaypoint(q.id);
+              },
+            },
+            h('span', {class: 'quest-name'}, q.name),
+            h(
+              'span',
+              {class: 'quest-meta'},
+              `${q.completed ? '✓ ' : ''}Lv ${q.minLevel}${q.pk ? ' PK' : ''}`,
+            ),
+            h(
+              'span',
+              {class: 'quest-reward'},
+              q.rewards?.length ? q.rewards.join(' · ') : 'No listed reward',
+            ),
+          ),
+        )
+      : [h('li', {class: 'unsupported'}, 'No quests yet.')]),
+  );
+  const id = Number(String(ui.selectedSpell ?? '').replace('quest:', '')) || 0,
+    q = quests.list.find(x => x.id === id);
+  const clearing = q && quests.waypoint === q.id;
+  button.textContent = clearing ? 'Clear waypoint' : 'Set waypoint';
+  button.disabled = !q || (!clearing && !q.located);
+  button.onclick = () => {
+    canvas.focus();
+    setWaypoint(clearing ? 0 : q.id);
+  };
+  // The step-by-step guide for the selected quest (the site's /quests pages), in a new tab.
+  const guide = $('quest-guide');
+  guide.hidden = !q;
+  if (q) guide.href = `/quests/${q.id}`;
+}
+
+// The Party tab: your party's members (health, mana, where they are), with the leader's
+// buttons; an invitation to answer; or how to start one.
+const partyIds = () =>
+  new Set((ui.current?.party?.members ?? []).map(m => m.id).filter(id => id !== ui.current?.self));
+
+// The players to mark on the maps: those in sight, and party members on this map out of sight.
+function mapPlayers() {
+  const seen = ui.current?.players ?? [],
+    ids = new Set(seen.map(p => p.id));
+  return [
+    ...seen,
+    ...(ui.current?.party?.members ?? [])
+      .filter(
+        m => m.id !== ui.current.self && !ids.has(m.id) && m.mapId === ui.current.state.mapId && !m.dead,
+      )
+      .map(m => ({id: m.id, name: m.name, x: m.x, y: m.y})),
+  ];
+}
+
+const party = (action, more = {}) => command('/api/party', {action, ...more});
+
+export {
+  loadQuests,
+  mapPlayers,
+  nextStep,
+  party,
+  partyIds,
+  questName,
+  questRoute,
+  quests,
+  questsTick,
+  renderQuests,
+  setWaypoint,
+  startDone,
+  startTick,
+};

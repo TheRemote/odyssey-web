@@ -209,7 +209,8 @@ server.mjs        entry point: createServer() builds the game and routes request
 server/           the server by concern (saves, guides, clock, content, ...); routes/ per API area
 game/             server engine code (.mjs only), one folder per domain (chat/, world/,
                   monsters/, scripting/ ...; see docs/project-layout.md)
-public/           browser client and /inspector
+public/           browser client: app.mjs wires the page (start-up, keys, forms), client/ holds
+                  its parts (connection, viewport, windows, quests, commands, ...); /inspector
 assets/           client artwork, sounds and map music
 data/
   game/           everything the server loads: catalog, monsters, NPCs, spells,

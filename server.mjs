@@ -3,7 +3,7 @@ import {randomUUID, createHash} from 'node:crypto';
 import {Reports} from './game/reports/reports.mjs';
 import {PerfTrace} from './game/live/perf.mjs';
 import {readFile} from 'node:fs/promises';
-import {readFileSync, readdirSync} from 'node:fs';
+import {readFileSync} from 'node:fs';
 import {gzip as gzipAsync, brotliCompress, constants as zlibConstants} from 'node:zlib';
 import {fileURLToPath} from 'node:url';
 import {ROOT, PUBLIC, body, acceptsBr, HttpError} from './server/common.mjs';
@@ -248,7 +248,7 @@ export async function createServer({
     await Promise.all(
       [...PUBLIC].map(async ([route, [file]]) => [
         route,
-        await readFile(path.join(publicRoot, path.basename(file))),
+        await readFile(path.join(publicRoot, path.relative('public', file))),
       ]),
     ),
   );
@@ -601,10 +601,12 @@ export async function createServer({
   // has been updated since it loaded.
   const BUILD = (() => {
     const h = createHash('sha256');
-    for (const f of readdirSync(path.join(ROOT, 'public'))
+    // Every page, script and style sheet served (public/ and public/client/).
+    for (const file of [...PUBLIC.values()]
+      .map(([f]) => f)
       .filter(f => /\.(mjs|html|css)$/.test(f))
       .sort())
-      h.update(f).update(readFileSync(path.join(ROOT, 'public', f)));
+      h.update(file).update(readFileSync(path.join(ROOT, file)));
     return h.digest('hex').slice(0, 12);
   })();
   // Names for route notes and the written guides (/quests).
