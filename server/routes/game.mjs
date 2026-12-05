@@ -91,20 +91,9 @@ export async function gameRoutes(ctx, h) {
       !ctx.liveRuntime.clients.has(data.sessionId)
     )
       throw new HttpError(409, 'Refresh/reconnect to join the live world before gameplay.');
-    // Requests per player: 40 a second on average with bursts of up to 120 (play stays far
-    // below; staff running through walls moves about 25 times a second). A client sending
-    // more is refused for a moment instead of tying up the server.
-    {
-      const now = Date.now(),
-        b = requestBudget.get(data.sessionId) ?? {tokens: 120, at: now};
-      b.tokens = Math.min(120, b.tokens + (now - b.at) * 0.04);
-      b.at = now;
-      if (b.tokens < 1) throw new HttpError(429, 'Too many requests. Slow down.');
-      b.tokens -= 1;
-      requestBudget.set(data.sessionId, b);
-      if (requestBudget.size > 4096)
-        for (const [k, v] of requestBudget) if (now - v.at > 60000) requestBudget.delete(k);
-    }
+    // Requests per player (requestBudget, server.mjs): a client sending far more than play needs
+    // is refused for a moment.
+    if (!requestBudget.take(data.sessionId)) throw new HttpError(429, 'Too many requests. Slow down.');
     // The other gameplay routes, by theme (server/routes/game/); NEXT passes the request on.
     const request = {data, execute, json, reply, session, url};
     for (const routes of [

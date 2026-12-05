@@ -6,7 +6,7 @@ import {readFile} from 'node:fs/promises';
 import {readFileSync, readdirSync} from 'node:fs';
 import {gzip as gzipAsync, brotliCompress, constants as zlibConstants} from 'node:zlib';
 import {fileURLToPath} from 'node:url';
-import {ROOT, PUBLIC, body, acceptsBr} from './server/common.mjs';
+import {ROOT, PUBLIC, body, acceptsBr, HttpError} from './server/common.mjs';
 import path from 'node:path';
 import {QuestRoutes} from './game/quests/quests.mjs';
 import {Appearance} from './game/players/appearance.mjs';
@@ -38,6 +38,7 @@ import {setupPlayers} from './server/players.mjs';
 import {setupLive} from './server/live.mjs';
 import {setupStaticFiles} from './server/static-files.mjs';
 import {PlayerPrefs} from './server/prefs.mjs';
+import {RateLimit} from './server/limits.mjs';
 
 export async function createServer({
   warmQuestGuides = false,
@@ -772,7 +773,13 @@ export async function createServer({
       .filter(n => n !== slot);
   const loginFailures = new Map(); // throttle key -> {count, first, until}
   const registrations = new Map(); // address -> times of the accounts it made in the last hour
-  const requestBudget = new Map(); // session -> {tokens, at}: game requests per player
+  // Requests per player: gameplay POSTs 40 a second on average, bursts of 120 (play stays far
+  // below; staff running through walls moves about 25 times a second). Reads (GETs): 10 a second
+  // per player, 20 per address without a session, bursts of 120/240 (the page asks for a few a
+  // minute). Over budget a client is refused (429) for a moment instead of tying up the server.
+  const requestBudget = new RateLimit({burst: 120, perSecond: 40}),
+    readBudget = new RateLimit({burst: 120, perSecond: 10}),
+    anonymousReadBudget = new RateLimit({burst: 240, perSecond: 20});
   const createdCharacters = new WeakSet(); // characters created since this server started (original status 2 at creation)
   // Parties (game/parties/parties.mjs): who is grouped with whom lives only while they play.
   const {parties} = setupParties(ctx);
@@ -882,6 +889,13 @@ export async function createServer({
           ? req.headers['x-session-id']
           : null;
       // moneyObjectId: World.ObjMoney (Gold Coins); other type-6 objects are stackable goods, not money.
+      if (req.method === 'GET' && url.pathname.startsWith('/api/')) {
+        // (Staff are not limited: the inspector reads many maps and records at once.)
+        const sid = sessionParam(),
+          staff = sid && (sessions.get(sid)?.access ?? 0) >= 1;
+        if (!staff && !(sid ? readBudget.take(sid) : anonymousReadBudget.take(clientIp(req))))
+          throw new HttpError(429, 'Too many requests. Slow down.');
+      }
       // Each route module answers its own requests; NEXT passes the request on to the next one.
       const request = {json, req, res, sessionParam, url};
       for (const routes of [infoRoutes, accountRoutes, inspectorRoutes, gameRoutes, staticRoutes]) {

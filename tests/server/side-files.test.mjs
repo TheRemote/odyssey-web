@@ -95,3 +95,18 @@ test('a player can hold only a few unused stream tickets (asking in a loop does 
   assert.equal(await open(tickets[0]), 401, 'an old ticket was dropped');
   assert.equal(await open(tickets.at(-1)), 200);
 });
+
+test('reads are budgeted per player too: a client hammering GETs is refused for a moment, others are not', async t => {
+  const api = await start(t);
+  const a = await player(t, api, 'Reader'),
+    b = await player(t, api, 'Other');
+  const get = id => fetch(`${api.origin}/api/state`, {headers: {'X-Session-Id': id}}).then(r => r.status);
+  const statuses = [];
+  for (let i = 0; i < 140; i++) statuses.push(await get(a.id));
+  assert.ok(
+    statuses.slice(0, 100).every(s => s === 200),
+    'normal use is never refused',
+  );
+  assert.ok(statuses.includes(429), 'a flood is');
+  assert.equal(await get(b.id), 200, 'another player is unaffected');
+});
