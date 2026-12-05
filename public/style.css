@@ -2880,3 +2880,35 @@ html,
 body {
   background: #0a0510;
 }
+/* The character card: the equipped items across the card at full size, and damage, defense and
+   magic defense on their own line under them (the room above the menu was empty). */
+.character-panel .card-row {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+}
+.character-panel .equip-strip {
+  justify-content: space-between;
+}
+.character-panel .equip-slot {
+  width: 58px;
+  height: 50px;
+  padding: 2px 0;
+}
+.character-panel .equip-icon {
+  width: 40px;
+  height: 40px;
+}
+.character-panel .equip-bar {
+  width: 44px;
+}
+.character-panel .hud-facts.card-facts {
+  flex: none;
+  flex-direction: row;
+  justify-content: space-between;
+  font-size: 12px;
+  padding: 0 4px;
+}
+.character-panel .hud-facts .facts-line {
+  display: contents;
+}
