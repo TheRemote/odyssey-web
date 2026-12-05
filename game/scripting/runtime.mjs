@@ -340,7 +340,8 @@ export class ScriptRuntime {
     // MBSC compile-time constant: a plain numeric value string
     // (Compiler.cpp:1874-1899); literals, CONST tokens and recursively
     // folded constant expressions.
-    const constantNode=(constants,n)=>n.kind==='number'||n.kind==='string'||(n.kind==='variable'&&(constants.has(upper(n.name))||this.constants.has(upper(n.name))))||n.kind==='unary'&&constantNode(constants,n.value)||(n.kind==='binary'&&constantNode(constants,n.left)&&constantNode(constants,n.right));
+    const constantNode=(constants,n)=>n.kind==='number'||n.kind==='string'||(n.kind==='variable'&&(constants.has(upper(n.name))||this.constants.has(upper(n.name))))||n.kind==='unary'&&constantNode(constants,
+        n.value)||(n.kind==='binary'&&constantNode(constants,n.left)&&constantNode(constants,n.right));
     // Script-scoped CONST values (program-scope tokens, Compiler.cpp:222-236);
     // first duplicate wins (GetLocalToken first hit, Compiler.cpp:125-154).
     const constantsCache=new Map();

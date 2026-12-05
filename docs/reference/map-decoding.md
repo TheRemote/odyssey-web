@@ -37,7 +37,8 @@ It is not a database/network decode step.
 ## Files
 
 - `data/source/maps/`: correctly extracted UTF-16 memo objects, with manifest and actual IDs.
-- `data/source/decoded-maps/map_NNNN.bin`: decompressed 2677-byte maps.
+- `data/source/decoded-maps/map_NNNN.bin`: decompressed 2677-byte maps (not kept in git: the
+  decoder writes them when given the third argument).
 - `data/source/game/maps/map_NNNN.json`: named fields, 144 tiles, all six tile layers and attributes (the original 12x12 maps).
 - `data/source/game/maps/index.json`: map ID/name/exits/SHA256 catalog.
 - `data/game/maps/`: the world maps the server loads, stitched from the original maps by

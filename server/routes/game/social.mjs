@@ -10,8 +10,8 @@ export async function socialRoutes(ctx,l){
     data,execute,json,reply,session,url,
   }=l;
   const {
-    PREFS_MAX,bounties,characterConfig,charactersEngine,clientPrefs,guildService,inventoryEngine,maps,
-    npcTalk,parties,prefsKey,reports,rng,savePrefsFile,sessions,sharedAccounts,withHook,worldOptions,
+    PREFS_MAX,bounties,characterConfig,charactersEngine,prefs,guildService,inventoryEngine,maps,
+    npcTalk,parties,reports,rng,sessions,sharedAccounts,withHook,worldOptions,
   }=ctx;
   if(url.pathname==='/api/bounties'){
     if(data.action!=='claim'||typeof data.key!=='string'||data.key.length>20||Object.keys(data).some(k=>!['sessionId','action','key'].includes(k)))throw new HttpError(400,'Invalid bounty request.');
@@ -40,7 +40,9 @@ export async function socialRoutes(ctx,l){
   }
   if(url.pathname==='/api/party'){
     const actions=['invite','join','decline','leave','leader','boot','roll','chat','who','list','loot'];
-    if(!actions.includes(data.action)||Object.keys(data).some(k=>!['sessionId','action','playerId','text'].includes(k))||(data.playerId!==undefined&&(!Number.isInteger(data.playerId)||data.playerId<1||data.playerId>80))||(data.text!==undefined&&(typeof data.text!=='string'||data.text.length>255)))throw new HttpError(400,'Invalid party request.');
+    if(!actions.includes(data.action)||Object.keys(data).some(k=>!['sessionId','action','playerId','text'].includes(k))||(data.playerId!==undefined&&(!Number.isInteger(data.playerId)||
+        data.playerId<1||data.playerId>80))||(data.text!==undefined&&(typeof data.text!=='string'||data.text.length>255)))throw new HttpError(400,
+        'Invalid party request.');
     const target=data.playerId?ctx.liveRuntime.players()[data.playerId]??null:null;
     return reply(execute(()=>{switch(data.action){
       case 'invite':return parties.invite(session,target);case 'join':return parties.accept(session);case 'decline':return parties.decline(session);
@@ -51,7 +53,7 @@ export async function socialRoutes(ctx,l){
     if(Object.keys(data).some(k=>!['sessionId','data'].includes(k))||typeof data.data!=='string'||data.data.length>PREFS_MAX)throw new HttpError(400,'Settings are JSON text up to 200,000 characters.');
     try{const v=JSON.parse(data.data);if(!v||typeof v!=='object'||Array.isArray(v))throw 0;}catch{throw new HttpError(400,'Settings must be a JSON object.');}
     if(!session.name)throw new HttpError(409,'Choose a name first.');
-    clientPrefs.set(prefsKey(session),{data:data.data,at:Date.now()});savePrefsFile();return json(200,{ok:true});
+    prefs.set(session,data.data);return json(200,{ok:true});
   }
   if(url.pathname==='/api/npc'){
     if(data.action!=='talk'||Object.keys(data).some(k=>!['sessionId','action'].includes(k)))throw new HttpError(400,'Invalid NPC request.');
@@ -59,7 +61,9 @@ export async function socialRoutes(ctx,l){
     return reply(execute(()=>npcTalk(session)));
   }
   if(url.pathname==='/api/guild'){
-    const fields={create:['name'],invite:['target'],join:[],decline:[],leave:[],kick:['slot'],rank:['slot','rank'],pay:['amount'],declare:['targetGuildId','type'],undeclare:['targetGuildId'],buyHall:[],leaveHall:[],disband:[],motd:['text'],balance:[],hallInfo:[],viewMotd:[],restoreSprite:[],sprite:['sprite'],resetStats:[],clearSprite:[]}[data.action];
+    const fields={create:['name'],invite:['target'],join:[],decline:[],leave:[],kick:['slot'],rank:['slot','rank'],pay:['amount'],declare:['targetGuildId','type'],
+        undeclare:['targetGuildId'],buyHall:[],leaveHall:[],disband:[],motd:['text'],balance:[],hallInfo:[],viewMotd:[],restoreSprite:[],sprite:['sprite'],resetStats:[],
+        clearSprite:[]}[data.action];
     if(!fields)throw new HttpError(400,'Invalid guild action.');
     if(Object.keys(data).some(k=>!['sessionId','action',...fields].includes(k)))throw new HttpError(400,'Unsupported guild fields.');
     if(session.state.hp<=0||session.death)return reply({ok:false,event:'blocked',message:'You are dead!'});

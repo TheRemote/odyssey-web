@@ -213,7 +213,7 @@ data/
                   policies, maps/ (world maps), legacy.json (original map -> world)
   world/          hand conversions of scripts and monster-script corrections
   source/         original exports the tools regenerate data/game from:
-                  schema.sql, tables/*.csv, maps/ (raw dumps), decoded-maps/, script-memos/,
+                  schema.sql, tables/*.csv, maps/ (raw dumps), script-memos/,
                   game/ (original 12x12 maps, scripts and positions before stitching)
 tools/            export/decode/audit tools; tools/debug/ manual probes
 tests/            node:test suites (npm test) and tests/maps (npm run test:maps)

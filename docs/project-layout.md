@@ -49,7 +49,8 @@ odyssey-web/
       schema.sql             Original database schema (exporters map CSV columns through it)
       tables/                Original table exports (*.csv, Maps.json)
       maps/                  Raw map memos and manifest.json
-      decoded-maps/          Decoder byte output (map_NNNN.bin) for round-trip checks
+      decoded-maps/          (not in git) decoder byte output for round-trip checks: make it
+                             with tools/decode_maps.py (third argument)
       script-memos/          Raw script memos and memo-lengths.tsv
   docs/
     reference/               Map pipeline and combat source contracts

@@ -10,3 +10,4 @@ __pycache__/
 *.pyc
 tools/extract_maps
 qa/
+data/source/decoded-maps/

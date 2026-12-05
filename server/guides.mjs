@@ -1,10 +1,11 @@
 // Quest guides: worked out in the background, kept on disk between runs, and each player's route
 // to their waypoint (searched in slices so the game keeps running).
 import path from 'node:path';
+import {FileWriter} from './files.mjs';
 import {ROOT} from './common.mjs';
-import {createHash,randomUUID} from 'node:crypto';
+import {createHash} from 'node:crypto';
 import {noteText,buildGuide,needs as guideNeeds} from '../game/quests/guide.mjs';
-import {readFileSync,mkdirSync,openSync,writeFileSync,fsyncSync,closeSync,renameSync,unlinkSync} from 'node:fs';
+import {readFileSync} from 'node:fs';
 import {zoneAt} from '../game/world/map.mjs';
 
 // Called once by createServer (server.mjs); returns what the rest of the server uses.
@@ -61,15 +62,12 @@ export function setupGuides(ctx){
     guideBasis={all:guideAll,hash:h.digest('hex')};return guideBasis.hash;
   }
   function allMapsHash(){const h=createHash('sha256');for(const id of [...maps.keys()].sort((a,b)=>a-b))h.update(`${id}:${versionOf(id)};`);return h.digest('hex');}
-  // (guideSaveTimer: declared in createServer, which also uses it; ctx.guideSaveTimer here)
-  function saveGuidesSoon(){if(!guideFile||ctx.guideSaveTimer)return;ctx.guideSaveTimer=setTimeout(saveGuides,1000);ctx.guideSaveTimer.unref?.();}
-  function saveGuides(){
-    ctx.guideSaveTimer=null;if(!guideFile)return;
+  // Written on the thread pool a second after a guide is worked out (one write for a burst).
+  const guideWriter=new FileWriter(guideFile,()=>{
     const out=[];for(const q of quests){const e=guideCache.get(q.id);if(e?.ready&&e.saved)out.push(e.saved);}
-    const dir=path.dirname(guideFile),tmp=path.join(dir,`.guides-${randomUUID()}.tmp`);let fd;
-    try{mkdirSync(dir,{recursive:true,mode:0o700});fd=openSync(tmp,'wx',0o600);writeFileSync(fd,JSON.stringify({version:GUIDE_RULES,guides:out}));fsyncSync(fd);closeSync(fd);fd=undefined;renameSync(tmp,guideFile);}
-    catch(error){if(fd!==undefined)closeSync(fd);try{unlinkSync(tmp);}catch{}console.error('Could not save the quest guides:',error.message);}
-  }
+    return JSON.stringify({version:GUIDE_RULES,guides:out});
+  },{label:'the quest guides'});
+  const saveGuidesSoon=()=>guideWriter.soon();
   // The guides' routing rules: saved guides made under other rules are worked out again.
   // (2: key doors need an object of type Key; guild-only script tiles are no way through.)
   const GUIDE_RULES=3; // 3: town gates with only the full-health rule for guild members are open
@@ -126,7 +124,8 @@ export function setupGuides(ctx){
       g.count++;if(g.at.length<8)g.at.push([l.from[1],l.from[2]]);}
     const rank=v=>v===1?0:v===2?1:2;
     const ways=[...groups.values()].sort((a,b)=>rank(a.level)-rank(b.level)||a.map-b.map);
-    return {id,name:name(id),start:{mapId:GUIDE_START.mapId,x:GUIDE_START.x,y:GUIDE_START.y,name:name(GUIDE_START.mapId)},status:id===GUIDE_START.mapId?1:level.get(id)??0,totals:{maps:maps.size,onFoot:[...level.values()].filter(v=>v===1).length,locked:[...level.values()].filter(v=>v===2).length},chain,ways:ways.slice(0,300),more:Math.max(0,ways.length-300)};
+    return {id,name:name(id),start:{mapId:GUIDE_START.mapId,x:GUIDE_START.x,y:GUIDE_START.y,name:name(GUIDE_START.mapId)},status:id===GUIDE_START.mapId?1:level.get(id)??0,
+        totals:{maps:maps.size,onFoot:[...level.values()].filter(v=>v===1).length,locked:[...level.values()].filter(v=>v===2).length},chain,ways:ways.slice(0,300),more:Math.max(0,ways.length-300)};
   }
   // The player's way: the rest of the quest's way when they stand on it; otherwise a short search
   // to the nearest point of it, then the rest; a full (capped) search only when there is no
@@ -159,5 +158,5 @@ export function setupGuides(ctx){
     }
     return questRoutes.detailAsync(from,questId,{keys,limit:150000,rounds:4,replan:false});
   }
-  return {busy,describeNotes,guideCache,guideChanged,guideKey,guidesKept,playerRoute,questGuide,reachOf,saveGuides,warmGuides,worldReach};
+  return {busy,describeNotes,guideCache,guideChanged,guideKey,guideWriter,guidesKept,playerRoute,questGuide,reachOf,warmGuides,worldReach};
 }

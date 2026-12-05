@@ -58,7 +58,9 @@ export function setupViews(ctx){
     return {identity:{...identity.describe(session),status:session.status??0},
       ...({account:session.accountUsername?{username:sharedAccounts.getByUsername(session.accountUsername)?.username}:null,ok:true,event:'state',inspection:null,tells:[],mapChat:[],floatTexts:[],visualEffects:[],monsterAttacks:[],actorEvent:null,moveStep:null}),
       sessionId,
-      ...({revision:Math.max(ctx.revision,ctx.liveRuntime?.revision??0),worldEpoch,self:ctx.liveRuntime?.slot(session),players:ctx.liveRuntime?.peers(session)??[],projectiles:ctx.liveRuntime?.effects(session,projectiles)??[],mapRef:{id:map.id,version:versionOf(map.id)},worldState,guild:guildService.describe(session),outdoorLight:combatEngine.outdoorLight??0,clock:worldClock(),nextEvent:eventSummary(worldEvents()),spriteOverride:session.spriteOverride||0}),
+      ...({revision:Math.max(ctx.revision,ctx.liveRuntime?.revision??0),worldEpoch,self:ctx.liveRuntime?.slot(session),players:ctx.liveRuntime?.peers(session)??[],
+          projectiles:ctx.liveRuntime?.effects(session,projectiles)??[],mapRef:{id:map.id,version:versionOf(map.id)},worldState,guild:guildService.describe(session),outdoorLight:combatEngine.outdoorLight??0,
+          clock:worldClock(),nextEvent:eventSummary(worldEvents()),spriteOverride:session.spriteOverride||0}),
       state:session.state,
       ordinaryDoors,
       projectileEffect:projectiles.describe(session),
@@ -77,7 +79,9 @@ export function setupViews(ctx){
         flags:zone.flags,
         flags2:zone.flags2},party:parties.describe(session),questState:{version:ctx.questsVersion,
         completed:session.quests?.completed.length??0,
-        waypoint:session.quests?.waypoint??0},npcs:(map.npcs??[]).filter(n=>inSight(x,y,n.x,n.y)).map(n=>{const def=npcDef(n.npc);return {id:n.id,npc:n.npc,name:npcName(n.npc),x:n.x,y:n.y,radius:n.radius,greeting:def?.greeting??'',talk:(def?.sayings??[]).filter(t=>typeof t==='string'&&t.trim()).length};}),character:charactersEngine.describe(session),appearance:appearance.describe(session),combat,persistence:saveFile?'local':'memory',message:'',...extra};
+        waypoint:session.quests?.waypoint??0},npcs:(map.npcs??[]).filter(n=>inSight(x,y,n.x,n.y)).map(n=>{const def=npcDef(n.npc);return {id:n.id,npc:n.npc,name:npcName(n.npc),
+            x:n.x,y:n.y,radius:n.radius,greeting:def?.greeting??'',talk:(def?.sayings??[]).filter(t=>typeof t==='string'&&t.trim()).length};}),
+            character:charactersEngine.describe(session),appearance:appearance.describe(session),combat,persistence:saveFile?'local':'memory',message:'',...extra};
   }
   function advanceSession(session,tick=Date.now(),frameCombat=null){
     const shot=projectiles.advance(session,maps.get(session.state.mapId));

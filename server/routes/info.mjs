@@ -2,7 +2,7 @@
 // state) and the stream ticket. Called by the server's request handler (server.mjs) with its
 // context (ctx) and the request's locals (h).
 import path from 'node:path';
-import {HttpError,acceptsBr,ROOT,body} from '../common.mjs';
+import {HttpError,acceptsBr,ROOT,body,checkOrigin} from '../common.mjs';
 import {NEXT} from '../context.mjs';
 import {guildRanking,weekly as guildWeekly} from '../../game/guilds/goals.mjs';
 import {inSight} from '../../public/viewport.mjs';
@@ -15,9 +15,9 @@ export async function infoRoutes(ctx,h){
     json,req,res,sessionParam,url,
   }=h;
   const {
-    BUILD,bankEngine,bounties,catalog,characterConfig,charactersEngine,clientIp,clientPrefs,combatEngine,
+    BUILD,bankEngine,bounties,catalog,characterConfig,charactersEngine,clientIp,prefs,combatEngine,
     describeNotes,devJump,getSession,guildService,index,inventoryEngine,itemSources,landmarkCache,
-    lastKilled,mapBody,maps,mapsVersion,monsterCatalog,npcCatalog,npcDef,parties,playerRoute,prefsKey,
+    lastKilled,mapBody,maps,mapsVersion,monsterCatalog,npcCatalog,npcDef,parties,playerRoute,
     questGuide,questRoutes,quests,rewardsFor,saveFile,sharedAccounts,shops,snapshot,streamTickets,
     versionOf,worldClock,worldEvents,worldOptions,
   }=ctx;
@@ -40,7 +40,7 @@ export async function infoRoutes(ctx,h){
     return res.end(br?body.br:gzip?body.gzip:body.text);
   }
   if(req.method==='GET'&&url.pathname==='/api/events'){
-    if(req.headers.origin){let origin;try{origin=new URL(req.headers.origin).host;}catch{throw new HttpError(403,'Invalid origin.');}if(origin!==req.headers.host)throw new HttpError(403,'Cross-origin connections are not permitted.');}
+    checkOrigin(req,'connections');
     // The event stream (EventSource can't send headers) is opened with a one-time ticket
     // from POST /api/stream-ticket instead of the session token.
     const ticket=url.searchParams.get('ticket');let id;
@@ -79,7 +79,8 @@ export async function infoRoutes(ctx,h){
     const session=getSession(sessionParam()),progress=session.quests??{completed:[],waypoint:0};
     // Sorted from the lowest recommended level up; each with what it gives.
     const rewards=rewardsFor();
-    const list=quests.map(q=>({id:q.id,name:q.name,description:q.description,minLevel:q.minLevel,pk:q.pk,completed:progress.completed.includes(q.id),located:questRoutes.located(q.id),rewards:rewards.get(q.id)?.text??[],rewardObjects:(rewards.get(q.id)?.objects??[]).map(o=>({id:o.id,name:o.name,min:o.min??1,max:o.max??1}))}))
+    const list=quests.map(q=>({id:q.id,name:q.name,description:q.description,minLevel:q.minLevel,pk:q.pk,completed:progress.completed.includes(q.id),located:questRoutes.located(q.id),
+        rewards:rewards.get(q.id)?.text??[],rewardObjects:(rewards.get(q.id)?.objects??[]).map(o=>({id:o.id,name:o.name,min:o.min??1,max:o.max??1}))}))
       .sort((a,b)=>a.minLevel-b.minLevel||a.name.localeCompare(b.name));
     let route=null;
     if(url.searchParams.get('route')==='1'&&progress.waypoint>0){
@@ -92,7 +93,7 @@ export async function infoRoutes(ctx,h){
   // The account's own recovery email (Options), never anyone else's.
   if (req.method==='GET' && url.pathname==='/api/account-email') {const id=sessionParam();getSession(id);return json(200,{email:sharedAccounts.emailOf(id)});}
   if (req.method==='GET' && url.pathname==='/api/prefs') {
-    const session=getSession(sessionParam()),saved=clientPrefs.get(prefsKey(session));return json(200,{data:saved?.data??null,at:saved?.at??0});
+    const session=getSession(sessionParam()),saved=prefs.get(session);return json(200,{data:saved?.data??null,at:saved?.at??0});
   }
   // The monster book: the monsters this character has killed, with where they live, how
   // dangerous they are now, and (after 10 kills) what they drop.
@@ -112,12 +113,17 @@ export async function infoRoutes(ctx,h){
   if (req.method==='GET' && url.pathname==='/api/world-events') {getSession(sessionParam());return json(200,{events:worldEvents(),clock:worldClock()});}
   if (req.method==='GET' && url.pathname==='/api/bestiary') {
     const session=getSession(sessionParam()),killed=session.bestiary??{};
-    if(!ctx.monsterHomes){ctx.monsterHomes=new Map();for(const [mid,m] of maps)for(const a of m.spawns??[])for(const sl of a.monsters??[])if(sl.monster>0){const set=ctx.monsterHomes.get(sl.monster)??ctx.monsterHomes.set(sl.monster,new Set()).get(sl.monster);if(set.size<6)set.add(m.name||`map ${mid}`);}}
+    if(!ctx.monsterHomes){ctx.monsterHomes=new Map();
+      for(const [mid,m] of maps)for(const a of m.spawns??[])for(const sl of a.monsters??[])if(sl.monster>0){const set=ctx.monsterHomes.get(sl.monster)??ctx.monsterHomes.set(sl.monster,new Set()).get(sl.monster);
+      if(set.size<6)set.add(m.name||`map ${mid}`);
+      }}
     if(!ctx.monsterRates){ctx.monsterRates=new Map();for(const [,m] of maps)for(const a of m.spawns??[])for(const sl of a.monsters??[])if(sl.monster>0)ctx.monsterRates.set(sl.monster,Math.min(ctx.monsterRates.get(sl.monster)??Infinity,Math.max(1,sl.rate??1)));}
     const danger=combatEngine.dangerFor(session),now=Date.now();
     const list=Object.entries(killed).map(([id,kills])=>{const d=monsterCatalog.monsters.find(m=>m.id===Number(id));if(!d)return null;
       const drops=kills>=10?[...new Set((d.loot??[]).filter(l=>l.objectId>0).map(l=>inventoryEngine.objects.get(l.objectId)?.name).filter(Boolean))]:null;
-      return {id:d.id,name:d.name,sprite:d.sprite,kills,hp:d.hp,danger:danger(d),experience:d.experience,homes:[...(ctx.monsterHomes.get(d.id)??[])],drops,respawn:ctx.monsterRates.has(d.id)?Math.max(1,Math.round(ctx.monsterRates.get(d.id)/2)):null,lastDefeated:lastKilled.has(d.id)?now-lastKilled.get(d.id):null};}).filter(Boolean).sort((a,b)=>a.name.localeCompare(b.name));
+      return {id:d.id,name:d.name,sprite:d.sprite,kills,hp:d.hp,danger:danger(d),experience:d.experience,homes:[...(ctx.monsterHomes.get(d.id)??[])],drops,respawn:ctx.monsterRates.has(d.id)?Math.max(1,Math.round(ctx.monsterRates.get(d.id)/2)):null,
+          lastDefeated:lastKilled.has(d.id)?now-lastKilled.get(d.id):null};}).filter(Boolean).sort((a,
+          b)=>a.name.localeCompare(b.name));
     return json(200,{monsters:list,known:monsterCatalog.monsters.length});
   }
   // Where an object comes from (item tooltips).
@@ -187,9 +193,14 @@ export async function infoRoutes(ctx,h){
   }
   // A one-time ticket (60 s) for opening the event stream without the session in the address.
   if (req.method==='POST' && url.pathname==='/api/stream-ticket') {
+    checkOrigin(req);
     const data=await body(req);if(Object.keys(data).some(k=>k!=='sessionId'))throw new HttpError(400,'Invalid ticket request.');
     getSession(data.sessionId);
     const now=Date.now();if(streamTickets.size>4096)for(const [k,t] of streamTickets)if(t.expires<now)streamTickets.delete(k);
+    // At most 4 unused tickets per player (an older one is dropped): one player asking for tickets
+    // in a loop could otherwise fill the table and keep everyone else from connecting.
+    const mine=[...streamTickets].filter(([,t])=>t.id===data.sessionId&&t.expires>=now);
+    for(const [k] of mine.slice(0,Math.max(0,mine.length-3)))streamTickets.delete(k);
     if(streamTickets.size>8192)throw new HttpError(503,'Too many connections are opening. Try again.');
     const ticket=randomUUID();streamTickets.set(ticket,{id:data.sessionId,expires:now+60000});
     return json(200,{ticket});

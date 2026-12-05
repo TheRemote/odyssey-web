@@ -21,7 +21,9 @@ registry.set('TAKEOBJ', function(p,id,amount,c) {
   return originalTakeObj(p,id,amount,c);
 });
 
-const c={playerId:1,mapId:119,parameters:[1,0,0,0,0,0],randomValues:[0.5,0.3,0.7],session:{state:{mapId:119,x:5,y:5,direction:1,hp:20},inventory:{level:1,items:[{slot:1,objectId:48,value:0,quantity:5,durability:null,equipped:false},{slot:2,objectId:48,value:0,quantity:3,durability:null,equipped:false}]},combat:{mapId:119,monsters:[{index:2,instanceId:'119:1',monsterId:2,x:4,y:6,direction:3,hp:1,target:false,moveTimer:0,attackTimer:0}]}}};
+const c={playerId:1,mapId:119,parameters:[1,0,0,0,0,0],randomValues:[0.5,0.3,0.7],session:{state:{mapId:119,x:5,y:5,direction:1,hp:20},inventory:{level:1,items:[{slot:1,objectId:48,value:0,quantity:5,durability:null,equipped:false},
+    {slot:2,objectId:48,value:0,quantity:3,durability:null,equipped:false}]},
+    combat:{mapId:119,monsters:[{index:2,instanceId:'119:1',monsterId:2,x:4,y:6,direction:3,hp:1,target:false,moveTimer:0,attackTimer:0}]}}};
 
 try{
   const r=new ScriptRuntime({...corpus,rows:[{name:'test-only',source:`Function Main(p As Long) As Long\nTakeObj(p,48,1)\nMain = TakeObj(p,99,1)\nEnd Function`}]},registry).execute('test-only',c);

@@ -11,7 +11,9 @@ import {MapChatHistory,formatMapChat,CHANNEL_COLORS,TellHistory,formatTell} from
 import {validatePasswordChange} from './password-change.mjs';
 import {drawStats,drawInventory,slotAt,itemAtSlot,describeItem,drawObject,rarity,RARITY,compareItem,equipmentRow,durabilityPercent,nextLevelXp} from './hud.mjs';
 import {VisualEffects} from './visual-effects.mjs';
-import {drawOutline,drawTileHighlight,FallingLeaves,RainSplashes,drawWetSheen,drawVignette,drawReflection,drawHeatHaze,isWaterTile,dustTile,BarAnim,drawLevelFlash,AmbientLife,StepMarks,groundKind,EdgeSweep,FX_DEFAULTS,FX_LABELS,drawGlows,drawTint,SkyFade,zoneWeather,overrideOf,AmbientWeather,drawShadow,CombatFx,WaterShimmer,Particles,drawDropGlow,Transition,FX_ALWAYS} from './fx.mjs';
+import {drawOutline,drawTileHighlight,FallingLeaves,RainSplashes,drawWetSheen,drawVignette,drawReflection,drawHeatHaze,isWaterTile,dustTile,BarAnim,drawLevelFlash,
+    AmbientLife,StepMarks,groundKind,EdgeSweep,FX_DEFAULTS,FX_LABELS,drawGlows,drawTint,SkyFade,zoneWeather,overrideOf,AmbientWeather,drawShadow,CombatFx,WaterShimmer,
+    Particles,drawDropGlow,Transition,FX_ALWAYS} from './fx.mjs';
 import {Lighting,Weather,GLOWING_GROUND} from './lighting.mjs';
 import {tileAt,edgeAt,npcNear} from './world-map.mjs';
 import {TileColors,buildOverview,drawMinimap,drawWorldMap,drawCompass,routeTarget,heading} from './navigation.mjs';
@@ -118,7 +120,16 @@ async function syncLoad(){
     if(r?.data&&r.at>local){const b=JSON.parse(r.data);
       if(b.prefs&&typeof b.prefs==='object'){Object.assign(prefs,b.prefs);prefs.fx=fxFrom(b.prefs);prefs.fxVersion=fxVersion();
         // keys: the new actions start at their defaults; an old default pick-up key moves to Enter
-        prefs.keys={...KEY_DEFAULTS,...(b.prefs.keys??{})};if((b.prefs.keysVersion??0)<3&&prefs.keys.pickup==='g')prefs.keys.pickup='enter';prefs.keysVersion=3;if((b.prefs.volVersion??0)<2){if([100,80].includes(prefs.soundVolume))prefs.soundVolume=70;if(prefs.musicVolume===60)prefs.musicVolume=50;}prefs.volVersion=2;frameCache.clear();tileCache.images.clear();storage(()=>localStorage.setItem(PREFS_KEY,JSON.stringify(prefs)));}
+        prefs.keys={...KEY_DEFAULTS,...(b.prefs.keys??{})};
+          if((b.prefs.keysVersion??0)<3&&prefs.keys.pickup==='g')prefs.keys.pickup='enter';
+          prefs.keysVersion=3;
+          if((b.prefs.volVersion??0)<2){if([100,80].includes(prefs.soundVolume))prefs.soundVolume=70;
+          if(prefs.musicVolume===60)prefs.musicVolume=50;
+          }prefs.volVersion=2;
+          frameCache.clear();
+          tileCache.images.clear();
+          storage(()=>localStorage.setItem(PREFS_KEY,JSON.stringify(prefs)));
+          }
       if(b.explored)storage(()=>localStorage.setItem(`odyssey.explored.${name}`,JSON.stringify(b.explored)));
       if(b.start)storage(()=>localStorage.setItem(`odyssey.start.${name}`,JSON.stringify(b.start)));
       storage(()=>localStorage.setItem(`${SYNC_AT}.${name}`,String(r.at)));
@@ -378,7 +389,9 @@ function accept(data){
   if(previous&&previous.state.hp>0&&state.hp<=0)playSound(8);
   // modProcess.bas packet 51 (you killed the monster) plays sound 9 with the new experience.
   if(previous?.character&&data.character&&(data.character.experience>previous.character.experience||data.character.level>previous.character.level))playSound(9);
-  if((previous?.inventory?.level&&data.inventory?.level>previous.inventory.level)||(previous?.character&&data.character&&data.character.level>previous.character.level)){levelUpAt=performance.now();for(let i=0;i<24;i++)particles.emit(state.x*32+16,state.y*32,{color:'255,215,90',spread:30,rise:0.05,life:1100});}
+  if((previous?.inventory?.level&&data.inventory?.level>previous.inventory.level)||(previous?.character&&data.character&&data.character.level>previous.character.level)){levelUpAt=performance.now();
+    for(let i=0;i<24;i++)particles.emit(state.x*32+16,state.y*32,{color:'255,215,90',spread:30,rise:0.05,life:1100});
+    }
   if(previous?.character&&data.character&&data.character.level>previous.character.level)chat(`Level Up!  You are now Level ${data.character.level}!`,12); // modProcess.bas packet 59
   // modOdyssey.bas Transition: walking off a map's edge plays 1, a warp plays 6. On the
   // stitched world maps a warp tile can land on the same map, so the move's own result
@@ -796,7 +809,17 @@ function render(){
   // a boss whose body is a live monster) has no name floating over empty floor.
   if(prefs.names)for(const n of current.npcs??[]){const d=displayOf(tileAt(map,n.x,n.y));if(d?.kind==='sprite')label(n.name,n.x*32+16,n.y*32+2-d.lift,'#ffff80');}
   if(prefs.names)for(const [n,b,c,a,mk] of names)label(n,b.x+16,b.y+2,c,a??1,mk??null);
-  if(DEV&&$('overlay').checked)for(let ty=Math.floor(cam.y/32);ty<=Math.floor((cam.y+383)/32);ty++)for(let tx=Math.floor(cam.x/32);tx<=Math.floor((cam.x+383)/32);tx++){const t=tileAt(map,tx,ty);if(!t)continue;if(!t.att&&!t.att2)continue;ctx.fillStyle='rgba(224,140,89,.3)';ctx.fillRect(t.x*32,t.y*32,32,32);ctx.fillStyle='#fff';ctx.font='9px monospace';ctx.textAlign='left';ctx.textBaseline='top';ctx.fillText(`${t.att}/${t.att2}`,t.x*32+2,t.y*32+2);}
+  if(DEV&&$('overlay').checked)for(let ty=Math.floor(cam.y/32);ty<=Math.floor((cam.y+383)/32);ty++)for(let tx=Math.floor(cam.x/32);tx<=Math.floor((cam.x+383)/32);tx++){const t=tileAt(map,tx,ty);
+    if(!t)continue;
+    if(!t.att&&!t.att2)continue;
+    ctx.fillStyle='rgba(224,140,89,.3)';
+    ctx.fillRect(t.x*32,t.y*32,32,32);
+    ctx.fillStyle='#fff';
+    ctx.font='9px monospace';
+    ctx.textAlign='left';
+    ctx.textBaseline='top';
+    ctx.fillText(`${t.att}/${t.att2}`,t.x*32+2,t.y*32+2);
+    }
   floatTexts.draw(ctx,now,{numbers:prefs.damageNumbers,big:prefs.fx.combat});
   ctx.restore();
   // modOdyssey.bas DrawNextFrame: weather then the light map shade the finished
@@ -868,7 +891,8 @@ const minimapCtx=$('minimap').getContext('2d');
 function drawSideMinimap(map,centre){
   prepare(minimapCtx,240,240);minimapCtx.fillStyle='#05060a';minimapCtx.fillRect(0,0,240,240);
   const image=overviewFor(map);
-  if(image)minimapView=drawMinimap(minimapCtx,image,{map,state:current.state,centre,players:mapPlayers(),party:partyIds(),landmarks:landmarksFor(map),explored:exploredFor(map),monsters:current.combat?.monsters,npcs:current.npcs,route:questRoute?.path,at:{x:0,y:0},size:240,tiles:MINIMAP_TILES[prefs.minimapZoom]??36});
+  if(image)minimapView=drawMinimap(minimapCtx,image,{map,state:current.state,centre,players:mapPlayers(),party:partyIds(),landmarks:landmarksFor(map),explored:exploredFor(map),
+      monsters:current.combat?.monsters,npcs:current.npcs,route:questRoute?.path,at:{x:0,y:0},size:240,tiles:MINIMAP_TILES[prefs.minimapZoom]??36});
   else{minimapCtx.fillStyle='#4d546b';minimapCtx.font='11px Verdana, sans-serif';minimapCtx.textAlign='center';minimapCtx.fillText('Drawing the map…',120,120);}
   const s=current.state,zone=current.zone?.name;
   // With a waypoint: the quest's next step (its guide's note ahead on the way) instead.
@@ -999,7 +1023,11 @@ function questDistance(){
 function toggleWorldMap(){if(openWindow==='worldmap')closeWindow();else{worldZoom.zoom=1;worldZoom.cx=null;worldZoom.cy=null;showWindow('worldmap');}}
 function drawWorld(){
   if(!current?.map)return;const map=current.map;
-  prepare($('worldmap-canvas').getContext('2d'),830,556);if(worldZoom.cx===null){worldZoom.cx=current.state.x+0.5;worldZoom.cy=current.state.y+0.5;}worldMapView=drawWorldMap($('worldmap-canvas'),overviewFor(map),{size:{w:830,h:556},view:worldZoom,layers:prefs.mapLayers,map,state:current.state,players:mapPlayers(),party:partyIds(),landmarks:landmarksFor(map),explored:exploredFor(map),monsters:current.combat?.monsters,npcs:current.npcs,route:questRoute?.path,target:routeTarget(questRoute?.path,map.id)});
+  prepare($('worldmap-canvas').getContext('2d'),830,556);
+    if(worldZoom.cx===null){worldZoom.cx=current.state.x+0.5;
+    worldZoom.cy=current.state.y+0.5;
+    }worldMapView=drawWorldMap($('worldmap-canvas'),overviewFor(map),{size:{w:830,h:556},view:worldZoom,layers:prefs.mapLayers,map,state:current.state,players:mapPlayers(),
+        party:partyIds(),landmarks:landmarksFor(map),explored:exploredFor(map),monsters:current.combat?.monsters,npcs:current.npcs,route:questRoute?.path,target:routeTarget(questRoute?.path,map.id)});
   const zone=current.zone?.name||map.name||'';$('worldmap-title').textContent=zone&&zone!==map.name?`${map.name} — ${zone}`:map.name||'Map';
 }
 // Click to walk (the map window): the server finds the way with the quest guides' router
@@ -1173,7 +1201,9 @@ function renderClock(){
   const c=current?.clock,el=$('clock');if(!c){el.textContent='';return;}
   const h24=Math.floor(c.hour),m=String(Math.round(c.hour%1*60)%60).padStart(2,'0'),h12=(h24%12)||12;
   const WX={rain:['🌧','Rain'],storm:['⛈','Storm'],fog:['🌫','Fog']},wx=WX[c.weather];
-  el.textContent=`${c.day?'☀':'☾'} ${h12}:${m} ${h24<12?'AM':'PM'}${wx?` ${wx[0]}`:''}`;el.classList.toggle('night',!c.day);el.title=`${c.day?'Day':'Night'}: about ${h12}:${m} ${h24<12?'AM':'PM'}, ${wx?wx[1].toLowerCase():'clear skies'} (a day lasts 48 minutes; the daylight and weather follow the clock)`;
+  el.textContent=`${c.day?'☀':'☾'} ${h12}:${m} ${h24<12?'AM':'PM'}${wx?` ${wx[0]}`:''}`;
+    el.classList.toggle('night',!c.day);
+    el.title=`${c.day?'Day':'Night'}: about ${h12}:${m} ${h24<12?'AM':'PM'}, ${wx?wx[1].toLowerCase():'clear skies'} (a day lasts 48 minutes; the daylight and weather follow the clock)`;
 }
 function renderLights(){
   const npc=current?.shop?.npc,flags=npc?.flags??0;
@@ -1547,7 +1577,8 @@ function renderWindow(){
   ({
     trade:()=>renderTrade($('trade-body'),c),sell:()=>renderSell($('sell-body'),c),bank:()=>renderBank($('bank-body'),c),
     repair:()=>renderRepair($('repair-body'),c),guilds:()=>renderGuilds($('guilds-body'),c),
-    inspect:()=>renderInspect($('inspect-body'),inspected,c),levelup:()=>renderLevelUp($('levelup-body')),book:()=>renderBook($('book-body')),bounties:()=>renderBounties($('bounties-body')),events:()=>renderEvents($('events-body')),session:()=>renderSession($('session-body')),options:renderOptions,worldmap:drawWorld})[openWindow]?.();
+    inspect:()=>renderInspect($('inspect-body'),inspected,c),levelup:()=>renderLevelUp($('levelup-body')),book:()=>renderBook($('book-body')),bounties:()=>renderBounties($('bounties-body')),
+        events:()=>renderEvents($('events-body')),session:()=>renderSession($('session-body')),options:renderOptions,worldmap:drawWorld})[openWindow]?.();
 }
 function renderOptions(){
   if(current?.account&&!renderOptions.emailLoaded){renderOptions.emailLoaded=true;loadEmail();}
@@ -1669,7 +1700,8 @@ function refresh(){
   if(changed('nextEvent',[current.nextEvent]))renderNextEvent();
   document.querySelector('.side-panel').classList.toggle('lists',sidePanel!=='inventory');
   document.querySelector('.side-panel').classList.toggle('quests',sidePanel==='quests');
-  if(!['inventory','stats'].includes(sidePanel)&&changed('spells',[sidePanel,current.spells,current.skills,selectedSpell,prefs.hotkeys,sidePanel==='party'?[current.party,current.self,busy,quests.waypoint]:sidePanel==='quests'?[current.inventory,current.character?.experience,quests.waypoint]:null]))renderSpells();
+  if(!['inventory','stats'].includes(sidePanel)&&changed('spells',[sidePanel,current.spells,current.skills,selectedSpell,prefs.hotkeys,sidePanel==='party'?[current.party,
+      current.self,busy,quests.waypoint]:sidePanel==='quests'?[current.inventory,current.character?.experience,quests.waypoint]:null]))renderSpells();
   if(openWindow&&changed('window',[openWindow,busy,selectedSlot,guildList,guildRanking,prefs,nearNpc()?.id,npcChat,inspected,volatileFree()]))renderWindow();
   $('death-banner').hidden=!(current.state.hp<=0||current.death);
   trackHp();deathCountdown();renderDeathDetail();exploreTick();levelTick();startTick();syncLoad();

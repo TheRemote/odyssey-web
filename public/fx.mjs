@@ -18,7 +18,8 @@ export const FX_DEFAULTS=Object.freeze({lights:true,tint:true,weather:true,shado
 export const FX_ALWAYS=Object.freeze(['lights','particles','steps','fade','water','reflect']);
 export const FX_LABELS_ALL=[['lights','Glowing, flickering lights; spells light the dark'],['tint','Dawn, dusk and night colours'],['weather','Weather (rain and splashes, storms, snow, fog, sand)'],
   ['shadows','Shadows under figures'],['combat','Combat effects (hit flash and flinch, big-hit shake, death dissolve)'],['water','Shimmering water'],['particles','Spell sparks, fire embers, lava haze and glowing drops'],
-  ['transitions','Fade on warps, sweep on map edges'],['life','Butterflies, fireflies and falling leaves'],['fade','See through tree tops and roofs near you'],['hover','Highlight what is under the mouse'],['reflect','Reflections in water'],['vignette','Darker screen edges at night and in caves'],['steps','Footstep dust and ripples']];
+  ['transitions','Fade on warps, sweep on map edges'],['life','Butterflies, fireflies and falling leaves'],['fade','See through tree tops and roofs near you'],['hover','Highlight what is under the mouse'],
+      ['reflect','Reflections in water'],['vignette','Darker screen edges at night and in caves'],['steps','Footstep dust and ripples']];
 export const FX_LABELS=FX_LABELS_ALL.filter(([k])=>!FX_ALWAYS.includes(k));
 
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));

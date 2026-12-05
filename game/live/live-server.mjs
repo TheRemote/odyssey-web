@@ -22,7 +22,11 @@ export class LiveServer {
     this.byMap??=(()=>{const m=new Map();for(const e of Object.entries(this.roster)){const id=e[1].state.mapId;if(!m.has(id))m.set(id,[]);m.get(id).push(e);}return m;})();
     return this.byMap.get(mapId)??[];
   }
-  peers(session){const own=this.slot(session);return this.onMap(session.state.mapId).filter(([slot,s])=>Number(slot)!==own&&seen(session,s.state.mapId,s.state.x,s.state.y)).map(([slot,s])=>({id:Number(slot),mapId:s.state.mapId,x:s.state.x,y:s.state.y,direction:s.state.direction,sprite:s.spriteOverride||this.spriteFor(s)||s.sprite||1,name:s.name??null,dead:!!s.death,guild:s.guild>0?s.guild:0,status:s.status??0,...(this.hpVisible(session,s)?{hp:s.state.hp,maxHp:s.state.maxHp}:{})}));}
+  peers(session){const own=this.slot(session);
+    return this.onMap(session.state.mapId).filter(([slot,s])=>Number(slot)!==own&&seen(session,s.state.mapId,s.state.x,s.state.y)).map(([slot,s])=>({id:Number(slot),
+        mapId:s.state.mapId,x:s.state.x,y:s.state.y,direction:s.state.direction,sprite:s.spriteOverride||this.spriteFor(s)||s.sprite||1,name:s.name??null,dead:!!s.death,
+        guild:s.guild>0?s.guild:0,status:s.status??0,...(this.hpVisible(session,s)?{hp:s.state.hp,maxHp:s.state.maxHp}:{})}));
+    }
   // Projectile effects in flight: worked out once per publish (each view asked every player again).
   effects(session,engine){
     const all=this.roster?(this.effectList??=Object.values(this.roster).flatMap(s=>{const effect=engine.describe(s);return effect?[{s,effect:{...effect,owner:this.slot(s)}}]:[];}))
@@ -168,11 +172,17 @@ export class LiveServer {
       }catch(error){this.onError(error);}
     }
   }
-  fault(error,ids=[...this.clients.keys()]){const key=`${error.sourceName??''}:${error.message}`;if(!this.faults.has(key)){this.faults.add(key);this.onError(error);}for(const id of ids)for(const s of this.clients.get(id)?.streams??[])if(s.fault!==key){s.fault=key;this.write(s,'world-error',{message:'A server world update failed; progress was not committed.'});}}
+  fault(error,ids=[...this.clients.keys()]){const key=`${error.sourceName??''}:${error.message}`;
+    if(!this.faults.has(key)){this.faults.add(key);
+    this.onError(error);
+    }for(const id of ids)for(const s of this.clients.get(id)?.streams??[])if(s.fault!==key){s.fault=key;
+    this.write(s,'world-error',{message:'A server world update failed; progress was not committed.'});
+    }}
   start(){
     if(this.timer)return;
     this.timer=setInterval(()=>{try{this.advance();}catch(error){this.fault(error);}},50);this.timer.unref();
-    this.heartbeat=setInterval(()=>{for(const c of this.clients.values())for(const s of c.streams){if(s.res.writableLength>262144)s.res.destroy();else if(Date.now()-(s.wroteAt??0)>=14000)s.res.write(': heartbeat\n\n');}},15000); // a stream that sent something lately needs no keep-alivethis.heartbeat.unref();
+    this.heartbeat=setInterval(()=>{for(const c of this.clients.values())for(const s of c.streams){if(s.res.writableLength>262144)s.res.destroy();else if(Date.now()-(s.wroteAt??0)>=14000)s.res.write(': heartbeat\n\n');}},
+        15000); // a stream that sent something lately needs no keep-alivethis.heartbeat.unref();
   }
   stop(){clearInterval(this.timer);clearInterval(this.heartbeat);clearTimeout(this.peerTimer);this.peerTimer=null;this.timer=null;for(const c of this.clients.values()){if(c.leaveTimer)clearTimeout(c.leaveTimer);for(const s of c.streams)s.res.end();}this.clients.clear();}
 }

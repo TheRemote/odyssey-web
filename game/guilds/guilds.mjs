@@ -47,7 +47,9 @@ export class GuildService {
     const found=this.lookup(session),guild=found?.guild,rank=found?.rank??0;
     const invite=this.invites.get(session.id),invitedTo=invite?this.store.get(invite):null;
     return {
-      guild:guild?{id:guild.id,name:guild.name,bank:guild.bank,rank,rankName:this.rankName(rank),sprite:guild.sprite??0,motd:guild.motd??'',motdBy:guild.motdBy??'',hall:guild.hall?{id:guild.hall,name:this.halls.get(guild.hall)?.name??`Hall ${guild.hall}`}:null,upkeep:this.upkeep(guild),dueDate:guild.dueDate??0,kills:guild.kills??0,deaths:guild.deaths??0,
+      guild:guild?{id:guild.id,name:guild.name,bank:guild.bank,rank,rankName:this.rankName(rank),sprite:guild.sprite??0,motd:guild.motd??'',motdBy:guild.motdBy??'',
+          hall:guild.hall?{id:guild.hall,name:this.halls.get(guild.hall)?.name??`Hall ${guild.hall}`}:null,upkeep:this.upkeep(guild),dueDate:guild.dueDate??0,kills:guild.kills??0,
+          deaths:guild.deaths??0,
         members:Object.entries(guild.members).map(([slot,m])=>({slot:Number(slot),name:m.name,rank:m.rank??0,rankName:this.rankName(m.rank??0)})).sort((a,b)=>b.rank-a.rank||a.slot-b.slot),
         declarations:(guild.declarations??[]).map(d=>({guild:d.guild,name:this.store.get(d.guild)?.name??'Disbanded guild',type:d.type}))}:null,
       invite:invitedTo?{id:invitedTo.id,name:invitedTo.name}:null,

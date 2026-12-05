@@ -157,11 +157,13 @@ export class MonsterScripts {
     for(const [name,fn] of bindings)if(base.get(name)!==fn)bindings.set(name,Object.assign((...a)=>fn(...a),{routesPlayers:true}));
     // Host glue (not original source): lets a player's own attack request run the
     // AttackPlayer native exactly as script-initiated PvP does (modProcess.bas Case 25).
-    const host={...executableCorpus,rows:[...executableCorpus.rows,{name:'__HOSTPVP',source:'Function Main(A As Long, T As Long, D As Long) As Long\nMain = AttackPlayer(A, T, D)\nEnd Function',host:true},{name:'__HOSTMAGICPVP',source:'Function Main(A As Long, T As Long, D As Long) As Long\nMain = MagicAttackPlayer(A, T, D)\nEnd Function',host:true}]};
+    const host={...executableCorpus,rows:[...executableCorpus.rows,{name:'__HOSTPVP',source:'Function Main(A As Long, T As Long, D As Long) As Long\nMain = AttackPlayer(A, T, D)\nEnd Function',host:true},
+        {name:'__HOSTMAGICPVP',source:'Function Main(A As Long, T As Long, D As Long) As Long\nMain = MagicAttackPlayer(A, T, D)\nEnd Function',host:true}]};
     this.runtime=new ScriptRuntime(host,bindings);
   }
   receipt(result) {
-    return {...result,provenance:result.scripts.map(name=>{const row=this.runtime.rows.get(name.toUpperCase());return {name,sourceSha256:row.originalSourceSha256??row.sourceSha256,...(row.compatibilityCorrections?{executionMode:'compatibility-corrected',executedSourceSha256:row.sourceSha256,corrections:structuredClone(row.compatibilityCorrections)}:{})};})};
+    return {...result,provenance:result.scripts.map(name=>{const row=this.runtime.rows.get(name.toUpperCase());return {name,sourceSha256:row.originalSourceSha256??row.sourceSha256,
+        ...(row.compatibilityCorrections?{executionMode:'compatibility-corrected',executedSourceSha256:row.sourceSha256,corrections:structuredClone(row.compatibilityCorrections)}:{})};})};
   }
   execute(name,context,limits={}) {
     return this.receipt(this.runtime.execute(name,context,limits));

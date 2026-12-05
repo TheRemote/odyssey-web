@@ -221,7 +221,8 @@ function guildGoals(ranking){
   if(mine){const pct=Math.min(100,Math.floor(mine.kills*100/mine.target));
     out.push(h('h3',{},'Weekly goal'),h('p',{},mine.done?`Reached: ${mine.kills.toLocaleString()} monsters defeated this week (goal ${mine.target.toLocaleString()}). The reward is in the guild bank.`:`${mine.kills.toLocaleString()} of ${mine.target.toLocaleString()} monsters defeated by members this week (${pct}%).`),
       goalBar(pct),
-      h('p',{class:'fine'},`Reaching it pays ${(mine.target*25).toLocaleString()} gold into the guild bank. The goal is 250 monsters a member (750–5,000) and starts over each Monday (UTC).${mine.last?` Last week: ${mine.last.kills.toLocaleString()} of ${mine.last.target.toLocaleString()}${mine.last.done?' (reached)':''}.`:''}`));}
+      h('p',{class:'fine'},`Reaching it pays ${(mine.target*25).toLocaleString()} gold into the guild bank. The goal is 250 monsters a member (750–5,000) and starts over each Monday (UTC).${mine.last?` Last week: ${mine.last.kills.toLocaleString()} of ${mine.last.target.toLocaleString()}${mine.last.done?' (reached)':''}.`:''}`));
+        }
   if(ranking.ranking?.length)out.push(h('h3',{},'Guild ranking (this week)'),h('ol',{class:'list ranking'},ranking.ranking.slice(0,10).map(r=>h('li',{class:mine?.id===r.id?'own':''},
     h('span',{class:'grow'},`${r.name}${r.fort?' 🏰':''}`),h('span',{class:'fine'},`${r.kills.toLocaleString()} / ${r.target.toLocaleString()}${r.done?' ✓':''} · ${r.members} member${r.members===1?'':'s'}`)))),
     h('p',{class:'fine'},'🏰 holds Darkcone Fort.'));

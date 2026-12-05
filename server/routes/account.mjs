@@ -1,5 +1,5 @@
 // /api/account: sign-up, sign-in, sign-out, password change and reset, recovery email.
-import {HttpError,body,MAX_SESSIONS} from '../common.mjs';
+import {HttpError,body,MAX_SESSIONS,checkOrigin} from '../common.mjs';
 import {NEXT} from '../context.mjs';
 import {sendMail} from '../../game/accounts/mail.mjs';
 
@@ -14,9 +14,11 @@ export async function accountRoutes(ctx,h){
     stripRuntime,trustProxy,world,
   }=ctx;
   if (req.method==='POST' && url.pathname==='/api/account') {
-    if(req.headers.origin){let host;try{host=new URL(req.headers.origin).host;}catch{throw new HttpError(403,'Invalid origin.');}if(host!==req.headers.host)throw new HttpError(403,'Cross-origin requests are not permitted.');}
+    checkOrigin(req);
     const data=await body(req);
-    const fields=data.action==='email'?['action','sessionId','password','email']:data.action==='recover'?['action','username']:data.action==='reset'?['action','username','token','newPassword']:data.action==='password'?['action','sessionId','currentPassword','newPassword']:data.action==='logout'?['action','sessionId']:data.action==='delete'?['action','sessionId','password']:data.action==='register'?['action','username','password','email']:['action','username','password'];
+    const fields=data.action==='email'?['action','sessionId','password','email']:data.action==='recover'?['action','username']:data.action==='reset'?['action','username',
+        'token','newPassword']:data.action==='password'?['action','sessionId','currentPassword','newPassword']:data.action==='logout'?['action','sessionId']:data.action==='delete'?['action',
+        'sessionId','password']:data.action==='register'?['action','username','password','email']:['action','username','password'];
     if(Object.keys(data).some(k=>!fields.includes(k)))throw new HttpError(400,'Unsupported account fields.');
     if(data.action==='password'){
       const s=getSession(data.sessionId);
@@ -40,7 +42,9 @@ export async function accountRoutes(ctx,h){
     if(data.action==='logout'){
       const s=getSession(data.sessionId);
       leaveGame(data.sessionId);
-      commit(null,()=>{const slot=ctx.liveRuntime.clients.get(data.sessionId)?.slot;if(slot)combatEngine.disconnect(s,slot);const acc=sharedAccounts.accounts.get(s.accountUsername);if(acc)acc.player=structuredClone(stripRuntime(s));sharedAccounts.logout(data.sessionId);sessions.delete(data.sessionId);},null,{scope:'all'});
+      commit(null,()=>{const slot=ctx.liveRuntime.clients.get(data.sessionId)?.slot;if(slot)combatEngine.disconnect(s,slot);const acc=sharedAccounts.accounts.get(s.accountUsername);
+          if(acc)acc.player=structuredClone(stripRuntime(s));sharedAccounts.logout(data.sessionId);sessions.delete(data.sessionId);},
+          null,{scope:'all'});
       ctx.liveRuntime.evict(data.sessionId);return json(200,{ok:true,message:'Logged out.'});
     }
     // The recovery email (optional, a web-port addition): set, change or remove ('') with the

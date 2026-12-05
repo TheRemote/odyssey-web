@@ -55,7 +55,8 @@ export function worldEvents(before,after){
   if(after.bank)entities(events,'bank.slot',before.bank?.items,after.bank.items,'slot');
   entities(events,'ground',before.groundItems,after.groundItems,'key');
   entities(events,'projectile',before.projectiles,after.projectiles);
-  for(const key of ['identity','character','appearance','shop','repair','spells','skills','access','death','guild','outdoorLight','spriteOverride','zone','npcs','questState','party','clock','nextEvent',...(Array.isArray(after.projectiles)?[]:['projectileEffect'])])component(events,key,before[key],after[key]);
+  for(const key of ['identity','character','appearance','shop','repair','spells','skills','access','death','guild','outdoorLight','spriteOverride','zone','npcs',
+      'questState','party','clock','nextEvent',...(Array.isArray(after.projectiles)?[]:['projectileEffect'])])component(events,key,before[key],after[key]);
   for(const [kind,key] of [['ordinary','ordinaryDoors'],['key','unlockedDoors']]){
     const previous=new Set(before[key]??[]),next=new Set(after[key]??[]);
     for(const value of previous)if(!next.has(value))events.push({type:'door.close',kind,key:value});

@@ -51,7 +51,9 @@ export async function actionRoutes(ctx,l){
       const npc=(map.npcs??[]).find(n=>n.x===x&&n.y===y);
       if(npc){
         const def=npcCatalog.npcs.find(n=>n.id===npc.npc),near=npcNear(map,session.state.x,session.state.y);
-        if(def&&near?.id===npc.id)return {ok:true,event:'npc',notices:[{text:`${def.name} says, "${def.greeting??''}"`,color:15}],npcMenu:{id:npc.id,name:def.name,greeting:def.greeting??'',talk:(def.sayings??[]).filter(t=>typeof t==='string'&&t.trim()).length,shop:(def.offers??[]).some(o=>o.giveObjectId>0),bank:!!(def.flags&1),repair:!!(def.flags&2),sell:!!(def.flags&4)}};
+        if(def&&near?.id===npc.id)return {ok:true,event:'npc',notices:[{text:`${def.name} says, "${def.greeting??''}"`,color:15}],npcMenu:{id:npc.id,name:def.name,
+            greeting:def.greeting??'',talk:(def.sayings??[]).filter(t=>typeof t==='string'&&t.trim()).length,shop:(def.offers??[]).some(o=>o.giveObjectId>0),bank:!!(def.flags&1),
+            repair:!!(def.flags&2),sell:!!(def.flags&4)}};
         if(def)return {ok:true,event:'look',notices:[{text:`${def.name} is too far away.`,color:7}]};
       }
       const monster=combatEngine.monsterOn(session,x,y);if(monster?.monsterId>0)lines.push(`You see a ${combatEngine.monsters.get(monster.monsterId)?.name??''}!`);

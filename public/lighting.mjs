@@ -127,7 +127,8 @@ export class Lighting {
       if(t.att===20||t.att===22||t.att2===22){opts[(ty-ty0)*cols+tx-tx0]=1;if(visible)special.push(t);}
     }
     // Where the light sources are on screen, and how dark it is there (fx.mjs glows).
-    this.glowSources=sources.map(t=>{const u=t.glowing?null:tileAt(map,t.x,t.y);const fire=t.glowing||[[0,0],[0,1],[0,-1],[1,0],[-1,0]].some(([dx,dy])=>{const v=tileAt(map,t.x+dx,t.y+dy);return v&&[v.bg1,v.bg2,v.fg1,v.fg2].some(g=>FIRE_GRAPHICS.has(g));});return {fire,x:t.x*32+16-cam.x,y:t.y*32+16-cam.y,radius:t.attData[0]||64,tx:t.x,ty:t.y,dark:darknessAt(t.x,t.y),color:glowOf(t.glowing?0:(t.attData[3]??0),u&&[u.bg1,u.bg2,u.fg1,u.fg2].some(v=>[209,210,870,871].includes(v))?'blue':'warm')};});
+    this.glowSources=sources.map(t=>{const u=t.glowing?null:tileAt(map,t.x,t.y);const fire=t.glowing||[[0,0],[0,1],[0,-1],[1,0],[-1,0]].some(([dx,dy])=>{const v=tileAt(map,t.x+dx,t.y+dy);return v&&[v.bg1,v.bg2,v.fg1,v.fg2].some(g=>FIRE_GRAPHICS.has(g));});return {fire,
+        x:t.x*32+16-cam.x,y:t.y*32+16-cam.y,radius:t.attData[0]||64,tx:t.x,ty:t.y,dark:darknessAt(t.x,t.y),color:glowOf(t.glowing?0:(t.attData[3]??0),u&&[u.bg1,u.bg2,u.fg1,u.fg2].some(v=>[209,210,870,871].includes(v))?'blue':'warm')};});
     if(!anyDark&&!special.length)return;
     const m=this.map;
     // Light-map cells covering a tile (screen pixels -> cells).

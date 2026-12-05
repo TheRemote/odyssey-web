@@ -80,3 +80,11 @@ export async function sendRange(req,res,file,type){
   if(req.method==='HEAD')return res.end();
   createReadStream(file,{start,end}).on('error',()=>res.destroy()).pipe(res);
 }
+
+// Requests from another site are refused: a browser names the page's site in Origin on a
+// cross-site request (and a page of ours, or a tool, sends none or ours).
+export function checkOrigin(req,what='requests'){
+  if(!req.headers.origin)return;
+  let host;try{host=new URL(req.headers.origin).host;}catch{throw new HttpError(403,'Invalid origin.');}
+  if(host!==req.headers.host)throw new HttpError(403,`Cross-origin ${what} are not permitted.`);
+}

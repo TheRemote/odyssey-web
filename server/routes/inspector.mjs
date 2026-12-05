@@ -1,6 +1,6 @@
 // /api/inspector/*: the staff inspector (content edits, scripts, players, reports, backups).
 import path from 'node:path';
-import {HttpError,body} from '../common.mjs';
+import {HttpError,body,checkOrigin} from '../common.mjs';
 import {KINDS,blankWorldMap,blankLike} from '../../game/editor/content.mjs';
 import {NEXT} from '../context.mjs';
 import {WORLD_FIELDS,WORLD_GROUPS,validateWorldOptions} from '../../game/world/options.mjs';
@@ -24,7 +24,7 @@ export async function inspectorRoutes(ctx,h){
   }=ctx;
   if(url.pathname.startsWith('/api/inspector/')){
     const post=req.method==='POST';
-    if(post&&req.headers.origin){let host;try{host=new URL(req.headers.origin).host;}catch{throw new HttpError(403,'Invalid origin.');}if(host!==req.headers.host)throw new HttpError(403,'Cross-origin requests are not permitted.');}
+    if(post)checkOrigin(req);
     // A map save carries the chunks that changed (a large map's edit can be several MB).
     // A map save can be several MB, but only staff named in the X-Session-Id header (checked
     // before the body is read) may send that much; anyone else is held to 512 KB.

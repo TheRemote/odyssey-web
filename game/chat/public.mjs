@@ -75,6 +75,7 @@ export class MapChat {
     if(!sender)return blocked('Reconnect before using public chat.');
     if(!map||map.id!==session.state.mapId)throw new Error('Public chat map context unavailable.');
     const gate=chatGate(session,request.channel,players,now);if(gate)return gate;
-    return {ok:true,event:request.channel,message:request.channel==='yell'?'Yell sent.':'Emote sent.',chat:{channel:request.channel,sender:{id:Number(sender[0]),name:session.name},text:request.text,near:{mapId:map.id,x:session.state.x,y:session.state.y,...(request.channel==='yell'?{range:2*SIGHT}:{})}}};
+    return {ok:true,event:request.channel,message:request.channel==='yell'?'Yell sent.':'Emote sent.',chat:{channel:request.channel,sender:{id:Number(sender[0]),name:session.name},
+        text:request.text,near:{mapId:map.id,x:session.state.x,y:session.state.y,...(request.channel==='yell'?{range:2*SIGHT}:{})}}};
   }
 }

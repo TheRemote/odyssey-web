@@ -32,7 +32,16 @@ function toast(text,error=false){const t=$('toast');t.textContent=text;t.classLi
 
 /* ---------------------------------------------------------------- artwork */
 const img=src=>new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=src;});
-function blackKey(image){const c=document.createElement('canvas');c.width=image.naturalWidth;c.height=image.naturalHeight;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(image,0,0);const p=x.getImageData(0,0,c.width,c.height);for(let i=0;i<p.data.length;i+=4)if(!p.data[i]&&!p.data[i+1]&&!p.data[i+2])p.data[i+3]=0;x.putImageData(p,0,0);return c;}
+function blackKey(image){const c=document.createElement('canvas');
+  c.width=image.naturalWidth;
+  c.height=image.naturalHeight;
+  const x=c.getContext('2d',{willReadFrequently:true});
+  x.drawImage(image,0,0);
+  const p=x.getImageData(0,0,c.width,c.height);
+  for(let i=0;i<p.data.length;i+=4)if(!p.data[i]&&!p.data[i+1]&&!p.data[i+2])p.data[i+3]=0;
+  x.putImageData(p,0,0);
+  return c;
+  }
 async function loadSheets(){
   const [tiles,sprites,objects,atts]=await Promise.all(['tiles','sprites','objects','atts'].map(n=>img(`/assets/${n}_rsc.png`)));
   // Attribute icons are drawn over the map, so their black background is keyed out like the overlays'.
@@ -59,7 +68,9 @@ const CLASSES=['Knight','Mage','Rogue','Cleric'];
 const MOD_TYPES={8:'Max HP',9:'Max energy',10:'Max mana',11:'Damage',12:'Defense',13:'Magic defense'};
 const MAP_FLAGS=['Friendly','Indoors','Always dark','Monsters start on map','Double monsters',"Can't attack monsters",'Anyone can fight (PK)','Arena'];
 const MAP_FLAGS2=['Raining (original)','Snowing (original)',"Don't reset",'Weather override','Weather override','Weather override','Weather override','Flag 7'];
-const ATT_NAMES={0:'None',1:'Wall',2:'Warp',3:'Key door',4:'Door',5:'Keep',6:'No attack',7:'Object',8:'Touch plate',9:'Damage',10:'No monster',11:'Script',12:'Click',13:'Fish',14:'Ore',15:'Wall (arrows pass)',16:'Tree',17:'Directional wall',18:'Display sprite',19:'Light',20:'Light dampening',21:'Display object',22:'Outdoor light',23:'Quest'};
+const ATT_NAMES={0:'None',1:'Wall',2:'Warp',3:'Key door',4:'Door',5:'Keep',6:'No attack',7:'Object',8:'Touch plate',9:'Damage',10:'No monster',11:'Script',12:'Click',
+    13:'Fish',14:'Ore',15:'Wall (arrows pass)',16:'Tree',17:'Directional wall',18:'Display sprite',19:'Light',20:'Light dampening',21:'Display object',22:'Outdoor light',
+    23:'Quest'};
 
 /* ---------------------------------------------------------------- generic helpers */
 const kindKey=k=>['magic','prefix','suffix'].includes(k)?'Number':'id';
@@ -252,7 +263,8 @@ async function loadDashboard(){
   $('editor').replaceChildren(h('h2',{},'Dashboard'),
     h('div',{class:'button-row'},h('button',{onclick:async()=>{try{const r=await api('/api/inspector/backup',{});toast(r.message);loadDashboard();}catch(e){toast(e.message,true);}}},'Back up now'),
       h('span',{class:'muted'},d.backups.length?`Latest backups: ${d.backups.join(', ')}`:'No backups yet.')),
-    h('h3',{},`Online (${d.online.length})`),table(['Name','Account','Level','Access','Where','Health',''],d.online.map(p=>[p.name??'(unnamed)',p.account,String(p.level),p.access?String(p.access):'',`${p.mapName} (${p.map}: ${p.x}, ${p.y})`,p.dead?'dead':`${p.hp}/${p.maxHp}`,p.name?warp(p.name):''])),
+    h('h3',{},`Online (${d.online.length})`),table(['Name','Account','Level','Access','Where','Health',''],d.online.map(p=>[p.name??'(unnamed)',p.account,String(p.level),
+        p.access?String(p.access):'',`${p.mapName} (${p.map}: ${p.x}, ${p.y})`,p.dead?'dead':`${p.hp}/${p.maxHp}`,p.name?warp(p.name):''])),
     // Server performance (game/live/perf.mjs): freezes of the game loop and slow work, newest
     // first, and per kind of work how often and how slow (since the server started).
     ...(d.perf?[h('h3',{},'Server performance'),
@@ -316,7 +328,10 @@ function renderWorldOptions(){
 async function openRecord(id){
   selected=id;renderList();
   if(tab==='maps'){try{const r=await api('/api/inspector/map'+q({id}));
-    if(r.deleted){$('editor').replaceChildren(h('h2',{},`${r.deleted.name||'(unnamed)'} · #${id}`),h('p',{class:'muted'},'This map was deleted: its number is a blank map. Restoring brings back the original map.'),h('div',{class:'bar'},h('button',{class:'primary',onclick:()=>revertWorldMap(id,true)},'Restore map')));return;}
+    if(r.deleted){$('editor').replaceChildren(h('h2',{},`${r.deleted.name||'(unnamed)'} · #${id}`),h('p',{class:'muted'},'This map was deleted: its number is a blank map. Restoring brings back the original map.'),
+        h('div',{class:'bar'},h('button',{class:'primary',onclick:()=>revertWorldMap(id,true)},'Restore map')));
+      return;
+      }
     openMapEditor(r.map,{stored:r.stored,free:r.free,original:r.original});}catch(e){toast(e.message,true);}return;}
   draft=structuredClone(content[tab].find(r=>r[kindKey(tab)]===id));renderRecord();
 }
@@ -635,7 +650,8 @@ function paintNow(){
   draft.npcs.forEach((n,i)=>{const sel=ed.sel?.mode==='npcs'&&ed.sel.index===i,px=n.x*ts-ox,py=n.y*ts-oy;
     if(ed.mode==='npcs'){x.strokeStyle=sel?'#fff':'#80ff8077';x.setLineDash([3,3]);x.strokeRect((n.x-n.radius)*ts-ox+.5,(n.y-n.radius)*ts-oy+.5,(2*n.radius+1)*ts-1,(2*n.radius+1)*ts-1);x.setLineDash([]);}
     x.fillStyle=sel?'#fff':'#80ff80';x.beginPath();x.arc(px+ts/2,py+ts/2,Math.max(3,ts/4),0,7);x.fill();
-    if(ed.mode==='npcs'&&ts>=16){const name=content.npcs.find(r=>r.id===n.npc)?.name??`NPC ${n.npc}`;x.font='bold 11px system-ui';x.textAlign='center';x.textBaseline='bottom';const cx=px+ts/2,by=py+Math.round(ts*0.06);x.fillStyle='#000';x.fillText(name,cx+1,by+1);x.fillStyle='#ffff80';x.fillText(name,cx,by);x.textAlign='left';x.textBaseline='alphabetic';}});
+    if(ed.mode==='npcs'&&ts>=16){const name=content.npcs.find(r=>r.id===n.npc)?.name??`NPC ${n.npc}`;x.font='bold 11px system-ui';x.textAlign='center';x.textBaseline='bottom';const cx=px+ts/2,
+        by=py+Math.round(ts*0.06);x.fillStyle='#000';x.fillText(name,cx+1,by+1);x.fillStyle='#ffff80';x.fillText(name,cx,by);x.textAlign='left';x.textBaseline='alphabetic';}});
   if(ed.mode==='edges')draft.edges.forEach((e,i)=>{const sel=ed.sel?.mode==='edges'&&ed.sel.index===i,vertical=e.dir==='left'||e.dir==='right';
     const px=e.x*ts-ox,py=e.y*ts-oy,len=e.length*ts;x.fillStyle=sel?'#fff':e.block?'#ff5050':'#40d0ff';
     const t=Math.max(3,ts/6);
@@ -845,14 +861,16 @@ function zoneForm(z){
       // Weather override (fx.mjs: Flags2 bits 3-6). "Follow the world" uses the world clock's weather.
       h('label',{class:'field'},'Weather override',h('select',{onchange:e=>{snapshotMeta();z.flags2=((z.flags2??0)&~(15<<3))|(Number(e.target.value)<<3);draw();}},
         WEATHER_OVERRIDES.map((t,i)=>h('option',{value:i,selected:overrideOf(z.flags2)===i},t)))))),
-    h('div',{class:'field wide'},h('label',{},h('input',{type:'checkbox',checked:!!z.boot,onchange:e=>{snapshotMeta();z.boot=e.target.checked?{map:draft.id,x:Math.floor((z.x1+z.x2)/2),y:Math.floor((z.y1+z.y2)/2)}:null;renderSide();}}),'Boot location (where players are sent when booted or respawned here)'),
+    h('div',{class:'field wide'},h('label',{},h('input',{type:'checkbox',checked:!!z.boot,onchange:e=>{snapshotMeta();z.boot=e.target.checked?{map:draft.id,x:Math.floor((z.x1+z.x2)/2),y:Math.floor((z.y1+z.y2)/2)}:null;renderSide();}}),
+        'Boot location (where players are sent when booted or respawned here)'),
       z.boot?h('div',{class:'form'},numField(z.boot,'map','Map',{min:1,max:3000}),numField(z.boot,'x','X'),numField(z.boot,'y','Y')):null)];
 }
 function spawnForm(a){
   return [h('h3',{},`Spawn area ${a.id}`),h('p',{class:'muted'},'Monsters spawn inside the area. It has its own 21 monster slots, 80 ground-item slots, doors and reset timer (as one original map had). Areas should not overlap: the first one listed wins.'),
     rectFields(a),h('h3',{},'Flags'),bitBoxes(a,'flags',MAP_FLAGS,8|16),bitBoxes(a,'flags2',MAP_FLAGS2,4),
     h('h3',{},'Monster spawns'),h('div',{class:'rows'},a.monsters.map((s,i)=>h('div',{class:'row'},`Slot ${i+1}`,
-      h('label',{class:'field'},'Monster',h('select',{onchange:e=>{snapshotMeta();s.monster=Number(e.target.value);}},[...monsterOptions(),...(s.monster&&!content.monsters.some(m=>m.id===s.monster)?[[s.monster,`${s.monster} · (missing)`]]:[])].map(([v,t])=>h('option',{value:v,selected:v===s.monster},t)))),
+      h('label',{class:'field'},'Monster',h('select',{onchange:e=>{snapshotMeta();s.monster=Number(e.target.value);}},[...monsterOptions(),...(s.monster&&!content.monsters.some(m=>m.id===s.monster)?[[s.monster,`${s.monster} · (missing)`]]:[])].map(([v,t])=>h('option',
+          {value:v,selected:v===s.monster},t)))),
       numField(s,'rate','Rate (1 in N)',{max:255}))))];
 }
 function npcForm(n){
@@ -883,7 +901,8 @@ function mapTools(){
   const blocks=(p)=>h('label',{class:'field'},p==='width'?'Width (blocks of 12)':'Height (blocks of 12)',h('input',{type:'number',min:1,max:100,value:draft[p]/12,onchange:e=>resize(p,Number(e.target.value))}));
   return [h('h3',{},'Map'),h('div',{class:'form'},h('label',{class:'field wide'},'Name',h('input',{maxlength:60,value:draft.name,onchange:e=>{snapshotMeta();draft.name=e.target.value;}})),blocks('width'),blocks('height')),
     h('p',{class:'muted'},'Zone names, music, flags and boot locations are set per zone (Zones tab). Shrinking the map removes the blocks, zones, areas and NPCs outside it.'),
-    h('h3',{},'Go to an original map'),h('div',{class:'bar'},h('input',{type:'number',min:1,max:3000,placeholder:'Original map #',onchange:e=>{const n=Number(e.target.value),c=[...ed.chunks.values()].find(c=>c.source===n);if(c)scrollToTile(c.x*12+6,c.y*12+6);else toast(`Original map ${n} is not part of this map.`,true);}})),
+    h('h3',{},'Go to an original map'),h('div',{class:'bar'},h('input',{type:'number',min:1,max:3000,placeholder:'Original map #',onchange:e=>{const n=Number(e.target.value),
+        c=[...ed.chunks.values()].find(c=>c.source===n);if(c)scrollToTile(c.x*12+6,c.y*12+6);else toast(`Original map ${n} is not part of this map.`,true);}})),
     h('p',{class:'muted'},`${ed.chunks.size} blocks · ${draft.zones.length} zones · ${draft.spawns.length} spawn areas · ${draft.npcs.length} NPCs · ${draft.edges.length} edges`)];
 }
 function resize(p,blocks){

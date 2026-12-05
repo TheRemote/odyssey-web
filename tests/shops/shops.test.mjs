@@ -13,7 +13,9 @@ test('describe uses actual map NPC and returns detached offers with explicit uns
   const shop=shops.describe(load(4));assert.equal(shop.npc.id,1);assert.equal(shop.npc.name,'Garad');
   assert.equal(shop.offers[2].giveQuantity,1);assert.equal(shop.offers[2].takeQuantity,3000);
   assert.equal(typeof shop.offers[0].supported,'boolean');
-  shop.npc.name='changed';shop.offers[0].takeQuantity=0;
+  // One view shared by every player's update: frozen, so no caller can change it for the others.
+  assert.throws(()=>{shop.npc.name='changed';},TypeError);assert.throws(()=>{shop.offers[0].takeQuantity=0;},TypeError);
+  assert.equal(shops.describe(load(4)),shop,'made once');
   assert.equal(shops.describe(load(4)).npc.name,'Garad');
   assert.equal(shops.describe(load(4)).offers[0].takeQuantity,1000);
 });
@@ -125,4 +127,13 @@ test('NPC export maps real headerless CSV with sanitized source-defined quantiti
     assert.deepEqual(Object.keys(n).sort(),['farewell','flags','greeting','id','name','offers','sayings'].sort());
     for(const o of n.offers)assert.equal(typeof o.requiresScripts,'boolean');
   }
+});
+
+test('the shared shop view is made again when the NPC or an object it trades is edited',async()=>{
+  const {Shops}=await import('../../game/npcs/shops.mjs');const shops=new Shops(npcs(),catalog);
+  const before=shops.describe(load(4)),id=before.offers[0].giveObjectId;
+  shops.objects.set(id,{...shops.objects.get(id),name:'Renamed thing'});
+  const after=shops.describe(load(4));assert.notEqual(after,before);assert.equal(after.offers[0].giveName,'Renamed thing');
+  const npc=shops.npcs.get(after.npc.id);shops.npcs.set(npc.id,{...npc,name:'Garad the Second'});
+  assert.equal(shops.describe(load(4)).npc.name,'Garad the Second');
 });

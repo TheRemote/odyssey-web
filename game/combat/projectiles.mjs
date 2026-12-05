@@ -9,7 +9,8 @@ import {SIGHT} from '../../public/viewport.mjs';
 export class Projectiles {
   constructor({combat,now=Date.now}) {this.combat=combat;this.now=now;}
   launch(s,map,payload) {
-    if(s.projectile||!this.combat.supported(s,map)||this.combat.ready(s)||s.state.hp<=0||(zoneAt(map,s.state.x,s.state.y).flags&32)||!Number.isInteger(payload?.type)||payload.type<1||payload.type>255||!Number.isInteger(payload.damage)||payload.damage<0||payload.damage>255)return {ok:false,event:'blocked',message:'Unsupported or busy projectile context.'};
+    if(s.projectile||!this.combat.supported(s,map)||this.combat.ready(s)||s.state.hp<=0||(zoneAt(map,s.state.x,s.state.y).flags&32)||!Number.isInteger(payload?.type)||payload.type<1||payload.type>255||!Number.isInteger(payload.damage)||payload.damage<0||payload.damage>255)return {ok:false,
+        event:'blocked',message:'Unsupported or busy projectile context.'};
     const direction=Number.isInteger(payload.direction)&&payload.direction>=0&&payload.direction<=3?payload.direction:s.state.direction;
     s.projectile={id:randomUUID(),mapId:map.id,x:s.state.x*32,y:s.state.y*32,fromX:s.state.x*32,fromY:s.state.y*32,direction,damage:payload.damage,type:payload.type,magic:payload.magic!==false,nextAt:this.now()+26};
     delete s.effect;

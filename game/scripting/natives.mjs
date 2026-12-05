@@ -34,7 +34,8 @@ export function registerExpansion(bindings,{maps=null,objects,affixes=null,chara
   const seen=new Set(),instances=new Set();
   for(const m of combat.monsters){
    const def=monsterDefs.get(m?.monsterId);
-   if(!def||!Number.isInteger(m.index)||m.index<0||m.index>9||seen.has(m.index)||typeof m.instanceId!=='string'||!m.instanceId||instances.has(m.instanceId)||!validXY(m.x,m.y,id)||!Number.isInteger(m.direction)||m.direction<0||m.direction>3||!Number.isInteger(m.hp)||m.hp<1||m.hp>def.hp)throw new Error('Invalid live actor context');
+   if(!def||!Number.isInteger(m.index)||m.index<0||m.index>9||seen.has(m.index)||typeof m.instanceId!=='string'||!m.instanceId||instances.has(m.instanceId)||!validXY(m.x,
+       m.y,id)||!Number.isInteger(m.direction)||m.direction<0||m.direction>3||!Number.isInteger(m.hp)||m.hp<1||m.hp>def.hp)throw new Error('Invalid live actor context');
    seen.add(m.index);instances.add(m.instanceId);
   }
   return combat.monsters;
@@ -282,11 +283,14 @@ export function registerExpansion(bindings,{maps=null,objects,affixes=null,chara
  });
  // modScript.bas:1453-1487 slots137/138/139 set the maximum; the current value is brought down to
  // it (the original left it above, which a save here can't hold: HP above max HP is refused).
- add('SetPlayerMaxHP',([p,value],c)=>{authority(c,p);const state=c.session?.state;if(!state||!Number.isInteger(state.maxHp)||state.maxHp<1||state.maxHp>255)throw new Error('Invalid maximum vital context');state.maxHp=Math.min(255,Math.max(1,value));state.hp=Math.min(state.hp,state.maxHp);return 0;});
+ add('SetPlayerMaxHP',([p,value],c)=>{authority(c,p);const state=c.session?.state;if(!state||!Number.isInteger(state.maxHp)||state.maxHp<1||state.maxHp>255)throw new Error('Invalid maximum vital context');state.maxHp=Math.min(255,
+     Math.max(1,value));state.hp=Math.min(state.hp,state.maxHp);return 0;});
  // modScript.bas:1453-1487 slots137/138/139: maximum only, not current vital.
- add('SetPlayerMaxEnergy',([p,value],c)=>{authority(c,p);const state=c.session?.state;if(!state||!Number.isInteger(state.maxEnergy)||state.maxEnergy<1||state.maxEnergy>255)throw new Error('Invalid maximum vital context');state.maxEnergy=Math.min(255,Math.max(1,value));state.energy=Math.min(state.energy,state.maxEnergy);return 0;});
+ add('SetPlayerMaxEnergy',([p,value],c)=>{authority(c,p);const state=c.session?.state;if(!state||!Number.isInteger(state.maxEnergy)||state.maxEnergy<1||state.maxEnergy>255)throw new Error('Invalid maximum vital context');state.maxEnergy=Math.min(255,
+     Math.max(1,value));state.energy=Math.min(state.energy,state.maxEnergy);return 0;});
  // modScript.bas:1453-1487 slots137/138/139: maximum only, not current vital.
- add('SetPlayerMaxMana',([p,value],c)=>{authority(c,p);const state=c.session?.state;if(!state||!Number.isInteger(state.maxMana)||state.maxMana<1||state.maxMana>255)throw new Error('Invalid maximum vital context');state.maxMana=Math.min(255,Math.max(1,value));state.mana=Math.min(state.mana,state.maxMana);return 0;});
+ add('SetPlayerMaxMana',([p,value],c)=>{authority(c,p);const state=c.session?.state;if(!state||!Number.isInteger(state.maxMana)||state.maxMana<1||state.maxMana>255)throw new Error('Invalid maximum vital context');state.maxMana=Math.min(255,
+     Math.max(1,value));state.mana=Math.min(state.mana,state.maxMana);return 0;});
  // GetPlayerStamina registered by the frozen world-stat binder in script-runtime.mjs.
  // modScript.bas:1731-1753 / slots189-191. Raw stored fields, no warp performed.
  add('GetBootLocationMap',([id])=>{const m=readMap(id),value=(m.zones?m.zones[0]?.boot:m.boot)?.map??0;if(!Number.isInteger(value)||value<0||value>65535)throw new Error('Invalid boot location context');return value;});
@@ -526,17 +530,25 @@ export function registerExpansion(bindings,{maps=null,objects,affixes=null,chara
  add('ResetMap',([id],c)=>{if(id<1||id>3000)throw new Error('Invalid/missing map capability context');if(c.session.combat?.mapId===id)c.session.combat.monsters=[];if(c.session.groundLoot?.items)c.session.groundLoot.items=c.session.groundLoot.items.filter(i=>i.mapId!==id);return 0;});
  add('SetPlayerMana',([p,value],c)=>{if(p<1||p>80)return 0;authority(c,p);if(!c.session?.state||!Number.isInteger(c.session.state.mana))throw new Error('Missing vital context');c.session.state.mana=Math.min(255,Math.max(0,value));return 0;});
  add('GetPlayerMana',([p],c)=>{if(p<1||p>80)return 0;authority(c,p);return c.session?.state?.mana??0;});
- add('CreateCharacterEffect',([mapId,p,sprite,speed,totalFrames,loopCount,endSound],c,vm)=>{if(p<1||p>80)return 0;authority(c,p);playingOwner(c);if(mapId!==c.mapId)throw new Error('Invalid/missing map capability context');if(!Number.isInteger(sprite)||!Number.isInteger(speed)||!Number.isInteger(totalFrames)||!Number.isInteger(loopCount)||!Number.isInteger(endSound))return 0;vm.floatTexts.push({mapId:c.mapId,x:c.session.state.x,y:c.session.state.y,text:'',color:sprite,type:'character',effect:totalFrames});return 0;});
+ add('CreateCharacterEffect',([mapId,p,sprite,speed,totalFrames,loopCount,endSound],c,vm)=>{if(p<1||p>80)return 0;authority(c,p);playingOwner(c);if(mapId!==c.mapId)throw new Error('Invalid/missing map capability context');
+     if(!Number.isInteger(sprite)||!Number.isInteger(speed)||!Number.isInteger(totalFrames)||!Number.isInteger(loopCount)||!Number.isInteger(endSound))return 0;vm.floatTexts.push({mapId:c.mapId,
+     x:c.session.state.x,y:c.session.state.y,text:'',color:sprite,type:'character',effect:totalFrames});return 0;});
  add('GetPlayerEnergy',([p],c)=>{if(p<1||p>80)return 0;authority(c,p);return c.session?.state?.energy??0;});
  add('SetPlayerEnergy',([p,value],c)=>{if(p<1||p>80)return 0;authority(c,p);if(!c.session?.state||!Number.isInteger(c.session.state.energy))throw new Error('Missing vital context');c.session.state.energy=Math.min(255,Math.max(0,value));return 0;});
  add('GetPlayerMaxEnergy',([p],c)=>{if(p<1||p>80)return 0;authority(c,p);return c.session?.state?.maxEnergy??10;});
  add('GetPlayerMaxMana',([p],c)=>{if(p<1||p>80)return 0;authority(c,p);return c.session?.state?.maxMana??10;});
  add('GetPlayerEndurance',([p],c)=>{if(p<1||p>80)return 0;authority(c,p);return c.session?.state?.endurance??0;});
- add('AttackPlayer',([attacker,attackee,damage],c)=>{if(attacker<0||attacker>9||attackee<1||attackee>80||damage<0||damage>255)throw new Error('Attack context');const actors=liveActors(c,c.mapId);if(attacker>=actors.length)throw new Error('Attack context');let dmg=damage;if(dmg<0)dmg=0;if(dmg>255)dmg=255;c.session.state.hp=Math.max(0,c.session.state.hp-dmg);actors[attacker].target=attackee;return 0;});
+ add('AttackPlayer',([attacker,attackee,damage],c)=>{if(attacker<0||attacker>9||attackee<1||attackee>80||damage<0||damage>255)throw new Error('Attack context');const actors=liveActors(c,c.mapId);
+     if(attacker>=actors.length)throw new Error('Attack context');let dmg=damage;if(dmg<0)dmg=0;if(dmg>255)dmg=255;c.session.state.hp=Math.max(0,
+     c.session.state.hp-dmg);actors[attacker].target=attackee;return 0;});
  // Projectile requests are launched by the live host after the script commits
  // (DirectXClient CreateProjectile; damage resolves server-side on impact).
- add('CreatePlayerMagicProjectile',([index,direction,projectileType,damage],c)=>{if(index<1||index>80||direction<0||direction>3||projectileType<1||projectileType>255||damage<0||damage>255)throw new Error('Projectile context');(c.projectileRequests??=[]).push({player:index,direction,type:projectileType,damage,magic:true});return 0;});
- add('MagicAttackMonster',([attacker,attackee,damage],c)=>{if(attacker<0||attacker>9||attackee<0||attackee>9||damage<0||damage>255)throw new Error('Magic attack context');const actors=liveActors(c,c.mapId);if(attacker>=actors.length||attackee>=actors.length)throw new Error('Magic attack context');const def=monsterDefs.get(actors[attackee].monsterId);if(!def)return 0;let dmg=damage-(def.magicDefense??0);if(dmg<0)dmg=0;if(dmg>255)dmg=255;actors[attackee].hp=Math.max(1,actors[attackee].hp-dmg);actors[attackee].target=c.playerId;return 0;});
+ add('CreatePlayerMagicProjectile',([index,direction,projectileType,damage],c)=>{if(index<1||index>80||direction<0||direction>3||projectileType<1||projectileType>255||damage<0||damage>255)throw new Error('Projectile context');(c.projectileRequests??=[]).push({player:index,
+     direction,type:projectileType,damage,magic:true});return 0;});
+ add('MagicAttackMonster',([attacker,attackee,damage],c)=>{if(attacker<0||attacker>9||attackee<0||attackee>9||damage<0||damage>255)throw new Error('Magic attack context');
+     const actors=liveActors(c,c.mapId);if(attacker>=actors.length||attackee>=actors.length)throw new Error('Magic attack context');const def=monsterDefs.get(actors[attackee].monsterId);
+     if(!def)return 0;let dmg=damage-(def.magicDefense??0);if(dmg<0)dmg=0;if(dmg>255)dmg=255;actors[attackee].hp=Math.max(1,
+     actors[attackee].hp-dmg);actors[attackee].target=c.playerId;return 0;});
  // modScript.bas SetPlayerIsDead: nonzero = dead for 15 seconds (DeadTick), then
  // the normal respawn; zero = alive again where they stand, no respawn warp,
  // with the HP they had before the killing blow (at least 1).
@@ -547,15 +559,25 @@ export function registerExpansion(bindings,{maps=null,objects,affixes=null,chara
   return 0;
  });
  add('GetGuildBank',([guild],c)=>{if(guild<1||guild>100)throw new Error('Guild context');return 0;});
- add('MonsterMagicAttackPlayer',([map,monster,player,damage],c)=>{if(map<1||map>3000||monster<0||monster>9||player<1||player>80||damage<0||damage>255)throw new Error('Monster magic attack context');if(c.mapId!==map)throw new Error('Monster magic attack context');const actors=liveActors(c,c.mapId);if(monster>=actors.length)throw new Error('Monster magic attack context');let dmg=damage;if(dmg<0)dmg=0;if(dmg>255)dmg=255;c.session.state.hp=Math.max(0,c.session.state.hp-dmg);return 0;});
+ add('MonsterMagicAttackPlayer',([map,monster,player,damage],c)=>{if(map<1||map>3000||monster<0||monster>9||player<1||player>80||damage<0||damage>255)throw new Error('Monster magic attack context');
+     if(c.mapId!==map)throw new Error('Monster magic attack context');const actors=liveActors(c,c.mapId);if(monster>=actors.length)throw new Error('Monster magic attack context');
+     let dmg=damage;if(dmg<0)dmg=0;if(dmg>255)dmg=255;c.session.state.hp=Math.max(0,
+     c.session.state.hp-dmg);return 0;});
  add('SetGuildBank',([p,bank],c)=>{if(p<1||p>80)return 0;authority(c,p);if(bank<0||bank>2147483647)return 0;return 0;});
  add('GetPlayerConcentration',([p],c)=>{if(p<1||p>80)return 0;authority(c,p);return c.session?.state?.concentration??0;});
  add('GetPlayerWisdom',([p],c)=>{if(p<1||p>80)return 0;authority(c,p);return c.session?.state?.wisdom??0;});
- add('CreateMapStaticText',([map,x,y,message,color],c,vm)=>{if(map<1||map>3000||!maps?.get(map))throw new Error('Map context');if(!validXY(x,y,map))throw new Error('Map context');ansiText(message);if(!Number.isInteger(color)||color<0||color>31)throw new Error('Float text color');if(vm.floatTexts.length<100)vm.floatTexts.push({mapId:map,x,y,text:message,color,type:'static'});return 0;});
- add('CreateMonsterEffect',([map,player,monster,sprite,speed,totalFrames,endSound],c,vm)=>{if(map<1||map>3000||player<1||player>80||monster<0||monster>9)throw new Error('Monster effect context');const actors=liveActors(c,c.mapId);if(monster>=actors.length)throw new Error('Monster effect context');if(!Number.isInteger(sprite)||!Number.isInteger(speed)||!Number.isInteger(totalFrames)||!Number.isInteger(endSound))return 0;vm.floatTexts.push({mapId:c.mapId,x:actors[monster].x,y:actors[monster].y,text:'',color:sprite,type:'monster-effect',target:monster});return 0;});
+ add('CreateMapStaticText',([map,x,y,message,color],c,vm)=>{if(map<1||map>3000||!maps?.get(map))throw new Error('Map context');if(!validXY(x,y,map))throw new Error('Map context');
+     ansiText(message);if(!Number.isInteger(color)||color<0||color>31)throw new Error('Float text color');if(vm.floatTexts.length<100)vm.floatTexts.push({mapId:map,
+     x,y,text:message,color,type:'static'});return 0;});
+ add('CreateMonsterEffect',([map,player,monster,sprite,speed,totalFrames,endSound],c,vm)=>{if(map<1||map>3000||player<1||player>80||monster<0||monster>9)throw new Error('Monster effect context');const actors=liveActors(c,
+     c.mapId);if(monster>=actors.length)throw new Error('Monster effect context');if(!Number.isInteger(sprite)||!Number.isInteger(speed)||!Number.isInteger(totalFrames)||!Number.isInteger(endSound))return 0;vm.floatTexts.push({mapId:c.mapId,
+     x:actors[monster].x,y:actors[monster].y,text:'',color:sprite,type:'monster-effect',target:monster});return 0;});
  add('GetPlayerConstitution',([p],c)=>{if(p<1||p>80)return 0;authority(c,p);return c.session?.state?.constitution??0;});
  add('GetPlayerDesc',([p],c)=>{if(p<1||p>80)return 0;authority(c,p);return c.session?.name??'';});
- add('MonsterAttackPlayer',([map,monster,player,damage],c)=>{if(map<1||map>3000||monster<0||monster>9||player<1||player>80||damage<0||damage>255)throw new Error('Monster attack context');if(c.mapId!==map)throw new Error('Monster attack context');const actors=liveActors(c,c.mapId);if(monster>=actors.length)throw new Error('Monster attack context');let dmg=damage;if(dmg<0)dmg=0;if(dmg>255)dmg=255;c.session.state.hp=Math.max(0,c.session.state.hp-dmg);return 0;});
+ add('MonsterAttackPlayer',([map,monster,player,damage],c)=>{if(map<1||map>3000||monster<0||monster>9||player<1||player>80||damage<0||damage>255)throw new Error('Monster attack context');
+     if(c.mapId!==map)throw new Error('Monster attack context');const actors=liveActors(c,c.mapId);if(monster>=actors.length)throw new Error('Monster attack context');
+     let dmg=damage;if(dmg<0)dmg=0;if(dmg>255)dmg=255;c.session.state.hp=Math.max(0,
+     c.session.state.hp-dmg);return 0;});
  // modScript.bas SetPlayerAgility: the original's body is empty (and the two share swapped
  // table slots 154/155): it changes nothing.
  add('SetPlayerAgility',([p],c)=>{if(p<1||p>80)return 0;authority(c,p);return 0;});
@@ -580,7 +602,8 @@ export function registerExpansion(bindings,{maps=null,objects,affixes=null,chara
  add('SetPlayerStrength',([p],c)=>{if(p<1||p>80)return 0;authority(c,p);return 0;});
  // modScript.bas CreatePlayerProjectile: a player number or direction out of range does nothing;
  // damage is clamped to 0-255; the projectile type is sent as a byte (Chr$ fails past 255).
- add('CreatePlayerProjectile',([index,direction,projectileType,damage],c)=>{if(index<1||index>80||direction<0||direction>3)return 0;if(projectileType<0||projectileType>255)throw new Error('Projectile type outside a byte');(c.projectileRequests??=[]).push({player:index,direction,type:projectileType,damage:Math.max(0,Math.min(255,damage)),magic:false});return 0;});
+ add('CreatePlayerProjectile',([index,direction,projectileType,damage],c)=>{if(index<1||index>80||direction<0||direction>3)return 0;if(projectileType<0||projectileType>255)throw new Error('Projectile type outside a byte');(c.projectileRequests??=[]).push({player:index,
+     direction,type:projectileType,damage:Math.max(0,Math.min(255,damage)),magic:false});return 0;});
  // modScript.bas DisplayObjDur: tells the player how worn the equipment in a bag slot is.
  add('DisplayObjDur',([p,invSlot],c,vm)=>{
   if(p<1||p>80)return 0;authority(c,p);

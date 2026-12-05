@@ -27,8 +27,10 @@ test('settings are kept with the character on the server, in their own file',asy
   assert.equal((await api.post('/api/prefs',{sessionId:pc.id,data:blob})).status,200);
   assert.equal((await api.post('/api/prefs',{sessionId:pc.id,data:'not json'})).status,400);
   const back=(await get(api,pc,'/api/prefs')).data;assert.equal(back.data,blob);assert.ok(back.at>0);
-  await settle(2300);const saved=JSON.parse(await fs.readFile(path.join(dir,'save-prefs.json'),'utf8'));
-  assert.equal(Object.values(saved.prefs)[0].data,blob);
+  // One file per character in save-prefs/ (written two seconds after the change).
+  await settle(2500);const files=await fs.readdir(path.join(dir,'save-prefs'));assert.equal(files.length,1);
+  const saved=JSON.parse(await fs.readFile(path.join(dir,'save-prefs',files[0]),'utf8'));
+  assert.equal(saved.data,blob);assert.equal(saved.key,`${pc.session.accountUsername}:${pc.session.name}`);
   assert.equal(pc.session.clientPrefs,undefined,'not in the saved session');
 });
 

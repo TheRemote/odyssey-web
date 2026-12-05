@@ -40,7 +40,8 @@ export class SourceCharacters {
     const ring=gear.find(i=>this.objects.get(i.objectId).type===8);
     const armor=gear.filter(i=>[3,4].includes(this.objects.get(i.objectId).type));
     const mods=gear.map(i=>this.affixes?.effects(i)??{}),bonus=k=>mods.reduce((n,m)=>n+(m[k]??0),0);
-    return {physicalAttack:Math.min(255,world.StatStrength+(weapon ? this.objects.get(weapon.objectId).data[1] : 0)+(ring?this.objects.get(ring.objectId).data[2]:0)+bonus('physicalAttack')),totalDefense:Math.min(255,armor.reduce((n,i)=>n+this.objects.get(i.objectId).data[1],0)+bonus('totalDefense')),magicDefense:Math.min(255,armor.reduce((n,i)=>n+this.objects.get(i.objectId).data[2],0)+bonus('magicDefense')),
+    return {physicalAttack:Math.min(255,world.StatStrength+(weapon ? this.objects.get(weapon.objectId).data[1] : 0)+(ring?this.objects.get(ring.objectId).data[2]:0)+bonus('physicalAttack')),
+        totalDefense:Math.min(255,armor.reduce((n,i)=>n+this.objects.get(i.objectId).data[1],0)+bonus('totalDefense')),magicDefense:Math.min(255,armor.reduce((n,i)=>n+this.objects.get(i.objectId).data[2],0)+bonus('magicDefense')),
       maxHp:Math.min(255,max('HP','StatConstitution')+bonus('maxHp')),maxMana:Math.min(255,max('Mana','StatWisdom')+bonus('maxMana')),maxEnergy:Math.min(255,max('Energy','StatStamina')+bonus('maxEnergy'))};
   }
 

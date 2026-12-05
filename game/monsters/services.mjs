@@ -22,7 +22,13 @@ export function pvpRefusal(map,attacker,victim,{ranged=false}={}){
   return '';
 }
 export class MonsterServices {
-  constructor({simulation,characters,ground,sharedGround=null,maps,worldConfig=sourceWorld}) {Object.assign(this,{simulation,characters,ground,sharedGround,maps,worldConfig});this.mapSlots=new SourceMapSlots(maps);this.life=new SourceLife({characters,ground,maps,worldConfig});this.life.areaAt=(id,x,y)=>this.mapSlots.at(id,x,y);this.life.monsterName=id=>this.simulation.definitions?.get(id)?.name??'';this.life.groundFor=(c,draw)=>this.groundFor(c,draw);}
+  constructor({simulation,characters,ground,sharedGround=null,maps,worldConfig=sourceWorld}) {Object.assign(this,{simulation,characters,ground,sharedGround,maps,worldConfig});
+    this.mapSlots=new SourceMapSlots(maps);
+    this.life=new SourceLife({characters,ground,maps,worldConfig});
+    this.life.areaAt=(id,x,y)=>this.mapSlots.at(id,x,y);
+    this.life.monsterName=id=>this.simulation.definitions?.get(id)?.name??'';
+    this.life.groundFor=(c,draw)=>this.groundFor(c,draw);
+    }
   groundFor(c,draw){
     if(!Object.hasOwn(c,'sharedGroundMaps')||!this.sharedGround)throw new Error('Shared script ground context unavailable');
     // Data only enters the VM. Methods/providers stay outside structuredClone.
@@ -217,7 +223,8 @@ export class MonsterServices {
           actor.target=0;this.life.announceDeath(c,p,{monsterId:actor.monsterId});this.life.kill(c,p,-1,{playerAt,draw,invoke:(name,args)=>this.call(vm,c,name,args)});
         }
       }else session.state.hp-=damage;
-      (c.monsterAttacks??=[]).push({id:`${randomUUID()}:1`,mapId:id,index:monsterIndex(at.area,actor.index),instanceId:actor.instanceId,monsterId:actor.monsterId,direction:actor.direction,target:{kind:'player',mapId:id,x:session.state.x,y:session.state.y},damage,outcome:session.death?'death':'hit',at:c.now});
+      (c.monsterAttacks??=[]).push({id:`${randomUUID()}:1`,mapId:id,index:monsterIndex(at.area,actor.index),instanceId:actor.instanceId,monsterId:actor.monsterId,
+          direction:actor.direction,target:{kind:'player',mapId:id,x:session.state.x,y:session.state.y},damage,outcome:session.death?'death':'hit',at:c.now});
       (c.floatTexts??=[]).push({mapId:id,x:session.state.x,y:session.state.y,color:12,text:String(damage),kind:'number'});return 0;
     };
     bindings.set('MONSTERATTACKPLAYER',monsterHit(false));

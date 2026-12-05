@@ -10,9 +10,13 @@ export function setupLive(ctx){
     worldData,
   }=ctx;
   {
-      ctx.liveRuntime=new LiveServer({leaveGrace:reconnectGrace,hpVisible:(viewer,target)=>target.guild>0&&((viewer.access??0)>0||(viewer.guild>0&&(viewer.guild===target.guild||(combatEngine.shared.guilds.get(target.guild)?.declarations??[]).some(d=>d.type===0&&d.guild===viewer.guild)))),spriteFor:s=>{const g=guildService.lookup(s);return g?.guild.sprite>0?g.guild.sprite:null;},session:id=>sessions.get(id),view:(id,extra)=>snapshot(id,sessions.get(id),extra),onJoin:(id)=>{const s=sessions.get(id);if(s)commit(id,()=>({ok:true,event:'join',notices:greeting(s)}));enterGame(id);},
+      ctx.liveRuntime=new LiveServer({leaveGrace:reconnectGrace,hpVisible:(viewer,target)=>target.guild>0&&((viewer.access??0)>0||(viewer.guild>0&&(viewer.guild===target.guild||(combatEngine.shared.guilds.get(target.guild)?.declarations??[]).some(d=>d.type===0&&d.guild===viewer.guild)))),
+          spriteFor:s=>{const g=guildService.lookup(s);return g?.guild.sprite>0?g.guild.sprite:null;},session:id=>sessions.get(id),view:(id,extra)=>snapshot(id,sessions.get(id),extra),
+          onJoin:(id)=>{const s=sessions.get(id);if(s)commit(id,()=>({ok:true,event:'join',notices:greeting(s)}));enterGame(id);},
         // A refreshed page resumes its session without rejoining: greet it again (only it).
-        onResume:(id,slot,req)=>{const s=sessions.get(id);if(s&&new URL(req.url,'http://local').searchParams.get('greet')==='1')commit(id,()=>({ok:true,event:'join',notices:greeting(s)}));},onLeave:(id,slot)=>{try{leaveGame(id);commit(id,()=>combatEngine.disconnect(sessions.get(id),slot));}finally{combatEngine.release(slot);}},onEvict:id=>leaveGame(id),advance:()=>{
+        onResume:(id,slot,req)=>{const s=sessions.get(id);if(s&&new URL(req.url,'http://local').searchParams.get('greet')==='1')commit(id,()=>({ok:true,event:'join',notices:greeting(s)}));},
+            onLeave:(id,slot)=>{try{leaveGame(id);commit(id,()=>combatEngine.disconnect(sessions.get(id),slot));}finally{combatEngine.release(slot);}},onEvict:id=>leaveGame(id),
+            advance:()=>{
         const tick=Date.now(),groups=new Map();
         // frmMain.frm: once per calendar day, "A new day dawns…", DAYTIMER and guild upkeep.
         const today=Math.floor((tick-new Date(tick).getTimezoneOffset()*60000)/86400000);

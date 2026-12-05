@@ -1,8 +1,8 @@
 // Player reports (a web-port addition): a player reporting another player, or a bug. Kept in their
 // own file next to the save (<save>-reports.json), reviewed by staff in the inspector.
-import {readFileSync,openSync,writeFileSync,fsyncSync,closeSync,renameSync,unlinkSync} from 'node:fs';
-import path from 'node:path';
+import {readFileSync} from 'node:fs';
 import {randomUUID} from 'node:crypto';
+import {FileWriter} from '../../server/files.mjs';
 
 export const REPORT_KINDS=['player','bug'];
 export const REPORT_STATUS=['open','resolved','dismissed'];
@@ -10,7 +10,8 @@ const TEXT_MAX=1000,NOTE_MAX=500,KEEP=2000,PER_HOUR=5;
 
 export class Reports {
   constructor(file=null,{now=Date.now}={}){
-    this.file=file;this.now=now;this.items=[];this.recent=new Map();this.timer=null;
+    this.file=file;this.now=now;this.items=[];this.recent=new Map();
+    this.writer=new FileWriter(file,()=>JSON.stringify({version:1,reports:this.items}),{label:'reports'});
     if(file){try{const d=JSON.parse(readFileSync(file,'utf8'));if(Array.isArray(d?.reports))this.items=d.reports;}catch(error){if(error.code!=='ENOENT')console.error('Reports file not used:',error.message);}}
   }
   // {kind, target, text}: checked; by: {account, name}; where: {mapId, map, x, y}.
@@ -28,7 +29,7 @@ export class Reports {
     // Accounts with no report in the last hour are forgotten (the map grew with every reporter).
     if(this.recent.size>500)for(const [account,list] of this.recent)if(list.every(t=>now-t>=3600000))this.recent.delete(account);
     const report={id:randomUUID(),at:now,kind,target:kind==='player'?target:'',text,by,where,status:'open',note:'',handledBy:'',handledAt:0};
-    this.items.unshift(report);if(this.items.length>KEEP)this.items.length=KEEP;this.saveSoon();
+    this.items.unshift(report);this.trim();this.saveSoon();
     return {ok:true,report};
   }
   list(){return this.items;}
@@ -39,11 +40,13 @@ export class Reports {
     if(note!==undefined){if(typeof note!=='string'||note.length>NOTE_MAX)return {ok:false,message:`Notes are ${NOTE_MAX} characters at most.`};r.note=note;}
     r.handledBy=staff;r.handledAt=this.now();this.saveSoon();return {ok:true,report:r};
   }
-  saveSoon(){
-    if(!this.file||this.timer)return;
-    this.timer=setTimeout(()=>{this.timer=null;const tmp=path.join(path.dirname(this.file),`.reports-${randomUUID()}.tmp`);let fd;
-      try{fd=openSync(tmp,'wx',0o600);writeFileSync(fd,JSON.stringify({version:1,reports:this.items}));fsyncSync(fd);closeSync(fd);fd=undefined;renameSync(tmp,this.file);}
-      catch(error){if(fd!==undefined)closeSync(fd);try{unlinkSync(tmp);}catch{}console.error('Could not save reports:',error.message);}},1000);
-    this.timer.unref?.();
+  // At most KEEP reports: handled ones (resolved, dismissed) go first, oldest first, so a flood of
+  // new reports can't push out the ones staff haven't looked at yet.
+  trim(){
+    if(this.items.length<=KEEP)return;
+    for(let i=this.items.length-1;i>=0&&this.items.length>KEEP;i--)if(this.items[i].status!=='open')this.items.splice(i,1);
+    if(this.items.length>KEEP)this.items.length=KEEP;
   }
+  saveSoon(){this.writer.soon();}
+  flushSync(){this.writer.flushSync();}
 }

@@ -51,7 +51,12 @@ export class WorldConnection {
       const waiter={resolve,reject,timer:null};
       const waiting=this.waiters.get(key)??[];waiting.push(waiter);this.waiters.set(key,waiting);
       waiter.timer=setTimeout(()=>{this.waiters.set(key,waiting.filter(w=>w!==waiter));if(!this.waiters.get(key)?.length)this.waiters.delete(key);reject(new Error('Committed result did not arrive; reconnect to synchronize.'));},this.ackTimeout);
-    });}catch(error){if(!this.recover)throw error;const state=await this.enqueue(()=>this.resynchronize());if(state.worldEpoch===receipt.worldEpoch&&state.revision<receipt.revision)throw new Error('Recovery has not reached the committed command.');return {...receipt,recovered:true,message:'Connection interrupted; committed state recovered without repeating the action.'};}
+    });
+      }catch(error){if(!this.recover)throw error;
+      const state=await this.enqueue(()=>this.resynchronize());
+      if(state.worldEpoch===receipt.worldEpoch&&state.revision<receipt.revision)throw new Error('Recovery has not reached the committed command.');
+      return {...receipt,recovered:true,message:'Connection interrupted; committed state recovered without repeating the action.'};
+      }
     return {...receipt,...result,type:'ack'};
   }
   connect(sessionId){

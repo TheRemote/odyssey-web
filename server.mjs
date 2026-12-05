@@ -3,7 +3,7 @@ import { randomUUID,createHash } from 'node:crypto';
 import {Reports} from './game/reports/reports.mjs';
 import {PerfTrace} from './game/live/perf.mjs';
 import {readFile} from 'node:fs/promises';
-import {readFileSync,writeFileSync,openSync,closeSync,fsyncSync,renameSync,unlinkSync,readdirSync} from 'node:fs';
+import {readFileSync,readdirSync} from 'node:fs';
 import {gzip as gzipAsync,brotliCompress,constants as zlibConstants} from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import {ROOT,PUBLIC,body,acceptsBr} from './server/common.mjs';
@@ -37,6 +37,7 @@ import {setupParties} from './server/parties.mjs';
 import {setupPlayers} from './server/players.mjs';
 import {setupLive} from './server/live.mjs';
 import {setupStaticFiles} from './server/static-files.mjs';
+import {PlayerPrefs} from './server/prefs.mjs';
 
 export async function createServer({warmQuestGuides=false,saveFile=null,publicRoot=path.join(ROOT,'public'),random=()=>Math.random(),testGrants=false,devJump=false,exposeInternals=false,joinGame=true,admins={},reconnectGrace=5000,trustProxy=false}={}) {
   // The server's own bindings, for its modules (server/*.mjs): read live, lets also written.
@@ -49,7 +50,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
     get bounties(){return bounties;},get busy(){return busy;},get catalog(){return catalog;},
     get characterConfig(){return characterConfig;},get charactersEngine(){return charactersEngine;},
     get chatSystem(){return chatSystem;},get clampLevel(){return clampLevel;},get clientIp(){return clientIp;},
-    get clientPrefs(){return clientPrefs;},get clockEpoch(){return clockEpoch;},set clockEpoch(v){clockEpoch=v;},
+    get prefs(){return prefs;},get clockEpoch(){return clockEpoch;},set clockEpoch(v){clockEpoch=v;},
     get combatEngine(){return combatEngine;},
     get commandSerial(){return commandSerial;},set commandSerial(v){commandSerial=v;},get commit(){return commit;},
     get contentEdits(){return contentEdits;},get contentKey(){return contentKey;},
@@ -59,7 +60,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
     get exposeInternals(){return exposeInternals;},get extendedCatalog(){return extendedCatalog;},
     get getSession(){return getSession;},get greeting(){return greeting;},get groundItems(){return groundItems;},
     get guideCache(){return guideCache;},get guideChanged(){return guideChanged;},get guideKey(){return guideKey;},
-    get guideSaveTimer(){return guideSaveTimer;},set guideSaveTimer(v){guideSaveTimer=v;},
+    
     get guildChat(){return guildChat;},get guildService(){return guildService;},
     get guildVaultAction(){return guildVaultAction;},get guildVaultView(){return guildVaultView;},
     get halls(){return halls;},get hourAt(){return hourAt;},get hourFor(){return hourFor;},
@@ -81,7 +82,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
     get originalScripts(){return originalScripts;},get otherSlots(){return otherSlots;},
     get parties(){return parties;},get perf(){return perf;},get placeOf(){return placeOf;},
     get playerMovementStep(){return playerMovementStep;},get playerRoute(){return playerRoute;},
-    get prefsKey(){return prefsKey;},get presentHooks(){return presentHooks;},
+    get presentHooks(){return presentHooks;},
     get privateTells(){return privateTells;},get projectiles(){return projectiles;},
     get publicBundle(){return publicBundle;},get questGuide(){return questGuide;},
     get questRoutes(){return questRoutes;},get quests(){return quests;},
@@ -95,7 +96,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
     get rewardCache(){return rewardCache;},set rewardCache(v){rewardCache=v;},get rewardsFor(){return rewardsFor;},
     get rng(){return rng;},get runLiveHook(){return runLiveHook;},get runMinuteTimer(){return runMinuteTimer;},
     get saveContent(){return saveContent;},get saveFile(){return saveFile;},
-    get savePrefsFile(){return savePrefsFile;},get saveWorldNow(){return saveWorldNow;},
+    get saveWorldNow(){return saveWorldNow;},
     get saveWorldOptions(){return saveWorldOptions;},get scriptCheckOptions(){return scriptCheckOptions;},
     get scriptLight(){return scriptLight;},set scriptLight(v){scriptLight=v;},
     get scriptRuntime(){return scriptRuntime;},get scriptSource(){return scriptSource;},
@@ -304,8 +305,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
   // has been updated since it loaded.
   const BUILD=(()=>{const h=createHash('sha256');for(const f of readdirSync(path.join(ROOT,'public')).filter(f=>/\.(mjs|html|css)$/.test(f)).sort())h.update(f).update(readFileSync(path.join(ROOT,'public',f)));return h.digest('hex').slice(0,12);})();
   // Names for route notes and the written guides (/quests).
-  let guideSaveTimer=null;
-  const {busy,describeNotes,guideCache,guideChanged,guideKey,guidesKept,playerRoute,questGuide,reachOf,saveGuides,warmGuides,worldReach}=setupGuides(ctx);
+  const {busy,describeNotes,guideCache,guideChanged,guideKey,guideWriter,guidesKept,playerRoute,questGuide,reachOf,warmGuides,worldReach}=setupGuides(ctx);
   // The world clock drives the daylight (a web-port change: the LIGHTTIMER script stepped the
   // light 5 a minute and the clock was read back from it). The light is a darkness level (0 is
   // full light): 20 at noon, 140 at midnight, as the script's range, changing smoothly. One day
@@ -394,16 +394,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
   const recoveries=new Map(),PUBLIC_URL=(process.env.PUBLIC_URL||'https://odysseyclassic.com').replace(/\/+$/,'');
   // Player and bug reports (/api/report), reviewed in the inspector.
   const reports=new Reports(saveFile?saveFile.replace(/\.json$/,'-reports.json'):null);
-  const PREFS_MAX=200000,prefsFile=saveFile?saveFile.replace(/\.json$/,'-prefs.json'):null,clientPrefs=new Map();
-  if(prefsFile){try{const d=JSON.parse(readFileSync(prefsFile,'utf8'));for(const [k,v] of Object.entries(d?.prefs??{}))if(typeof v?.data==='string'&&v.data.length<=PREFS_MAX)clientPrefs.set(k,{data:v.data,at:Number(v.at)||0});}
-    catch(error){if(error.code!=='ENOENT')console.error('Settings file not used:',error.message);}}
-  let prefsTimer=null;
-  const prefsKey=s=>`${s.accountUsername}:${s.name??''}`;
-  function savePrefsFile(){
-    if(!prefsFile||prefsTimer)return;prefsTimer=setTimeout(()=>{prefsTimer=null;const dir=path.dirname(prefsFile),tmp=path.join(dir,`.prefs-${randomUUID()}.tmp`);let fd;
-      try{fd=openSync(tmp,'wx',0o600);writeFileSync(fd,JSON.stringify({version:1,prefs:Object.fromEntries(clientPrefs)}));fsyncSync(fd);closeSync(fd);fd=undefined;renameSync(tmp,prefsFile);}
-      catch(error){if(fd!==undefined)closeSync(fd);try{unlinkSync(tmp);}catch{}console.error('Could not save settings:',error.message);}},2000);prefsTimer.unref?.();
-  }
+  const PREFS_MAX=200000,prefs=new PlayerPrefs(saveFile,{max:PREFS_MAX});
   const {commit,flushLazySave,sessions,stripRuntime,writeWholeSave}=setupPersistence(ctx);
   // modProcess.bas (entering the game): the original greeting with the other players
   // online (staff hidden by status 25 are not counted), in white, before the MOTD.
@@ -423,7 +414,8 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
     // accepts it; small ones aren't worth compressing.
     function json(status,value) {
       // An inspector reply waits until its saves are on disk (written in the background).
-      if((req.url??'').startsWith('/api/inspector/')&&(contentStore.writing||contentStore.pending)){contentStore.settled().then(error=>error&&status<400?json(500,{error:`The change is made in the game but could not be written to disk yet (${error.message}); it is retried, and kept until it is.`}):json(status,value));return;}
+      if((req.url??'').startsWith('/api/inspector/')&&(contentStore.writing||contentStore.pending)){contentStore.settled().then(error=>error&&status<400?json(500,
+          {error:`The change is made in the game but could not be written to disk yet (${error.message}); it is retried, and kept until it is.`}):json(status,value));return;}
       const text=JSON.stringify(value),gzip=text.length>=4096&&/\bgzip\b/.test(req.headers['accept-encoding']??'');
       // A larger GET reply (the map list, catalog, quests) carries an ETag: unchanged, the browser's
       // copy is used (304) instead of sending it again.
@@ -464,6 +456,8 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
     server.close=(...args)=>{flushLazySave();
       // The journal folded into the base on a clean stop (a quick start, and a complete base file).
       try{if(store.records>0)writeWholeSave();}catch(error){console.error('Could not write the whole save:',error.message);}
+      // Settings and reports changed in the last moments (their writes wait a second or two).
+      prefs.flushSync();try{reports.flushSync();}catch(error){console.error('Could not save reports:',error.message);}
 
     liveRuntime.stop();
     perf.stop();
@@ -473,7 +467,7 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
     }return close(...args);
     };
     server.on('listening',()=>{contentStore.background=true;liveRuntime.start();if(warmQuestGuides)setTimeout(warmGuides,3000).unref?.();});
-    server.on('close',()=>{liveRuntime.stop();if(guideSaveTimer){clearTimeout(guideSaveTimer);saveGuides();}});
+    server.on('close',()=>{liveRuntime.stop();try{guideWriter.flushSync();}catch(error){console.error('Could not save the quest guides:',error.message);}});
     if(worldSaveInterval){server.on('close',()=>{if(worldSaveInterval){clearInterval(worldSaveInterval);perf.stop();worldSaveInterval=null;saveWorldNow();}});
     }}
   // Test/tooling only: never enabled by the production entry point.
@@ -488,7 +482,10 @@ export async function createServer({warmQuestGuides=false,saveFile=null,publicRo
     applyScript(key,edit);return {ok:true};
   }
   const scriptText=name=>scriptRuntime.rows.get(String(name).toUpperCase())?.source??null;
-  if(exposeInternals)server.internals={saveScriptEdit,scriptText,eventSchedule,worldEvents,clock:{hour:()=>hourAt(),set:h=>{setClock(h);applyClock();},view:()=>worldClock()},scriptRows:()=>scriptRuntime.rows,questRoutes,parties,guideFor:id=>questGuide(id),combatEngine,sessions,skills:skillsEngine,bank:bankEngine,guildService:guildService,get liveRuntime(){return liveRuntime;},maps,catalog,commit,guildService,sharedAccounts,runMinuteTimer,saveWorldNow,guidesKept,saveGuides,saveContent,packMap:id=>packMap(maps.get(id))};
+  if(exposeInternals)server.internals={saveScriptEdit,scriptText,eventSchedule,worldEvents,clock:{hour:()=>hourAt(),set:h=>{setClock(h);
+    applyClock();
+    },view:()=>worldClock()},scriptRows:()=>scriptRuntime.rows,questRoutes,parties,guideFor:id=>questGuide(id),combatEngine,sessions,skills:skillsEngine,bank:bankEngine,guildService:guildService,get liveRuntime(){return liveRuntime;
+    },maps,catalog,commit,guildService,sharedAccounts,runMinuteTimer,saveWorldNow,guidesKept,saveGuides:()=>guideWriter.flushSync(),saveContent,packMap:id=>packMap(maps.get(id))};
   return server;
 }
 

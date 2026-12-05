@@ -226,7 +226,9 @@ export class SharedAccounts {
     const entries=Object.entries(data.accounts),tokens=Object.entries(data.sessions);
     if(entries.length>10000||tokens.length>10000)invalid();
     for(const [lower,acc] of entries){
-      if(!record(acc)||this.validateUsername(acc.username)||lower!==acc.username.toLowerCase()||!/^scrypt2?\$[0-9a-f]{32}\$[0-9a-f]{64}$/.test(acc.passwordHash)||typeof acc.email!=='string'||acc.email.length>255||!Number.isInteger(acc.access)||acc.access<0||acc.access>255||!Number.isFinite(acc.createdAt)||!Array.isArray(acc.activeSessions)||acc.activeSessions.length>1)invalid();
+      if(!record(acc)||this.validateUsername(acc.username)||lower!==acc.username.toLowerCase()||!/^scrypt2?\$[0-9a-f]{32}\$[0-9a-f]{64}$/.test(acc.passwordHash)||
+          typeof acc.email!=='string'||acc.email.length>255||!Number.isInteger(acc.access)||acc.access<0||acc.access>255||!Number.isFinite(acc.createdAt)||!Array.isArray(acc.activeSessions)||
+          acc.activeSessions.length>1)invalid();
       if(Object.hasOwn(acc,'player')&&!record(acc.player))invalid();
       for(const id of acc.activeSessions)if(!idPattern.test(id)||data.sessions[id]?.accountUsername!==lower)invalid();
     }

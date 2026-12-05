@@ -40,7 +40,8 @@ export class TellHistory {
   receive(messages,owner){
     if(owner!==this.owner){this.owner=owner;this.items=[];this.seen.clear();}
     for(const m of messages??[]){
-      if(!owner||typeof m?.id!=='string'||m.id.length>128||!['incoming','outgoing'].includes(m.direction)||typeof m.text!=='string'||m.text.length>512||typeof m.sender?.name!=='string'||m.sender.name.length>4096||typeof m.recipient?.name!=='string'||m.recipient.name.length>4096||this.seen.has(m.id))continue;
+      if(!owner||typeof m?.id!=='string'||m.id.length>128||!['incoming','outgoing'].includes(m.direction)||typeof m.text!=='string'||m.text.length>512||typeof m.sender?.name!=='string'||
+          m.sender.name.length>4096||typeof m.recipient?.name!=='string'||m.recipient.name.length>4096||this.seen.has(m.id))continue;
       this.items.push(structuredClone(m));this.seen.add(m.id);
       while(this.items.length>100)this.seen.delete(this.items.shift().id);
     }

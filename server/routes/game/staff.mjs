@@ -87,15 +87,19 @@ export async function staffRoutes(ctx,l){
           acc.ban={until:Date.now()+days*86400000,reason:words.slice(2).join(' '),by:acc.ban?.by??session.name};
           const id=[...sessions].find(([,s])=>s.accountUsername===acc.username.toLowerCase())?.[0];if(id)setImmediate(()=>ctx.liveRuntime.evict(id,`You have been banned${acc.ban.reason?`: ${acc.ban.reason}`:'.'}`));
           return {ok:true,event:'god',message:`${acc.username} is banned for ${days} day${days===1?'':'s'}.`};}
-        case 'bans':{const list=[...sharedAccounts.accounts.values()].filter(a=>a.ban&&a.ban.until>Date.now()).map(a=>`${a.username} until ${new Date(a.ban.until).toUTCString()} (${a.ban.by}: ${a.ban.reason||'no reason'})`);return {ok:true,event:'god',notices:(list.length?list:['There are no active bans.']).map(text=>({text,color:15}))};}
+        case 'bans':{const list=[...sharedAccounts.accounts.values()].filter(a=>a.ban&&a.ban.until>Date.now()).map(a=>`${a.username} until ${new Date(a.ban.until).toUTCString()} (${a.ban.by}: ${a.ban.reason||'no reason'})`);return {ok:true,
+            event:'god',notices:(list.length?list:['There are no active bans.']).map(text=>({text,color:15}))};}
         case 'motd':return need(3,()=>{const motd=(rest==='motd'?'':rest).slice(0,255);setWorldOption('MOTD',motd,session);return {ok:true,event:'god',message:motd?'Message of the day set.':'Message of the day cleared.'};});
-        case 'setname':return need(onSelf?2:3,()=>{const t=find(words[0]),name=words.slice(1).join(' ');if(!t||identity.normalize(name)===null)return {ok:false,event:'blocked',message:'Usage: /god setname <player> <new name>'};t.s.name=identity.normalize(name);return {ok:true,event:'god',message:`Renamed to ${t.s.name}.`};});
-        case 'setsprite':return need(2,()=>{const t=find(words[0]),n=Number(words[1]);if(!t||!Number.isInteger(n)||n<1||n>643)return {ok:false,event:'blocked',message:'Usage: /god setsprite <player> <sprite>'};t.s.spriteOverride=n;return {ok:true,event:'god',message:`${t.s.name}'s sprite is now ${n}.`};});
+        case 'setname':return need(onSelf?2:3,()=>{const t=find(words[0]),name=words.slice(1).join(' ');if(!t||identity.normalize(name)===null)return {ok:false,event:'blocked',
+            message:'Usage: /god setname <player> <new name>'};t.s.name=identity.normalize(name);return {ok:true,event:'god',message:`Renamed to ${t.s.name}.`};});
+        case 'setsprite':return need(2,()=>{const t=find(words[0]),n=Number(words[1]);if(!t||!Number.isInteger(n)||n<1||n>643)return {ok:false,event:'blocked',message:'Usage: /god setsprite <player> <sprite>'};t.s.spriteOverride=n;return {ok:true,
+            event:'god',message:`${t.s.name}'s sprite is now ${n}.`};});
         // frmMain.frm SETMYSTATUS: any staff, a number above 0, capped at 25; SETSTATUS: access 2, 0-100.
         case 'setstatus':return need(onSelf?1:2,()=>{const t=find(words[0]);let n=Number(words[1]);
           if(onSelf){if(!(n>0))return {ok:false,event:'blocked',message:'Usage: /god setmystatus <status 1-25>'};n=Math.min(25,Math.trunc(n));}
           if(!t||!Number.isInteger(n)||n<0||n>100)return {ok:false,event:'blocked',message:'Usage: /god setstatus <player> <status>'};t.s.status=n;return {ok:true,event:'god',message:onSelf?`Your status is now ${n}.`:`${t.s.name}'s status is now ${n}.`};});
-        case 'setclass':return need(2,()=>{const t=find(words[0]),n=Number(words[1]);if(!t?.s.character||!Number.isInteger(n)||n<1||n>4)return {ok:false,event:'blocked',message:'Usage: /god setclass <player> <1-4>'};// modProcess.bas Set Class: class, full HP/energy/mana, sprite back to the class look, CalculateStats.
+        case 'setclass':return need(2,()=>{const t=find(words[0]),n=Number(words[1]);if(!t?.s.character||!Number.isInteger(n)||n<1||n>4)return {ok:false,event:'blocked',
+            message:'Usage: /god setclass <player> <1-4>'};// modProcess.bas Set Class: class, full HP/energy/mana, sprite back to the class look, CalculateStats.
           t.s.character.classId=n;appearance.repair(t.s);delete t.s.spriteOverride;charactersEngine.apply(t.s);Object.assign(t.s.state,{hp:t.s.state.maxHp,energy:t.s.state.maxEnergy,mana:t.s.state.maxMana});
           return {ok:true,event:'god',message:`${t.s.name} is now a ${characterConfig.classes[n-1].name}.`};});
         // /god time [hh[:mm] | dawn | noon | dusk | midnight]: shows, or sets, the world clock

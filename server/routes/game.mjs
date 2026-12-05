@@ -1,6 +1,6 @@
 // Gameplay POST routes: movement, combat, items, trade, chat, guilds, parties, quests, staff
 // commands. Each runs as one commit (rolled back if it fails).
-import {HttpError,body,DIRECTIONS} from '../common.mjs';
+import {HttpError,body,DIRECTIONS,checkOrigin} from '../common.mjs';
 import {NEXT} from '../context.mjs';
 import {tileAt,edgeAt} from '../../game/world/map.mjs';
 import {actionRoutes} from './game/actions.mjs';
@@ -19,12 +19,10 @@ export async function gameRoutes(ctx,h){
     combatEngine,commit,getSession,guildService,maps,npcGreeting,playerMovementStep,requestBudget,
     runLiveHook,withHook,world,worldEpoch,
   }=ctx;
-  if (req.method==='POST' && ['/api/quests','/api/report','/api/bounties','/api/move','/api/jump','/api/inventory','/api/pickup','/api/trade','/api/bank','/api/character','/api/identity','/api/description','/api/look','/api/tell','/api/chat','/api/appearance','/api/combat','/api/command','/api/cast','/api/skill','/api/click','/api/repair','/api/sell','/api/guild','/api/god','/api/info','/api/npc','/api/party','/api/prefs'].includes(url.pathname)) {
-    if (req.headers.origin) {
-      let host;
-      try { host=new URL(req.headers.origin).host; } catch { throw new HttpError(403,'Invalid origin.'); }
-      if (host!==req.headers.host) throw new HttpError(403,'Cross-origin requests are not permitted.');
-    }
+  if (req.method==='POST' && ['/api/quests','/api/report','/api/bounties','/api/move','/api/jump','/api/inventory','/api/pickup','/api/trade','/api/bank','/api/character',
+      '/api/identity','/api/description','/api/look','/api/tell','/api/chat','/api/appearance','/api/combat','/api/command','/api/cast','/api/skill','/api/click','/api/repair',
+      '/api/sell','/api/guild','/api/god','/api/info','/api/npc','/api/party','/api/prefs'].includes(url.pathname)) {
+    checkOrigin(req);
     const data=await body(req);
     const session=getSession(data.sessionId);
     const commandId=++ctx.commandSerial;let executed=false;
@@ -32,7 +30,8 @@ export async function gameRoutes(ctx,h){
     function reply(result={}){
       if(!executed)execute(()=>result);
       // An NPC click's menu (world merge) rides on the ack: it is for the clicking player only.
-      return json(200,{type:'ack',ok:result?.ok!==false,event:result?.event??'ack',...(result?.npcMenu?{npcMenu:result.npcMenu}:{}),...(result?.npcLine?{npcLine:result.npcLine}:{}),...(result?.inspection?{inspection:result.inspection}:{}),commandId,revision:Math.max(ctx.revision,ctx.liveRuntime.revision),worldEpoch});
+      return json(200,{type:'ack',ok:result?.ok!==false,event:result?.event??'ack',...(result?.npcMenu?{npcMenu:result.npcMenu}:{}),...(result?.npcLine?{npcLine:result.npcLine}:{}),
+          ...(result?.inspection?{inspection:result.inspection}:{}),commandId,revision:Math.max(ctx.revision,ctx.liveRuntime.revision),worldEpoch});
     }
     if(!['/api/character','/api/identity','/api/appearance','/api/jump'].includes(url.pathname)&&!ctx.liveRuntime.clients.has(data.sessionId))throw new HttpError(409,'Refresh/reconnect to join the live world before gameplay.');
     // Requests per player: 40 a second on average with bursts of up to 120 (play stays far

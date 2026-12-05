@@ -32,7 +32,14 @@ export function questRewards(sources,object=id=>null){
   for(const [id,list] of runs){
     const below=Math.max(0,...list.map(r=>r.below));
     const range=k=>{const v=list.map(r=>r[k]).filter(n=>n>0);return v.length?{min:Math.min(...v),max:Math.max(...v)}:null;};
-    const objects=new Map();for(const r of list)for(const [o,given] of r.objects){const def=object(o),n=[6,11].includes(def?.type)?given:1;const e=objects.get(o)??{id:o,name:def?.name??`object ${o}`,min:n,max:n,runs:new Set()};e.runs.add(r);e.min=Math.min(e.min,n);e.max=Math.max(e.max,n);objects.set(o,e);}
+    const objects=new Map();
+      for(const r of list)for(const [o,given] of r.objects){const def=object(o),n=[6,11].includes(def?.type)?given:1;
+      const e=objects.get(o)??{id:o,name:def?.name??`object ${o}`,min:n,max:n,runs:new Set()};
+      e.runs.add(r);
+      e.min=Math.min(e.min,n);
+      e.max=Math.max(e.max,n);
+      objects.set(o,e);
+      }
     const rewards={experience:range('experience'),below,eliteExperience:range('elite'),magicExperience:range('magic'),skillExperience:range('skill'),objects:[...objects.values()].map(({runs,...o})=>({...o,some:runs.size<list.length}))};
     rewards.text=describe(rewards);out.set(id,rewards);
   }

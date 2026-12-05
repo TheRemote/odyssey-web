@@ -9,6 +9,7 @@ const MONEY=6; // World.ObjMoney (see bank.mjs BANK_POLICY)
 // VB CLng: round half to even.
 const vbRound=n=>{const f=Math.floor(n),d=n-f;return d>0.5||(d===0.5&&f%2!==0)?f+1:f;};
 
+const deepFreeze=v=>{if(v&&typeof v==='object'&&!Object.isFrozen(v)){Object.freeze(v);for(const x of Object.values(v))deepFreeze(x);}return v;};
 export class Shops {
   constructor(npcCatalog,objectCatalog,{hooks}={}) {
     this.npcs=new Map(structuredClone(npcCatalog.npcs).map(n=>[n.id,n]));
@@ -113,9 +114,20 @@ export class Shops {
     return {ok:true,event:'sell',message:`You sold ${object.name} for ${gold} gold.`};
   }
 
+  // The shop as players see it. Every view of every player in a town asked for it, so it is made
+  // once per shop (frozen: shared by all views) and made again only when the NPC or one of the
+  // objects it trades is replaced (an inspector edit replaces the record).
   describe(map) {
     const npc=this.npcs.get(map?.npc);
     if(!npc)return null;
+    const cached=(this.described??=new Map()).get(npc.id);
+    if(cached&&cached.npc===npc&&cached.objects.every(([id,o])=>this.objects.get(id)===o))return cached.view;
+    const view=deepFreeze(this.build(npc));
+    const ids=new Set(npc.offers.flatMap(o=>[o.giveObjectId,o.takeObjectId]));
+    this.described.set(npc.id,{npc,objects:[...ids].map(id=>[id,this.objects.get(id)]),view});
+    return view;
+  }
+  build(npc) {
     const {offers,...dialogue}=npc;
     return structuredClone({npc:dialogue,offers:offers.map(offer=>{
       const give=this.objects.get(offer.giveObjectId),take=this.objects.get(offer.takeObjectId);

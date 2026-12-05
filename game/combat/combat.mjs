@@ -86,7 +86,8 @@ export class SourceCombat {
           guilds:Object.fromEntries(this.shared.guilds.guilds),openDoors:this.openDoorKeys(tick)};
         this.tickShared=shared;
       }
-      return {playerId,mapId:session.state.mapId,session,players:shared.players,monsterMaps:this.shared.maps,sharedGroundMaps:Object.fromEntries(this.shared.ground.maps),parameters:this.shared.parameters,runtimeTimers:book.runtimeTimers,playerTimers:shared.playerTimers,guilds:shared.guilds,openDoors:[...shared.openDoors],now:tick};
+      return {playerId,mapId:session.state.mapId,session,players:shared.players,monsterMaps:this.shared.maps,sharedGroundMaps:Object.fromEntries(this.shared.ground.maps),
+          parameters:this.shared.parameters,runtimeTimers:book.runtimeTimers,playerTimers:shared.playerTimers,guilds:shared.guilds,openDoors:[...shared.openDoors],now:tick};
     }
   }
   mapState(c,id){const map=this.services.mapSlots.get(id);if(!map)throw new Error(`Undecoded source map ${id}`);return {map,state:c.monsterMaps[id]??(c.monsterMaps[id]=this.simulation.create(map))};}
@@ -126,7 +127,10 @@ export class SourceCombat {
     return {own,others};
   }
   // The host's own script lines keep their colour and sound as notices (like runHook).
-  output(c,result){this.sync(c);const {own,others}=this.fanout(c);return {...result,message:result.message||'',notices:[...(result.notices??[]),...own.map(m=>m.sound?{sound:m.sound}:{text:m.text,color:m.color})],deliveries:[...(result.deliveries??[]),...others],floatTexts:c.floatTexts??[],visualEffects:c.visualEffects??[],monsterAttacks:c.monsterAttacks??[]};}
+  output(c,result){this.sync(c);
+    const {own,others}=this.fanout(c);
+    return {...result,message:result.message||'',notices:[...(result.notices??[]),...own.map(m=>m.sound?{sound:m.sound}:{text:m.text,color:m.color})],deliveries:[...(result.deliveries??[]),...others],floatTexts:c.floatTexts??[],visualEffects:c.visualEffects??[],monsterAttacks:c.monsterAttacks??[]};
+    }
   // Live-world natives that act on shared map state rather than one session.
   installLiveNatives(){
     const registry=this.scripts.runtime.registry;
@@ -441,7 +445,8 @@ export class SourceCombat {
     this.sync(c);
   }
   fork(c){
-    const sim=Object.assign(Object.create(this.simulation),{rng:this.rng,ground:this.shared.ground,hook:(name,args)=>this.invoke(c,name,args),playerDied:(player,killer,info)=>{this.services.life.announceDeath(c,player.index,{monsterId:info?.monsterId??0});return this.services.life.kill(c,player.index,killer,this.capabilities(c));}});
+    const sim=Object.assign(Object.create(this.simulation),{rng:this.rng,ground:this.shared.ground,hook:(name,args)=>this.invoke(c,name,args),playerDied:(player,
+        killer,info)=>{this.services.life.announceDeath(c,player.index,{monsterId:info?.monsterId??0});return this.services.life.kill(c,player.index,killer,this.capabilities(c));}});
     sim.motion=Object.assign(Object.create(this.simulation.motion),{rng:this.rng});return sim;
   }
   // One monster phase per live area, then independent player lifecycle phases.
@@ -499,7 +504,8 @@ export class SourceCombat {
       const occupied=Object.values(c.players).some(s=>this.services.mapSlots.of(s)?.id===areaId);
       const frame=this.fork(c).step(area,current.state,Object.entries(c.players).map(([id,s])=>({index:Number(id),session:s,playing:true})),c.now,{spawn:occupied});
       for(const event of frame){
-        const target=event.targetPlayer?{kind:'player',player:event.targetPlayer,mapId:c.players[event.targetPlayer].state.mapId,x:c.players[event.targetPlayer].state.x,y:c.players[event.targetPlayer].state.y}:{kind:'monster',index:monsterIndex(area,event.targetIndex),instanceId:event.targetInstanceId};
+        const target=event.targetPlayer?{kind:'player',player:event.targetPlayer,mapId:c.players[event.targetPlayer].state.mapId,x:c.players[event.targetPlayer].state.x,
+            y:c.players[event.targetPlayer].state.y}:{kind:'monster',index:monsterIndex(area,event.targetIndex),instanceId:event.targetInstanceId};
         (c.monsterAttacks??=[]).push({...event,index:monsterIndex(area,event.index),id:`${book.runtimeId}:${++book.attackSerial}`,mapId:area.mapId,target});
         // modMonsters.bas: the map sees the damage (packet 111) over the player hit, or "Miss!" (117).
         if(event.kind==='monster-attack'&&target.kind==='player')(c.floatTexts??=[]).push(event.outcome==='miss'?{mapId:target.mapId,x:target.x,y:target.y,color:14,text:'Miss!'}:{mapId:target.mapId,x:target.x,y:target.y,color:12,text:String(event.damage),kind:'number'});
@@ -514,7 +520,8 @@ export class SourceCombat {
     if(tick-book.playerTick>=2000){
       book.playerTick=tick;const caps=this.capabilities(c);
       const position=p=>{const s=c.players[p]??c.session;return {mapId:s.state.mapId,x:s.state.x,y:s.state.y};};
-      lifecycle=this.services.life.advance(c,c.playerId,{...caps,part:p=>this.services.part(c,p,caps),join:p=>{this.services.join(c,p,caps);const b=(c.players[p]??c.session).combat;if(b)b.areaId=this.services.mapSlots.of(c.players[p]??c.session)?.id??null;this.services.transition(c,p,caps,position(p));}});
+      lifecycle=this.services.life.advance(c,c.playerId,{...caps,part:p=>this.services.part(c,p,caps),join:p=>{this.services.join(c,p,caps);const b=(c.players[p]??c.session).combat;if(b)b.areaId=this.services.mapSlots.of(c.players[p]??c.session)?.id??null;this.services.transition(c,
+          p,caps,position(p));}});
       for(const result of this.scripts.runDueTimers(c)){
         const receipts=book.sourceReceipts??=[];receipts.push(result.provenance);if(receipts.length>64)receipts.shift();
         (c.messages??=[]).push(...result.messages);(c.floatTexts??=[]).push(...result.floatTexts);
