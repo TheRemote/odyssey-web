@@ -10,7 +10,8 @@ test('the 80-slot object capacity applies per map, not across the entire world',
   const ground = new SharedGroundItems(catalog, {now: () => 1000, rng: () => 0.99, affixes}),
     a = load('data/source/game/maps/map_2117.json'),
     b = load('data/source/game/maps/map_0119.json'),
-    o = catalog.objects.find(o => o.type === 6);
+    // (Not a stackable: gold dropped on gold joins the pile instead of taking a slot.)
+    o = catalog.objects.find(o => o.type === 5);
   while (ground.list(a).length < 80)
     assert.equal(ground.drop(a, {objectId: o.id, value: 1, x: 0, y: 0}).ok, true);
   assert.equal(ground.drop(a, {objectId: o.id, value: 1, x: 0, y: 0}).ok, false);

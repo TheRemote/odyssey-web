@@ -106,6 +106,24 @@ export class SharedGroundItems {
     const map = this.maps.get(mapId);
     if (map) map.version++;
   }
+  // Stackable items (gold, gems, ammunition: types 6 and 11) dropped where a pile of the same
+  // item already lies join it, instead of making a second pile of a different amount. Plain
+  // piles only (no prefix or suffix, not a map's own object); the pile keeps the later expiry.
+  _stackOnto(map, state, objectId, x, y, amount, expiresAt) {
+    const pile = state.items.find(
+      i =>
+        i.objectId === objectId &&
+        i.x === x &&
+        i.y === y &&
+        !Object.hasOwn(i, 'prefix') &&
+        !Object.hasOwn(i, 'suffix'),
+    );
+    if (!pile || pile.value + amount > 0x77ffffff) return null;
+    pile.value += amount;
+    pile.expiresAt = Math.max(pile.expiresAt, expiresAt);
+    this._emitVersion(map.id);
+    return pile;
+  }
   drop(map, {objectId, value, x, y}) {
     const reject = message => ({ok: false, message});
     const obj = this.ground.objects.get(objectId);
@@ -131,6 +149,10 @@ export class SharedGroundItems {
       tile?.att === 5 || tile?.att2 === 5
         ? Number.MAX_SAFE_INTEGER
         : this.now() + this.resetTime + Math.floor(this.rng() * 60000) - 30000;
+    if ([6, 11].includes(obj.type)) {
+      const pile = this._stackOnto(map, mapState, objectId, x, y, Math.max(1, value), expiresAt);
+      if (pile) return {ok: true, item: pile, message: `Dropped ${Math.max(1, value)} ${obj.name}.`};
+    }
     const gear = [1, 2, 3, 4, 8].includes(obj.type),
       mods = gear ? this.affixes.roll(this.rng) : {};
     if (gear && !this.affixes.valid(mods, obj))
@@ -226,12 +248,27 @@ export class SharedGroundItems {
     if (!item) return {ok: true, event: 'drop', message: hook.message || ''};
     const mapState = this._prepare(map);
     this._cleanExpired(mapState);
+    const tile = tileAt(map, p.x, p.y);
+    const expiresAt =
+      tile?.att === 5 || tile?.att2 === 5
+        ? Number.MAX_SAFE_INTEGER
+        : this.now() + this.resetTime + Math.floor(this.rng() * 60000) - 30000;
+    // A stack joins the same item's pile on this tile (see _stackOnto).
+    const pile =
+      stack && !Object.hasOwn(item, 'prefix') && !Object.hasOwn(item, 'suffix')
+        ? this._stackOnto(map, mapState, o.id, p.x, p.y, amount, expiresAt)
+        : null;
+    if (pile) {
+      if (amount < item.value) {
+        item.value -= amount;
+        item.quantity = item.value;
+      } else bag.splice(bag.indexOf(item), 1);
+      return {ok: true, item: pile, event: 'drop', message: `Dropped ${amount} ${o.name}.`};
+    }
     const occupied = this._occupied(mapState);
     const slot = Array.from({length: 80}, (_, i) => i).find(i => !occupied.has(i));
     if (slot === undefined || mapState.nextId >= 2147483647)
       return reject('Ground capacity or identity limit reached.');
-    const tile = tileAt(map, p.x, p.y);
-    const expiresAt = this.now() + this.resetTime + Math.floor(this.rng() * 60000) - 30000;
     const dropped = {
       id: mapState.nextId++,
       mapId: worldId(map),
@@ -240,7 +277,7 @@ export class SharedGroundItems {
       value: stack ? amount : item.value,
       x: p.x,
       y: p.y,
-      expiresAt: tile?.att === 5 || tile?.att2 === 5 ? Number.MAX_SAFE_INTEGER : expiresAt,
+      expiresAt,
       ...(Object.hasOwn(item, 'prefix') ? {prefix: item.prefix} : {}),
       ...(Object.hasOwn(item, 'suffix') ? {suffix: item.suffix} : {}),
     };

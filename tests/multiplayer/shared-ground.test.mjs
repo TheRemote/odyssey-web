@@ -93,11 +93,12 @@ test('shared ground: drop fails when ground slots exhausted (80)', async () => {
   const ground = makeGround();
 
   const map = makeMap({[5 * 12 + 5]: {x: 5, y: 5, att: 0, attData: [0, 0, 0, 0], att2: 0}});
+  // (A tile apiece: gold dropped on gold joins the pile instead of taking a slot.)
   for (let i = 0; i < 80; i++) {
-    const r = ground.drop(map, {objectId: 6, value: 1, x: 5, y: 5});
+    const r = ground.drop(map, {objectId: 6, value: 1, x: i % 12, y: Math.floor(i / 12)});
     if (!r.ok) break;
   }
-  const result = ground.drop(map, {objectId: 6, value: 1, x: 5, y: 5});
+  const result = ground.drop(map, {objectId: 6, value: 1, x: 8, y: 6});
   assert.equal(result.ok, false);
   assert.equal(result.message, 'Ground is full; loot cannot be created.');
 });
@@ -190,8 +191,13 @@ test('shared ground: natural objects and dynamic loot allocate from the same sta
     [0, 1],
     'dynamic allocation must reserve the original natural slot',
   );
-  for (let i = 0; i < 78; i++) assert.equal(ground.drop(map, {objectId: 6, value: 1, x: 5, y: 5}).ok, true);
-  assert.equal(ground.drop(map, {objectId: 6, value: 1, x: 5, y: 5}).ok, false);
+  // (A tile apiece, skipping (5, 5): gold dropped on gold joins the pile instead of a slot.)
+  const tiles = Array.from({length: 144}, (_, i) => [i % 12, Math.floor(i / 12)]).filter(
+    ([x, y]) => !(x === 5 && y === 5),
+  );
+  for (let i = 0; i < 78; i++)
+    assert.equal(ground.drop(map, {objectId: 6, value: 1, x: tiles[i][0], y: tiles[i][1]}).ok, true);
+  assert.equal(ground.drop(map, {objectId: 6, value: 1, x: tiles[78][0], y: tiles[78][1]}).ok, false);
   assert.equal(ground.list(map).length, 80);
   assert.equal(new Set(ground.list(map).map(i => i.slot)).size, 80);
 });
@@ -248,4 +254,37 @@ test('shared ground: persistent map ground (att=7) never expires', async () => {
   assert.equal(ground.list(map).length, 1);
   now += 400000;
   assert.equal(ground.list(map).length, 1, 'map ground never expires');
+});
+
+test('shared ground: stackable items dropped where the same item lies join that pile', () => {
+  const ground = makeGround();
+  const map = makeMap();
+  // Two gold drops on one tile: one pile of 30; on another tile: a pile of its own.
+  assert.equal(ground.drop(map, {objectId: 6, value: 10, x: 3, y: 3}).ok, true);
+  const second = ground.drop(map, {objectId: 6, value: 20, x: 3, y: 3});
+  assert.equal(second.ok, true);
+  ground.drop(map, {objectId: 6, value: 5, x: 4, y: 3});
+  const gold = ground.list(map).filter(i => i.objectId === 6);
+  assert.deepEqual(gold.map(i => [i.x, i.y, i.value]).sort(), [
+    [3, 3, 30],
+    [4, 3, 5],
+  ]);
+  // Something that does not stack (wine, a plain object) makes a pile per drop.
+  ground.drop(map, {objectId: 7, value: 0, x: 3, y: 3});
+  ground.drop(map, {objectId: 7, value: 0, x: 3, y: 3});
+  assert.equal(ground.list(map).filter(i => i.objectId === 7).length, 2);
+  // A player dropping gold onto the pile adds to it too.
+  const session = {
+    state: {mapId: 5, x: 3, y: 3, hp: 20, maxHp: 20},
+    inventory: {
+      items: [{slot: 1, objectId: 6, value: 12, quantity: 12, durability: null, equipped: false}],
+      level: 1,
+      capacity: 20,
+    },
+    death: null,
+  };
+  const dropped = ground.playerDrop(session, map, {slot: 1, amount: 4});
+  assert.equal(dropped.ok, true, dropped.message);
+  assert.equal(ground.list(map).find(i => i.objectId === 6 && i.x === 3).value, 34);
+  assert.equal(session.inventory.items[0].value, 8);
 });

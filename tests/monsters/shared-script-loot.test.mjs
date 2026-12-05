@@ -247,8 +247,9 @@ test('unchanged timer helper creates remote shared loot and publishes only throu
 test('SpawnObject uses the combined shared capacity and returns original zero when all eighty dynamic slots are occupied', () => {
   const f = fixture(),
     map = f.maps.get(1427);
+  // (Wine, not gold: gold dropped on gold joins the pile instead of taking a slot.)
   for (let i = 0; i < 80; i++)
-    assert.equal(f.combat.shared.ground.drop(map, {objectId: 6, value: 1, x: 1, y: 3}).ok, true);
+    assert.equal(f.combat.shared.ground.drop(map, {objectId: 7, value: 1, x: 1, y: 3}).ok, true);
   const next = f.combat.shared.ground.maps.get(1427).nextId;
   assert.equal(run(f, 'Function Main() As Long\nMain=SpawnObject(1427,6,17,1,3)\nEnd Function').value, 0);
   assert.equal(f.combat.shared.ground.maps.get(1427).nextId, next);
