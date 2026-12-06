@@ -5,7 +5,7 @@ import {calls} from './calls.mjs';
 import {ui} from './state.mjs';
 
 const KIND = {
-  edge: 'Water with no shore',
+  edge: 'Missing edge piece',
   hole: 'Black hole',
   blink: 'Blinking piece',
   gap: 'Block never filled',

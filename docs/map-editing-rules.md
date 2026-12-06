@@ -126,7 +126,20 @@ Fill the **whole connected region by continuing what is drawn, straight**:
 - an edge piece whose bank faces across the fill (land beside it, not behind it) carries on
   straight with all its layers — the cliff overhang (water + fg 740) stacks up a vertical cliff
   face (The Crags' sea at (35, 0–23)); shore pieces are not added over it;
-- then edge the new boundaries (shore pieces on the water side, over the land's ground).
+- then edge the new boundaries (shore pieces on the water side, over the land's ground); a drawn
+  shore's rounded end where the gap cut it off becomes the straight piece, so the shore runs on;
+- ground texture variants are one ground (learned: grounds that lie side by side bare all over
+  the world, like the grass 568/570/576/577..., are one family), and trees are never copied.
+
+## Missing edge pieces (the scan's `edge`)
+
+- A water-bank piece only where water touches the tile (a dry beach never gets one).
+- Other pieces only on the black void (a wall closing it off), never on floors or grass: guessing
+  from the ground layout put carpets in a guild hall and grass edges on a floor.
+- Only where it continues what is drawn: the same piece beside it along its line; a corner piece
+  only between two pieces. The corner joining a new wall to a drawn one (949 where a 945 face
+  meets a 944 top, Glacial Dungeon (27, 36)) is learned from the pieces on its neighbours.
+- A map's edge does not stop a line: the tile off the map is taken to mirror the one inside.
 
 ## The map-fix tools
 

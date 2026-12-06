@@ -15,7 +15,12 @@
 const WATER = 10;
 // The shore pieces: water with a bank facing the land (docs/map-editing-rules.md).
 const SHORE = new Set([2, 3, 4, 9, 11, 16, 17, 18, 555, 556, 562, 563]);
-const index = m => new Map(m.tiles.map(t => [`${t.x},${t.y}`, t]));
+const index = m => {
+  const T = new Map(m.tiles.map(t => [`${t.x},${t.y}`, t]));
+  T.w = m.width;
+  T.h = m.height;
+  return T;
+};
 const drawn = t => !!(t.ground || t.ground2 || t.bg1 || t.bg2 || t.fg1 || t.fg2);
 
 // maps: Map(id -> runtime map). only: a Set of map ids to look at (null: all). Returns proposals
@@ -39,7 +44,13 @@ export function scanMaps(maps, {only = null} = {}) {
     let edge = false;
     const around = ROUND.map(([dx, dy], i) => {
       if (sides && i % 2) return '-';
-      const n = T.get(`${t.x + dx},${t.y + dy}`);
+      let n = T.get(`${t.x + dx},${t.y + dy}`);
+      // off the map's edge: what is drawn carries on, so mirror the tile across it
+      if (!n && T.w) {
+        const ox = t.x + dx < 0 || t.x + dx >= T.w,
+          oy = t.y + dy < 0 || t.y + dy >= T.h;
+        if (ox || oy) n = T.get(`${t.x + (ox ? -dx : dx)},${t.y + (oy ? -dy : dy)}`);
+      }
       if (!n) return '?';
       if (n.ground === t.ground) return 's';
       edge = true;
@@ -110,6 +121,112 @@ export function scanMaps(maps, {only = null} = {}) {
       if (d && tileKey(d) === k) repeats.v.set(k, (repeats.v.get(k) ?? 0) + 1);
     }
   }
+  // Ground families: texture variants of one ground (the grass 569/576/580/581..., the rock
+  // 718/719) lie side by side everywhere with nothing between them; different grounds meet rarely
+  // without an edge piece. Pairs that touch bare often (for how common they are) are one family.
+  const bareTouch = new Map(),
+    bareTotal = new Map();
+  for (const [, m] of maps) {
+    const T = index(m);
+    for (const t of m.tiles) {
+      if (!t.ground || t.ground2 || t.bg1 || t.bg2) continue;
+      for (const n of [T.get(`${t.x + 1},${t.y}`), T.get(`${t.x},${t.y + 1}`)]) {
+        if (!n || !n.ground || n.ground2 || n.bg1 || n.bg2) continue;
+        bareTotal.set(t.ground, (bareTotal.get(t.ground) ?? 0) + 1);
+        bareTotal.set(n.ground, (bareTotal.get(n.ground) ?? 0) + 1);
+        if (n.ground === t.ground) continue;
+        const k = t.ground < n.ground ? `${t.ground},${n.ground}` : `${n.ground},${t.ground}`;
+        bareTouch.set(k, (bareTouch.get(k) ?? 0) + 1);
+      }
+    }
+  }
+  const parent = new Map();
+  const root = g => {
+    while (parent.has(g) && parent.get(g) !== g) g = parent.get(g);
+    return g;
+  };
+  for (const [k, n] of bareTouch) {
+    const [a, b] = k.split(',').map(Number);
+    if (n >= 20 && n >= 0.02 * Math.min(bareTotal.get(a), bareTotal.get(b))) parent.set(root(a), root(b));
+  }
+  const family = g => root(g);
+  // Wall and edge pieces (on tiles at a ground boundary at least 70% of the time - not decorations):
+  // corners are learned from the pieces on the neighbours (a wall face above, a wall top beside).
+  const pieceUse = new Map(),
+    pieceEdge = new Map();
+  for (const [, m] of maps) {
+    const T = index(m);
+    for (const t of m.tiles) {
+      const ps = [t.ground2, t.bg1, t.fg1].filter(v => v > 0);
+      if (!ps.length) continue;
+      const boundary = [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1],
+      ].some(([dx, dy]) => {
+        const n = T.get(`${t.x + dx},${t.y + dy}`);
+        return n && n.ground !== t.ground;
+      });
+      for (const v of ps) {
+        pieceUse.set(v, (pieceUse.get(v) ?? 0) + 1);
+        if (boundary) pieceEdge.set(v, (pieceEdge.get(v) ?? 0) + 1);
+      }
+    }
+  }
+  const edgePiece = v =>
+    v > 0 && (pieceUse.get(v) ?? 0) >= 20 && (pieceEdge.get(v) ?? 0) >= 0.7 * pieceUse.get(v);
+  // keys: the tile's ground family and each pair of its sides that carry edge pieces
+  const pieceKeys = (T, t) => {
+    const sides = [
+      [0, -1],
+      [1, 0],
+      [0, 1],
+      [-1, 0],
+    ].map(([dx, dy]) => {
+      const n = T.get(`${t.x + dx},${t.y + dy}`);
+      if (!n) return null;
+      const ps = [n.ground2, n.bg1, n.fg1].filter(edgePiece).sort((a, b) => a - b);
+      return ps.length ? `${family(n.ground)}:${ps.join('+')}` : '-';
+    });
+    if (sides.includes(null)) return [];
+    const keys = [];
+    for (let i = 0; i < 4; i++)
+      for (let j = i + 1; j < 4; j++)
+        if (sides[i] !== '-' && sides[j] !== '-')
+          keys.push(`p:${family(t.ground)}|${i}=${sides[i]}|${j}=${sides[j]}`);
+    return keys;
+  };
+  const byPieces = new Map();
+  for (const [, m] of maps) {
+    const T = index(m);
+    for (const t of m.tiles) {
+      if (t.bg2) continue;
+      for (const k of pieceKeys(T, t)) {
+        const c = byPieces.get(k) ?? new Map(),
+          v = `${t.ground2},${t.bg1}`;
+        c.set(v, (c.get(v) ?? 0) + 1);
+        byPieces.set(k, c);
+      }
+    }
+  }
+  // the pieces a tile's neighbours' pieces call for: 4+ examples, 60% agreeing, a piece
+  const byPiecesWant = k => {
+    const c = k && byPieces.get(k);
+    if (!c) return null;
+    const n = [...c.values()].reduce((a, b) => a + b, 0),
+      [v, top] = [...c].sort((a, b) => b[1] - a[1])[0];
+    if (n < 4 || top < 0.6 * n || v === '0,0') return null;
+    return v.split(',').map(Number);
+  };
+  // A water-bank piece only where water touches the tile (sand variants beside rock called for
+  // shore pieces on dry beaches).
+  const shoreOk = (T, t, piece) =>
+    !SHORE.has(piece) ||
+    ROUND.some(([dx, dy]) => {
+      const n = T.get(`${t.x + dx},${t.y + dy}`);
+      return n && (n.ground === WATER || SHORE.has(n.bg1) || SHORE.has(n.ground2));
+    });
   const repeatable = (t, axis) => {
     const k = tileKey(t),
       n = repeats[axis].get(k) ?? 0;
@@ -204,14 +321,6 @@ export function scanMaps(maps, {only = null} = {}) {
           for (const [cx, cy] of blocks)
             for (let j = 0; j < 12; j++) for (let i = 0; i < 12; i++) filled.push([cx * 12 + i, cy * 12 + j]);
           const plain = {ground, ground2: 0, bg1: 0, bg2: 0, fg1: 0, fg2: 0, att};
-          const same = (p, q) =>
-            p.ground === q.ground &&
-            p.ground2 === q.ground2 &&
-            p.bg1 === q.bg1 &&
-            p.bg2 === q.bg2 &&
-            p.fg1 === q.fg1 &&
-            p.fg2 === q.fg2 &&
-            p.att === q.att;
           // Fill by extrusion, never by growth (growing from every side at once met in staircases):
           // every tile copies the drawn tile straight across from the nearest side whose
           //     border changes along it (lines cross that side: a shore, a wall, a river), else from
@@ -219,7 +328,11 @@ export function scanMaps(maps, {only = null} = {}) {
           //     alone) are not copied.
           const todo = new Set(filled.map(([x, y]) => `${x},${y}`));
           // (what makes a line: ground, blocking, edge pieces - not decorations like trees)
-          const look = q => (q ? `${q.ground},${q.ground2},${SHORE.has(q.bg1) ? q.bg1 : 0},${q.att}` : '');
+          const look = q =>
+            q ? `${family(q.ground)},${q.ground2},${SHORE.has(q.bg1) ? q.bg1 : 0},${q.att}` : '';
+          // alike: the same tile but for its ground's texture variant
+          const alike = (p, q) =>
+            look(p) === look(q) && p.bg1 === q.bg1 && p.bg2 === q.bg2 && p.fg1 === q.fg1 && p.fg2 === q.fg2;
           // Each side: does its border (the drawn tiles just outside) change along it?
           const borderOf = (x, y, dx, dy) => {
             // walk from the tile toward a side until a drawn tile: [tile, distance]
@@ -232,7 +345,7 @@ export function scanMaps(maps, {only = null} = {}) {
                 // An edge piece whose bank faces across the way (land beside it, not behind it: a
                 // cliff hanging over the water) carries on straight; a rounded end does not.
                 if (q.ground2 || q.bg1 || q.fg1) {
-                  const other = n => n && n.ground && n.ground !== q.ground;
+                  const other = n => n && n.ground && family(n.ground) !== family(q.ground);
                   const behind = T.get(`${x + (k + 1) * dx},${y + (k + 1) * dy}`),
                     sides = [-1, 1].map(sgn =>
                       T.get(`${x + k * dx + (dy ? sgn : 0)},${y + k * dy + (dx ? sgn : 0)}`),
@@ -242,7 +355,8 @@ export function scanMaps(maps, {only = null} = {}) {
                 for (let j = 0; j < 3; j++) {
                   const p0 = T.get(`${x + (k + j) * dx},${y + (k + j) * dy}`),
                     p1 = T.get(`${x + (k + j + 1) * dx},${y + (k + j + 1) * dy}`);
-                  if (p0 && p1 && same(p0, p1)) return [p0, k];
+                  // (not decorations: a tree is drawn over the player)
+                  if (p0 && p1 && alike(p0, p1) && !p0.fg1 && !p0.fg2) return [p0, k];
                 }
                 return [{...q, ground2: 0, bg1: 0, bg2: 0, fg1: 0, fg2: 0}, k];
               }
@@ -254,6 +368,9 @@ export function scanMaps(maps, {only = null} = {}) {
           // Which sides lines cross: a border tile that differs from its neighbour along the side
           // and repeats behind itself (a shore, a wall's face; random texture variants do not
           // repeat, decorations are not counted).
+          // (for lines, a shore is a shore whichever piece: its rounded end is still the line)
+          const lineLook = q =>
+            q ? `${family(q.ground)},${q.ground2},${SHORE.has(q.bg1) ? 'S' : 0},${q.att}` : '';
           const sideLines = {};
           for (const [dx, dy] of [
             [-1, 0],
@@ -268,15 +385,15 @@ export function scanMaps(maps, {only = null} = {}) {
               if (todo.has(`${bx},${by}`) || !T.get(`${bx},${by}`)) continue; // the region's own edge only
               const q = T.get(`${bx},${by}`),
                 behind = T.get(`${bx + dx},${by + dy}`);
-              if (!q.ground || !behind || look(behind) !== look(q)) continue;
+              if (!q.ground || !behind || lineLook(behind) !== lineLook(q)) continue;
               if (
                 [-1, 1].some(sgn => {
                   const n = T.get(`${bx + (dy ? sgn : 0)},${by + (dx ? sgn : 0)}`);
                   return (
                     n &&
                     n.ground &&
-                    look(n) !== look(q) &&
-                    look(T.get(`${bx + (dy ? sgn : 0) + dx},${by + (dx ? sgn : 0) + dy}`)) === look(n)
+                    lineLook(n) !== lineLook(q) &&
+                    lineLook(T.get(`${bx + (dy ? sgn : 0) + dx},${by + (dx ? sgn : 0) + dy}`)) === lineLook(n)
                   );
                 })
               )
@@ -316,10 +433,7 @@ export function scanMaps(maps, {only = null} = {}) {
                 ? n.ground
                 : 0;
             };
-            const plan = [];
-            for (const [x, y] of filled) {
-              const t = V.get(`${x},${y}`);
-              if (t.ground !== WATER || t.ground2 || t.bg1 || t.bg2 || t.fg1) continue;
+            const pieceAt = (x, y) => {
               const N = isLand(x, y - 1),
                 E = isLand(x + 1, y),
                 S = isLand(x, y + 1),
@@ -341,11 +455,44 @@ export function scanMaps(maps, {only = null} = {}) {
               else if (SW) piece = 556;
               else if (NE) piece = 562;
               else if (NW) piece = 563;
-              const land = N || E || S || W || SE || SW || NE || NW;
+              return [piece, N || E || S || W || SE || SW || NE || NW];
+            };
+            const plan = [];
+            for (const [x, y] of filled) {
+              const t = V.get(`${x},${y}`);
+              if (t.ground !== WATER || t.ground2 || t.bg1 || t.bg2 || t.fg1) continue;
+              const [piece, land] = pieceAt(x, y);
               if (piece && banked(land)) plan.push([x, y, piece, land]);
             }
             for (const [x, y, piece, land] of plan)
               V.set(`${x},${y}`, {...V.get(`${x},${y}`), bg1: piece, ground: land});
+            // A drawn shore's end piece beside the fill (a rounded end where the shore was cut off)
+            // becomes the piece the continued shore needs there.
+            const inFill = new Set(filled.map(([x, y]) => `${x},${y}`));
+            for (const [x, y] of filled)
+              for (const [dx, dy] of [
+                [1, 0],
+                [-1, 0],
+                [0, 1],
+                [0, -1],
+              ]) {
+                const key = `${x + dx},${y + dy}`,
+                  t = T.get(key);
+                if (inFill.has(key) || !t || !SHORE.has(t.bg1) || t.ground2 || t.bg2) continue;
+                const [piece] = pieceAt(x + dx, y + dy);
+                if (piece && piece !== t.bg1 && SHORE.has(piece)) {
+                  V.set(key, {...t, bg1: piece});
+                  inFill.add(key);
+                  found.push({
+                    map: id,
+                    kind: 'gap',
+                    x: t.x,
+                    y: t.y,
+                    changes: [{field: 'bg1', from: t.bg1, to: piece}],
+                    region: `${bx},${by}`,
+                  });
+                }
+              }
           }
           for (const [x, y] of filled) {
             const t = V.get(`${x},${y}`);
@@ -424,7 +571,15 @@ export function scanMaps(maps, {only = null} = {}) {
         // The exact situation (8 neighbours) if it is common enough, else the 4 sides alone.
         const k8 = situation(T, t),
           want = (k8 && (drawnAs.get(k8)?.size ? consensusOr(k8) : null)) ?? consensus(situation(T, t, true));
-        if (want && want.rarity(`${t.ground2},${t.bg1}`) <= 0.3) {
+        if (
+          want &&
+          want.rarity(`${t.ground2},${t.bg1}`) <= 0.3 &&
+          shoreOk(T, t, want.pieces[1]) &&
+          shoreOk(T, t, want.pieces[0]) &&
+          // (other pieces only on the black void: on floors and grass the ground layout guessed
+          // carpets and grass edges no one wanted)
+          want.pieces.every(v => !v || SHORE.has(v) || (edgePiece(v) && t.ground === 0))
+        ) {
           const changes = [];
           if (want.pieces[0] !== t.ground2)
             changes.push({field: 'ground2', from: t.ground2, to: want.pieces[0]});
@@ -501,6 +656,83 @@ export function scanMaps(maps, {only = null} = {}) {
             {field: 'bg2', from: t.bg2, to: 0},
           ],
         });
+    }
+    // Edges continue what is drawn: keep a straight piece only if the same piece runs beside it
+    // (drawn, or proposed beside it) along its line - a shore's side piece along the shore, a
+    // wall's piece along the wall; a corner piece (shore corners) only between two pieces.
+    {
+      const mine = found.filter(f => f.map === id && f.kind === 'edge');
+      const pieceOf = f => f.changes.find(c => c.field === 'bg1')?.to ?? f.changes[0].to;
+      const at = new Map(mine.map(f => [`${f.x},${f.y}`, pieceOf(f)]));
+      const has = (x, y, v) =>
+        at.get(`${x},${y}`) === v ||
+        [T.get(`${x},${y}`)?.bg1, T.get(`${x},${y}`)?.fg1, T.get(`${x},${y}`)?.ground2].includes(v);
+      const pieced = (x, y) => {
+        const n = T.get(`${x},${y}`);
+        return (
+          at.has(`${x},${y}`) ||
+          (n && (SHORE.has(n.bg1) || SHORE.has(n.ground2) || edgePiece(n.bg1) || edgePiece(n.fg1)))
+        );
+      };
+      const drop = new Set();
+      for (const f of mine) {
+        const v = pieceOf(f);
+        const along = [3, 17].includes(v)
+          ? [
+              [1, 0],
+              [-1, 0],
+            ]
+          : [9, 11].includes(v)
+            ? [
+                [0, 1],
+                [0, -1],
+              ]
+            : SHORE.has(v)
+              ? null
+              : [
+                  [1, 0],
+                  [-1, 0],
+                  [0, 1],
+                  [0, -1],
+                ];
+        const ok = along
+          ? along.some(([dx, dy]) => has(f.x + dx, f.y + dy, v))
+          : [
+              [1, 0],
+              [-1, 0],
+              [0, 1],
+              [0, -1],
+            ].filter(([dx, dy]) => pieced(f.x + dx, f.y + dy)).length >= 2;
+        if (!ok) drop.add(f);
+      }
+      for (let i = found.length - 1; i >= 0; i--) if (drop.has(found[i])) found.splice(i, 1);
+    }
+    // Corners: with the edges above in place, a bare tile whose neighbours' pieces call for a piece
+    // (a wall face above and a wall top beside: the corner joining them) gets it.
+    {
+      const W = index(m);
+      const proposed = new Set();
+      for (const f of found)
+        if (f.map === id && f.kind === 'edge') {
+          proposed.add(`${f.x},${f.y}`);
+          const t = {...W.get(`${f.x},${f.y}`)};
+          for (const c of f.changes) t[c.field] = c.to;
+          W.set(`${f.x},${f.y}`, t);
+        }
+      for (const t of m.tiles) {
+        const w = W.get(`${t.x},${t.y}`);
+        if (w !== t || t.bg2 || t.ground2 || t.bg1 || t.fg1) continue;
+        // (only the corner joining a proposed edge to what is drawn)
+        if (!ROUND.some(([dx, dy], i) => i % 2 === 0 && proposed.has(`${t.x + dx},${t.y + dy}`))) continue;
+        const keys = pieceKeys(W, t);
+        // (a corner: exactly two sides with pieces)
+        const want = keys.length === 1 ? byPiecesWant(keys[0]) : null;
+        if (!want || !shoreOk(W, t, want[1])) continue;
+        const changes = [];
+        if (want[0]) changes.push({field: 'ground2', from: 0, to: want[0]});
+        if (want[1]) changes.push({field: 'bg1', from: 0, to: want[1]});
+        if (changes.length) found.push({map: id, kind: 'edge', x: t.x, y: t.y, changes});
+      }
     }
   }
   // Areas: findings of one kind on one map within 3 tiles of each other.
