@@ -830,6 +830,13 @@ export function scanMaps(maps, {only = null} = {}) {
               const corner = OUTER[`${vy[0]},${vy[1]}|${hx[0]},${hx[1]}`];
               if (corner) {
                 changes.push({field: f, from: v, to: corner});
+                // Land touching only at the diagonal opposite the corner (the water turns there too:
+                // Below the Wishing Well (4, 33)) - its inner corner stacked on the other slot.
+                const INNER = {2: [1, 1, 555], 4: [-1, 1, 556], 16: [1, -1, 562], 18: [-1, -1, 563]};
+                const [ix, iy, inner] = INNER[corner];
+                const other = f === 'ground2' ? 'bg1' : 'ground2';
+                if (land(ix, iy) && !land(ix, 0) && !land(0, iy) && !t[other])
+                  changes.push({field: other, from: 0, to: inner});
                 break;
               }
               continue;
