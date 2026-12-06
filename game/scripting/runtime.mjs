@@ -58,7 +58,94 @@ function typed(value, type) {
   }
   throw new Error(`Expected ${type}`);
 }
+// A script's view of a large shared table (every online player, every monster area): each entry
+// is copied the first time the script reads it - copying all of them for every hook was most of a
+// zone crossing's cost with many players online. LAZY holds what was copied (or set) for commit.
+const LAZY = Symbol('lazy staging');
+function lazyTable(live, copy) {
+  const staged = {},
+    state = {copied: new Map(), live};
+  Object.defineProperty(staged, LAZY, {value: state});
+  for (const key of Object.keys(live))
+    Object.defineProperty(staged, key, {
+      enumerable: true,
+      configurable: true,
+      get() {
+        const value = copy(key, live[key]);
+        state.copied.set(key, value);
+        Object.defineProperty(staged, key, {value, writable: true, enumerable: true, configurable: true});
+        return value;
+      },
+      set(value) {
+        state.copied.set(key, value);
+        Object.defineProperty(staged, key, {value, writable: true, enumerable: true, configurable: true});
+      },
+    });
+  return staged;
+}
+// Session data copied for a script, without its links to the shared monster areas (they stay the
+// staged lazy table's): the copy is re-linked to it as the live session is to the live table.
+function copySession(s, monsterMaps, parameters, timers) {
+  if (!s?.combat) return structuredClone(s);
+  const {maps: liveMaps, parameters: _p, monsters: liveMonsters, ...combat} = s.combat;
+  // The area whose monsters the session's list is (by identity: right after a border crossing
+  // areaId already names the new area while the list is still the old one's - re-linking by areaId
+  // merged the new area's monsters over the old ones and lost them).
+  const monsterArea =
+    liveMaps?.[s.combat.areaId]?.monsters === liveMonsters
+      ? s.combat.areaId
+      : liveMaps
+        ? Object.keys(liveMaps).find(k => liveMaps[k]?.monsters === liveMonsters)
+        : undefined;
+  const copy = structuredClone({...s, combat: {...combat, ...(timers ? {runtimeTimers: undefined} : {})}});
+  copy.combat.maps = monsterMaps;
+  copy.combat.parameters = parameters;
+  if (timers) copy.combat.runtimeTimers = timers;
+  Object.defineProperty(copy.combat, 'monsters', {
+    enumerable: true,
+    configurable: true,
+    get() {
+      const v =
+        monsterArea !== undefined && monsterMaps?.[monsterArea]
+          ? monsterMaps[monsterArea].monsters
+          : structuredClone(liveMonsters ?? []);
+      Object.defineProperty(copy.combat, 'monsters', {
+        value: v,
+        writable: true,
+        enumerable: true,
+        configurable: true,
+      });
+      return v;
+    },
+    set(v) {
+      Object.defineProperty(copy.combat, 'monsters', {
+        value: v,
+        writable: true,
+        enumerable: true,
+        configurable: true,
+      });
+    },
+  });
+  return copy;
+}
 function commit(target, staged, field = '') {
+  // (the same object: nothing to merge - a script's ground maps it left alone are the live ones)
+  if (target === staged) return;
+  // A lazily staged table: only what the script read (or set) is merged back; what it never
+  // touched is still the live entry.
+  const lazy = staged && staged[LAZY];
+  if (lazy) {
+    for (const key of Object.keys(target)) if (!Object.hasOwn(staged, key)) delete target[key];
+    // (entries the script added: new monster areas, new players)
+    for (const key of Object.keys(staged))
+      if (!Object.hasOwn(lazy.live, key) && !lazy.copied.has(key)) lazy.copied.set(key, staged[key]);
+    for (const [key, value] of lazy.copied) {
+      if (target[key] && typeof target[key] === 'object' && value && typeof value === 'object')
+        commit(target[key], value, key);
+      else target[key] = structuredClone(value);
+    }
+    return;
+  }
   // Original map actors are stable indexed VB structs, not array positions.
   // Preserve those aliases when a staged hook retires/replaces/spawns slots.
   if (
@@ -570,7 +657,40 @@ export class ScriptRuntime {
       )
         throw new Error('Invalid execution budget');
     const original = context;
-    context = structuredClone(context);
+    // The world's ground items go in by reference, not copied (copying every map's items for every
+    // hook was most of a zone crossing's cost): a script that changes a map's items gets that map
+    // copied first (MonsterServices.groundFor), so a failed script still leaves the world as it was.
+    if (context && Object.hasOwn(context, 'sharedGroundMaps')) {
+      const {sharedGroundMaps, players, monsterMaps, session, playerTimers, ...rest} = context;
+      const staged = structuredClone({...rest, playerTimers});
+      staged.sharedGroundMaps = {...sharedGroundMaps};
+      // Monster areas and players: copied as the script reaches them (see lazyTable).
+      if (monsterMaps && typeof monsterMaps === 'object')
+        staged.monsterMaps = lazyTable(monsterMaps, (_k, v) => structuredClone(v));
+      if (session !== undefined) {
+        staged.session = copySession(
+          session,
+          staged.monsterMaps ?? monsterMaps,
+          staged.parameters,
+          staged.runtimeTimers,
+        );
+        // (the acting session's timers are the context's runtimeTimers, as they were one object)
+        if (staged.session?.combat && rest.runtimeTimers === session?.combat?.runtimeTimers)
+          staged.runtimeTimers = staged.session.combat.runtimeTimers;
+      }
+      if (players && typeof players === 'object')
+        staged.players = lazyTable(players, (key, v) =>
+          v === session
+            ? staged.session
+            : copySession(
+                v,
+                staged.monsterMaps ?? monsterMaps,
+                staged.parameters,
+                staged.playerTimers?.[key],
+              ),
+        );
+      context = staged;
+    } else context = structuredClone(context);
     const messages = [],
       floatTexts = [],
       trace = [],

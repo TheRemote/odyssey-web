@@ -388,16 +388,18 @@ function takeSnapshot(self, inScope, scopedAccounts, areas) {
           }
         : structuredClone(combatEngine.shared.maps),
       parameters: structuredClone(combatEngine.shared.parameters),
-      guilds: combatEngine.shared.guilds.serialize(),
+      // (a plain step - areas given - changes no guild, ground item, door, script flag or setting:
+      // those whole-world copies were most of a step's cost; they are left as they are on rollback)
+      guilds: areas ? null : combatEngine.shared.guilds.serialize(),
       mapTicks: structuredClone(combatEngine.shared.mapTicks),
       ground: {
-        maps: structuredClone(combatEngine.shared.ground.maps),
+        maps: areas ? null : structuredClone(combatEngine.shared.ground.maps),
         now: combatEngine.shared.ground.now,
         rng: combatEngine.shared.ground.rng,
         resetTime: combatEngine.shared.ground.resetTime,
       },
       doors: {
-        maps: structuredClone(combatEngine.shared.doors.maps),
+        maps: areas ? null : structuredClone(combatEngine.shared.doors.maps),
         now: combatEngine.shared.doors.now,
         rng: combatEngine.shared.doors.rng,
         listeners: [],
@@ -415,8 +417,8 @@ function takeSnapshot(self, inScope, scopedAccounts, areas) {
               },
             ])
         : null,
-      scriptFlags: structuredClone(combatEngine.scriptFlags ?? {}),
-      scriptIni: structuredClone(combatEngine.scriptIni ?? {}),
+      scriptFlags: areas ? null : structuredClone(combatEngine.scriptFlags ?? {}),
+      scriptIni: areas ? null : structuredClone(combatEngine.scriptIni ?? {}),
       outdoorLight: combatEngine.outdoorLight ?? 0,
     },
   };
@@ -432,22 +434,24 @@ function restoreSnapshot(self, previous, inScope) {
   for (const [sid, s] of previous.sessions) self.sessions.set(sid, s);
   combatEngine.shared.maps = previous.shared.maps;
   combatEngine.shared.parameters = previous.shared.parameters;
-  combatEngine.scriptFlags = previous.shared.scriptFlags;
-  combatEngine.scriptIni = previous.shared.scriptIni;
+  if (previous.shared.scriptFlags) combatEngine.scriptFlags = previous.shared.scriptFlags;
+  if (previous.shared.scriptIni) combatEngine.scriptIni = previous.shared.scriptIni;
   combatEngine.outdoorLight = previous.shared.outdoorLight;
-  const guilds = new SharedGuilds({now: combatEngine.now});
-  guilds.deserialize(previous.shared.guilds);
-  combatEngine.shared.guilds = guilds;
+  if (previous.shared.guilds) {
+    const guilds = new SharedGuilds({now: combatEngine.now});
+    guilds.deserialize(previous.shared.guilds);
+    combatEngine.shared.guilds = guilds;
+  }
   if (inScope) {
     for (const [lower, a] of previous.shared.scopedAccounts) sharedAccounts.accounts.set(lower, a);
   } else sharedAccounts.deserialize(previous.shared.accounts);
   combatEngine.shared.accounts = sharedAccounts;
   combatEngine.shared.mapTicks = previous.shared.mapTicks;
-  combatEngine.shared.ground.maps = previous.shared.ground.maps;
+  if (previous.shared.ground.maps) combatEngine.shared.ground.maps = previous.shared.ground.maps;
   combatEngine.shared.ground.now = previous.shared.ground.now;
   combatEngine.shared.ground.rng = previous.shared.ground.rng;
   combatEngine.shared.ground.resetTime = previous.shared.ground.resetTime;
-  combatEngine.shared.doors.maps = previous.shared.doors.maps;
+  if (previous.shared.doors.maps) combatEngine.shared.doors.maps = previous.shared.doors.maps;
   combatEngine.shared.doors.now = previous.shared.doors.now;
   combatEngine.shared.doors.rng = previous.shared.doors.rng;
   // Re-alias every restored session's combat view onto the restored shared state.

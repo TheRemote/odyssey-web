@@ -472,7 +472,8 @@ export class LiveServer {
           if (s.res.writableLength > 262144) s.res.destroy();
           else if (Date.now() - (s.wroteAt ?? 0) >= 14000) s.res.write(': heartbeat\n\n');
         }
-    }, 15000); // a stream that sent something lately needs no keep-alivethis.heartbeat.unref();
+    }, 15000); // a stream that sent something lately needs no keep-alive
+    this.heartbeat.unref();
   }
   stop() {
     clearInterval(this.timer);

@@ -25,6 +25,35 @@ export function pvpRefusal(map, attacker, victim, {ranged = false} = {}) {
     return 'That player is not in a guild -- you may not attack non-guild players.';
   return '';
 }
+// A Map whose values are copied the first time they are read: a script's view of the live ground
+// items, copied map by map only where the script goes.
+class CopyOnRead extends Map {
+  copied = new Set();
+  get(key) {
+    if (!this.copied.has(key) && super.has(key)) {
+      this.copied.add(key);
+      super.set(key, structuredClone(super.get(key)));
+    }
+    return super.get(key);
+  }
+  set(key, value) {
+    this.copied?.add(key);
+    return super.set(key, value);
+  }
+  *values() {
+    for (const key of this.keys()) yield this.get(key);
+  }
+  *entries() {
+    for (const key of this.keys()) yield [key, this.get(key)];
+  }
+  [Symbol.iterator]() {
+    return this.entries();
+  }
+  forEach(fn, thisArg) {
+    for (const [k, v] of this.entries()) fn.call(thisArg, v, k, this);
+  }
+}
+
 export class MonsterServices {
   constructor({simulation, characters, ground, sharedGround = null, maps, worldConfig = sourceWorld}) {
     Object.assign(this, {simulation, characters, ground, sharedGround, maps, worldConfig});
@@ -38,15 +67,19 @@ export class MonsterServices {
     if (!Object.hasOwn(c, 'sharedGroundMaps') || !this.sharedGround)
       throw new Error('Shared script ground context unavailable');
     // Data only enters the VM. Methods/providers stay outside structuredClone.
+    // (the script's context holds the live maps by reference: each is copied the first time the
+    // script reaches it, so its changes stay in the staged copy until the script succeeds)
+    const maps = new CopyOnRead(Object.entries(c.sharedGroundMaps).map(([id, state]) => [Number(id), state]));
     const ground = Object.assign(Object.create(this.sharedGround), {
-      maps: new Map(Object.entries(c.sharedGroundMaps).map(([id, state]) => [Number(id), state])),
+      maps,
       rng: draw,
       now: () => c.now,
     });
     for (const method of ['drop', 'slot', 'destroy', 'place', 'setValue'])
       ground[method] = (...args) => {
         const result = this.sharedGround[method].apply(ground, args);
-        c.sharedGroundMaps = Object.fromEntries(ground.maps);
+        // (the maps as they stand - copied where the script changed them, live elsewhere)
+        c.sharedGroundMaps = Object.fromEntries(Map.prototype.entries.call(ground.maps));
         return result;
       };
     return ground;
@@ -110,6 +143,8 @@ export class MonsterServices {
   resetMap(c, map, state, _draw) {
     this.simulation.reset(map, state);
     // Ground items and doors are shared by every player in the area.
+    // (copied first: the script's ground maps are the live ones until changed)
+    if (c.sharedGroundMaps[map.id]) c.sharedGroundMaps[map.id] = structuredClone(c.sharedGroundMaps[map.id]);
     const ground = c.sharedGroundMaps[map.id];
     if (ground) SharedGroundItems.resetState(ground, map);
     this.resetDoors?.(map);
