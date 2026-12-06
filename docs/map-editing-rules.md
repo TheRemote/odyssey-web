@@ -168,8 +168,9 @@ From the user's Overworld finds ((199, 165), (215-216, 168), (223, 168)):
 - **A shore piece used as ground** (its black parts show; blue where land should be under it): the
   piece moved to bg1 over the land's ground, however long the run (The Fishing Vault's whole pool
   was ringed so: black showed all round); a decoration on its ground2 moves up to bg1 with the piece
-  under it. With no land beside it: plain water, only on its own (a channel drawn with a piece as
-  its ground all the way down is deliberate).
+  under it. With no land beside it: left alone (a channel drawn with a piece as its ground, The
+  Virtually Impossible Task, is deliberate, its last tile included); nor where it banks on land off
+  the map's edge.
 - **Two shores meeting at a right angle without their corner**: a side piece facing another
   shore's side piece (an 11 facing a 3) becomes the inner corner they share (562). Not side
   pieces facing water in general: those were often drawn so on purpose (ponds, waterfalls).

@@ -739,17 +739,9 @@ export function scanMaps(maps, {only = null} = {}) {
           return [piece, N || E || S || W || SE || SW || NE || NW];
         };
         const SIDE = {3: [0, -1], 17: [0, 1], 9: [-1, 0], 11: [1, 0]};
-        // (on its own: a channel drawn with a piece as its ground all the way down is deliberate)
-        const sameGround =
-          [
-            [1, 0],
-            [-1, 0],
-            [0, 1],
-            [0, -1],
-          ].filter(([dx, dy]) => T.get(`${x + dx},${y + dy}`)?.ground === t.ground).length >= 2;
         // With land beside it (a pool's ring drawn with its pieces as ground, The Fishing Vault): the
-        // drawn piece moves to bg1 over the land's ground, whatever the run. With no land: plain
-        // water, only on its own (a channel drawn so all the way down is deliberate).
+        // drawn piece moves to bg1 over the land's ground, whatever the run. With no land beside it,
+        // left alone (a channel drawn so, The Virtually Impossible Task (2, 0-11), is deliberate).
         // (a decoration on ground2 moves up to bg1, the piece goes under it on ground2)
         // (not where the piece banks on land off the map's edge: nothing to judge it by - Hallowed
         // Souls' pool against the map's left edge was right)
@@ -791,7 +783,6 @@ export function scanMaps(maps, {only = null} = {}) {
           );
         else if (w && w[1])
           changes.push({field: 'ground', from: t.ground, to: w[1]}, {field: 'bg1', from: 0, to: t.ground});
-        else if (w && !sameGround && !t.ground2) changes.push({field: 'ground', from: t.ground, to: WATER});
         else if (!w)
           for (const f of ['bg1', 'ground2']) {
             const v = t[f];
