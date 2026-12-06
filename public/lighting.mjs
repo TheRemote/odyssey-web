@@ -140,7 +140,17 @@ export class Lighting {
     if (s) return s;
     const w = 2 * r + 1,
       mask = new Uint8Array(w * w),
-      wall = (x, y) => tileAt(map, x, y)?.att === 1;
+      // A wall as movement has it (game/world/movement.mjs blocked): a light or light-dampening
+      // tile with its wall flag is one too (a torch set in a wall let a player's light through it).
+      wall = (x, y) => {
+        const t = tileAt(map, x, y);
+        return (
+          !!t &&
+          (t.att === 1 ||
+            (t.att === 19 && (t.attData[2] & 1) !== 0) ||
+            (t.att === 20 && (t.attData[3] & 1) !== 0))
+        );
+      };
     for (let dy = -r; dy <= r; dy++)
       for (let dx = -r; dx <= r; dx++) {
         const steps = Math.max(Math.abs(dx), Math.abs(dy)) * 4;
@@ -400,18 +410,40 @@ export class Lighting {
         t.attData[1] || darknessAt(t.x, t.y),
         this.sight(map, t.x, t.y, t.attData[0]),
       );
+    // A light carried by someone walking between two tiles: what it can see is blended between
+    // the two by how far along the step they are, so shadows slide with them instead of jumping a
+    // tile when the step starts.
     for (const l of lights) {
-      const tx = (Math.round(l.x) + cam.x) >> 5,
-        ty = (Math.round(l.y) + cam.y) >> 5;
-      this.addCells(
-        m,
-        cellShade,
-        Math.round(l.x),
-        Math.round(l.y),
-        l.radius ?? PLAYER_RADIUS,
-        darknessAt(tx, ty),
-        this.sight(map, tx, ty, l.radius ?? PLAYER_RADIUS),
-      );
+      const radius = l.radius ?? PLAYER_RADIUS,
+        u = (Math.round(l.x) + cam.x - 16) / 32,
+        v = (Math.round(l.y) + cam.y - 16) / 32,
+        ax = Math.floor(u),
+        ay = Math.floor(v),
+        fx = u - ax,
+        fy = v - ay,
+        f = fx > 0.001 ? fx : fy > 0.001 ? fy : 0,
+        bx = fx > 0.001 ? ax + 1 : ax,
+        by = fx > 0.001 ? ay : fy > 0.001 ? ay + 1 : ay,
+        strength = darknessAt(Math.round(u), Math.round(v));
+      const parts = f
+        ? [
+            [ax, ay, 1 - f],
+            [bx, by, f],
+          ]
+        : [[ax, ay, 1]];
+      for (const [tx, ty, w] of parts) {
+        const intensity = Math.round(strength * w);
+        if (intensity > 0)
+          this.addCells(
+            m,
+            cellShade,
+            Math.round(l.x),
+            Math.round(l.y),
+            radius,
+            intensity,
+            this.sight(map, tx, ty, radius),
+          );
+      }
     }
     if (!this.canvas) {
       this.canvas = document.createElement('canvas');

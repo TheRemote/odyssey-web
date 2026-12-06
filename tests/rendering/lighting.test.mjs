@@ -62,3 +62,54 @@ test('a light does not shine through a wall', () => {
   assert.ok(cell(5, 5) > dark, 'the wall facing it is lit');
   assert.equal(cell(6, 5), dark, 'dark behind the wall');
 });
+
+// A player's light (192, 192: the middle of the view) over a cave whose tiles are given.
+function carried(map, cam) {
+  const l = new Lighting();
+  l.canvas = {getContext: () => ({putImageData() {}})};
+  l.image = {data: new Uint8ClampedArray(192 * 192 * 4)};
+  l.draw(
+    {save() {}, restore() {}, drawImage() {}, set imageSmoothingEnabled(_v) {}},
+    map,
+    0,
+    [{x: 192, y: 192}],
+    cam,
+  );
+  return l.map;
+}
+
+test("a torch set in a wall (its wall flag on) stops a player's light like the wall", () => {
+  const map = cave(24, 24);
+  const at = (x, y) => map.tiles[y * 24 + x];
+  // A wall along row 9, one of its tiles a torch with the wall flag (and no light of its own).
+  for (let x = 0; x < 24; x++) at(x, 9).att = 1;
+  Object.assign(at(10, 9), {att: 19, attData: [0, 0, 1, 0]});
+  // The player at (10, 10), just below the torch: the tile beyond it, (10, 8), stays dark.
+  const cam = {x: 10 * 32 + 16 - 192, y: 10 * 32 + 16 - 192},
+    m = carried(map, cam),
+    cell = (x, y) => m[((y * 32 + 16 - cam.y) >> 1) * 192 + ((x * 32 + 16 - cam.x) >> 1)];
+  // (within a few levels: a shadow's edge is blended over a tile, as behind any wall)
+  assert.ok(
+    cell(10, 8) - cell(5, 12) <= 5,
+    `dark behind the torch in the wall: ${cell(10, 8)} vs ${cell(5, 12)}`,
+  );
+});
+
+test("a player's light changes smoothly as they walk past a wall, not with a jump as the step starts", () => {
+  const map = cave(24, 24);
+  for (let y = 0; y < 9; y++) map.tiles[y * 24 + 10].att = 1;
+  const world = px => {
+    const cam = {x: Math.round(px * 32 + 16 - 192), y: 9 * 32 + 16 - 192},
+      m = carried(map, cam),
+      out = new Map();
+    for (let y = 0; y < 192; y++)
+      for (let x = 0; x < 192; x++) out.set(((cam.y >> 1) + y) * 1000 + (cam.x >> 1) + x, m[y * 192 + x]);
+    return out;
+  };
+  let prev = world(9);
+  for (let k = 1; k <= 16; k++) {
+    const next = world(9 + k / 16);
+    for (const [i, v] of next) if (prev.has(i)) assert.ok(Math.abs(v - prev.get(i)) <= 10, `frame ${k}`);
+    prev = next;
+  }
+});
