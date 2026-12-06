@@ -106,18 +106,23 @@ sand's banks started a row late, the void's water turned the corner a row early)
    `ls -la` the data directory: every file must still be `odyssey:odyssey`.
 4. Copy the installed content to the local server (8091).
 
+## Staircases are defects
+
+There are no natural staircases. A shore or wall drawn as a staircase (the same corner piece
+repeating diagonally, a step per row) is a problem to reshape — never a pattern to copy or
+produce. (The scan reports them as `stair`.)
+
 ## Blocks never filled
 
-A stitched map can have 12x12 blocks that were never filled (pure black beside drawn tiles). Fill
-the **whole connected region**, not only the blocks touching drawn tiles, and **continue what
-runs into it**:
-- a real line (a wall, a cliff diagonal, a coast — drawn tiles with pieces or a ground change)
-  continues the way it repeats, with all its layers (The Crags' diagonal cliff: 743, 732 + fg 740,
-  dark 154 below, rock 718 above, one tile on each row);
-- plain ground follows the majority of its neighbours (choosing a direction per tile made
-  checkerboards; edges formed inside the fill must not start new lines);
-- then finish the edges: water beside land the world banks gets its shore pieces over the land's
-  ground, and other boundary tiles the pieces the same situation has elsewhere.
+A stitched map can have 12x12 blocks that were never filled (pure black beside drawn tiles).
+Fill the **whole connected region by continuing what is drawn, straight**:
+- each tile copies the drawn tile straight across from the nearest side that real lines cross
+  (a tile that differs along the side and repeats behind itself: a shore, a wall's face) — never
+  grown from every side at once, which meets in staircases;
+- copy only tiles that repeat (a shore's rounded end, a lone tree are not stretched into rows);
+- random texture variants (several grounds of one sea or rock) and decorations are not lines;
+- a diagonal continues only where the map already draws a real one (three or more alike);
+- then edge the new boundaries (shore pieces on the water side, over the land's ground).
 
 ## The map-fix tools
 
