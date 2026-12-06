@@ -1,5 +1,6 @@
 // Quest guides: worked out in the background, kept on disk between runs, and each player's route
 // to their waypoint (searched in slices so the game keeps running).
+import {OPENER} from '../game/quests/quests.mjs';
 import path from 'node:path';
 import {FileWriter} from './files.mjs';
 import {ROOT} from './common.mjs';
@@ -394,8 +395,22 @@ async function playerRouteFresh(self, session, questId) {
       last = new Map();
     full.forEach(([m, x, y], i) => last.set(`${m}:${x}:${y}`, i));
     const rest = j => ({path: full.slice(j + 1), notes: raw.notes.filter(n => n.step + 1 > j)});
+    // The rest of the guide assumes everything before it was picked up. A player who went on
+    // without something (a key, or what an NPC trade takes) is planned for afresh from where
+    // they are with what they carry, which goes back for it.
+    const held = new Set(keys),
+      carries = r => {
+        const got = new Set(held);
+        for (const n of r.notes) {
+          // A door needs its key in the bag (a plate or lever's way, keys from OPENER up, doesn't).
+          if (['locked', 'door'].includes(n.kind) && n.key && n.key < OPENER && !got.has(n.key)) return false;
+          if (n.kind === 'npc' && n.cost && !got.has(n.cost) && !held.has(n.key)) return false;
+          if (['key', 'loot', 'npc'].includes(n.kind) && n.key) got.add(n.key);
+        }
+        return true;
+      };
     const here = last.get(`${from.mapId}:${from.x}:${from.y}`);
-    if (here !== undefined) return {...rest(here), end: raw.end};
+    if (here !== undefined && carries(rest(here))) return {...rest(here), end: raw.end};
     const ends = [...last].map(([k, i]) => {
       const [mapId, x, y] = k.split(':').map(Number);
       return {mapId, x, y, i};
@@ -410,7 +425,8 @@ async function playerRouteFresh(self, session, questId) {
     if (join) {
       const j = join.end.i,
         r = rest(j);
-      return {path: [...join.path, ...r.path], notes: [...join.notes, ...r.notes], end: raw.end};
+      if (carries({notes: [...join.notes, ...r.notes]}))
+        return {path: [...join.path, ...r.path], notes: [...join.notes, ...r.notes], end: raw.end};
     }
   }
   return questRoutes.detailAsync(from, questId, {keys, limit: 150000, rounds: 4, replan: false});
