@@ -419,8 +419,23 @@ async function playerRouteFresh(self, session, questId) {
         }
         return true;
       };
+    // Nor if a touch plate or lever before the player's place opens something still ahead
+    // (its way shuts again: a player warped back in front of the Underground door by the maze
+    // was sent through it, shut, with no word of the plate). Planned afresh, the plate is in it.
+    const opensAhead = j => {
+      const ahead = new Set(full.slice(j + 1).map(p => p.join(':')));
+      return raw.notes.some(
+        n =>
+          n.kind === 'key' &&
+          n.opens &&
+          n.step + 1 <= j &&
+          (n.targets ?? [n.target]).some(
+            t => t && ahead.has((t.length === 2 ? [n.at[0], ...t] : t).join(':')),
+          ),
+      );
+    };
     const here = last.get(`${from.mapId}:${from.x}:${from.y}`);
-    if (here !== undefined && carries(rest(here))) return {...rest(here), end: raw.end};
+    if (here !== undefined && carries(rest(here)) && !opensAhead(here)) return {...rest(here), end: raw.end};
     const ends = [...last].map(([k, i]) => {
       const [mapId, x, y] = k.split(':').map(Number);
       return {mapId, x, y, i};
@@ -432,7 +447,7 @@ async function playerRouteFresh(self, session, questId) {
       rounds: 4,
       replan: false,
     });
-    if (join) {
+    if (join && !opensAhead(join.end.i)) {
       const j = join.end.i,
         r = rest(j);
       if (carries({notes: [...join.notes, ...r.notes]}))
