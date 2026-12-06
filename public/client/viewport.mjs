@@ -500,11 +500,16 @@ function drawRoute(now) {
   // A monster's drop to get: a ring on the nearest one.
   const f = ui.questRoute?.focus;
   if (f) {
+    // Where the monster is drawn (it walks between tiles), not the tile it was last told at.
+    const m = f.instanceId && ui.current.combat?.monsters?.find(m => m.instanceId === f.instanceId),
+      at = m && sampleActor(m, now, animations.get(m.instanceId) ?? {walkFrame: 0})?.destination,
+      fx = at ? at.x + 16 : f.x * 32 + 16,
+      fy = at ? at.y + 32 : f.y * 32 + 16;
     ctx.save();
     ctx.strokeStyle = 'rgba(255,214,77,0.95)';
     ctx.lineWidth = 2.5;
     ctx.beginPath();
-    ctx.arc(f.x * 32 + 16, f.y * 32 + 16, 15 + Math.sin(now / 200) * 2, 0, Math.PI * 2);
+    ctx.arc(fx, fy, 15 + Math.sin(now / 200) * 2, 0, Math.PI * 2);
     ctx.stroke();
     ctx.restore();
   }

@@ -205,7 +205,12 @@ function trimRoute() {
     // player to that point) with no new route; farther, ask the server again - at most every 3 s
     // (each is a search on the server; it was every 0.7 s while a player wandered off the line).
     // (Not while the step is a monster or an NPC to go to: the line isn't followed then.)
-    if (!nextTo && ui.questRoute.path.length && !ui.questRoute.focus) {
+    if (
+      !nextTo &&
+      ui.questRoute.path.length &&
+      !ui.questRoute.focus &&
+      !['loot', 'npc'].includes(ui.questRoute.step?.kind)
+    ) {
       // Join the line along tiles (it was drawn straight to its nearest point: often diagonally,
       // which no one can walk): of its points within 4 tiles, the one cheapest to walk to for the
       // way it saves. None reachable in a short walk: the server is asked for a new way.
@@ -538,9 +543,9 @@ function followStep() {
     for (const m of ui.current.combat?.monsters ?? []) {
       if (m.monsterId !== step.monster || m.dead) continue;
       const d = Math.abs(m.x - s.x) + Math.abs(m.y - s.y);
-      if (!best || d < best.d) best = {d, x: m.x, y: m.y};
+      if (!best || d < best.d) best = {d, x: m.x, y: m.y, instanceId: m.instanceId};
     }
-    if (best) r.focus = {x: best.x, y: best.y};
+    if (best) r.focus = {x: best.x, y: best.y, instanceId: best.instanceId};
   }
   // A trade: the NPC himself, once on his map (he trades from where he stands, to a few tiles).
   if (step?.kind === 'npc' && step.at?.[0] === s.mapId) {

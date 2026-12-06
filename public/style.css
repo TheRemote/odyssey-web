@@ -300,15 +300,6 @@ legend {
   gap: 10px;
   min-width: 0;
 }
-.topbar-waypoint {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  color: var(--gold);
-  font-size: 12px;
-  white-space: nowrap;
-  text-shadow: 1px 1px 0 #000;
-}
 .topbar-buttons {
   display: flex;
   gap: 4px;

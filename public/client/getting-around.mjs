@@ -52,7 +52,7 @@ function drawSideMinimap(map, centre) {
       explored: exploredFor(map),
       monsters: ui.current.combat?.monsters,
       npcs: ui.current.npcs,
-      route: ui.questRoute?.path,
+      route: ui.questRoute?.ahead ?? ui.questRoute?.path, // the way to the step followed
       at: {x: 0, y: 0},
       size: 240,
       tiles: MINIMAP_TILES[prefs.minimapZoom] ?? 36,
@@ -268,12 +268,10 @@ function questDistance() {
       (ui.questRoute?.focus ??
         routeTarget(ui.questRoute?.ahead ?? ui.questRoute?.path, ui.current.state.mapId));
   const on = !!(ui.quests.waypoint && steps);
-  $('topbar-waypoint').hidden = !on;
   el.hidden = !on || ui.sidePanel !== 'quests';
   if (!on) return;
   const way = target ? heading(target.x - ui.current.state.x, target.y - ui.current.state.y) : '';
   el.textContent = `${calls.questName(ui.quests.waypoint)}: ${steps} step${steps === 1 ? '' : 's'} away${way && way !== 'here' ? `, ${way}` : ''}`;
-  $('topbar-waypoint').textContent = `◆ ${el.textContent}`;
 }
 
 function toggleWorldMap() {
@@ -306,7 +304,7 @@ function drawWorld() {
     explored: exploredFor(map),
     monsters: ui.current.combat?.monsters,
     npcs: ui.current.npcs,
-    route: ui.questRoute?.path,
+    route: ui.questRoute?.ahead ?? ui.questRoute?.path, // the way to the step followed
     target: ui.questRoute?.focus ?? routeTarget(ui.questRoute?.ahead ?? ui.questRoute?.path, map.id),
   });
   const zone = ui.current.zone?.name || map.name || '';
