@@ -786,6 +786,80 @@ export function scanMaps(maps, {only = null} = {}) {
       }
       for (let i = found.length - 1; i >= 0; i--) if (drop.has(found[i])) found.splice(i, 1);
     }
+    // Two shore defects drawn the same way everywhere (Southern Island, by the user):
+    //  - an inner corner where two drawn shores meet: water with nothing on it, land only at one
+    //    diagonal, the side pieces of both shores beside it -> the inner-corner piece over the land;
+    //  - a shore broken by a bridge or decoration: water with a non-shore piece on bg1 between two of
+    //    the same side piece along the shore's line -> that piece on ground2, under it, over the land.
+    {
+      const at = (x, y) => T.get(`${x},${y}`);
+      const isLand = n => n && n.ground && n.ground !== WATER && !SHORE.has(n.bg1) && !SHORE.has(n.ground2);
+      const side = n => (n ? (SHORE.has(n.bg1) ? n.bg1 : SHORE.has(n.ground2) ? n.ground2 : 0) : 0);
+      // diagonal: [dx, dy, piece, the piece on the vertical neighbour's row, on the horizontal one's column]
+      const CORNERS = [
+        [1, 1, 555, 17, 11],
+        [-1, 1, 556, 17, 9],
+        [1, -1, 562, 3, 11],
+        [-1, -1, 563, 3, 9],
+      ];
+      for (const t of m.tiles) {
+        if (t.ground !== WATER) continue;
+        if (!t.ground2 && !t.bg1 && !t.bg2 && !t.fg1) {
+          if (ROUND.some(([dx, dy], i) => i % 2 === 0 && isLand(at(t.x + dx, t.y + dy)))) continue;
+          for (const [dx, dy, piece, h, v] of CORNERS) {
+            const d = at(t.x + dx, t.y + dy);
+            if (!isLand(d)) continue;
+            if (
+              ROUND.some(
+                ([ex, ey], i) => i % 2 === 1 && (ex !== dx || ey !== dy) && isLand(at(t.x + ex, t.y + ey)),
+              )
+            )
+              continue;
+            // the shore along the row (land below/above) beside it, the one down the column beside it
+            if (side(at(t.x + dx, t.y)) === h && side(at(t.x, t.y + dy)) === v)
+              found.push({
+                map: id,
+                kind: 'edge',
+                x: t.x,
+                y: t.y,
+                changes: [
+                  {field: 'ground', from: t.ground, to: d.ground},
+                  {field: 'bg1', from: 0, to: piece},
+                ],
+              });
+          }
+        } else if (t.bg1 && !SHORE.has(t.bg1) && !t.ground2) {
+          for (const [dx, dy, pieces] of [
+            [1, 0, [3, 17]],
+            [0, 1, [9, 11]],
+          ]) {
+            // (past the rest of the bridge: water with non-shore pieces, up to 4 tiles each way)
+            const past = sgn => {
+              for (let k = 1; k <= 4; k++) {
+                const n = at(t.x + sgn * k * dx, t.y + sgn * k * dy);
+                if (!n || n.ground !== WATER || !n.bg1 || SHORE.has(n.bg1) || n.ground2) return n;
+              }
+              return null;
+            };
+            const a = past(-1),
+              b = past(1),
+              p = side(a);
+            if (!pieces.includes(p) || side(b) !== p) continue;
+            found.push({
+              map: id,
+              kind: 'edge',
+              x: t.x,
+              y: t.y,
+              changes: [
+                {field: 'ground', from: t.ground, to: a.ground},
+                {field: 'ground2', from: 0, to: p},
+              ],
+            });
+            break;
+          }
+        }
+      }
+    }
     // Corners: with the edges above in place, a bare tile whose neighbours' pieces call for a piece
     // (a wall face above and a wall top beside: the corner joining them) gets it.
     {

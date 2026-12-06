@@ -151,6 +151,13 @@ Fill the **whole connected region by continuing what is drawn, straight**:
   edge at an end**, on tiles with nothing drawn (fg1 included). Everything else this scan proposed
   was noise or wrong: blocks hanging in the void, a second wall stacked on a drawn one, stubs,
   pieces on a dock, a pool cut into a beach, duplicates of walls drawn on fg1.
+- Two shore defects it does find (Southern Island (1164), fixed by the user's rule):
+  - **an inner corner where two drawn shores meet**: water with nothing on it, land touching only
+    at a diagonal, the side pieces of both shores beside it (a 17 along the row, an 11 / 9 down the
+    column) -> the inner-corner piece (555 / 556 / 562 / 563) over the land's ground;
+  - **a shore broken by a bridge or decoration**: the bridge's end on water between the same side
+    piece both ways (past the rest of the bridge) -> that piece on **ground2**, under the bridge
+    on bg1, with the land's ground as ground (5-6, 2: grass 33, ground2 17, bg1 157).
 - A map's edge does not stop a line: the tile off the map is taken to mirror the one inside.
 
 ## The map-fix tools
