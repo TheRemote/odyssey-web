@@ -27,24 +27,28 @@ So a tile has **one** steady scenery slot (`bg1`). If it is taken, do not stack 
 
 ## Water edges
 
-Edges are overlays on the **land** tile's `bg1`; its `ground` stays what it is (rock, sand, void),
-and the overlay draws the water and bank over part of the tile. Choose by where the water is
-(water = `ground 10`):
+The edge pieces are **water with a bank on one side** (measured from `assets/tiles_rsc.png`):
+whatever tile carries one is drawn as the shoreline — water — with its bank facing the land. Put the
+piece (on `bg1`) on the tile that should be the shoreline, chosen by **where the land is**:
 
-| Water on | Piece |
+| Land is | Piece |
 |---|---|
-| two sides (inner corner) | 555 N+W · 556 N+E · 562 S+W · 563 S+E |
-| one side | 3 S · 9 E · 11 W · 17 N |
-| only diagonally (outer corner) | 2 SE · 4 SW · 16 NE · 18 NW |
+| on one side | 3 N · 17 S · 9 W · 11 E |
+| on two sides (outer corner of the water) | 2 N+W · 4 N+E · 16 S+W · 18 S+E |
+| only at a diagonal (inner corner) | 555 SE · 556 SW · 562 NE · 563 NW |
 
-Check the four sides first, then the diagonals. Worked out from every map (thousands of uses each);
-re-derive with a scan if a new tileset is involved.
+The tile's `ground` hardly shows under the piece (black pixels are transparent; on void, black
+shows through at the bank). So an edge piece **moves the shore one tile into the land**: the land
+ends where the pieces begin. Lay out the land first (which tiles are land), then put pieces on the
+ring of tiles around it. Never put a piece on a tile that should look like land.
 
-Because a piece paints water over most of its tile, **edging a tile makes the land look smaller**.
-Before edging, look at what is left: a tile edged on two sides next to an unedged one leaves a
-notch or a hard straight line. Where land narrows to one tile, or where a tile's `bg1` already holds
-another piece (a sand corner, a path end), reshape the land/water boundary instead of forcing a
-piece in.
+Sand-against-void uses other pieces: 23 sand with a jagged void edge on top, 22 / 24 its left /
+right ends. Render a piece before using it if unsure:
+`assets/tiles_rsc.png`, tile v at x = ((v-1) % 7)·32, y = floor((v-1) / 7)·32.
+
+Check the whole outline before installing: a corner piece where the outline turns, and the side
+pieces continuing from it (the Mouth of the Abyss went wrong three times by fixing single tiles: the
+sand's banks started a row late, the void's water turned the corner a row early).
 
 ## Things that went wrong (do not repeat)
 
