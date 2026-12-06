@@ -1157,7 +1157,33 @@ export function scanMaps(maps, {only = null} = {}) {
           E = L(1, 0),
           S = L(0, 1),
           W = L(-1, 0);
-        if (!(N || E || S || W) || (N && S) || (E && W)) continue;
+        // Land only at one diagonal, between two drawn shore tiles: the inner corner (Gate to
+        // Babylon (0, 22): the connector between two shores meeting).
+        if (!(N || E || S || W)) {
+          if (t.bg1) continue;
+          const INNERS = [
+            [1, 1, 555],
+            [-1, 1, 556],
+            [1, -1, 562],
+            [-1, -1, 563],
+          ].filter(([dx, dy]) => L(dx, dy));
+          if (INNERS.length === 1) {
+            const [dx, dy, inner] = INNERS[0];
+            if (shored(at(t.x + dx, t.y)) && shored(at(t.x, t.y + dy)))
+              found.push({
+                map: id,
+                kind: 'edge',
+                x: t.x,
+                y: t.y,
+                changes: [
+                  {field: 'ground', from: t.ground, to: L(dx, dy)},
+                  {field: 'bg1', from: 0, to: inner},
+                ],
+              });
+          }
+          continue;
+        }
+        if ((N && S) || (E && W)) continue;
         // (the shore is edged within two tiles: under a bridge the nearest piece is past its planks)
         // The shore nearby (within two tiles), and the grounds it banks onto (the ground under its
         // pieces): water meeting a wall directly, with the shore beside it banking on floor or grass,
@@ -1201,6 +1227,46 @@ export function scanMaps(maps, {only = null} = {}) {
             {field: slot, from: 0, to: piece},
           ],
         });
+      }
+    }
+    // A corner piece stacked on the same piece in the direction it banks (Gate to Babylon (1, 21)
+    // over (1, 22), both 4): the lower one's bank says the upper tile is land - so the upper piece
+    // is stray, where its own bank sides are land and its other sides water. It becomes land.
+    {
+      const at = (x, y) => T.get(`${x},${y}`);
+      const piece = n =>
+        n ? (SHORE.has(n.bg1) ? ['bg1', n.bg1] : SHORE.has(n.ground2) ? ['ground2', n.ground2] : null) : null;
+      const BANKS = {
+        2: [
+          [0, -1],
+          [-1, 0],
+        ],
+        4: [
+          [0, -1],
+          [1, 0],
+        ],
+        16: [
+          [0, 1],
+          [-1, 0],
+        ],
+        18: [
+          [0, 1],
+          [1, 0],
+        ],
+      };
+      const solid = n => n && n.ground && family(n.ground) !== family(WATER) && !piece(n) && !watery(n);
+      for (const t of m.tiles) {
+        const pb = piece(t);
+        if (!pb || !BANKS[pb[1]] || family(t.ground) === family(WATER)) continue;
+        const banks = BANKS[pb[1]];
+        // the tile on one of its bank sides carries the same piece, banking back toward it
+        const stacked = banks.some(([dx, dy]) => {
+          const b = piece(at(t.x - dx, t.y - dy));
+          return b && b[1] === pb[1];
+        });
+        if (!stacked) continue;
+        if (!banks.every(([dx, dy]) => solid(at(t.x + dx, t.y + dy)))) continue;
+        found.push({map: id, kind: 'rogue', x: t.x, y: t.y, changes: [{field: pb[0], from: pb[1], to: 0}]});
       }
     }
     // Two shore defects drawn the same way everywhere (Southern Island, by the user):

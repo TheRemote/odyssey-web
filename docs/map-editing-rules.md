@@ -186,6 +186,11 @@ From the user's Overworld finds ((199, 165), (215-216, 168), (223, 168)):
 - ...but only onto the ground the shore nearby banks onto: where water meets a wall directly and
   the shore beside it banks on floor or grass (Below Crendale Keep, Down the Well, the Overworld's
   harbour wall), the water runs to the wall with no bank; nor on a tile with a wall's trim drawn.
+- **A corner piece stacked on the same piece toward its bank** (Gate to Babylon (1, 21) over
+  (1, 22), both 4): the lower one's bank says the upper tile is land - the upper piece is stray and
+  comes off, where its own bank sides are land.
+- **Land touching only at one diagonal, between two drawn shore tiles**: the inner corner (the
+  connector where two shores meet, Gate to Babylon (0, 22) once (1, 21) is land).
 - Objects on black are found together: the scan repeats with its own fixes in place, so a row
   (Tal von Ubel) comes up as one proposal, not a tile at a time.
 - A shore piece counts as shore on any layer (one left on fg is still the shore beside it), and so
