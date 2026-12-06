@@ -17,7 +17,15 @@ const KIND = {
 };
 const view = {proposals: [], kind: 'all', loading: false};
 const DISMISSED = 'inspector-mapfix-dismissed';
-const dismissed = () => new Set(JSON.parse(localStorage.getItem(DISMISSED) ?? '[]'));
+// (a damaged or blocked stored list counts as empty: it threw, and the whole tab failed to show)
+const dismissed = () => {
+  try {
+    const v = JSON.parse(localStorage.getItem(DISMISSED) ?? '[]');
+    return new Set(Array.isArray(v) ? v : []);
+  } catch {
+    return new Set();
+  }
+};
 
 async function loadMapFixes() {
   if (view.loading) return;

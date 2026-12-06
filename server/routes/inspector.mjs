@@ -459,6 +459,8 @@ function newRecord(ctx, {data, json}) {
     const id = Array.from({length: 3000}, (_, i) => i + 1).find(
       n => !maps.stored(n) && maps.valid(n) && contentEdits.maps[n]?.deleted !== true,
     );
+    // (every number taken: a blank map with no number was made, and its save failed later)
+    if (id === undefined) throw new HttpError(409, 'Every map number (1-3000) is in use: delete one first.');
     return json(200, {record: blankWorldMap(id)});
   }
   if (data.kind === 'quests')
