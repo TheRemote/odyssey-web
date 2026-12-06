@@ -177,6 +177,12 @@ From the user's Overworld finds ((199, 165), (215-216, 168), (223, 168)):
   below it): the outer corner (18). Only where that land is the same ground as the bank it already
   faces and goes two tiles deep (or a cliff's trim is drawn on fg there) - bridges and the banks
   between streams are not corners.
+- **Water left unedged where the shore around it is edged** (Below the Wishing Well): under a
+  bridge or decoration within two tiles of a drawn shore piece, or plain water between two drawn
+  shore pieces (a corner left out) - the piece the land around it calls for, on bg1 or under the
+  bridge on ground2, over the land's ground. Water texture variants and water drawn as an overlay
+  are water; land with a cliff's or wall's trim on it is not a bank.
+- A shore piece counts as shore on any layer (one left on fg is still the shore beside it).
 - **Two shores meeting at a right angle without their corner**: a side piece facing another
   shore's side piece (an 11 facing a 3) becomes the inner corner they share (562). Not side
   pieces facing water in general: those were often drawn so on purpose (ponds, waterfalls).

@@ -702,8 +702,8 @@ export function scanMaps(maps, {only = null} = {}) {
             n.ground &&
             n.ground !== WATER &&
             !SHORE.has(n.ground) &&
-            !SHORE.has(n.bg1) &&
-            !SHORE.has(n.ground2)
+            // (a shore piece on any layer - one on fg is still the shore: Bridge of Doom (11, 21))
+            ![n.bg1, n.ground2, n.fg1, n.fg2].some(v => SHORE.has(v))
             ? n.ground
             : 0;
         };
@@ -1070,6 +1070,68 @@ export function scanMaps(maps, {only = null} = {}) {
         if (!groups.get(k)) drop.add(f);
       }
       for (let i = found.length - 1; i >= 0; i--) if (drop.has(found[i])) found.splice(i, 1);
+    }
+    // Unedged water in a shore that is edged around it (Below the Wishing Well: the pool's banks
+    // stopped at the bridge, a corner left plain): a water tile beside land, next to a tile with a
+    // shore piece, gets the piece the land around it calls for - on bg1, or under a bridge or
+    // decoration on ground2 - over the land's ground. Land on opposite sides (no single piece) is
+    // left alone.
+    {
+      const at = (x, y) => T.get(`${x},${y}`);
+      // (water's texture variants are water: they drew lines across open water)
+      const isLand = n =>
+        n &&
+        n.ground &&
+        family(n.ground) !== family(WATER) &&
+        ![n.ground2, n.bg1, n.fg1].some(v => v && family(v) === family(WATER)) &&
+        // (land with a cliff's or wall's trim on it meets the water with that trim, not a bank)
+        ![n.ground2, n.bg1, n.fg1].some(edgePiece) &&
+        !SHORE.has(n.ground) &&
+        !SHORE.has(n.bg1) &&
+        !SHORE.has(n.ground2)
+          ? n.ground
+          : 0;
+      const shored = n => n && (SHORE.has(n.bg1) || SHORE.has(n.ground2) || SHORE.has(n.ground));
+      for (const t of m.tiles) {
+        if (family(t.ground) !== family(WATER) || t.ground2 || t.bg2 || t.fg1 || (t.bg1 && SHORE.has(t.bg1)))
+          continue;
+        const L = (dx, dy) => isLand(at(t.x + dx, t.y + dy));
+        const N = L(0, -1),
+          E = L(1, 0),
+          S = L(0, 1),
+          W = L(-1, 0);
+        if (!(N || E || S || W) || (N && S) || (E && W)) continue;
+        // (the shore is edged within two tiles: under a bridge the nearest piece is past its planks)
+        let near = false;
+        for (let dy = -2; dy <= 2 && !near; dy++)
+          for (let dx = -2; dx <= 2 && !near; dx++) near = shored(at(t.x + dx, t.y + dy));
+        if (!near) continue;
+        // plain water only between two drawn shore pieces (a corner left out); under a bridge, the
+        // shore within two tiles is enough
+        if (
+          !t.bg1 &&
+          [
+            [1, 0],
+            [-1, 0],
+            [0, 1],
+            [0, -1],
+          ].filter(([dx, dy]) => shored(at(t.x + dx, t.y + dy))).length < 2
+        )
+          continue;
+        const piece = N && W ? 2 : N && E ? 4 : S && W ? 16 : S && E ? 18 : N ? 3 : S ? 17 : W ? 9 : 11;
+        const g = N || E || S || W;
+        const slot = t.bg1 ? 'ground2' : 'bg1';
+        found.push({
+          map: id,
+          kind: 'edge',
+          x: t.x,
+          y: t.y,
+          changes: [
+            {field: 'ground', from: t.ground, to: g},
+            {field: slot, from: 0, to: piece},
+          ],
+        });
+      }
     }
     // Two shore defects drawn the same way everywhere (Southern Island, by the user):
     //  - an inner corner where two drawn shores meet: water with nothing on it, land only at one
