@@ -891,44 +891,6 @@ export function scanMaps(maps, {only = null} = {}) {
       // black: an object drawn on black used as a tile's ground (a rock, a barrel, a dead tree on
       // Ancient Isle Guild Hall (7-8, 6-8)): its black shows. Moved onto an overlay slot (where
       // black is clear) over the ground around it. Only amid ordinary ground (3+ sides).
-      const black = BLACK.get(t.ground) ?? 0;
-      if (black >= 0.3 && black < 0.95 && (BLACK_BORDER.get(t.ground) ?? 0) >= 0.7 && !t.bg2) {
-        const around = [
-          [1, 0],
-          [-1, 0],
-          [0, 1],
-          [0, -1],
-        ].map(([dx, dy]) => [x + dx, y + dy, T.get(`${x + dx},${y + dy}`)]);
-        const ordinary = around
-          .map(a => a[2])
-          .filter(n => n && n.ground && !BLACK.has(n.ground) && n.ground !== WATER);
-        // (another object on black beside it, or the map's edge, keeps it company: a row of rocks)
-        const company = around.filter(
-          ([ax, ay, n]) =>
-            ax < 0 ||
-            ay < 0 ||
-            ax >= m.width ||
-            ay >= m.height ||
-            (n && (BLACK_BORDER.get(n.ground) ?? 0) >= 0.7),
-        ).length;
-        const slot = !t.bg1 ? 'bg1' : !t.ground2 ? 'ground2' : null;
-        if (ordinary.length >= 2 && ordinary.length + company >= 3 && slot) {
-          const around2 = ordinary;
-          const c = new Map();
-          for (const n of around2) c.set(n.ground, (c.get(n.ground) ?? 0) + 1);
-          const g = [...c].sort((a, b) => b[1] - a[1])[0][0];
-          found.push({
-            map: id,
-            kind: 'black',
-            x,
-            y,
-            changes: [
-              {field: 'ground', from: t.ground, to: g},
-              {field: slot, from: 0, to: t.ground},
-            ],
-          });
-        }
-      }
       // under: a shore piece (water drawn with a bank) over water ground. Its clear parts are the
       // land's side, so the ground under it is the land's: water there bleeds blue through the
       // corner (the user's rule; rock shores were drawn so, many beaches were not).
@@ -998,6 +960,60 @@ export function scanMaps(maps, {only = null} = {}) {
             {field: 'bg2', from: t.bg2, to: 0},
           ],
         });
+    }
+    // Objects on black: an object drawn on black used as a tile's ground (a rock, a barrel, a dead
+    // tree on Ancient Isle Guild Hall (7-8, 6-8)): its black shows. Moved onto an overlay slot (where
+    // black is clear) over the ground around it - amid ordinary ground (2+ sides, the rest more
+    // objects or the map's edge). Repeated with the fixes so far in place, so a whole row comes up
+    // at once (Tal von Ubel: one tile at a time, each only after the last was applied).
+    {
+      const W = index(m),
+        done = new Set();
+      for (let round = 0, added = true; added && round < 50; round++) {
+        added = false;
+        for (const t0 of m.tiles) {
+          const {x, y} = t0;
+          if (done.has(`${x},${y}`)) continue;
+          const t = W.get(`${x},${y}`);
+          const black = BLACK.get(t.ground) ?? 0;
+          if (!(black >= 0.3 && black < 0.95 && (BLACK_BORDER.get(t.ground) ?? 0) >= 0.7 && !t.bg2)) continue;
+          const around = [
+            [1, 0],
+            [-1, 0],
+            [0, 1],
+            [0, -1],
+          ].map(([dx, dy]) => [x + dx, y + dy, W.get(`${x + dx},${y + dy}`)]);
+          const ordinary = around
+            .map(a => a[2])
+            .filter(n => n && n.ground && !BLACK.has(n.ground) && n.ground !== WATER);
+          const company = around.filter(
+            ([ax, ay, n]) =>
+              ax < 0 ||
+              ay < 0 ||
+              ax >= m.width ||
+              ay >= m.height ||
+              (n && (BLACK_BORDER.get(n.ground) ?? 0) >= 0.7),
+          ).length;
+          const slot = !t.bg1 ? 'bg1' : !t.ground2 ? 'ground2' : null;
+          if (!(ordinary.length >= 2 && ordinary.length + company >= 3 && slot)) continue;
+          const c = new Map();
+          for (const n of ordinary) c.set(n.ground, (c.get(n.ground) ?? 0) + 1);
+          const g = [...c].sort((p, q) => q[1] - p[1])[0][0];
+          found.push({
+            map: id,
+            kind: 'black',
+            x,
+            y,
+            changes: [
+              {field: 'ground', from: t0.ground, to: g},
+              {field: slot, from: 0, to: t0.ground},
+            ],
+          });
+          W.set(`${x},${y}`, {...t, ground: g, [slot]: t0.ground});
+          done.add(`${x},${y}`);
+          added = true;
+        }
+      }
     }
     // Edges continue what is drawn: keep a straight piece only if the same piece runs beside it
     // (drawn, or proposed beside it) along its line - a shore's side piece along the shore, a
@@ -1143,10 +1159,23 @@ export function scanMaps(maps, {only = null} = {}) {
           W = L(-1, 0);
         if (!(N || E || S || W) || (N && S) || (E && W)) continue;
         // (the shore is edged within two tiles: under a bridge the nearest piece is past its planks)
+        // The shore nearby (within two tiles), and the grounds it banks onto (the ground under its
+        // pieces): water meeting a wall directly, with the shore beside it banking on floor or grass,
+        // takes no bank (Below Crendale Keep, Down the Well, the Overworld's harbour wall).
+        const bankGrounds = new Set();
+        for (let dy = -3; dy <= 3; dy++)
+          for (let dx = -3; dx <= 3; dx++) {
+            const n = at(t.x + dx, t.y + dy);
+            if (shored(n) && n.ground && family(n.ground) !== family(WATER))
+              bankGrounds.add(family(n.ground));
+          }
         let near = false;
         for (let dy = -2; dy <= 2 && !near; dy++)
           for (let dx = -2; dx <= 2 && !near; dx++) near = shored(at(t.x + dx, t.y + dy));
         if (!near) continue;
+        if (![N, E, S, W].filter(Boolean).every(g => bankGrounds.has(family(g)))) continue;
+        // (a wall's or cliff's trim already drawn on it: the water meets the wall that way)
+        if (edgePiece(t.bg1)) continue;
         // plain water only between two drawn shore pieces (a corner left out); under a bridge, the
         // shore within two tiles is enough
         if (
