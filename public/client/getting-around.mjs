@@ -37,9 +37,9 @@ let tileColors = null,
 ui.worldMapDrawn = 0;
 
 function drawSideMinimap(map, centre) {
-  prepare(minimapCtx, 240, 240);
+  prepare(minimapCtx, 256, 240);
   minimapCtx.fillStyle = '#05060a';
-  minimapCtx.fillRect(0, 0, 240, 240);
+  minimapCtx.fillRect(0, 0, 256, 240);
   const image = overviewFor(map);
   if (image)
     minimapView = drawMinimap(minimapCtx, image, {
@@ -54,14 +54,16 @@ function drawSideMinimap(map, centre) {
       npcs: ui.current.npcs,
       route: ui.questRoute?.ahead ?? ui.questRoute?.path, // the way to the step followed
       at: {x: 0, y: 0},
-      size: 240,
+      // The panel's shape (wider than tall): the same scale, a few more tiles across.
+      width: 256,
+      height: 240,
       tiles: MINIMAP_TILES[prefs.minimapZoom] ?? 36,
     });
   else {
     minimapCtx.fillStyle = '#4d546b';
     minimapCtx.font = '11px Verdana, sans-serif';
     minimapCtx.textAlign = 'center';
-    minimapCtx.fillText('Drawing the map…', 120, 120);
+    minimapCtx.fillText('Drawing the map…', 128, 120);
   }
   // (The waypoint's next step is shown over the game view, quests.mjs followStep; it was also
   // under the minimap, from the guide rather than the step followed, and didn't always match.)

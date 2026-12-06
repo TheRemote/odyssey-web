@@ -26,6 +26,7 @@ export const PUBLIC = new Map([
   ['/inspector/map-undo.mjs', ['public/inspector/map-undo.mjs', 'text/javascript; charset=utf-8']],
   ['/inspector/records.mjs', ['public/inspector/records.mjs', 'text/javascript; charset=utf-8']],
   ['/inspector/reports.mjs', ['public/inspector/reports.mjs', 'text/javascript; charset=utf-8']],
+  ['/inspector/map-fixes.mjs', ['public/inspector/map-fixes.mjs', 'text/javascript; charset=utf-8']],
   ['/inspector/scripts.mjs', ['public/inspector/scripts.mjs', 'text/javascript; charset=utf-8']],
   ['/inspector/shell.mjs', ['public/inspector/shell.mjs', 'text/javascript; charset=utf-8']],
   ['/inspector/state.mjs', ['public/inspector/state.mjs', 'text/javascript; charset=utf-8']],

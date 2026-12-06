@@ -2748,11 +2748,11 @@ input[type='range'] {
   place-items: center;
 }
 .minimap-panel .minimap-wrap {
-  width: 234px;
+  width: 250px;
   height: 234px;
 }
 .minimap-panel .minimap {
-  width: 234px;
+  width: 250px;
   height: 234px;
   margin: 0;
   border: 0;

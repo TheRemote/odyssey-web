@@ -707,3 +707,37 @@ h1.brand {
   margin: 0;
   font-size: inherit;
 }
+
+/* Map fixes: the map before and after a proposed fix, side by side. */
+.mapfix-filter {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.mapfix-filter select {
+  flex: 1;
+}
+.mapfix-pair {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.mapfix-pair figure {
+  margin: 0;
+}
+.mapfix-pair figcaption {
+  margin-bottom: 4px;
+  font-weight: bold;
+}
+.mapfix-shot {
+  image-rendering: pixelated;
+  max-width: 100%;
+  border: 1px solid #5a4630;
+}
+.mapfix-item {
+  display: block;
+}
+.mapfix-item b,
+.mapfix-item div {
+  display: block;
+}

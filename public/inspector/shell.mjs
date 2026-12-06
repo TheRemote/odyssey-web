@@ -7,6 +7,7 @@ import {icon} from './artwork.mjs';
 import {kindKey, nameOf} from './helpers.mjs';
 import {loadDashboard, openWorldOptions} from './dashboard.mjs';
 import {loadReports} from './reports.mjs';
+import {loadMapFixes} from './map-fixes.mjs';
 import {openRecord, renderRecord} from './records.mjs';
 import {ui, worldView} from './state.mjs';
 
@@ -144,7 +145,7 @@ function switchTab(next) {
   $('search').value = '';
   for (const b of document.querySelectorAll('#tabs button'))
     b.setAttribute('aria-current', String(b.dataset.tab === ui.tab));
-  $('new-record').hidden = ui.tab === 'world' || ui.tab === 'dashboard' || ui.tab === 'reports';
+  $('new-record').hidden = ['world', 'dashboard', 'reports', 'mapfixes'].includes(ui.tab);
   $('show-deleted').hidden = ui.tab !== 'maps';
   $('search').placeholder =
     ui.tab === 'world'
@@ -153,7 +154,9 @@ function switchTab(next) {
         ? 'Name, map or original map number (#123)'
         : ui.tab === 'scripts'
           ? 'Script name, or text in the scripts'
-          : 'Search by name or number';
+          : ui.tab === 'mapfixes'
+            ? 'Map name or number'
+            : 'Search by name or number';
   worldView.dirty = false;
   $('editor').replaceChildren(
     h(
@@ -179,6 +182,14 @@ function switchTab(next) {
   if (ui.tab === 'reports') {
     $('list').replaceChildren();
     loadReports();
+    return;
+  }
+  // Map fixes: each proposal before and after, to apply or dismiss (inspector/map-fixes.mjs).
+  if (ui.tab === 'mapfixes') {
+    $('editor').replaceChildren(
+      h('p', {class: 'muted'}, 'Select a proposed fix on the left to see the map before and after it.'),
+    );
+    loadMapFixes();
     return;
   }
   if (ui.tab === 'dashboard') {

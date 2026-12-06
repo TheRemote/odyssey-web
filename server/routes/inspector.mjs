@@ -9,6 +9,7 @@ import {checkScript, SCRIPT_NAME, MAX_SCRIPT_SOURCE} from '../../game/scripting/
 import {mkdirSync, readdirSync, copyFileSync} from 'node:fs';
 import {objectUsage, npcUsage, monsterUsage} from '../../game/editor/usage.mjs';
 import {packMap} from '../../game/world/map.mjs';
+import {applyProposal, scanMaps} from '../../game/editor/map-fix.mjs';
 
 // /api/inspector/*; NEXT for any other request.
 export async function inspectorRoutes(ctx, h) {
@@ -57,6 +58,10 @@ export async function inspectorRoutes(ctx, h) {
     // Whether a map can be reached from the main world, and the ways into it.
     if (route === 'reach' && !post) return await getReach(ctx, {data, json});
     if (route === 'map' && !post) return getMap(ctx, {data, json});
+    // Map fixes (game/editor/map-fix.mjs): what looks wrong across the maps, for review; applying
+    // one saves its map as the map editor does (access 1).
+    if (route === 'map-fixes' && !post) return getMapFixes(ctx, {json});
+    if (route === 'map-fixes' && post) return applyMapFix(ctx, {canEdit, data, json, staff});
     if (route === 'script' && !post) return getScript(ctx, {data, json});
     // Text in the scripts: every line that contains it (the Scripts tab's search).
     if (route === 'script-search' && !post) return searchScripts(ctx, {data, json});
@@ -625,5 +630,38 @@ function revertRecord(ctx, {canEdit, data, json}) {
     message:
       'Reverted to the original data.' +
       (applied === 'live' ? '' : ' Takes effect when the server restarts.'),
+  });
+}
+
+// GET map-fixes: the proposals for the maps as they are now (worked out again after a map edit).
+function getMapFixes(ctx, {json}) {
+  const {maps, perf} = ctx;
+  if (ctx.mapFixes?.at !== ctx.mapEdits)
+    ctx.mapFixes = {at: ctx.mapEdits, proposals: perf.timed('map fixes scan', () => scanMaps(maps))};
+  return json(200, {proposals: ctx.mapFixes.proposals});
+}
+
+// POST map-fixes {key}: make one proposal's changes, if its tiles are still as scanned.
+function applyMapFix(ctx, {canEdit, data, json, staff}) {
+  const {maps, saveContent} = ctx;
+  canEdit('maps');
+  if (Object.keys(data).some(k => !['sessionId', 'key'].includes(k)) || typeof data.key !== 'string')
+    throw new HttpError(400, 'Invalid map fix request.');
+  const proposal = (ctx.mapFixes?.at === ctx.mapEdits ? ctx.mapFixes.proposals : scanMaps(maps)).find(
+    p => p.key === data.key,
+  );
+  if (!proposal)
+    throw new HttpError(409, 'That fix is no longer proposed (the map changed). Reload the list.');
+  if (!proposal.fixable) throw new HttpError(400, 'This one is reported only: it needs reshaping by hand.');
+  const next = applyProposal(maps.get(proposal.map), proposal);
+  if (!next) throw new HttpError(409, 'The map changed since this was proposed. Reload the list.');
+  const {applied} = saveContent('maps', proposal.map, packMap(next));
+  console.log(
+    `Inspector: ${staff.name ?? staff.user} applied map fix ${proposal.key} (${proposal.tiles.length} tiles)`,
+  );
+  return json(200, {
+    ok: true,
+    applied,
+    message: `Fixed ${proposal.tiles.length} tile${proposal.tiles.length === 1 ? '' : 's'} on map ${proposal.map}.`,
   });
 }

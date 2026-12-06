@@ -15,7 +15,7 @@ const SHARP = [
   ['stats', 175, 45, 196],
   ['inventory', 181, 145, 246],
   ['cur-object', 32, 32, 32],
-  ['minimap', 240, 240, 234],
+  ['minimap', 256, 240, 250],
   ['worldmap-canvas', 830, 556, 830],
 ];
 

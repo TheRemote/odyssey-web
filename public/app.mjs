@@ -161,7 +161,7 @@ $('minimap').addEventListener('mousemove', e => {
   showMapTip(
     e,
     markAt(
-      minimapView.tile(((e.clientX - r.left) / r.width) * 240, ((e.clientY - r.top) / r.height) * 240),
+      minimapView.tile(((e.clientX - r.left) / r.width) * 256, ((e.clientY - r.top) / r.height) * 240),
       1,
     ),
   );

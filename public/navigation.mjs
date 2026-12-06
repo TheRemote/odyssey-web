@@ -206,6 +206,9 @@ export function drawMinimap(
     at = {x: 384 - 100, y: 4},
     size = 96,
     tiles = 48,
+    // A minimap wider than tall (its panel): the same scale, more tiles across.
+    width = size,
+    height = size,
   },
 ) {
   if (!overview) return;
@@ -214,26 +217,25 @@ export function drawMinimap(
   const longest = Math.max(map.width, map.height);
   if (longest < tiles * 0.6) tiles = Math.max(8, longest / 0.85);
   const c = centre ?? state,
-    half = tiles / 2;
+    across = (tiles * width) / height;
   // A map narrower (or shorter) than the minimap is centred in it, not drawn in its corner.
-  const axis = (len, v) =>
-    len <= tiles ? (len - tiles) / 2 : Math.max(0, Math.min(len - tiles, v + 0.5 - half));
-  const sx = axis(map.width, c.x),
-    sy = axis(map.height, c.y);
-  const scale = size / tiles,
+  const axis = (len, v, n) => (len <= n ? (len - n) / 2 : Math.max(0, Math.min(len - n, v + 0.5 - n / 2)));
+  const sx = axis(map.width, c.x, across),
+    sy = axis(map.height, c.y, tiles);
+  const scale = height / tiles,
     px = tx => at.x + (tx - sx) * scale + scale / 2,
     py = ty => at.y + (ty - sy) * scale + scale / 2;
   x.save();
   x.fillStyle = '#000';
-  x.fillRect(at.x, at.y, size, size);
+  x.fillRect(at.x, at.y, width, height);
   x.beginPath();
-  x.rect(at.x, at.y, size, size);
+  x.rect(at.x, at.y, width, height);
   x.clip();
   // From the whole tile before the view's edge, offset by the fraction: smooth, never blurred.
   const k = overview.ppt ?? 1,
     tx0 = Math.max(0, Math.floor(sx)),
     ty0 = Math.max(0, Math.floor(sy)),
-    w = Math.min(Math.ceil(tiles) + 2, map.width - tx0),
+    w = Math.min(Math.ceil(across) + 2, map.width - tx0),
     hgt = Math.min(Math.ceil(tiles) + 2, map.height - ty0);
   // Shrunk: smoothed (no shimmer); enlarged: crisp pixels.
   x.imageSmoothingEnabled = scale < k;
@@ -255,7 +257,7 @@ export function drawMinimap(
     explored,
     Math.max(0, Math.floor(sx / 12)),
     Math.max(0, Math.floor(sy / 12)),
-    Math.floor((sx + tiles) / 12),
+    Math.floor((sx + across) / 12),
     Math.floor((sy + tiles) / 12),
     (bx, by) => [at.x + (bx * 12 - sx) * scale, at.y + (by * 12 - sy) * scale, 12 * scale, 12 * scale],
   );

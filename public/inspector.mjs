@@ -10,6 +10,7 @@ import {applyUndo} from './inspector/map-undo.mjs';
 import {draw} from './inspector/map-drawing.mjs';
 import {flagView} from './inspector/flags.mjs';
 import {kindKey} from './inspector/helpers.mjs';
+import {renderMapFixes} from './inspector/map-fixes.mjs';
 import {loadSheets} from './inspector/artwork.mjs';
 import {newScript, script} from './inspector/scripts.mjs';
 import {openMapEditor} from './inspector/map-editor.mjs';
@@ -54,7 +55,8 @@ for (const b of document.querySelectorAll('#tabs button'))
   b.addEventListener('click', () => switchTab(b.dataset.tab));
 $('search').addEventListener('input', e => {
   ui.filter = e.target.value;
-  renderList();
+  if (ui.tab === 'mapfixes') renderMapFixes();
+  else renderList();
 });
 
 try {
