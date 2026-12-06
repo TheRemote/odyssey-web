@@ -283,8 +283,8 @@ function recoverPassword(ctx, {data, json, req}) {
     setImmediate(() =>
       sendMail({
         to: request.email,
-        subject: 'Odyssey Classic: reset your password',
-        text: `Hello ${request.username},\n\nSomeone (hopefully you) asked to reset the password for your Odyssey Classic account.\nOpen this link within an hour to choose a new one:\n\n${link}\n\nIf you didn't ask for this, ignore this email: your password stays as it is.\n`,
+        subject: 'The Odyssey Online Classic II: reset your password',
+        text: `Hello ${request.username},\n\nSomeone (hopefully you) asked to reset the password for your The Odyssey Online Classic II account.\nOpen this link within an hour to choose a new one:\n\n${link}\n\nIf you didn't ask for this, ignore this email: your password stays as it is.\n`,
       }).then(sent => {
         if (!sent)
           console.error(

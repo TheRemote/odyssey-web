@@ -242,7 +242,7 @@ function maybeWelcome(again = false) {
   const box = h(
     'div',
     {id: 'welcome', class: 'welcome', role: 'dialog', 'aria-label': 'Welcome'},
-    h('h2', {}, 'Welcome to Odyssey Classic!'),
+    h('h2', {}, 'Welcome to The Odyssey Online Classic II!'),
     h(
       'p',
       {},

@@ -1,8 +1,9 @@
-# Odyssey Classic — browser port
+# The Odyssey Online Classic II
 
-A source-grounded, incremental browser port of the **whole multiplayer game** using
-its original world and artwork. The current build has a live shared-player/monster
-foundation, not complete MMORPG parity. Original VB6 source and databases are read-only.
+The sequel to Odyssey Classic: an online multiplayer game in the browser, built on the
+original's world, artwork and scripts and enhancing all of them — the maps, quests, balance,
+effects and interface are being reworked and extended, not reproduced. The original VB6 source
+and databases are read-only references.
 
 - [Roadmap and outstanding work](ROADMAP.md)
 - [Project layout and naming](docs/project-layout.md)
@@ -119,7 +120,7 @@ restarts.
 Working and verified against the live server (tests and a real browser):
 
 - **Accounts and characters:** creation, password change and reset by email, bans, staff access levels, reports (players and bugs) reviewed in the inspector.
-- **Original new-player flow:** JOINGAME warps players under level 10 to "Welcome to Odyssey Classic!" (map 677).
+- **Original new-player flow:** JOINGAME warps players under level 10 to the tutorial, "Welcome to The Odyssey Online Classic II!" (map 677).
 - **World:** scrolling world maps stitched from the original maps, movement and running, warps, doors, touch plates, and **script tiles** (1,829 original `MAP<m>_<x>_<y>` scripts, converted to world positions).
 - **Combat:** shared monsters and combat with XP and levels, death and resurrection.
 - **PvP:** guild members anywhere, or anyone in PK zones; killers of non-criminals become criminals.

@@ -222,7 +222,7 @@ const badges = q =>
     q.pk ? h('span', {class: 'badge pk'}, 'PK area') : h('span', {class: 'badge'}, 'Not a PK area'),
   );
 async function index() {
-  document.title = 'Quest Guides - Odyssey Classic';
+  document.title = 'Quest Guides - The Odyssey Online Classic II';
   const {quests} = await get('/api/quest-guides');
   const sorted = [...quests].sort((a, b) => a.minLevel - b.minLevel || a.id - b.id);
   show(
@@ -230,7 +230,7 @@ async function index() {
     h(
       'p',
       {class: 'muted'},
-      'Step-by-step ways through the quests of Odyssey Classic, with a map for every step. In the game, open Quests and set a waypoint to be guided along the same way.',
+      'Step-by-step ways through the quests of The Odyssey Online Classic II, with a map for every step. In the game, open Quests and set a waypoint to be guided along the same way.',
     ),
     h(
       'ul',
@@ -272,7 +272,7 @@ async function guide(id) {
     await new Promise(f => setTimeout(f, 4000));
   }
   const q = g.quest;
-  document.title = `${q.name} - Quest Guides - Odyssey Classic`;
+  document.title = `${q.name} - Quest Guides - The Odyssey Online Classic II`;
   const head = [
     h('a', {class: 'back', href: '/quests/'}, '← All quests'),
     h('h1', {}, q.name),

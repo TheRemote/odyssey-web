@@ -6,7 +6,7 @@ import {existsSync} from 'node:fs';
 
 const SENDMAIL =
   process.env.SENDMAIL || ['/usr/sbin/sendmail', '/usr/lib/sendmail'].find(p => existsSync(p)) || null;
-const FROM = process.env.MAIL_FROM || 'Odyssey Classic <no-reply@odysseyclassic.com>';
+const FROM = process.env.MAIL_FROM || 'The Odyssey Online Classic II <no-reply@odysseyclassic.com>';
 // Header values: no line breaks (no header injection).
 const clean = v =>
   String(v)

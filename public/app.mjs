@@ -1,5 +1,5 @@
 import './client/connection.mjs';
-// Odyssey Classic browser client: a 1280×720 game screen scaled to fit the window.
+// The Odyssey Online Classic II browser client: a 1280×720 game screen scaled to fit the window.
 // The server owns all gameplay; this file renders snapshots and sends intents.
 import {$} from './client/dom.mjs';
 import {CHAT_HISTORY_KEY, lastTeller, openReport, reportKind, submitChat} from './client/chat-commands.mjs';

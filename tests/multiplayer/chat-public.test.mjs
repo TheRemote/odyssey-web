@@ -266,14 +266,14 @@ test('joining the game greets the player with the other players online, before t
   assert.ok(
     first
       .notices()
-      .includes('Welcome to the Odyssey Online Classic!  There are no other users currently online.'),
+      .includes('Welcome to The Odyssey Online Classic II!  There are no other users currently online.'),
     first.notices().join('|'),
   );
   const second = await player(t, api, 'Secondcomer');
   await settle(300);
   const notices = second.notices(),
     at = notices.indexOf(
-      'Welcome to the Odyssey Online Classic!  There are 1 other players online: Firstcomer',
+      'Welcome to The Odyssey Online Classic II!  There are 1 other players online: Firstcomer',
     );
   assert.ok(at >= 0, notices.join('|'));
   const motd = notices.findIndex(n => n.startsWith('MOTD: '));
@@ -286,7 +286,7 @@ test('a refreshed page (resumed session) is greeted again; an automatic reconnec
   const a = await player(t, api, 'Refresher');
   await settle(300);
   const greetings = () =>
-    a.events.filter(e => JSON.stringify(e).includes('Welcome to the Odyssey Online Classic!')).length;
+    a.events.filter(e => JSON.stringify(e).includes('Welcome to The Odyssey Online Classic II!')).length;
   const before = greetings();
   const open = async q => {
     const c = new AbortController();

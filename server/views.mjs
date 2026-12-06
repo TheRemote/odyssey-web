@@ -23,8 +23,8 @@ function welcome(self, session) {
     .map(o => o.name);
   return {
     text: names.length
-      ? `Welcome to the Odyssey Online Classic!  There are ${names.length} other players online: ${names.join(', ')}`
-      : 'Welcome to the Odyssey Online Classic!  There are no other users currently online.',
+      ? `Welcome to The Odyssey Online Classic II!  There are ${names.length} other players online: ${names.join(', ')}`
+      : 'Welcome to The Odyssey Online Classic II!  There are no other users currently online.',
     color: 15,
   };
 }

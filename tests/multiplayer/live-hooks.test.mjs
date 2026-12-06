@@ -71,7 +71,7 @@ const settle = () => new Promise(r => setTimeout(r, 200));
 test('JOINGAME runs on login: a new character starts on the original welcome map with its message', async t => {
   const api = await start(t);
   const a = await player(t, api, 'Newcomer');
-  assert.equal(a.session.state.mapId, 677, 'level<10 players are warped to "Welcome to Odyssey Classic!"');
+  assert.equal(a.session.state.mapId, 677, 'level<10 players are warped to the tutorial (map 677)');
   assert.deepEqual([a.session.state.x, a.session.state.y], [2, 2]);
   assert.ok(
     a.notices().some(n => n.startsWith('Welcome to Odyssey!')),
