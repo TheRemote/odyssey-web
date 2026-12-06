@@ -175,7 +175,7 @@ From the user's Overworld finds ((199, 165), (215-216, 168), (223, 168)):
   (Bridge of Doom (11, 21)). Plain water on fg is removed.
 - **A straight shore piece with land on a second side too** (The Crags (36, 81): an 11 with land
   below it): the outer corner (18). Only where that land is the same ground as the bank it already
-  faces and goes two tiles deep (or a cliff's trim is drawn on fg there) - bridges and the banks
+  faces and runs five tiles back - a bridge (Assault Point's stone one is two wide) and the banks
   between streams are not corners.
 - **Water left unedged where the shore around it is edged** (Below the Wishing Well): under a
   bridge or decoration within two tiles of a drawn shore piece, or plain water between two drawn

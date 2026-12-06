@@ -797,15 +797,30 @@ export function scanMaps(maps, {only = null} = {}) {
         const offMap = (BANK_DIRS[t.ground] ?? []).some(
           ([dx, dy]) => x + dx < 0 || y + dy < 0 || x + dx >= m.width || y + dy >= m.height,
         );
-        const w = SHORE.has(t.ground) && !t.bg1 && !offMap ? want() : null;
-        if (w && w[1] && t.ground2)
+        // (with a rail or decoration on bg1, the piece goes under it on ground2: City of Crendale
+        // (10, 4), a bridge's end)
+        const w = SHORE.has(t.ground) && !(t.bg1 && t.ground2) && !offMap ? want() : null;
+        // the ground: the land on the side the piece banks toward (the grass, not the bridge's planks)
+        const bankLand = () => {
+          for (const [dx, dy] of BANK_DIRS[t.ground] ?? []) if (land(dx, dy)) return land(dx, dy);
+          return w[1];
+        };
+        if (w && w[1] && t.bg1)
           changes.push(
-            {field: 'ground', from: t.ground, to: w[1]},
+            {field: 'ground', from: t.ground, to: bankLand()},
+            {field: 'ground2', from: 0, to: t.ground},
+          );
+        else if (w && w[1] && t.ground2)
+          changes.push(
+            {field: 'ground', from: t.ground, to: bankLand()},
             {field: 'ground2', from: t.ground2, to: t.ground},
             {field: 'bg1', from: 0, to: t.ground2},
           );
         else if (w && w[1])
-          changes.push({field: 'ground', from: t.ground, to: w[1]}, {field: 'bg1', from: 0, to: t.ground});
+          changes.push(
+            {field: 'ground', from: t.ground, to: bankLand()},
+            {field: 'bg1', from: 0, to: t.ground},
+          );
         else if (!w)
           for (const f of ['bg1', 'ground2']) {
             const v = t[f];
@@ -830,9 +845,9 @@ export function scanMaps(maps, {only = null} = {}) {
                 ([px, py]) =>
                   land(px, py) &&
                   family(land(px, py)) === own &&
-                  // two deep (a bridge is one tile with plain water past it); a cliff's trim drawn on
-                  // fg over the water there counts (The Crags (36, 83))
-                  (land(2 * px, 2 * py) || !!T.get(`${x + 2 * px},${y + 2 * py}`)?.fg1),
+                  // a bank, not a bridge: land five tiles back (a bridge, however wide, has water just
+                  // past it - Assault Point's stone bridge)
+                  [2, 3, 4, 5].every(k => land(k * px, k * py)),
               );
               if (sides.length !== 1 || land(-sx, -sy) || land(-sides[0][0], -sides[0][1])) continue;
               const [vy, hx] = sx ? [sides[0], [sx, sy]] : [[sx, sy], sides[0]];
@@ -1274,6 +1289,15 @@ export function scanMaps(maps, {only = null} = {}) {
         if (want[1]) changes.push({field: 'bg1', from: 0, to: want[1]});
         if (changes.length) found.push({map: id, kind: 'edge', x: t.x, y: t.y, changes});
       }
+    }
+  }
+  // One finding per tile and kind (two rules can name the same tile; applying both would fail)
+  {
+    const seen = new Set();
+    for (let i = 0; i < found.length; i++) {
+      const k = `${found[i].map},${found[i].kind},${found[i].x},${found[i].y}`;
+      if (seen.has(k)) found.splice(i--, 1);
+      else seen.add(k);
     }
   }
   // Areas: findings of one kind on one map within 3 tiles of each other.
