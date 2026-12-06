@@ -751,7 +751,38 @@ export function scanMaps(maps, {only = null} = {}) {
         // drawn piece moves to bg1 over the land's ground, whatever the run. With no land: plain
         // water, only on its own (a channel drawn so all the way down is deliberate).
         // (a decoration on ground2 moves up to bg1, the piece goes under it on ground2)
-        const w = SHORE.has(t.ground) && !t.bg1 ? want() : null;
+        // (not where the piece banks on land off the map's edge: nothing to judge it by - Hallowed
+        // Souls' pool against the map's left edge was right)
+        const BANK_DIRS = {
+          2: [
+            [0, -1],
+            [-1, 0],
+          ],
+          3: [[0, -1]],
+          4: [
+            [0, -1],
+            [1, 0],
+          ],
+          9: [[-1, 0]],
+          11: [[1, 0]],
+          16: [
+            [0, 1],
+            [-1, 0],
+          ],
+          17: [[0, 1]],
+          18: [
+            [0, 1],
+            [1, 0],
+          ],
+          555: [[1, 1]],
+          556: [[-1, 1]],
+          562: [[1, -1]],
+          563: [[-1, -1]],
+        };
+        const offMap = (BANK_DIRS[t.ground] ?? []).some(
+          ([dx, dy]) => x + dx < 0 || y + dy < 0 || x + dx >= m.width || y + dy >= m.height,
+        );
+        const w = SHORE.has(t.ground) && !t.bg1 && !offMap ? want() : null;
         if (w && w[1] && t.ground2)
           changes.push(
             {field: 'ground', from: t.ground, to: w[1]},
