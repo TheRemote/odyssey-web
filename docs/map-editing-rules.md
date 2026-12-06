@@ -147,6 +147,10 @@ Fill the **whole connected region by continuing what is drawn, straight**:
 - Only where it continues what is drawn: the same piece beside it along its line; a corner piece
   only between two pieces. The corner joining a new wall to a drawn one (949 where a 945 face
   meets a 944 top, Glacial Dungeon (27, 36)) is learned from the pieces on its neighbours.
+- Only **wall runs along the void, three or more long, that join a drawn edge piece or the map's
+  edge at an end**, on tiles with nothing drawn (fg1 included). Everything else this scan proposed
+  was noise or wrong: blocks hanging in the void, a second wall stacked on a drawn one, stubs,
+  pieces on a dock, a pool cut into a beach, duplicates of walls drawn on fg1.
 - A map's edge does not stop a line: the tile off the map is taken to mirror the one inside.
 
 ## The map-fix tools

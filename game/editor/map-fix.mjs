@@ -583,7 +583,8 @@ export function scanMaps(maps, {only = null} = {}) {
       // the rest use - never taking a piece away, never on an animated tile
       // Only where both overlay slots are empty: swapping a piece for another variant changed
       // nothing visible in trials, or broke a shore that was drawn its own way.
-      if (!t.bg2 && !t.ground2 && !t.bg1) {
+      // (and not where fg1 already draws the edge, over the player: the castles' walls)
+      if (!t.bg2 && !t.ground2 && !t.bg1 && !t.fg1) {
         // The exact situation (8 neighbours) if it is common enough, else the 4 sides alone.
         const k8 = situation(T, t),
           want = (k8 && (drawnAs.get(k8)?.size ? consensusOr(k8) : null)) ?? consensus(situation(T, t, true));
@@ -719,7 +720,69 @@ export function scanMaps(maps, {only = null} = {}) {
               [0, 1],
               [0, -1],
             ].filter(([dx, dy]) => pieced(f.x + dx, f.y + dy)).length >= 2;
+        // (not a second wall beside a drawn one: a run of proposals along one axis next to the same
+        // piece drawn across the other - wall tops stacked on wall tops, Glacial Dungeon)
+        const drawnSame = (dx, dy) =>
+          [T.get(`${f.x + dx},${f.y + dy}`)].some(n => n && [n.bg1, n.fg1, n.ground2].includes(v));
+        const runH = at.get(`${f.x - 1},${f.y}`) === v || at.get(`${f.x + 1},${f.y}`) === v,
+          runV = at.get(`${f.x},${f.y - 1}`) === v || at.get(`${f.x},${f.y + 1}`) === v,
+          drawnH = drawnSame(-1, 0) || drawnSame(1, 0),
+          drawnV = drawnSame(0, -1) || drawnSame(0, 1);
+        if (!SHORE.has(v) && ((runH && drawnV) || (runV && drawnH))) drop.add(f);
+        // (a lone tile only to close a gap of one in a drawn line: alone it stuck out as a stub)
+        const hole = (drawnSame(-1, 0) && drawnSame(1, 0)) || (drawnSame(0, -1) && drawnSame(0, 1));
+        if (!SHORE.has(v) && !runH && !runV && !hole) drop.add(f);
         if (!ok) drop.add(f);
+      }
+      // Only wall runs along the void, three or more long (like the Glacial Dungeon wall at
+      // (28-35, 36)): every shorter or water-bank edge proposal shown was noise or wrong - blocks in
+      // the void, pieces on a dock, a pool cut into a beach (gap fills handle shores).
+      const kept = mine.filter(f => !drop.has(f));
+      const keptAt = new Map(kept.map(f => [`${f.x},${f.y}`, pieceOf(f)])),
+        runs = [];
+      for (const f of kept) {
+        const v = pieceOf(f);
+        if (SHORE.has(v)) {
+          drop.add(f);
+          continue;
+        }
+        let n = 1;
+        for (const [dx, dy] of [
+          [1, 0],
+          [0, 1],
+        ]) {
+          let run = 1;
+          for (let k = 1; keptAt.get(`${f.x + k * dx},${f.y + k * dy}`) === v; k++) run++;
+          for (let k = 1; keptAt.get(`${f.x - k * dx},${f.y - k * dy}`) === v; k++) run++;
+          n = Math.max(n, run);
+        }
+        if (n < 3) drop.add(f);
+        runs.push(f);
+      }
+      // ...and a run must join something at an end: a drawn edge piece, or the map's edge (a run
+      // ending in the open was a block hanging in the void, or a shadow no one could see).
+      const groups = new Map();
+      for (const f of runs) {
+        if (drop.has(f)) continue;
+        const v = pieceOf(f),
+          horiz = keptAt.get(`${f.x - 1},${f.y}`) === v || keptAt.get(`${f.x + 1},${f.y}`) === v;
+        const [dx, dy] = horiz ? [1, 0] : [0, 1];
+        let a = 0;
+        while (keptAt.get(`${f.x - (a + 1) * dx},${f.y - (a + 1) * dy}`) === v) a++;
+        const sx = f.x - a * dx,
+          sy = f.y - a * dy,
+          k = `${sx},${sy},${horiz}`;
+        if (!groups.has(k)) {
+          let len = 1;
+          while (keptAt.get(`${sx + len * dx},${sy + len * dy}`) === v) len++;
+          const joins = (x, y) => {
+            if (x < 0 || y < 0 || x >= m.width || y >= m.height) return true;
+            const n = T.get(`${x},${y}`);
+            return !!n && [n.ground2, n.bg1, n.fg1].some(edgePiece);
+          };
+          groups.set(k, joins(sx - dx, sy - dy) || joins(sx + len * dx, sy + len * dy));
+        }
+        if (!groups.get(k)) drop.add(f);
       }
       for (let i = found.length - 1; i >= 0; i--) if (drop.has(found[i])) found.splice(i, 1);
     }
