@@ -75,7 +75,7 @@ export async function gameRoutes(ctx, h) {
       // (nothing was executed: the answer changes nothing, so its commit - which still publishes it -
       // needs a rollback copy of this player alone, not of everyone online: a refused step, sent at
       // a walker's pace by every client, copied every player's session)
-      if (!executed) execute(() => result, {scope: [data.sessionId], lazySave: true, areas: []});
+      if (!executed) execute(() => result, {scope: [data.sessionId], lazySave: true, areas: [], light: true});
       // An NPC click's menu (world merge) rides on the ack: it is for the clicking player only.
       return json(200, {
         type: 'ack',
@@ -211,6 +211,7 @@ export async function gameRoutes(ctx, h) {
         ? {
             scope: [data.sessionId],
             lazySave: true,
+            light: true,
             areas: combatEngine
               .areasInSight(session.state.mapId, session.state.x, session.state.y, 14)
               .map(a => a.id),

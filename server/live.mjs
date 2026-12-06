@@ -2,6 +2,7 @@
 // each player is sent.
 import {LiveServer} from '../game/live/live-server.mjs';
 import {SCRIPT_MINUTE_MS} from '../game/world/events.mjs';
+import {LEASH} from '../game/monsters/motion.mjs';
 
 // Called once by createServer (server.mjs), when everything else exists.
 export function setupLive(ctx) {
@@ -134,7 +135,14 @@ export function setupLive(ctx) {
           for (const r of results.values()) r.monsterAttacks = attacks;
           return results;
         };
-        const online = {scope: [...ctx.liveRuntime.clients.keys()]};
+        // The tick's rollback copy: the monster areas within sight and leash of a player online (the
+        // only ones the frame advances), not every area of the world 20 times a second.
+        const near = new Set();
+        for (const id of ctx.liveRuntime.clients.keys()) {
+          const st = sessions.get(id)?.state;
+          if (st) for (const a of combatEngine.areasInSight(st.mapId, st.x, st.y, 2 * LEASH)) near.add(a.id);
+        }
+        const online = {scope: [...ctx.liveRuntime.clients.keys()], areas: [...near]};
         if (groups.size)
           perf.timed(`game tick (${online.scope.length} online)`, () => {
             try {

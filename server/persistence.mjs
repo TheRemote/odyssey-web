@@ -324,12 +324,18 @@ function flushLazySave(self) {
 // Every change runs inside commit: a copy of what it may touch is taken first, the change runs,
 // what changed is saved (the save journal) and published to the players; if anything throws,
 // the copy is put back and the error passes on (nothing is saved or published).
-function commit(self, id, mutate, commandId = null, {scope, lazySave = false, areas = null} = {}) {
+function commit(
+  self,
+  id,
+  mutate,
+  commandId = null,
+  {scope, lazySave = false, areas = null, light = false} = {},
+) {
   const {combatEngine, randomReplay} = self.ctx;
   const {inScope, scopedAccounts} = commitScope(self, id, scope);
   const outside = scopeGuard(self, inScope, scopedAccounts);
   const outsideBefore = outside?.();
-  const previous = takeSnapshot(self, inScope, scopedAccounts, areas);
+  const previous = takeSnapshot(self, inScope, scopedAccounts, areas, light);
   let result;
   self.ctx.randomDraws = [];
   try {
@@ -383,12 +389,14 @@ function scopeGuard(self, inScope, scopedAccounts) {
 }
 
 // A copy of what the commit may change (only the areas a plain step can touch, when given).
-function takeSnapshot(self, inScope, scopedAccounts, areas) {
+// areas: the monster areas the change can reach (others are not copied); light: a plain step or a
+// no-op reply, which changes no guild, ground item, door, script flag or setting either.
+function takeSnapshot(self, inScope, scopedAccounts, areas, light = false) {
   const {combatEngine, sharedAccounts} = self.ctx;
   const previous = {
     sessions: [...self.sessions]
       .filter(([sid]) => !inScope || inScope.has(sid))
-      .map(([sid, s]) => [sid, snapshotSession(self, s, !!areas)]),
+      .map(([sid, s]) => [sid, snapshotSession(self, s, light)]),
     shared: {
       maps: areas
         ? {
@@ -401,18 +409,18 @@ function takeSnapshot(self, inScope, scopedAccounts, areas) {
           }
         : structuredClone(combatEngine.shared.maps),
       parameters: structuredClone(combatEngine.shared.parameters),
-      // (a plain step - areas given - changes no guild, ground item, door, script flag or setting:
+      // (a light commit - a plain step - changes no guild, ground item, door, script flag or setting:
       // those whole-world copies were most of a step's cost; they are left as they are on rollback)
-      guilds: areas ? null : combatEngine.shared.guilds.serialize(),
+      guilds: light ? null : combatEngine.shared.guilds.serialize(),
       mapTicks: structuredClone(combatEngine.shared.mapTicks),
       ground: {
-        maps: areas ? null : structuredClone(combatEngine.shared.ground.maps),
+        maps: light ? null : structuredClone(combatEngine.shared.ground.maps),
         now: combatEngine.shared.ground.now,
         rng: combatEngine.shared.ground.rng,
         resetTime: combatEngine.shared.ground.resetTime,
       },
       doors: {
-        maps: areas ? null : structuredClone(combatEngine.shared.doors.maps),
+        maps: light ? null : structuredClone(combatEngine.shared.doors.maps),
         now: combatEngine.shared.doors.now,
         rng: combatEngine.shared.doors.rng,
         listeners: [],
@@ -430,8 +438,8 @@ function takeSnapshot(self, inScope, scopedAccounts, areas) {
               },
             ])
         : null,
-      scriptFlags: areas ? null : structuredClone(combatEngine.scriptFlags ?? {}),
-      scriptIni: areas ? null : structuredClone(combatEngine.scriptIni ?? {}),
+      scriptFlags: light ? null : structuredClone(combatEngine.scriptFlags ?? {}),
+      scriptIni: light ? null : structuredClone(combatEngine.scriptIni ?? {}),
       outdoorLight: combatEngine.outdoorLight ?? 0,
     },
   };

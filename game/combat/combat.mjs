@@ -34,12 +34,25 @@ function areasNear(map, x1, y1, x2, y2) {
         }
     areaIndexes.set(list, index);
   }
-  const found = new Set();
-  for (let by = Math.floor(y1 / AREA_BLOCK); by <= Math.floor(y2 / AREA_BLOCK); by++)
-    for (let bx = Math.floor(x1 / AREA_BLOCK); bx <= Math.floor(x2 / AREA_BLOCK); bx++)
-      for (const a of index.get(bx * 65536 + by) ?? [])
-        if (a.x1 <= x2 && a.x2 >= x1 && a.y1 <= y2 && a.y2 >= y1) found.add(a);
-  return found.size < 2 ? [...found] : [...found].sort((p, q) => p.ordinal - q.ordinal);
+  // The areas touching these blocks, de-duplicated and in order, remembered per block rectangle
+  // (a few hundred per map); each call keeps only those overlapping its exact rectangle.
+  const bx1 = Math.floor(x1 / AREA_BLOCK),
+    by1 = Math.floor(y1 / AREA_BLOCK),
+    bx2 = Math.floor(x2 / AREA_BLOCK),
+    by2 = Math.floor(y2 / AREA_BLOCK),
+    key = `${bx1},${by1},${bx2},${by2}`;
+  index.candidates ??= new Map();
+  let candidates = index.candidates.get(key);
+  if (!candidates) {
+    const found = new Set();
+    for (let by = by1; by <= by2; by++)
+      for (let bx = bx1; bx <= bx2; bx++) for (const a of index.get(bx * 65536 + by) ?? []) found.add(a);
+    candidates = [...found].sort((p, q) => p.ordinal - q.ordinal);
+    index.candidates.set(key, candidates);
+  }
+  const out = [];
+  for (const a of candidates) if (a.x1 <= x2 && a.x2 >= x1 && a.y1 <= y2 && a.y2 >= y1) out.push(a);
+  return out;
 }
 
 export class SourceCombat {

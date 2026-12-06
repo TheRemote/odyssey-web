@@ -6,6 +6,15 @@ const seen = (me, mapId, x, y) =>
   me.state.mapId === mapId &&
   (!Number.isInteger(x) || !Number.isInteger(y) || inSight(me.state.x, me.state.y, x, y));
 // One server clock and bounded, same-origin push connections. No client clock input.
+// Where a step's onlookers may see its player: the tile and the four beside it.
+const NEAR_OFFSETS = Object.freeze([
+  [0, 0],
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
+]);
+
 export class LiveServer {
   // leaveGrace: a player whose last stream closes stays in the world this long (ms), so
   // a reconnect (network blip, resynchronisation) keeps its slot without leaving and
@@ -262,14 +271,10 @@ export class LiveServer {
       for (const d of r?.deliveries ?? []) named.add(d.player);
       if (r?.tell) named.add(r.tell.recipient?.id);
     }
+    // (players on other maps first: nothing to work out; the offsets made once, not per client)
     const near = me =>
-      [
-        [0, 0],
-        [1, 0],
-        [-1, 0],
-        [0, 1],
-        [0, -1],
-      ].some(([dx, dy]) => seen(me, actor.state.mapId, actor.state.x + dx, actor.state.y + dy));
+      me.state.mapId === actor.state.mapId &&
+      NEAR_OFFSETS.some(([dx, dy]) => seen(me, actor.state.mapId, actor.state.x + dx, actor.state.y + dy));
     // A plain step (marked stepOnly by the move route: nothing said, shown or delivered to anyone
     // else) goes to its player now; onlookers are brought up to date together within 50 ms
     // (deferPeers) - in a crowd every step rebuilt every onlooker's view at once. Every other
