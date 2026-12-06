@@ -131,17 +131,36 @@ function findNextStep() {
 // leave the path (at most every 0.7 s).
 let followed = {quest: 0, steps: 0};
 
+// How far into the way the player's stretch of it goes: up to where it first leaves this map or
+// something is to be done there. A way that leaves and comes back here later (going for a missing
+// item) passes the same tiles again near its end; only this stretch counts as where they are.
+function stretchEnd(route, mapId) {
+  const path = route.path,
+    stops = new Set(
+      (route.notes ?? []).filter(n => n.at && !['warp', 'edge'].includes(n.kind)).map(n => n.at.join(':')),
+    );
+  let k = 0;
+  for (; k < path.length && k < 400 && path[k][0] === mapId; k++)
+    if (stops.has(path[k].join(':'))) return k + 1;
+  return k;
+}
+
 function trimRoute() {
   if (!ui.questRoute?.path || !ui.current) return;
   const s = ui.current.state,
-    i = ui.questRoute.path.findIndex(([m, x, y]) => m === s.mapId && x === s.x && y === s.y);
+    end = stretchEnd(ui.questRoute, s.mapId),
+    near = ui.questRoute.path.slice(0, end + 1),
+    i = near.findIndex(([m, x, y]) => m === s.mapId && x === s.x && y === s.y);
   // What to do here (pick up a key, use it on a door, step on a script tile, defeat a monster):
-  // told once, when the player reaches that point of the way or the tile before it.
+  // told once, when the player reaches that point of the way or the tile before it - only for
+  // this stretch of the way (a door it comes back to after an errand isn't for now).
+  const here = new Set(near.map(q => q.join(':')));
   for (const n of ui.questRoute.notes ?? []) {
     const [m, x, y] = n.at ?? [];
     const key = `${n.kind}:${m}:${x}:${y}`;
     if (
       !ui.questRoute.told.has(key) &&
+      (here.has(`${m}:${x}:${y}`) || !ui.questRoute.path.some(q => q.join(':') === `${m}:${x}:${y}`)) &&
       m === s.mapId &&
       Math.abs(x - s.x) + Math.abs(y - s.y) <= 1 &&
       n.text
@@ -171,19 +190,11 @@ function trimRoute() {
       // Join the line along tiles (it was drawn straight to its nearest point: often diagonally,
       // which no one can walk): of its points within 4 tiles, the one cheapest to walk to for the
       // way it saves. None reachable in a short walk: the server is asked for a new way.
-      // Only within the stretch of the way the player is on: up to where it first leaves this map
-      // or something is to be done (a way that comes back here later - after going for a missing
-      // item - was joined at its end, skipping the errand).
-      const path = ui.questRoute.path,
-        stops = new Set(
-          (ui.questRoute.notes ?? [])
-            .filter(n => n.at && !['warp', 'edge'].includes(n.kind))
-            .map(n => n.at.join(':')),
-        );
+      const path = ui.questRoute.path;
       let join = null;
-      for (let k = 0; k < path.length && k < 400 && path[k][0] === s.mapId; k++) {
+      // Only within the stretch of the way the player is on (stretchEnd).
+      for (let k = 0; k < end; k++) {
         const [, px, py] = path[k];
-        if (k > 0 && stops.has(path[k - 1].join(':'))) break;
         if (Math.max(Math.abs(px - s.x), Math.abs(py - s.y)) > 4) continue;
         const walk = shortWalk(ui.current.map, s.mapId, s.x, s.y, px, py, 10, s.hp);
         if (walk && (!join || walk.length - k < join.walk.length - join.k)) join = {k, walk};
