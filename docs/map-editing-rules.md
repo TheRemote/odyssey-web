@@ -17,13 +17,30 @@ mistakes; follow them for every map edit, by hand or by script.
 | Field | Drawn | Use |
 |---|---|---|
 | `ground` | always | the base tile |
-| `ground2` | always | an overlay from its **own sheet** (`art.overlays`): `ground2 3` is *water*, not an edge |
+| `ground2` | always, under `bg1` | a **second steady overlay** — the same pieces as `bg1` (black clear), drawn first |
 | `bg1` | always (frame 0) | the scenery/edge overlay to use |
 | `bg2` | **animation frame 1** — alternates with `bg1` (`public/map-animation.mjs`) | only for a deliberate two-frame animation (e.g. the 209/210 orbs). A piece on `bg2` alone, or stacked on `bg1` here, **blinks** |
 | `fg1` / `fg2` | over the player, same frame rule as bg | roofs, treetops |
 
-So a tile has **one** steady scenery slot (`bg1`). If it is taken, do not stack a second piece on
-`bg2`; change the shape instead (see below).
+So a tile has **two** steady overlay slots: `ground2` (lower) and `bg1` (upper). Two pieces that
+must both show go one in each. `bg2` is never a third slot: the renderer draws `bg1` *or* `bg2`
+(`public/map-animation.mjs`, `public/client/viewport.mjs` drawBlockTiles), so anything on `bg2`
+alternates with `bg1`.
+
+### Stacking pieces (as the Mouth of the Abyss was finished by hand)
+
+- **Where two edges meet on one tile**, put one on `ground2` and the other on `bg1`, over the
+  ground that should show through their clear parts. The Abyss's sand tip corners (51, 6) and
+  (56, 6): `ground 0` (the void, black behind) + `ground2 23` (the sand-against-void jagged edge)
+  + `bg1 4` / `bg1 2` (the shore corner, land N+E / N+W). The sand edge and the shore join
+  smoothly instead of one replacing the other.
+- **On an animated tile** (bg1/bg2 = the two frames of something, like the 209/210 orbs), a
+  steady piece goes on `ground2`, never on `bg1` or `bg2`: replacing a frame makes the animated
+  thing blink off every other frame (the Abyss orbs at (50, 6) and (57, 6) did, with the shore
+  corner on bg1 and the orb on bg2 alone).
+- **Corner pieces complete the outline**: wherever the outline turns, the inner/outer corner piece
+  (2/4/16/18, 555/556/562/563) goes on that tile, stacked with whatever else it needs, so the
+  bank is unbroken from side to side.
 
 ## Water edges
 
