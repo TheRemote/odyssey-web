@@ -67,6 +67,23 @@ piece in.
    `ls -la` the data directory: every file must still be `odyssey:odyssey`.
 4. Copy the installed content to the local server (8091).
 
+## The map-fix tools
+
+- `tools/map_fix_live.sh pull <dir>` — the live content to work on (with its sha).
+- `node tools/map_fix.mjs scan <dir> [--maps 1,203]` — numbered proposals: `edge` (land beside
+  water with no edge piece, only on grounds that are usually edged and where the water does not
+  already draw its bank), `hole` (a small blank pocket inside drawn tiles), `blink` (a piece alone
+  on `bg2`), `neck` (land one tile wide between water: reported only).
+- `uv run --with playwright python tools/map_fix_preview.py <dir> --ids …` — before/after
+  screenshots of each proposal side by side in `<dir>/report.html`.
+- `node tools/map_fix.mjs apply <dir> --ids 3,7` — only the numbers chosen after looking.
+- `tools/map_fix_live.sh install <dir> <label>` then `local <dir>`.
+
+In trials most proposals of each kind were **not** improvements: black squares are often
+deliberate (chessboards, mazes, void floors); `bg2`-only tiles are sometimes deliberate flashing
+floors (Fortress of Ice); edge pieces on beaches, snow and sand paths cut notches. So the scan finds
+and previews; a person (or Claude, looking at every before/after) picks what is clearly better.
+
 ## Moving or restitching map blocks
 
 When blocks of a stitched map move (e.g. The Wine Cellar, 203), everything that names a position
