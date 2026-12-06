@@ -1229,6 +1229,80 @@ export function scanMaps(maps, {only = null} = {}) {
         });
       }
     }
+    // Missing connectors: a shore tile whose piece leaves a land diagonal uncovered - land at a corner
+    // the piece's banks do not reach, with water (or shore) on both sides of it - gets that inner
+    // corner stacked in its free slot (Below the Wishing Well (8, 28): a 16 touching the wall at its
+    // north-east). Only where the land there is the ground the shore already banks onto.
+    {
+      const at = (x, y) => T.get(`${x},${y}`);
+      const COVERS = {
+        2: [
+          [0, -1],
+          [-1, 0],
+        ],
+        3: [[0, -1]],
+        4: [
+          [0, -1],
+          [1, 0],
+        ],
+        9: [[-1, 0]],
+        11: [[1, 0]],
+        16: [
+          [0, 1],
+          [-1, 0],
+        ],
+        17: [[0, 1]],
+        18: [
+          [0, 1],
+          [1, 0],
+        ],
+      };
+      const INNER = {'1,1': 555, '-1,1': 556, '1,-1': 562, '-1,-1': 563};
+      const solid = n =>
+        n &&
+        n.ground &&
+        family(n.ground) !== family(WATER) &&
+        ![n.bg1, n.ground2, n.fg1, n.fg2].some(v => SHORE.has(v)) &&
+        !SHORE.has(n.ground) &&
+        !watery(n) &&
+        ![n.ground2, n.bg1, n.fg1].some(edgePiece);
+      for (const t of m.tiles) {
+        const slot = SHORE.has(t.bg1) ? 'bg1' : SHORE.has(t.ground2) ? 'ground2' : null;
+        if (!slot || t.bg2 || t.fg1) continue;
+        const v = t[slot],
+          free = slot === 'bg1' ? (!t.ground2 ? 'ground2' : null) : !t.bg1 ? 'bg1' : null;
+        if (!COVERS[v] || !free) continue;
+        const banks = COVERS[v];
+        // the piece is right where it is: its bank sides are land
+        if (!banks.every(([dx, dy]) => solid(at(t.x + dx, t.y + dy)))) continue;
+        const bankGround = family(at(t.x + banks[0][0], t.y + banks[0][1]).ground);
+        const missing = [
+          [1, 1],
+          [-1, 1],
+          [1, -1],
+          [-1, -1],
+        ].filter(([dx, dy]) => {
+          // a diagonal the piece's banks do not touch
+          if (banks.some(([bx, by]) => bx === dx || by === dy)) return false;
+          const d = at(t.x + dx, t.y + dy);
+          return (
+            solid(d) &&
+            family(d.ground) === bankGround &&
+            !solid(at(t.x + dx, t.y)) &&
+            !solid(at(t.x, t.y + dy))
+          );
+        });
+        if (missing.length !== 1) continue;
+        const [dx, dy] = missing[0];
+        found.push({
+          map: id,
+          kind: 'edge',
+          x: t.x,
+          y: t.y,
+          changes: [{field: free, from: 0, to: INNER[`${dx},${dy}`]}],
+        });
+      }
+    }
     // A corner piece stacked on the same piece in the direction it banks (Gate to Babylon (1, 21)
     // over (1, 22), both 4): the lower one's bank says the upper tile is land - so the upper piece
     // is stray, where its own bank sides are land and its other sides water. It becomes land.
