@@ -22,6 +22,10 @@ const SHORE = new Set([2, 3, 4, 9, 11, 16, 17, 18, 555, 556, 562, 563]);
 const BLACK_DATA = JSON.parse(readFileSync(new URL('./black-tiles.json', import.meta.url), 'utf8'));
 const BLACK = new Map(Object.entries(BLACK_DATA.black).map(([k, v]) => [Number(k), v]));
 const BLACK_BORDER = new Map(Object.entries(BLACK_DATA.border).map(([k, v]) => [Number(k), v]));
+// Pieces that are mostly water (water-blue across 30%+ of the graphic, whichever set they belong
+// to - channel and junction pieces too): a tile carrying one is water, not land.
+const BLUE = new Map(Object.entries(BLACK_DATA.blue).map(([k, v]) => [Number(k), v]));
+const watery = n => !!n && [n.ground2, n.bg1, n.fg1, n.fg2].some(v => (BLUE.get(v) ?? 0) >= 0.3);
 const index = m => {
   const T = new Map(m.tiles.map(t => [`${t.x},${t.y}`, t]));
   T.w = m.width;
@@ -702,8 +706,10 @@ export function scanMaps(maps, {only = null} = {}) {
             n.ground &&
             n.ground !== WATER &&
             !SHORE.has(n.ground) &&
-            // (a shore piece on any layer - one on fg is still the shore: Bridge of Doom (11, 21))
-            ![n.bg1, n.ground2, n.fg1, n.fg2].some(v => SHORE.has(v))
+            // (a shore piece on any layer - one on fg is still the shore: Bridge of Doom (11, 21) -
+            // or any other water piece: Below Crendale Keep's channel junction (31, 18))
+            ![n.bg1, n.ground2, n.fg1, n.fg2].some(v => SHORE.has(v)) &&
+            !watery(n)
             ? n.ground
             : 0;
         };
@@ -1086,6 +1092,7 @@ export function scanMaps(maps, {only = null} = {}) {
         ![n.ground2, n.bg1, n.fg1].some(v => v && family(v) === family(WATER)) &&
         // (land with a cliff's or wall's trim on it meets the water with that trim, not a bank)
         ![n.ground2, n.bg1, n.fg1].some(edgePiece) &&
+        !watery(n) &&
         !SHORE.has(n.ground) &&
         !SHORE.has(n.bg1) &&
         !SHORE.has(n.ground2)
@@ -1140,7 +1147,8 @@ export function scanMaps(maps, {only = null} = {}) {
     //    the same side piece along the shore's line -> that piece on ground2, under it, over the land.
     {
       const at = (x, y) => T.get(`${x},${y}`);
-      const isLand = n => n && n.ground && n.ground !== WATER && !SHORE.has(n.bg1) && !SHORE.has(n.ground2);
+      const isLand = n =>
+        n && n.ground && n.ground !== WATER && !SHORE.has(n.bg1) && !SHORE.has(n.ground2) && !watery(n);
       const side = n => (n ? (SHORE.has(n.bg1) ? n.bg1 : SHORE.has(n.ground2) ? n.ground2 : 0) : 0);
       // the land's ground under the shore at the bridge's ends
       const SIDE_STRAIGHT_LAND = (a, b) => (a.ground !== WATER ? a.ground : b.ground);
