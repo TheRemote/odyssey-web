@@ -747,18 +747,21 @@ export function scanMaps(maps, {only = null} = {}) {
             [0, 1],
             [0, -1],
           ].filter(([dx, dy]) => T.get(`${x + dx},${y + dy}`)?.ground === t.ground).length >= 2;
-        if (SHORE.has(t.ground) && !t.bg1 && !t.ground2 && !sameGround) {
-          const w = want();
-          if (w)
-            changes.push(
-              ...(w[0]
-                ? [
-                    {field: 'ground', from: t.ground, to: w[1]},
-                    {field: 'bg1', from: 0, to: w[0]},
-                  ]
-                : [{field: 'ground', from: t.ground, to: WATER}]),
-            );
-        } else
+        // With land beside it (a pool's ring drawn with its pieces as ground, The Fishing Vault): the
+        // drawn piece moves to bg1 over the land's ground, whatever the run. With no land: plain
+        // water, only on its own (a channel drawn so all the way down is deliberate).
+        // (a decoration on ground2 moves up to bg1, the piece goes under it on ground2)
+        const w = SHORE.has(t.ground) && !t.bg1 ? want() : null;
+        if (w && w[1] && t.ground2)
+          changes.push(
+            {field: 'ground', from: t.ground, to: w[1]},
+            {field: 'ground2', from: t.ground2, to: t.ground},
+            {field: 'bg1', from: 0, to: t.ground2},
+          );
+        else if (w && w[1])
+          changes.push({field: 'ground', from: t.ground, to: w[1]}, {field: 'bg1', from: 0, to: t.ground});
+        else if (w && !sameGround && !t.ground2) changes.push({field: 'ground', from: t.ground, to: WATER});
+        else if (!w)
           for (const f of ['bg1', 'ground2']) {
             const v = t[f];
             if (!SIDE[v] || land(...SIDE[v])) continue;
