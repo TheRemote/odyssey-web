@@ -108,8 +108,16 @@ sand's banks started a row late, the void's water turned the corner a row early)
 
 ## Blocks never filled
 
-A stitched map can have a 12x12 block that was never filled (pure black beside drawn tiles, e.g.
-the corner of The Crags' pool). Fill it with what continues from its neighbours, then edge it.
+A stitched map can have 12x12 blocks that were never filled (pure black beside drawn tiles). Fill
+the **whole connected region**, not only the blocks touching drawn tiles, and **continue what
+runs into it**:
+- a real line (a wall, a cliff diagonal, a coast — drawn tiles with pieces or a ground change)
+  continues the way it repeats, with all its layers (The Crags' diagonal cliff: 743, 732 + fg 740,
+  dark 154 below, rock 718 above, one tile on each row);
+- plain ground follows the majority of its neighbours (choosing a direction per tile made
+  checkerboards; edges formed inside the fill must not start new lines);
+- then finish the edges: water beside land the world banks gets its shore pieces over the land's
+  ground, and other boundary tiles the pieces the same situation has elsewhere.
 
 ## The map-fix tools
 

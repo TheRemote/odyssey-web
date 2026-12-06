@@ -60,6 +60,38 @@ export function scanMaps(maps, {only = null} = {}) {
       }
     }
   }
+  // Which lands meet water with the shore set (water drawn with a bank): of the water tiles beside
+  // a land, how many carry a shore piece. Grass and sand are; cliffs and ice are not (their own
+  // pieces), so a shore is only drawn this way against lands the world draws it so.
+  const banks = new Map();
+  for (const [, m] of maps) {
+    const T = index(m);
+    for (const t of m.tiles) {
+      const wet = t.ground === WATER || SHORE.has(t.bg1) || SHORE.has(t.ground2);
+      if (!wet) continue;
+      const lands = new Set();
+      for (const [dx, dy] of [
+        [0, -1],
+        [1, 0],
+        [0, 1],
+        [-1, 0],
+      ]) {
+        const n = T.get(`${t.x + dx},${t.y + dy}`);
+        if (n && n.ground && n.ground !== WATER && !SHORE.has(n.bg1) && !SHORE.has(n.ground2))
+          lands.add(n.ground);
+      }
+      for (const l of lands) {
+        const e = banks.get(l) ?? {edged: 0, n: 0};
+        e.n++;
+        if (SHORE.has(t.bg1) || SHORE.has(t.ground2)) e.edged++;
+        banks.set(l, e);
+      }
+    }
+  }
+  const banked = g => {
+    const e = banks.get(g);
+    return !!e && e.n >= 20 && e.edged >= 0.5 * e.n;
+  };
   // The pieces a situation clearly calls for (6+ alike, 60%+ agreeing, some piece), or null.
   // consensusOr: for the exact situation, undefined (try the 4 sides) when too few to tell.
   const consensusOr = k => {
@@ -95,54 +127,216 @@ export function scanMaps(maps, {only = null} = {}) {
     if (only && !only.has(id)) continue;
     if (!m.tiles?.length) continue;
     const T = index(m);
-    // gap: a 12x12 block of the map never filled (black), beside drawn tiles: each of its tiles
-    // takes the ground and blocking of the nearest drawn tile (then the edge pass edges it).
-    for (let cy = 0; cy < m.height / 12; cy++)
-      for (let cx = 0; cx < m.width / 12; cx++) {
-        if (T.has(`${cx * 12},${cy * 12}`)) continue;
-        const near = new Map(),
-          q = [];
-        for (let i = 0; i < 12; i++)
-          for (const [x, y] of [
-            [cx * 12 + i, cy * 12 - 1],
-            [cx * 12 + i, cy * 12 + 12],
-            [cx * 12 - 1, cy * 12 + i],
-            [cx * 12 + 12, cy * 12 + i],
-          ]) {
-            const n = T.get(`${x},${y}`);
-            if (n && n.ground) q.push([x, y, n]);
-          }
-        if (!q.length) continue;
-        const inside = (x, y) => x >= cx * 12 && x < cx * 12 + 12 && y >= cy * 12 && y < cy * 12 + 12;
-        for (let i = 0; i < q.length; i++) {
-          const [x, y, src] = q[i];
-          for (const [dx, dy] of [
-            [1, 0],
-            [-1, 0],
+    // gap: a region of 12x12 blocks never filled (black), beside drawn tiles - all of its
+    // connected blocks, not only the first layer. Its tiles take the plain ground (no pieces) the
+    // drawn tiles around it mostly have, with their blocking; then the edge pass, worked out on
+    // the filled region, puts on the pieces the same situations have elsewhere, so the walls'
+    // and shores' edging continues along it.
+    {
+      const BW = m.width / 12,
+        BH = m.height / 12,
+        blank = (bx, by) => bx >= 0 && by >= 0 && bx < BW && by < BH && !T.has(`${bx * 12},${by * 12}`),
+        seenBlock = new Set();
+      for (let by = 0; by < BH; by++)
+        for (let bx = 0; bx < BW; bx++) {
+          if (!blank(bx, by) || seenBlock.has(`${bx},${by}`)) continue;
+          const blocks = [[bx, by]];
+          seenBlock.add(`${bx},${by}`);
+          for (let i = 0; i < blocks.length; i++)
+            for (const [dx, dy] of [
+              [1, 0],
+              [-1, 0],
+              [0, 1],
+              [0, -1],
+            ]) {
+              const nx = blocks[i][0] + dx,
+                ny = blocks[i][1] + dy;
+              if (blank(nx, ny) && !seenBlock.has(`${nx},${ny}`)) {
+                seenBlock.add(`${nx},${ny}`);
+                blocks.push([nx, ny]);
+              }
+            }
+          // The plain tiles bordering the region: what it is filled with.
+          const base = new Map();
+          for (const [cx, cy] of blocks)
+            for (let i = -1; i <= 12; i++)
+              for (const [x, y] of [
+                [cx * 12 + i, cy * 12 - 1],
+                [cx * 12 + i, cy * 12 + 12],
+                [cx * 12 - 1, cy * 12 + i],
+                [cx * 12 + 12, cy * 12 + i],
+              ]) {
+                const n = T.get(`${x},${y}`);
+                if (!n || !n.ground || n.ground2 || n.bg1 || n.bg2) continue;
+                const k = `${n.ground},${n.att}`;
+                base.set(k, (base.get(k) ?? 0) + 1);
+              }
+          const top = [...base].sort((p, q) => q[1] - p[1])[0]?.[0];
+          if (!top) continue;
+          const [ground, att] = top.split(',').map(Number);
+          // Continue the pattern the border follows, decided tile by tile (a big gap has many
+          // borders): filling inward from the drawn tiles, each gap tile looks along each direction
+          // at the two known tiles behind it; where they match, the border repeats that way, so it
+          // takes the nearer one (all its layers) - a match on a feature (pieces, or a ground
+          // change) before plain ground. A diagonal cliff, a straight wall, the grounds either side
+          // all carry on through it.
+          const V = new Map(T);
+          const filled = [];
+          for (const [cx, cy] of blocks)
+            for (let j = 0; j < 12; j++) for (let i = 0; i < 12; i++) filled.push([cx * 12 + i, cy * 12 + j]);
+          const plain = {ground, ground2: 0, bg1: 0, bg2: 0, fg1: 0, fg2: 0, att};
+          const known = (x, y) => {
+            const q = V.get(`${x},${y}`);
+            return q && q.ground && (q.att === 0 || q.att === 1) ? q : null;
+          };
+          const same = (p, q) =>
+            p.ground === q.ground &&
+            p.ground2 === q.ground2 &&
+            p.bg1 === q.bg1 &&
+            p.bg2 === q.bg2 &&
+            p.fg1 === q.fg1 &&
+            p.fg2 === q.fg2 &&
+            p.att === q.att;
+          const featured = q =>
+            !!(q.ground2 || q.bg1 || q.fg1) ||
+            [
+              [1, 0],
+              [-1, 0],
+              [0, 1],
+              [0, -1],
+            ].some(([dx, dy]) => {
+              const o = V.get(`${q.x + dx},${q.y + dy}`);
+              return o && o.ground && o.ground !== q.ground;
+            });
+          const DIRS = [
+            [1, 1],
+            [-1, 1],
+            [1, -1],
+            [-1, -1],
             [0, 1],
+            [1, 0],
             [0, -1],
-          ]) {
-            const k = `${x + dx},${y + dy}`;
-            if (!inside(x + dx, y + dy) || near.has(k)) continue;
-            near.set(k, src);
-            q.push([x + dx, y + dy, src]);
+            [-1, 0],
+          ];
+          const todo = new Set(filled.map(([x, y]) => `${x},${y}`));
+          let layer = filled.filter(([x, y]) => DIRS.some(([dx, dy]) => known(x - dx, y - dy)));
+          while (layer.length) {
+            const placed = [];
+            for (const [x, y] of layer) {
+              // A feature continues the way it repeats; plain ground follows the majority of the
+              // known tiles beside it (a tie-break between directions made checkerboards).
+              let pick = null;
+              // (only real lines: from drawn tiles, or tiles that continued this same line)
+              const line = (q, dx, dy) =>
+                T.get(`${q.x},${q.y}`) === q ? featured(q) : q.dir === `${dx},${dy}`;
+              for (const [dx, dy] of DIRS) {
+                const a = known(x - dx, y - dy),
+                  b = known(x - 2 * dx, y - 2 * dy);
+                if (a && b && same(a, b) && line(a, dx, dy) && line(b, dx, dy)) {
+                  pick = {src: a, dir: `${dx},${dy}`};
+                  break;
+                }
+              }
+              if (!pick) {
+                const votes = new Map();
+                for (const [dx, dy] of [
+                  [0, 1],
+                  [1, 0],
+                  [0, -1],
+                  [-1, 0],
+                ]) {
+                  const a = known(x - dx, y - dy);
+                  if (!a) continue;
+                  const k = `${a.ground},${a.att}`;
+                  votes.set(k, (votes.get(k) ?? 0) + 1);
+                }
+                const top = [...votes].sort((p, q) => q[1] - p[1])[0]?.[0];
+                if (top) {
+                  const [g, at] = top.split(',').map(Number);
+                  pick = {src: {ground: g, ground2: 0, bg1: 0, bg2: 0, fg1: 0, fg2: 0, att: at}};
+                }
+              }
+              placed.push([x, y, pick ? {...pick.src, dir: pick.dir} : plain]);
+            }
+            for (const [x, y, src] of placed) {
+              V.set(`${x},${y}`, {...src, x, y, ...(src.dir ? {} : {dir: undefined})});
+              todo.delete(`${x},${y}`);
+            }
+            layer = [...todo]
+              .map(k => k.split(',').map(Number))
+              .filter(([x, y]) => DIRS.some(([dx, dy]) => known(x - dx, y - dy)));
+          }
+          // Finishing: water in the fill beside land the world banks gets its shore piece (by where
+          // the land is: side, outer corner, inner corner) over the land's ground; then a filled
+          // tile on a boundary with nothing on it gets the pieces the world gives that situation.
+          {
+            const isLand = (x, y) => {
+              const n = V.get(`${x},${y}`);
+              return n && n.ground && n.ground !== WATER && !SHORE.has(n.bg1) && !SHORE.has(n.ground2)
+                ? n.ground
+                : 0;
+            };
+            const plan = [];
+            for (const [x, y] of filled) {
+              const t = V.get(`${x},${y}`);
+              if (t.ground !== WATER || t.ground2 || t.bg1 || t.bg2) continue;
+              const N = isLand(x, y - 1),
+                E = isLand(x + 1, y),
+                S = isLand(x, y + 1),
+                W = isLand(x - 1, y);
+              const NE = isLand(x + 1, y - 1),
+                SE = isLand(x + 1, y + 1),
+                SW = isLand(x - 1, y + 1),
+                NW = isLand(x - 1, y - 1);
+              let piece = 0;
+              if (N && W) piece = 2;
+              else if (N && E) piece = 4;
+              else if (S && W) piece = 16;
+              else if (S && E) piece = 18;
+              else if (N) piece = 3;
+              else if (S) piece = 17;
+              else if (W) piece = 9;
+              else if (E) piece = 11;
+              else if (SE) piece = 555;
+              else if (SW) piece = 556;
+              else if (NE) piece = 562;
+              else if (NW) piece = 563;
+              const land = N || E || S || W || SE || SW || NE || NW;
+              if (piece && banked(land)) plan.push([x, y, piece, land]);
+            }
+            for (const [x, y, piece, land] of plan)
+              V.set(`${x},${y}`, {...V.get(`${x},${y}`), bg1: piece, ground: land});
+          }
+          for (const [x, y] of filled) {
+            const t = V.get(`${x},${y}`);
+            if (!t.ground2 && !t.bg1 && !t.bg2) {
+              const k8 = situation(V, t),
+                want =
+                  (k8 && (drawnAs.get(k8)?.size ? consensusOr(k8) : null)) ??
+                  consensus(situation(V, t, true));
+              if (want) V.set(`${x},${y}`, {...t, ground2: want.pieces[0], bg1: want.pieces[1]});
+            }
+          }
+          for (const [x, y] of filled) {
+            const t = V.get(`${x},${y}`);
+            if (t.ground !== WATER || !(SHORE.has(t.bg1) || SHORE.has(t.ground2))) continue;
+            const land = new Map();
+            for (const [dx, dy] of ROUND) {
+              const n = V.get(`${x + dx},${y + dy}`);
+              if (n && n.ground && n.ground !== WATER) land.set(n.ground, (land.get(n.ground) ?? 0) + 1);
+            }
+            const g = [...land].sort((a, b) => b[1] - a[1])[0]?.[0];
+            if (g) V.set(`${x},${y}`, {...t, ground: g});
+          }
+          for (const [x, y] of filled) {
+            const t = V.get(`${x},${y}`),
+              changes = [];
+            for (const f of ['ground', 'ground2', 'bg1', 'bg2', 'fg1', 'fg2', 'att'])
+              if (t[f]) changes.push({field: f, from: 0, to: t[f]});
+            found.push({map: id, kind: 'gap', x, y, changes, create: true, region: `${bx},${by}`});
           }
         }
-        for (const [k, src] of near) {
-          const [x, y] = k.split(',').map(Number);
-          found.push({
-            map: id,
-            kind: 'gap',
-            x,
-            y,
-            changes: [
-              {field: 'ground', from: 0, to: src.ground},
-              ...(src.att === 1 ? [{field: 'att', from: 0, to: 1}] : []),
-            ],
-            create: true,
-          });
-        }
-      }
+    }
     // Blank groups (4-connected): a pocket is at most 6 tiles and does not touch the map's edge.
     const group = new Map();
     const pocket = (x, y) => {
@@ -241,15 +435,24 @@ export function scanMaps(maps, {only = null} = {}) {
     }
   }
   // Areas: findings of one kind on one map within 3 tiles of each other.
-  const areas = [];
+  // Areas: a gap region is one; other findings of one kind on one map within 3 tiles of each other.
+  const areas = [],
+    byRegion = new Map();
   for (const f of found) {
-    let a = areas.find(
-      a =>
-        a.map === f.map &&
-        a.kind === f.kind &&
-        a.tiles.some(p => Math.abs(p.x - f.x) <= 3 && Math.abs(p.y - f.y) <= 3),
-    );
-    if (!a) areas.push((a = {map: f.map, kind: f.kind, tiles: []}));
+    let a;
+    if (f.region) {
+      const k = `${f.map}:${f.region}`;
+      a = byRegion.get(k);
+      if (!a) byRegion.set(k, (a = {map: f.map, kind: f.kind, tiles: []})) && areas.push(a);
+    } else {
+      a = areas.find(
+        a =>
+          a.map === f.map &&
+          a.kind === f.kind &&
+          a.tiles.some(p => Math.abs(p.x - f.x) <= 3 && Math.abs(p.y - f.y) <= 3),
+      );
+      if (!a) areas.push((a = {map: f.map, kind: f.kind, tiles: []}));
+    }
     a.tiles.push({x: f.x, y: f.y, changes: f.changes, ...(f.create ? {create: true} : {})});
   }
   const order = {gap: 0, under: 1, hole: 2, edge: 3, blink: 4};
