@@ -171,14 +171,24 @@ function trimRoute() {
       // Join the line along tiles (it was drawn straight to its nearest point: often diagonally,
       // which no one can walk): of its points within 4 tiles, the one cheapest to walk to for the
       // way it saves. None reachable in a short walk: the server is asked for a new way.
+      // Only within the stretch of the way the player is on: up to where it first leaves this map
+      // or something is to be done (a way that comes back here later - after going for a missing
+      // item - was joined at its end, skipping the errand).
+      const path = ui.questRoute.path,
+        stops = new Set(
+          (ui.questRoute.notes ?? [])
+            .filter(n => n.at && !['warp', 'edge'].includes(n.kind))
+            .map(n => n.at.join(':')),
+        );
       let join = null;
-      for (let k = 0; k < ui.questRoute.path.length && k < 400; k++) {
-        const [pm, px, py] = ui.questRoute.path[k];
-        if (pm !== s.mapId || Math.max(Math.abs(px - s.x), Math.abs(py - s.y)) > 4) continue;
+      for (let k = 0; k < path.length && k < 400 && path[k][0] === s.mapId; k++) {
+        const [, px, py] = path[k];
+        if (k > 0 && stops.has(path[k - 1].join(':'))) break;
+        if (Math.max(Math.abs(px - s.x), Math.abs(py - s.y)) > 4) continue;
         const walk = shortWalk(ui.current.map, s.mapId, s.x, s.y, px, py, 10, s.hp);
         if (walk && (!join || walk.length - k < join.walk.length - join.k)) join = {k, walk};
       }
-      if (join) ui.questRoute.path = [...join.walk.slice(0, -1), ...ui.questRoute.path.slice(join.k)];
+      if (join) ui.questRoute.path = [...join.walk.slice(0, -1), ...path.slice(join.k)];
       else {
         clearTimeout(routeTimer);
         routeTimer = setTimeout(fetchRoute, Math.max(0, 3000 - (performance.now() - routeAsked)));
