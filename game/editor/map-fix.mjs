@@ -25,7 +25,10 @@ const BLACK_BORDER = new Map(Object.entries(BLACK_DATA.border).map(([k, v]) => [
 // Pieces that are mostly water (water-blue across 30%+ of the graphic, whichever set they belong
 // to - channel and junction pieces too): a tile carrying one is water, not land.
 const BLUE = new Map(Object.entries(BLACK_DATA.blue).map(([k, v]) => [Number(k), v]));
-const watery = n => !!n && [n.ground2, n.bg1, n.fg1, n.fg2].some(v => (BLUE.get(v) ?? 0) >= 0.3);
+// (its ground too, at 60%+: a pond drawn with another water graphic as ground - City of Crendale)
+const watery = n =>
+  !!n &&
+  ((BLUE.get(n.ground) ?? 0) >= 0.6 || [n.ground2, n.bg1, n.fg1, n.fg2].some(v => (BLUE.get(v) ?? 0) >= 0.3));
 const index = m => {
   const T = new Map(m.tiles.map(t => [`${t.x},${t.y}`, t]));
   T.w = m.width;
@@ -689,16 +692,13 @@ export function scanMaps(maps, {only = null} = {}) {
           }
           patch = seen.size;
         }
+        const fgMoves = [];
         if (patch && patch <= 2)
           for (const f of ['fg1', 'fg2']) {
             if (t[f] === WATER) changes.push({field: f, from: t[f], to: 0});
             // (a shore piece on fg is the right piece on the wrong layer: moved down, not removed -
             // Bridge of Doom (11, 21))
-            else if (SHORE.has(t[f])) {
-              const to = !t.bg1 ? 'bg1' : !t.ground2 ? 'ground2' : null;
-              if (to && !changes.some(c => c.field === to))
-                changes.push({field: f, from: t[f], to: 0}, {field: to, from: 0, to: t[f]});
-            }
+            else if (SHORE.has(t[f])) fgMoves.push(f);
           }
         const land = (dx, dy) => {
           const n = T.get(`${x + dx},${y + dy}`);
@@ -753,6 +753,15 @@ export function scanMaps(maps, {only = null} = {}) {
           return [piece, N || E || S || W || SE || SW || NE || NW];
         };
         const SIDE = {3: [0, -1], 17: [0, 1], 9: [-1, 0], 11: [1, 0]};
+        // A shore piece on fg moves down - as the piece the land around it calls for (Bridge of Doom
+        // (11, 21): its 3 had land east too, so it becomes 4), else as it is.
+        for (const f of fgMoves) {
+          const to = !t.bg1 ? 'bg1' : !t.ground2 ? 'ground2' : null;
+          if (!to || changes.some(c => c.field === to)) continue;
+          const w = want();
+          const piece = w && [2, 3, 4, 9, 11, 16, 17, 18].includes(w[0]) ? w[0] : t[f];
+          changes.push({field: f, from: t[f], to: 0}, {field: to, from: 0, to: piece});
+        }
         // With land beside it (a pool's ring drawn with its pieces as ground, The Fishing Vault): the
         // drawn piece moves to bg1 over the land's ground, whatever the run. With no land beside it,
         // left alone (a channel drawn so, The Virtually Impossible Task (2, 0-11), is deliberate).
