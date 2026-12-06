@@ -17,7 +17,7 @@
 //   hole   a tile with no graphic at all, amid drawn tiles: the ground most common around it
 //   blink  a scenery piece on bg2 (an animation frame) with nothing on bg1: moved to bg1 - for
 //          review only (some are animations on purpose); never applied by --ids all
-//   neck   land one tile wide between water on both sides: reported, not fixed (needs reshaping)
+//   gap    a 12x12 block never filled, beside drawn tiles: the nearest tile's ground
 import fs from 'node:fs';
 import path from 'node:path';
 import {createServer} from '../server.mjs';
@@ -46,7 +46,7 @@ if (mode === 'scan') {
   const proposals = scanMaps(maps, {only});
   fs.writeFileSync(path.join(dir, 'proposals.json'), JSON.stringify(proposals, null, 1));
   const count = k => proposals.filter(p => p.kind === k);
-  for (const k of ['hole', 'edge', 'blink', 'neck'])
+  for (const k of ['gap', 'under', 'hole', 'edge', 'blink'])
     console.log(
       `${k.padEnd(5)} ${String(count(k).length).padStart(4)} areas, ${count(k).reduce((n, p) => n + p.tiles.length, 0)} tiles`,
     );

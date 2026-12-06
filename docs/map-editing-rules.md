@@ -64,6 +64,19 @@ shows through at the bank). So an edge piece **moves the shore one tile into the
 ends where the pieces begin. Lay out the land first (which tiles are land), then put pieces on the
 ring of tiles around it. Never put a piece on a tile that should look like land.
 
+**The ground under a shore piece is the land's ground** (sand under a beach's shore pieces, rock
+under a rock shore's): the piece draws the water, and its clear parts are the land's side. With
+water ground under it, blue bleeds through the corner — many beaches had that.
+
+**Each tileset has its own edges; never put the water-bank set on another one.**
+- *Mountain / cliff against water*: the cliff meets the water directly — the cliff-shore pieces
+  (743 / 732 on the diagonal) sit on the **water** tiles, the cliff tiles carry nothing. That is
+  correct as it is (The Crags' stepped shore).
+- *Ice against water*: ice (770) uses its own pieces on **ground2** — 790 on ice with water to the
+  east, 758 on water with ice to the north, and its own corners. Fix ice edges by completing that
+  set where it is missing, not by laying water-bank pieces over the ice.
+- When unsure which set a shore uses, look at the same shore where it is drawn right and copy it.
+
 Sand-against-void uses other pieces: 23 sand with a jagged void edge on top, 22 / 24 its left /
 right ends. Render a piece before using it if unsure:
 `assets/tiles_rsc.png`, tile v at x = ((v-1) % 7)·32, y = floor((v-1) / 7)·32.
@@ -93,13 +106,20 @@ sand's banks started a row late, the void's water turned the corner a row early)
    `ls -la` the data directory: every file must still be `odyssey:odyssey`.
 4. Copy the installed content to the local server (8091).
 
+## Blocks never filled
+
+A stitched map can have a 12x12 block that was never filled (pure black beside drawn tiles, e.g.
+the corner of The Crags' pool). Fill it with what continues from its neighbours, then edge it.
+
 ## The map-fix tools
 
 - `tools/map_fix_live.sh pull <dir>` — the live content to work on (with its sha).
-- `node tools/map_fix.mjs scan <dir> [--maps 1,203]` — numbered proposals: `edge` (land beside
-  water with no edge piece, only on grounds that are usually edged and where the water does not
-  already draw its bank), `hole` (a small blank pocket inside drawn tiles), `blink` (a piece alone
-  on `bg2`), `neck` (land one tile wide between water: reported only).
+- `node tools/map_fix.mjs scan <dir> [--maps 1,203]` (and the inspector's **Map fixes** tab) —
+  numbered proposals: `gap` (a block never filled: the nearest tile's ground), `under` (a shore
+  piece over water ground: the land's ground), `edge` (an edge tile with no piece where the same
+  situation — its ground and its neighbours' — is drawn with one almost everywhere else: that
+  piece, so each tileset keeps its own set), `hole` (a small blank pocket), `blink` (a piece alone
+  on `bg2`).
 - `uv run --with playwright python tools/map_fix_preview.py <dir> --ids …` — before/after
   screenshots of each proposal side by side in `<dir>/report.html`.
 - `node tools/map_fix.mjs apply <dir> --ids 3,7` — only the numbers chosen after looking.

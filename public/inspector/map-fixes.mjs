@@ -8,7 +8,8 @@ const KIND = {
   edge: 'Water with no shore',
   hole: 'Black hole',
   blink: 'Blinking piece',
-  neck: 'One-tile neck (by hand)',
+  gap: 'Block never filled',
+  under: 'Wrong ground under an edge',
 };
 const view = {proposals: [], kind: 'all', loading: false};
 const DISMISSED = 'inspector-mapfix-dismissed';
@@ -110,7 +111,8 @@ function picture(map, p, after) {
   const changed = new Map(p.tiles.map(t => [`${t.x},${t.y}`, t]));
   const tileAt = (x, y) => {
     const c = map.chunks.get(`${Math.floor(x / 12)},${Math.floor(y / 12)}`);
-    const v = c?.[(y % 12) * 12 + (x % 12)];
+    const v =
+      c?.[(y % 12) * 12 + (x % 12)] ?? (after && changed.has(`${x},${y}`) ? [0, 0, 0, 0, 0, 0] : null);
     if (!v) return null;
     const t = {ground: v[0], ground2: v[1], bg1: v[2], bg2: v[3], fg1: v[4], fg2: v[5]};
     if (after) for (const ch of changed.get(`${x},${y}`)?.changes ?? []) t[ch.field] = ch.to;
