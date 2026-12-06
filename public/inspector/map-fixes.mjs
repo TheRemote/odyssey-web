@@ -10,6 +10,7 @@ const KIND = {
   blink: 'Blinking piece',
   gap: 'Block never filled',
   under: 'Wrong ground under an edge',
+  stair: 'Staircase shore (by hand)',
 };
 const view = {proposals: [], kind: 'all', loading: false};
 const DISMISSED = 'inspector-mapfix-dismissed';

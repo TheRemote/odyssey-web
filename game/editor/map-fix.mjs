@@ -6,6 +6,7 @@
 //          the maps, so each tileset keeps its own edge set (ice, sand, rock, water).
 //   gap    a 12x12 block never filled (black) beside drawn tiles: the nearest tile's ground
 //   under  a shore piece over water ground (blue bleeding through its corner): the land's ground
+//   stair  a shore drawn as a staircase (a corner piece repeating diagonally): reported only
 //   hole   a small pocket of tiles with no graphic at all, inside drawn tiles: the ground around it
 //   blink  a scenery piece alone on bg2 (an animation frame): moved to bg1
 //
@@ -185,10 +186,6 @@ export function scanMaps(maps, {only = null} = {}) {
           for (const [cx, cy] of blocks)
             for (let j = 0; j < 12; j++) for (let i = 0; i < 12; i++) filled.push([cx * 12 + i, cy * 12 + j]);
           const plain = {ground, ground2: 0, bg1: 0, bg2: 0, fg1: 0, fg2: 0, att};
-          const known = (x, y) => {
-            const q = V.get(`${x},${y}`);
-            return q && q.ground && (q.att === 0 || q.att === 1) ? q : null;
-          };
           const same = (p, q) =>
             p.ground === q.ground &&
             p.ground2 === q.ground2 &&
@@ -197,74 +194,108 @@ export function scanMaps(maps, {only = null} = {}) {
             p.fg1 === q.fg1 &&
             p.fg2 === q.fg2 &&
             p.att === q.att;
-          const featured = q =>
-            !!(q.ground2 || q.bg1 || q.fg1) ||
-            [
-              [1, 0],
-              [-1, 0],
-              [0, 1],
-              [0, -1],
-            ].some(([dx, dy]) => {
-              const o = V.get(`${q.x + dx},${q.y + dy}`);
-              return o && o.ground && o.ground !== q.ground;
-            });
-          const DIRS = [
-            [1, 1],
-            [-1, 1],
-            [1, -1],
-            [-1, -1],
-            [0, 1],
+          // Fill by extrusion, never by growth (growing from every side at once met in staircases):
+          //  1. a real drawn diagonal (three or more alike) carries on along itself;
+          //  2. every other tile copies the drawn tile straight across from the nearest side whose
+          //     border changes along it (lines cross that side: a shore, a wall, a river), else from
+          //     the nearest side - so each line keeps its direction. Decorations (trees, on fg
+          //     alone) are not copied.
+          const todo = new Set(filled.map(([x, y]) => `${x},${y}`));
+          for (const [x, y] of filled)
+            for (const [dx, dy] of [
+              [1, 1],
+              [-1, 1],
+              [1, -1],
+              [-1, -1],
+            ]) {
+              const a = T.get(`${x - dx},${y - dy}`),
+                b = T.get(`${x - 2 * dx},${y - 2 * dy}`),
+                c = T.get(`${x - 3 * dx},${y - 3 * dy}`);
+              if (!a || !b || !c || !a.ground || !same(a, b) || !same(b, c) || !(a.ground2 || a.bg1 || a.fg1))
+                continue;
+              for (let k = 0; ; k++) {
+                const kx = x + k * dx,
+                  ky = y + k * dy,
+                  key = `${kx},${ky}`;
+                if (!todo.has(key)) break;
+                V.set(key, {...a, x: kx, y: ky});
+                todo.delete(key);
+              }
+            }
+          // (what makes a line: ground, blocking, edge pieces - not decorations like trees)
+          const look = q => (q ? `${q.ground},${q.ground2},${SHORE.has(q.bg1) ? q.bg1 : 0},${q.att}` : '');
+          // Each side: does its border (the drawn tiles just outside) change along it?
+          const borderOf = (x, y, dx, dy) => {
+            // walk from the tile toward a side until a drawn tile: [tile, distance]
+            // (only a tile that repeats behind it: the end of a shore, a lone tree is not stretched
+            // into a row; failing that, its plain ground)
+            for (let k = 1; k <= 200; k++) {
+              const q = T.get(`${x + k * dx},${y + k * dy}`);
+              if (q && q.ground) {
+                for (let j = 0; j < 3; j++) {
+                  const p0 = T.get(`${x + (k + j) * dx},${y + (k + j) * dy}`),
+                    p1 = T.get(`${x + (k + j + 1) * dx},${y + (k + j + 1) * dy}`);
+                  if (p0 && p1 && same(p0, p1)) return [p0, k];
+                }
+                return [{...q, ground2: 0, bg1: 0, bg2: 0, fg1: 0, fg2: 0}, k];
+              }
+              if (x + k * dx < 0 || y + k * dy < 0 || x + k * dx >= m.width || y + k * dy >= m.height)
+                return null;
+            }
+            return null;
+          };
+          // Which sides lines cross: a border tile that differs from its neighbour along the side
+          // and repeats behind itself (a shore, a wall's face; random texture variants do not
+          // repeat, decorations are not counted).
+          const sideLines = {};
+          for (const [dx, dy] of [
+            [-1, 0],
             [1, 0],
             [0, -1],
-            [-1, 0],
-          ];
-          const todo = new Set(filled.map(([x, y]) => `${x},${y}`));
-          let layer = filled.filter(([x, y]) => DIRS.some(([dx, dy]) => known(x - dx, y - dy)));
-          while (layer.length) {
-            const placed = [];
-            for (const [x, y] of layer) {
-              // A feature continues the way it repeats; plain ground follows the majority of the
-              // known tiles beside it (a tie-break between directions made checkerboards).
-              let pick = null;
-              // (only real lines: from drawn tiles, or tiles that continued this same line)
-              const line = (q, dx, dy) =>
-                T.get(`${q.x},${q.y}`) === q ? featured(q) : q.dir === `${dx},${dy}`;
-              for (const [dx, dy] of DIRS) {
-                const a = known(x - dx, y - dy),
-                  b = known(x - 2 * dx, y - 2 * dy);
-                if (a && b && same(a, b) && line(a, dx, dy) && line(b, dx, dy)) {
-                  pick = {src: a, dir: `${dx},${dy}`};
-                  break;
-                }
-              }
-              if (!pick) {
-                const votes = new Map();
-                for (const [dx, dy] of [
-                  [0, 1],
-                  [1, 0],
-                  [0, -1],
-                  [-1, 0],
-                ]) {
-                  const a = known(x - dx, y - dy);
-                  if (!a) continue;
-                  const k = `${a.ground},${a.att}`;
-                  votes.set(k, (votes.get(k) ?? 0) + 1);
-                }
-                const top = [...votes].sort((p, q) => q[1] - p[1])[0]?.[0];
-                if (top) {
-                  const [g, at] = top.split(',').map(Number);
-                  pick = {src: {ground: g, ground2: 0, bg1: 0, bg2: 0, fg1: 0, fg2: 0, att: at}};
-                }
-              }
-              placed.push([x, y, pick ? {...pick.src, dir: pick.dir} : plain]);
+            [0, 1],
+          ]) {
+            let lines = 0;
+            for (const [x, y] of filled) {
+              const bx = x - dx * -1,
+                by = y - dy * -1;
+              if (todo.has(`${bx},${by}`) || !T.get(`${bx},${by}`)) continue; // the region's own edge only
+              const q = T.get(`${bx},${by}`),
+                behind = T.get(`${bx + dx},${by + dy}`);
+              if (!q.ground || !behind || look(behind) !== look(q)) continue;
+              if (
+                [-1, 1].some(sgn => {
+                  const n = T.get(`${bx + (dy ? sgn : 0)},${by + (dx ? sgn : 0)}`);
+                  return (
+                    n &&
+                    n.ground &&
+                    look(n) !== look(q) &&
+                    look(T.get(`${bx + (dy ? sgn : 0) + dx},${by + (dx ? sgn : 0) + dy}`)) === look(n)
+                  );
+                })
+              )
+                lines++;
             }
-            for (const [x, y, src] of placed) {
-              V.set(`${x},${y}`, {...src, x, y, ...(src.dir ? {} : {dir: undefined})});
-              todo.delete(`${x},${y}`);
+            sideLines[`${dx},${dy}`] = lines > 0;
+          }
+          for (const key of todo) {
+            const [x, y] = key.split(',').map(Number);
+            let best = null;
+            for (const [dx, dy] of [
+              [-1, 0],
+              [1, 0],
+              [0, -1],
+              [0, 1],
+            ]) {
+              const r = borderOf(x, y, dx, dy);
+              if (!r) continue;
+              const score = (sideLines[`${dx},${dy}`] ? 0 : 1000) + r[1];
+              if (!best || score < best.score) best = {q: r[0], score};
             }
-            layer = [...todo]
-              .map(k => k.split(',').map(Number))
-              .filter(([x, y]) => DIRS.some(([dx, dy]) => known(x - dx, y - dy)));
+            const q = best?.q;
+            V.set(
+              key,
+              q ? {...q, fg1: q.ground2 || q.bg1 ? q.fg1 : 0, fg2: 0, bg2: 0, x, y} : {...plain, x, y},
+            );
           }
           // Finishing: water in the fill beside land the world banks gets its shore piece (by where
           // the land is: side, outer corner, inner corner) over the land's ground; then a filled
@@ -404,6 +435,29 @@ export function scanMaps(maps, {only = null} = {}) {
         const g = [...land].sort((a, b) => b[1] - a[1])[0]?.[0];
         if (g) found.push({map: id, kind: 'under', x, y, changes: [{field: 'ground', from: WATER, to: g}]});
       }
+      // stair: a shore drawn as a staircase - the same corner piece repeating diagonally - a
+      // problem to reshape by hand, not a pattern to copy (reported only)
+      {
+        const cp = SHORE.has(t.bg1) ? t.bg1 : SHORE.has(t.ground2) ? t.ground2 : 0;
+        if ([2, 4, 16, 18].includes(cp))
+          for (const [dx, dy] of [
+            [1, 1],
+            [1, -1],
+          ]) {
+            const prev = T.get(`${x - dx},${y - dy}`),
+              pp = prev && (SHORE.has(prev.bg1) ? prev.bg1 : SHORE.has(prev.ground2) ? prev.ground2 : 0);
+            if (pp === cp) continue; // counted from the run's start
+            let k = 1;
+            for (;;) {
+              const n = T.get(`${x + k * dx},${y + k * dy}`);
+              if (!n || (SHORE.has(n.bg1) ? n.bg1 : SHORE.has(n.ground2) ? n.ground2 : 0) !== cp) break;
+              k++;
+            }
+            if (k >= 4)
+              for (let i = 0; i < k; i++)
+                found.push({map: id, kind: 'stair', x: x + i * dx, y: y + i * dy, changes: []});
+          }
+      }
       // hole: a small pocket of blank tiles inside drawn ones (blank reaching the map's edge, or a
       // big blank area, is the dark outside a room or a void by design)
       if (!drawn(t) && pocket(x, y)) {
@@ -461,7 +515,7 @@ export function scanMaps(maps, {only = null} = {}) {
     }
     a.tiles.push({x: f.x, y: f.y, changes: f.changes, ...(f.create ? {create: true} : {})});
   }
-  const order = {gap: 0, under: 1, hole: 2, edge: 3, blink: 4};
+  const order = {gap: 0, under: 1, stair: 2, hole: 3, edge: 4, blink: 5};
   areas.sort((a, b) => order[a.kind] - order[b.kind] || b.tiles.length - a.tiles.length || a.map - b.map);
   const proposals = areas.map((a, i) => {
     const xs = a.tiles.map(p => p.x),
@@ -474,7 +528,7 @@ export function scanMaps(maps, {only = null} = {}) {
       // Nothing is applied without a look at its before/after: a blink may be a real animation, a
       // hole a black square on purpose (chessboards, mazes), an edge may eat into a beach. Only by
       // explicit number, never by --ids all.
-      fixable: true,
+      fixable: a.kind !== 'stair',
       review: true,
       box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)],
       center: [
