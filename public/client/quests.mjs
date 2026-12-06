@@ -448,7 +448,8 @@ Object.assign(calls, {followStep, mapPlayers, nextStep, partyIds, questName});
 // that gets an item (pick it up, a monster's drop, a trade) is done once it is in the bag; a
 // place (a touch plate, a door, a warp) once the way has gone past it. The line and the arrow
 // end at that step (for a drop, at the nearest such monster in sight), and its text stays shown.
-let stepAsked = 0;
+let stepAsked = 0,
+  stepClosed = '';
 function followStep() {
   const r = ui.questRoute,
     el = $('quest-step');
@@ -517,6 +518,23 @@ function followStep() {
     stepAsked = performance.now();
     fetchRoute();
   }
+  // The box can be closed (it may cover something): it stays closed for that step, and the
+  // next step shows it again.
+  if (el && !el.dataset.wired) {
+    el.dataset.wired = '1';
+    el.replaceChildren(
+      h('span', {class: 'quest-step-text'}),
+      h(
+        'button',
+        {type: 'button', class: 'quest-step-close', 'aria-label': 'Hide this step', title: 'Hide this step'},
+        '×',
+      ),
+    );
+    el.querySelector('button').addEventListener('click', () => {
+      stepClosed = el.firstChild.textContent;
+      el.hidden = true;
+    });
+  }
   if (el) {
     const opened = step?.kind === 'door' && open.has(step.at.join(':')),
       text = !step
@@ -524,7 +542,7 @@ function followStep() {
         : opened
           ? `Next: The door at (${step.at[1]}, ${step.at[2]}) is open - go through it before it shuts.`
           : `Next: ${step.text}`;
-    if (el.textContent !== text) el.textContent = text;
-    el.hidden = !text;
+    if (el.firstChild.textContent !== text) el.firstChild.textContent = text;
+    el.hidden = !text || text === stepClosed;
   }
 }

@@ -63,16 +63,10 @@ function drawSideMinimap(map, centre) {
     minimapCtx.textAlign = 'center';
     minimapCtx.fillText('Drawing the map…', 120, 120);
   }
-  // Under the minimap, only with a waypoint: the quest's next step (its guide's note ahead).
-  const next = calls.nextStep(),
-    cap = $('minimap-caption'),
-    text = next ? `Next: ${next}` : ''; // the map's name is in the top bar
-  if (cap.textContent !== text) {
-    cap.textContent = text;
-    cap.title = next ? `${calls.questName(ui.questRoute.quest)} — ${next}` : '';
-    cap.classList.toggle('next-step', !!next);
-    cap.hidden = !next;
-  }
+  // (The waypoint's next step is shown over the game view, quests.mjs followStep; it was also
+  // under the minimap, from the guide rather than the step followed, and didn't always match.)
+  const cap = $('minimap-caption');
+  if (!cap.hidden) cap.hidden = true;
 }
 
 function renderLegend() {

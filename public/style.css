@@ -3018,3 +3018,33 @@ body {
   pointer-events: none;
   z-index: 3;
 }
+
+.quest-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding-right: 4px;
+  pointer-events: auto;
+}
+.quest-step[hidden] {
+  display: none;
+}
+.quest-step-text {
+  flex: 1;
+}
+.quest-step-close {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  line-height: 16px;
+  font-size: 14px;
+  color: #e3cf8a;
+  background: transparent;
+  border: 1px solid #8a6a3a;
+  cursor: pointer;
+}
+.quest-step-close:hover {
+  color: #fff;
+  border-color: var(--gold);
+}
