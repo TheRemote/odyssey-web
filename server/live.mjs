@@ -142,7 +142,9 @@ export function setupLive(ctx) {
           const st = sessions.get(id)?.state;
           if (st) for (const a of combatEngine.areasInSight(st.mapId, st.x, st.y, 2 * LEASH)) near.add(a.id);
         }
-        const online = {scope: [...ctx.liveRuntime.clients.keys()], areas: [...near]};
+        // (its save waits up to half a second, as a step's does: the tick changes players 20 times a
+        // second - regeneration, timers - and each change was written and fsynced on the game's thread)
+        const online = {scope: [...ctx.liveRuntime.clients.keys()], areas: [...near], lazySave: true};
         if (groups.size)
           perf.timed(`game tick (${online.scope.length} online)`, () => {
             try {

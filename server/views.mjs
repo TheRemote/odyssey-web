@@ -2,7 +2,7 @@
 // session (regeneration, projectiles, combat).
 import {HttpError, TTL} from './common.mjs';
 import {eventSummary} from '../game/world/events.mjs';
-import {inSight} from '../public/viewport.mjs';
+import {inSight, SIGHT} from '../public/viewport.mjs';
 import {npcNear, zoneAt} from '../game/world/map.mjs';
 
 // Called once by createServer (server.mjs).
@@ -150,7 +150,13 @@ function snapshot(self, sessionId, session, extra = {}) {
   const worldState = combatEngine.shared.world.getState(session.state.mapId);
   // Script tiles in sight that have a script: the client waits for the server on those only (a
   // script tile with none - 262 of 1089 - is walked over like any floor, without a pause).
-  const scriptTiles = scriptedTiles(self, map).filter(([tx, ty]) => inSight(x, y, tx, ty));
+  // (from the blocks in sight only: the whole map's list, hundreds on the Overworld, was filtered
+  // for every view)
+  const scriptTiles = [];
+  const blocks = scriptedTiles(self, map);
+  for (let by = Math.floor((y - SIGHT) / 12); by <= Math.floor((y + SIGHT) / 12); by++)
+    for (let bx = Math.floor((x - SIGHT) / 12); bx <= Math.floor((x + SIGHT) / 12); bx++)
+      for (const t of blocks.get(bx * 65536 + by) ?? []) if (inSight(x, y, t[0], t[1])) scriptTiles.push(t);
   return {
     identity: {...identity.describe(session), status: session.status ?? 0},
     ...{
@@ -255,14 +261,19 @@ function advanceSession(self, session, tick = Date.now(), frameCombat = null) {
 // a map or the scripts change.
 function scriptedTiles(self, map) {
   const rows = self.ctx.scriptRuntime?.rows;
-  if (!rows || !map) return [];
+  if (!rows || !map) return new Map();
   const key = `${self.ctx.mapEdits}:${rows.size}`;
   self.scripted ??= new Map();
   const cached = self.scripted.get(map.id);
   if (cached?.key === key) return cached.list;
-  const list = [];
+  // by 12x12 block, in map order
+  const list = new Map();
   for (const t of map.tiles)
-    if (t && (t.att === 11 || t.att2 === 11) && rows.has(`MAP${map.id}_${t.x}_${t.y}`)) list.push([t.x, t.y]);
+    if (t && (t.att === 11 || t.att2 === 11) && rows.has(`MAP${map.id}_${t.x}_${t.y}`)) {
+      const k = Math.floor(t.x / 12) * 65536 + Math.floor(t.y / 12);
+      if (!list.has(k)) list.set(k, []);
+      list.get(k).push([t.x, t.y]);
+    }
   self.scripted.set(map.id, {key, list});
   return list;
 }

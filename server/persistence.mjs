@@ -298,7 +298,7 @@ function scheduleLazySave(self) {
   self.lazyTimer = setTimeout(() => {
     self.lazyTimer = null;
     try {
-      commit(self, null, () => ({ok: true, event: 'save'}), null, {scope: 'all'});
+      commit(self, null, () => ({ok: true, event: 'save'}), null, {scope: 'all', saveOnly: true});
     } catch (error) {
       console.error('Deferred save failed:', error.message);
       scheduleLazySave(self);
@@ -312,7 +312,7 @@ function flushLazySave(self) {
     clearTimeout(self.lazyTimer);
     self.lazyTimer = null;
     try {
-      commit(self, null, () => ({ok: true, event: 'save'}), null, {scope: 'all'});
+      commit(self, null, () => ({ok: true, event: 'save'}), null, {scope: 'all', saveOnly: true});
     } catch (error) {
       console.error('Deferred save failed:', error.message);
     }
@@ -329,13 +329,15 @@ function commit(
   id,
   mutate,
   commandId = null,
-  {scope, lazySave = false, areas = null, light = false} = {},
+  {scope, lazySave = false, areas = null, light = false, saveOnly = false} = {},
 ) {
   const {combatEngine, randomReplay} = self.ctx;
   const {inScope, scopedAccounts} = commitScope(self, id, scope);
   const outside = scopeGuard(self, inScope, scopedAccounts);
   const outsideBefore = outside?.();
-  const previous = takeSnapshot(self, inScope, scopedAccounts, areas, light);
+  // (saveOnly: a deferred save, which changes nothing - no rollback copy of every session and
+  // account for it)
+  const previous = saveOnly ? null : takeSnapshot(self, inScope, scopedAccounts, areas, light);
   let result;
   self.ctx.randomDraws = [];
   try {
@@ -348,7 +350,7 @@ function commit(
   } catch (error) {
     randomReplay.unshift(...self.ctx.randomDraws);
     self.ctx.randomDraws = null;
-    restoreSnapshot(self, previous, inScope);
+    if (previous) restoreSnapshot(self, previous, inScope);
     throw error;
   }
   publishCommit(self, id, result, commandId);

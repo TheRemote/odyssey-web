@@ -76,6 +76,10 @@ function entities(events, type, before = [], after = [], key = 'id') {
 }
 // changed: the view's sections (its top-level keys) that differ from before, when the caller knows
 // (the sender compares each section's text): the rest are not diffed at all - the inventory, bank,
+const MOVE_KEYS = ['mapId', 'x', 'y', 'direction'],
+  RESOURCE_KEYS = ['hp', 'maxHp', 'mana', 'maxMana', 'energy', 'maxEnergy'],
+  // (made once: a fresh array of both lists was built for every state field of every send)
+  moveOrResource = new Set([...MOVE_KEYS, ...RESOURCE_KEYS]);
 // ground and every entity list were walked and indexed on every send though most had not changed.
 export function worldEvents(before, after, changed = null) {
   const events = [];
@@ -93,8 +97,8 @@ export function worldEvents(before, after, changed = null) {
       unlockedDoors: [],
     };
   }
-  const moveKeys = ['mapId', 'x', 'y', 'direction'],
-    resourceKeys = ['hp', 'maxHp', 'mana', 'maxMana', 'energy', 'maxEnergy'];
+  const moveKeys = MOVE_KEYS,
+    resourceKeys = RESOURCE_KEYS;
   for (const [type, keys] of diff('state')
     ? [
         ['player.move', moveKeys],
@@ -111,12 +115,8 @@ export function worldEvents(before, after, changed = null) {
     component(
       events,
       'player.attributes',
-      Object.fromEntries(
-        Object.entries(before.state).filter(([k]) => ![...moveKeys, ...resourceKeys].includes(k)),
-      ),
-      Object.fromEntries(
-        Object.entries(after.state).filter(([k]) => ![...moveKeys, ...resourceKeys].includes(k)),
-      ),
+      Object.fromEntries(Object.entries(before.state).filter(([k]) => !moveOrResource.has(k))),
+      Object.fromEntries(Object.entries(after.state).filter(([k]) => !moveOrResource.has(k))),
     );
   if (diff('inventory'))
     component(events, 'inventory.meta', omit(before.inventory, 'items'), omit(after.inventory, 'items'));
