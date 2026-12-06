@@ -110,6 +110,10 @@ function describeNotes(self, found) {
     ...(n.key && n.key < OPENER && ['key', 'loot', 'npc'].includes(n.kind) && !n.opens ? {key: n.key} : {}),
     ...(n.kind === 'loot' && n.monster ? {monster: n.monster} : {}),
     ...(n.kind === 'npc' && n.npc ? {npc: n.npc, ...(n.cost ? {cost: n.cost} : {})} : {}),
+    // What a touch plate or lever opens (it shuts again after a while).
+    ...(n.kind === 'key' && n.opens
+      ? {targets: (n.targets ?? [n.target]).filter(Boolean).map(t => (t.length === 2 ? [n.at[0], ...t] : t))}
+      : {}),
     // A door's key (what using it takes from the bag).
     ...(n.kind === 'door' && n.key && n.key < OPENER ? {key: n.key} : {}),
   }));

@@ -487,13 +487,16 @@ function followStep() {
   // A door that shut again before the player went through brings back what opens it: the trade
   // (a Day Flower in the bag) or the Horticulterists (none).
   const notes = r.notes ?? [],
-    open = new Set(ui.current.unlockedDoors ?? []),
+    open = new Set([...(ui.current.unlockedDoors ?? []), ...(ui.current.ordinaryDoors ?? [])]),
     done = new Array(notes.length).fill(false),
     passed = n => !n.at || !where.has(n.at.join(':'));
   for (let i = notes.length - 1; i >= 0; i--) {
     const n = notes[i],
       usedBy = j => (notes[j].kind === 'door' ? notes[j].key === n.key : notes[j].cost === n.key);
     if (n.kind === 'door') done[i] = passed(n) || open.has(n.at.join(':'));
+    // A plate or lever: done while what it opens stands open, or once the way is through it.
+    else if (n.targets?.length)
+      done[i] = n.targets.some(t => open.has(t.join(':'))) || n.targets.every(t => !where.has(t.join(':')));
     else if (n.key) {
       let used = false;
       for (let j = i + 1; j < notes.length && !used; j++) used = usedBy(j) && done[j];
@@ -506,6 +509,21 @@ function followStep() {
     if (!n.text || done[i]) continue;
     step = n;
     break;
+  }
+  // A plate whose way shuts again after a while comes after what is to be got before going
+  // through it (the Day Flower from the Horticulterists in its room): hunt first, then the plate.
+  if (step?.targets?.length) {
+    const i = notes.indexOf(step),
+      through = Math.min(...step.targets.map(t => where.get(t.join(':')) ?? Infinity));
+    const first = notes.findIndex(
+      (n, j) =>
+        j > i &&
+        !done[j] &&
+        n.key &&
+        n.text &&
+        (!n.at || !where.has(n.at.join(':')) || where.get(n.at.join(':')) <= through),
+    );
+    if (first > i) step = notes[first];
   }
   // An open door not gone through yet is the step: through it before it shuts.
   if (!step || notes.indexOf(step) > 0) {
