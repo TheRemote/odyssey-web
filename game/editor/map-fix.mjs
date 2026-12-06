@@ -1303,6 +1303,50 @@ export function scanMaps(maps, {only = null} = {}) {
         });
       }
     }
+    // Mountain edge gaps: rock edges are drawn on the tile beside the rock - fg1 741 where the rock
+    // is to the west (its right side), 711 where it is to the south (its top), bg1 732 where it is
+    // to the north (its foot), fg1 740 on water with the rock to the east (learned: the world draws
+    // these 60-80% of the time). A bare tile in a row whose neighbours along the rock carry that
+    // edge is a gap in it (The Overworld's lava edge at (132, 124-128), a cave's missing trim).
+    {
+      const ROCK = new Set([718, 719, 720, 723, 724, 725, 726]);
+      const at = (x, y) => T.get(`${x},${y}`);
+      const plainRock = n => n && ROCK.has(n.ground) && !n.bg1 && !n.fg1 && !n.ground2;
+      const bare = n =>
+        n && n.ground && !ROCK.has(n.ground) && !n.ground2 && !n.bg1 && !n.bg2 && !n.fg1 && !n.fg2;
+      // [rock side dx, dy, field, piece, only on water]
+      const EDGES = [
+        [-1, 0, 'fg1', 741, false],
+        [0, 1, 'fg1', 711, false],
+        [0, -1, 'bg1', 732, false],
+        [1, 0, 'fg1', 740, true],
+      ];
+      const carries = (n, v) => n && [n.ground2, n.bg1, n.fg1].includes(v);
+      for (const t of m.tiles) {
+        if (!bare(t)) continue;
+        for (const [rx, ry, field, piece, water] of EDGES) {
+          if (water !== (t.ground === WATER)) continue;
+          if (!plainRock(at(t.x + rx, t.y + ry))) continue;
+          // along the rock's side: the tiles either way that also have rock on that side
+          const along = rx
+            ? [
+                [0, -1],
+                [0, 1],
+              ]
+            : [
+                [-1, 0],
+                [1, 0],
+              ];
+          const drawn = along.some(([ax, ay]) => {
+            const n = at(t.x + ax, t.y + ay);
+            return carries(n, piece) && plainRock(at(t.x + ax + rx, t.y + ay + ry));
+          });
+          if (!drawn) continue;
+          found.push({map: id, kind: 'rock', x: t.x, y: t.y, changes: [{field, from: 0, to: piece}]});
+          break;
+        }
+      }
+    }
     // A corner piece stacked on the same piece in the direction it banks (Gate to Babylon (1, 21)
     // over (1, 22), both 4): the lower one's bank says the upper tile is land - so the upper piece
     // is stray, where its own bank sides are land and its other sides water. It becomes land.
@@ -1493,7 +1537,18 @@ export function scanMaps(maps, {only = null} = {}) {
     }
     a.tiles.push({x: f.x, y: f.y, changes: f.changes, ...(f.create ? {create: true} : {})});
   }
-  const order = {gap: 0, rogue: 1, black: 2, under: 3, stair: 4, hole: 5, edge: 6, blink: 7};
+  const order = {
+    gap: 0,
+    rogue: 1,
+    black: 2,
+    rock: 3,
+    line: 4,
+    under: 5,
+    stair: 6,
+    hole: 7,
+    edge: 8,
+    blink: 9,
+  };
   areas.sort((a, b) => order[a.kind] - order[b.kind] || b.tiles.length - a.tiles.length || a.map - b.map);
   const proposals = areas.map((a, i) => {
     const xs = a.tiles.map(p => p.x),

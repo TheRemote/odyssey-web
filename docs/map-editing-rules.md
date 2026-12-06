@@ -211,6 +211,17 @@ tile's outer edge that is black). Only graphics with black around 70%+ of their 
 mouths, pits, wall openings) are black in the middle, framed by ground, and are drawn as ground
 on purpose. Only amid ordinary ground on 3+ sides.
 
+## Mountain edges (the scan's `rock`)
+
+Rock edges are drawn on the tile beside the rock (learned across the world): fg1 741 where the rock
+is to the west (its right side), 711 where it is to the south (its top; 710 / 712 its ends), bg1
+732 (or 748) where it is to the north (its foot), fg1 740 on water with rock to the east. Rock to
+the east on land is usually left bare. Bare stretches are a style too, so the scan reports only
+**gaps**: a bare tile beside plain rock where the same edge is drawn on a neighbour along the rock.
+
+(A general "gap in a line" check was tried and dropped: rows of trees and path letters read as
+lines, and most changes were invisible.)
+
 ## Black void in outdoor maps
 
 On maps under 10% void, a blank stretch of 100+ drawn tiles is filled like a block never filled

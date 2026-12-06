@@ -12,6 +12,7 @@ const KIND = {
   under: 'Wrong ground under an edge',
   rogue: 'Stray piece',
   black: 'Object on black',
+  rock: 'Mountain edge gap',
   stair: 'Staircase shore (by hand)',
 };
 const view = {proposals: [], kind: 'all', loading: false};
