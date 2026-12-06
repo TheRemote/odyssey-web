@@ -965,6 +965,8 @@ export function scanMaps(maps, {only = null} = {}) {
       const at = (x, y) => T.get(`${x},${y}`);
       const isLand = n => n && n.ground && n.ground !== WATER && !SHORE.has(n.bg1) && !SHORE.has(n.ground2);
       const side = n => (n ? (SHORE.has(n.bg1) ? n.bg1 : SHORE.has(n.ground2) ? n.ground2 : 0) : 0);
+      // the land's ground under the shore at the bridge's ends
+      const SIDE_STRAIGHT_LAND = (a, b) => (a.ground !== WATER ? a.ground : b.ground);
       // diagonal: [dx, dy, piece, the piece on the vertical neighbour's row, on the horizontal one's column]
       const CORNERS = [
         [1, 1, 555, 17, 11],
@@ -1012,16 +1014,19 @@ export function scanMaps(maps, {only = null} = {}) {
               return null;
             };
             const a = past(-1),
-              b = past(1),
-              p = side(a);
-            if (!pieces.includes(p) || side(b) !== p) continue;
+              b = past(1);
+            // the side both ends bank on (a corner piece at an end banks on two sides: the shore
+            // turning just past the bridge, Below Crendale Keep (41, 53))
+            const BANKS = {3: [2, 3, 4], 17: [16, 17, 18], 9: [2, 9, 16], 11: [4, 11, 18]};
+            const p = pieces.find(q => BANKS[q].includes(side(a)) && BANKS[q].includes(side(b)));
+            if (!p) continue;
             found.push({
               map: id,
               kind: 'edge',
               x: t.x,
               y: t.y,
               changes: [
-                {field: 'ground', from: t.ground, to: a.ground},
+                {field: 'ground', from: t.ground, to: SIDE_STRAIGHT_LAND(a, b)},
                 {field: 'ground2', from: 0, to: p},
               ],
             });
