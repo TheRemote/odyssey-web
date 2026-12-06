@@ -277,7 +277,10 @@ export function scanMaps(maps, {only = null} = {}) {
         BH = m.height / 12,
         blank = (bx, by) => bx >= 0 && by >= 0 && bx < BW && by < BH && !T.has(`${bx * 12},${by * 12}`),
         seenBlock = new Set();
-      for (let by = 0; by < BH; by++)
+      // A map drawn with black void between its rooms (dungeons: a quarter or more of their drawn
+      // tiles are void) means its blank blocks too: filling them made slabs of floor and stray walls.
+      const voidShare = m.tiles.filter(t => !t.ground).length / Math.max(1, m.tiles.length);
+      for (let by = 0; by < BH && voidShare < 0.1; by++)
         for (let bx = 0; bx < BW; bx++) {
           if (!blank(bx, by) || seenBlock.has(`${bx},${by}`)) continue;
           const blocks = [[bx, by]];
@@ -344,7 +347,9 @@ export function scanMaps(maps, {only = null} = {}) {
                 if (repeatable(q, dx ? 'h' : 'v')) return [q, k, true];
                 // An edge piece whose bank faces across the way (land beside it, not behind it: a
                 // cliff hanging over the water) carries on straight; a rounded end does not.
-                if (q.ground2 || q.bg1 || q.fg1) {
+                // (never a water-bank piece: shores carry on by their straight pieces, and their
+                // rounded ends are not stretched - that rule copied a corner down a whole coast)
+                if ((q.ground2 || q.bg1 || q.fg1) && !SHORE.has(q.bg1) && !SHORE.has(q.ground2)) {
                   const other = n => n && n.ground && family(n.ground) !== family(q.ground);
                   const behind = T.get(`${x + (k + 1) * dx},${y + (k + 1) * dy}`),
                     sides = [-1, 1].map(sgn =>
@@ -399,8 +404,19 @@ export function scanMaps(maps, {only = null} = {}) {
               )
                 lines++;
             }
-            sideLines[`${dx},${dy}`] = lines > 0;
+            let border = 0;
+            for (const [x, y] of filled) {
+              const k = `${x - dx * -1},${y - dy * -1}`;
+              if (!todo.has(k) && T.get(k)?.ground) border++;
+            }
+            sideLines[`${dx},${dy}`] = {lines, border};
           }
+          // One side for the whole region: the one lines cross most (else the longest drawn
+          // border). Every tile continues straight from it; another side only where it has nothing
+          // drawn. (Each tile taking its nearest side switched sides along a diagonal: staircases.)
+          const [mainSide] = Object.entries(sideLines).sort(
+            (a, b) => b[1].lines - a[1].lines || b[1].border - a[1].border,
+          )[0];
           for (const key of todo) {
             const [x, y] = key.split(',').map(Number);
             let best = null;
@@ -412,7 +428,7 @@ export function scanMaps(maps, {only = null} = {}) {
             ]) {
               const r = borderOf(x, y, dx, dy);
               if (!r) continue;
-              const score = (sideLines[`${dx},${dy}`] ? 0 : 1000) + r[1];
+              const score = (`${dx},${dy}` === mainSide ? 0 : 1000) + r[1];
               if (!best || score < best.score) best = {q: r[0], keep: r[2], score};
             }
             const q = best?.q;

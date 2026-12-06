@@ -121,6 +121,14 @@ Fill the **whole connected region by continuing what is drawn, straight**:
   grown from every side at once, which meets in staircases;
 - copy only tiles that repeat (a shore's rounded end, a lone tree are not stretched into rows);
 - random texture variants (several grounds of one sea or rock) and decorations are not lines;
+- continue from **one side for the whole region**: the side drawn lines (a shore, a cliff face, a
+  wall) cross most; every tile copies straight from it, and another side only where it has nothing
+  drawn. Each tile taking its nearest side switched sides along a diagonal — a staircase (The
+  Crags' sea);
+- not on maps drawn with black void between rooms (10% or more of their tiles void: dungeons, the
+  Library) — the blank blocks there are void too;
+- the cliff-overhang rule below never applies to water-bank pieces: it copied a coast's rounded
+  end down the whole coast;
 - never continue along a diagonal: a diagonal drawn at the gap's edge is ended, and the fill
   carries on straight (the Crags block at (60, 60));
 - an edge piece whose bank faces across the fill (land beside it, not behind it) carries on
