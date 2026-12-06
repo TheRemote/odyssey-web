@@ -463,14 +463,35 @@ function followStep() {
     const k = q.join(':');
     if (!where.has(k)) where.set(k, i);
   });
+  // Done: an item in the bag, or used by a later step that is done (the Day Flower once traded,
+  // the Mud Key once its door is open); a door while it stands open or once the way is past it.
+  // A door that shut again before the player went through brings back what opens it: the trade
+  // (a Day Flower in the bag) or the Horticulterists (none).
+  const notes = r.notes ?? [],
+    open = new Set(ui.current.unlockedDoors ?? []),
+    done = new Array(notes.length).fill(false),
+    passed = n => !n.at || !where.has(n.at.join(':'));
+  for (let i = notes.length - 1; i >= 0; i--) {
+    const n = notes[i],
+      usedBy = j => (notes[j].kind === 'door' ? notes[j].key === n.key : notes[j].cost === n.key);
+    if (n.kind === 'door') done[i] = passed(n) || open.has(n.at.join(':'));
+    else if (n.key) {
+      let used = false;
+      for (let j = i + 1; j < notes.length && !used; j++) used = usedBy(j) && done[j];
+      done[i] = bag.has(n.key) || used;
+    } else done[i] = passed(n);
+  }
   let step = null;
-  for (const n of r.notes ?? []) {
-    if (!n.text) continue;
-    if (n.key) {
-      if (bag.has(n.key)) continue;
-    } else if (!n.at || !where.has(n.at.join(':'))) continue;
+  for (let i = 0; i < notes.length; i++) {
+    const n = notes[i];
+    if (!n.text || done[i]) continue;
     step = n;
     break;
+  }
+  // An open door not gone through yet is the step: through it before it shuts.
+  if (!step || notes.indexOf(step) > 0) {
+    const door = notes.find((n, i) => n.kind === 'door' && done[i] && !passed(n));
+    if (door && (!step || notes.indexOf(door) < notes.indexOf(step))) step = door;
   }
   const at = step?.at && where.get(step.at.join(':'));
   r.step = step;
@@ -497,7 +518,12 @@ function followStep() {
     fetchRoute();
   }
   if (el) {
-    const text = step ? `Next: ${step.text}` : '';
+    const opened = step?.kind === 'door' && open.has(step.at.join(':')),
+      text = !step
+        ? ''
+        : opened
+          ? `Next: The door at (${step.at[1]}, ${step.at[2]}) is open - go through it before it shuts.`
+          : `Next: ${step.text}`;
     if (el.textContent !== text) el.textContent = text;
     el.hidden = !text;
   }
