@@ -39,7 +39,10 @@ const drawn = t => !!(t.ground || t.ground2 || t.bg1 || t.bg2 || t.fg1 || t.fg2)
 
 // maps: Map(id -> runtime map). only: a Set of map ids to look at (null: all). Returns proposals
 // [{id, key, map, mapName, kind, fixable, review, box, center, tiles: [{x, y, changes}]}].
-export function scanMaps(maps, {only = null} = {}) {
+// What the scan learns from the whole world (how each situation is drawn, ground families, which
+// pieces are edges...): about half its time, and the same after a one-map edit - so it can be kept
+// (learned) and only the edited maps scanned again.
+export function learnWorld(maps) {
   // How each edge situation is drawn across the world: for a tile on a boundary (a neighbour of
   // another ground), its ground and its 8 neighbours' grounds, and the pieces it carries
   // (ground2, bg1). Each tileset has its own set (ice shores use 790 / 758 on ground2, rock shores
@@ -276,6 +279,52 @@ export function scanMaps(maps, {only = null} = {}) {
       if (t.bg1 && t.bg2) animated.set(t.bg2, (animated.get(t.bg2) ?? 0) + 1);
     }
 
+  return {
+    ROUND,
+    situation,
+    drawnAs,
+    banks,
+    banked,
+    tileKey,
+    repeats,
+    seenKey,
+    bareTouch,
+    bareTotal,
+    parent,
+    root,
+    family,
+    pieceUse,
+    pieceEdge,
+    edgePiece,
+    pieceKeys,
+    byPieces,
+    byPiecesWant,
+    shoreOk,
+    repeatable,
+    consensusOr,
+    consensus,
+    bg1Alone,
+    animated,
+  };
+}
+
+export function scanMaps(maps, {only = null, learned = null} = {}) {
+  const {
+    ROUND,
+    situation,
+    drawnAs,
+    banked,
+    family,
+    edgePiece,
+    pieceKeys,
+    byPiecesWant,
+    shoreOk,
+    repeatable,
+    consensusOr,
+    consensus,
+    bg1Alone,
+    animated,
+  } = learned ?? learnWorld(maps);
   const found = [];
   for (const [id, m] of maps) {
     if (only && !only.has(id)) continue;
@@ -1537,19 +1586,7 @@ export function scanMaps(maps, {only = null} = {}) {
     }
     a.tiles.push({x: f.x, y: f.y, changes: f.changes, ...(f.create ? {create: true} : {})});
   }
-  const order = {
-    gap: 0,
-    rogue: 1,
-    black: 2,
-    rock: 3,
-    line: 4,
-    under: 5,
-    stair: 6,
-    hole: 7,
-    edge: 8,
-    blink: 9,
-  };
-  areas.sort((a, b) => order[a.kind] - order[b.kind] || b.tiles.length - a.tiles.length || a.map - b.map);
+  areas.sort(byKind);
   const proposals = areas.map((a, i) => {
     const xs = a.tiles.map(p => p.x),
       ys = a.tiles.map(p => p.y);
@@ -1572,6 +1609,15 @@ export function scanMaps(maps, {only = null} = {}) {
     };
   });
   return proposals.map(p => ({...p, key: `${p.map}:${p.kind}:${p.box.join(',')}`}));
+}
+
+// The order proposals are listed in: by kind, then the biggest first, then by map.
+const KIND_ORDER = {gap: 0, rogue: 1, black: 2, rock: 3, under: 4, stair: 5, hole: 6, edge: 7, blink: 8};
+const byKind = (a, b) =>
+  KIND_ORDER[a.kind] - KIND_ORDER[b.kind] || b.tiles.length - a.tiles.length || a.map - b.map;
+// Proposals scanned map by map (some kept from earlier scans), in that order and numbered again.
+export function sortProposals(list) {
+  return [...list].sort(byKind).map((p, i) => ({...p, id: i + 1}));
 }
 
 // A copy of the map with the proposal's changes made, or null if a tile no longer is as scanned.

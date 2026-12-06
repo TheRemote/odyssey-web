@@ -9,7 +9,7 @@ import {checkScript, SCRIPT_NAME, MAX_SCRIPT_SOURCE} from '../../game/scripting/
 import {mkdirSync, readdirSync, copyFileSync} from 'node:fs';
 import {objectUsage, npcUsage, monsterUsage} from '../../game/editor/usage.mjs';
 import {packMap} from '../../game/world/map.mjs';
-import {applyProposal, scanMaps} from '../../game/editor/map-fix.mjs';
+import {applyProposal, learnWorld, scanMaps, sortProposals} from '../../game/editor/map-fix.mjs';
 
 // /api/inspector/*; NEXT for any other request.
 export async function inspectorRoutes(ctx, h) {
@@ -635,10 +635,42 @@ function revertRecord(ctx, {canEdit, data, json}) {
 
 // GET map-fixes: the proposals for the maps as they are now (worked out again after a map edit).
 function getMapFixes(ctx, {json}) {
-  const {maps, perf} = ctx;
+  const {perf} = ctx;
   if (ctx.mapFixes?.at !== ctx.mapEdits)
-    ctx.mapFixes = {at: ctx.mapEdits, proposals: perf.timed('map fixes scan', () => scanMaps(maps))};
+    ctx.mapFixes = {at: ctx.mapEdits, proposals: perf.timed('map fixes scan', () => mapFixScan(ctx))};
   return json(200, {proposals: ctx.mapFixes.proposals});
+}
+
+// The scan runs in the game's own thread: the whole of it (learning from every map, then looking at
+// each) took about 5 s, and ran again after every fix applied - the game stood still meanwhile. What
+// it learns is kept (for six hours: one map's edit hardly moves it), and so is each map's result;
+// after an edit only the maps edited are looked at again (an edit replaces the map object).
+function mapFixScan(ctx) {
+  const {maps} = ctx,
+    cache = (ctx.mapFixCache ??= {learned: null, learnedAt: 0, perMap: new Map(), objects: new Map()});
+  if (!cache.learned || Date.now() - cache.learnedAt > 6 * 3600000) {
+    cache.learned = learnWorld(maps);
+    cache.learnedAt = Date.now();
+    cache.perMap.clear();
+    cache.objects.clear();
+  }
+  for (const id of [...cache.objects.keys()])
+    if (!maps.has(id)) {
+      cache.objects.delete(id);
+      cache.perMap.delete(id);
+    }
+  const changed = new Set([...maps].filter(([id, m]) => cache.objects.get(id) !== m).map(([id]) => id));
+  if (changed.size) {
+    const found = scanMaps(maps, {only: changed, learned: cache.learned});
+    for (const id of changed) {
+      cache.perMap.set(
+        id,
+        found.filter(p => p.map === id),
+      );
+      cache.objects.set(id, maps.get(id));
+    }
+  }
+  return sortProposals([...cache.perMap.values()].flat());
 }
 
 // POST map-fixes {key}: make one proposal's changes, if its tiles are still as scanned.
@@ -647,7 +679,7 @@ function applyMapFix(ctx, {canEdit, data, json, staff}) {
   canEdit('maps');
   if (Object.keys(data).some(k => !['sessionId', 'key'].includes(k)) || typeof data.key !== 'string')
     throw new HttpError(400, 'Invalid map fix request.');
-  const proposal = (ctx.mapFixes?.at === ctx.mapEdits ? ctx.mapFixes.proposals : scanMaps(maps)).find(
+  const proposal = (ctx.mapFixes?.at === ctx.mapEdits ? ctx.mapFixes.proposals : mapFixScan(ctx)).find(
     p => p.key === data.key,
   );
   if (!proposal)
