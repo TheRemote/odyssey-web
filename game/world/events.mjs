@@ -8,12 +8,19 @@
 //   189       a fort challenge is under way               89   Solo the Champ (open while over 10)
 //   85        ToF Run open                                80   Tournament Arena open
 //   82        Carnage waiting room open (1)               122  Odyssey Lottery open
-// The schedule: Carnage opens its waiting room at nightfall (18:00) and starts 3 minutes later
-// when two or more fighters wait (otherwise it is called off), a different game each night
-// (CARNAGE_ORDER); ToF Run opens at dawn (06:00)
-// when it is closed. A warning goes out about 5 minutes before Carnage opens.
+// The schedule: Carnage opens its waiting room at nightfall (18:00) on even world days and starts 3
+// minutes later when two or more fighters wait (otherwise it is called off), a different game each
+// time (CARNAGE_ORDER); ToF Run opens at dawn (06:00) on odd world days when it is closed. A warning goes out about 5 minutes before Carnage opens.
 
 const DAY_MINUTES = 48; // real minutes in a world day (server.mjs world clock)
+// The MINUTETIMER world script runs every SCRIPT_MINUTE_MS (it was every 60 s: with the player base
+// small, every script-counted event - Lavos, the fort, Solo the Champ, the lottery - comes round
+// less often). Script flags count its runs, so a flag's "minutes" are this many real ones.
+export const SCRIPT_MINUTE_MS = 90000;
+const REAL_PER_SCRIPT = SCRIPT_MINUTE_MS / 60000;
+// Carnage opens on even world days, ToF Run on odd ones (both were every day).
+const worldDay = now => Math.floor(now / (DAY_MINUTES * 60000));
+export const carnageDay = day => day % 2 === 0;
 const PER_HOUR = DAY_MINUTES / 24;
 export const NIGHTFALL = 18,
   DAWN = 6,
@@ -86,12 +93,14 @@ export function champIn(minuteCount, hourCount) {
 // carnageIn: ms until the open waiting room's game starts (the schedule's), or null.
 export function eventBoard(
   flags = {},
-  {hour = 12, guildName = () => '', game: game0 = null, carnageIn = null} = {},
+  {hour = 12, guildName = () => '', game: game0 = null, carnageIn = null, now = Date.now()} = {},
 ) {
   const f = i => flags[i] | 0,
     out = [];
   const add = (id, name, open, minutes, text) => out.push({id, name, open, minutes, text});
   const mins = n => `${n} minute${n === 1 ? '' : 's'}`;
+  // a script flag's minutes in real minutes
+  const real = n => Math.max(1, Math.round(n * REAL_PER_SCRIPT));
   const game = game0 ?? null,
     tonight = game ? ` Tonight: ${game.name}.` : '';
   if (f(82) === 1) {
@@ -103,34 +112,37 @@ export function eventBoard(
       m,
       `The waiting room is open: type /carn to join. No items or experience are lost.${tonight}${m ? ` Starts in about ${mins(m)}; it needs at least two fighters, or it is called off.` : ''}`,
     );
-  } else
+  } else {
+    // the next nightfall on a Carnage day (every other world day)
+    let m = minutesUntil(hour, NIGHTFALL);
+    if (!carnageDay(worldDay(now + m * 60000))) m += DAY_MINUTES;
     add(
       'carnage',
       'Carnage',
       false,
-      minutesUntil(hour, NIGHTFALL),
-      `Opens at nightfall, in about ${mins(minutesUntil(hour, NIGHTFALL))}.${tonight}`,
+      m,
+      `Opens at nightfall, in about ${mins(m)}.${m < DAY_MINUTES ? tonight : ''}`,
     );
-  if (f(85) > 0) add('tof', 'ToF Run', true, f(85), `Open for ${mins(f(85))} more: type /tof to join.`);
-  else
-    add(
-      'tof',
-      'ToF Run',
-      false,
-      minutesUntil(hour, DAWN),
-      `Opens at dawn, in about ${mins(minutesUntil(hour, DAWN))}.`,
-    );
+  }
+  if (f(85) > 0)
+    add('tof', 'ToF Run', true, real(f(85)), `Open for ${mins(real(f(85)))} more: type /tof to join.`);
+  else {
+    // the next dawn on a ToF day (the world days Carnage is not on)
+    let m = minutesUntil(hour, DAWN);
+    if (carnageDay(worldDay(now + m * 60000))) m += DAY_MINUTES;
+    add('tof', 'ToF Run', false, m, `Opens at dawn, in about ${mins(m)}.`);
+  }
   if (f(89) > 10)
     add(
       'champ',
       'Solo the Champ',
       true,
-      f(89) - 10,
-      `Open for ${mins(f(89) - 10)} more: type /champ to join.`,
+      real(f(89) - 10),
+      `Open for ${mins(real(f(89) - 10))} more: type /champ to join.`,
     );
   else {
     const k = champIn(f(94), f(98));
-    if (k !== null) add('champ', 'Solo the Champ', false, k, `Opens in about ${mins(k)}.`);
+    if (k !== null) add('champ', 'Solo the Champ', false, real(k), `Opens in about ${mins(real(k))}.`);
   }
   if (f(80) > 0)
     add(
@@ -150,7 +162,13 @@ export function eventBoard(
     );
   for (const i of [184, 194])
     if (f(i) > 0)
-      add(`lavos${i}`, 'Fire Lord Lavos', false, f(i), `Ascends from the depths in about ${mins(f(i))}.`);
+      add(
+        `lavos${i}`,
+        'Fire Lord Lavos',
+        false,
+        real(f(i)),
+        `Ascends from the depths in about ${mins(real(f(i)))}.`,
+      );
   // The Ancient Battlegrounds guardians (flag 195) are not listed until that area is ready.
   if (f(189) > 0) add('fort', 'Darkcone Fort', true, null, 'A challenge for the fort is under way.');
   else if (f(193) > 0 && f(186) > 0)
@@ -158,11 +176,11 @@ export function eventBoard(
       'fort',
       'Darkcone Fort',
       false,
-      f(193),
-      `Held by ${guildName(f(186)) || 'a guild'} for about ${mins(f(193))} more.`,
+      real(f(193)),
+      `Held by ${guildName(f(186)) || 'a guild'} for about ${mins(real(f(193)))} more.`,
     );
   else if (f(190) > 0)
-    add('fort', 'Darkcone Fort', false, f(190), `Open for challenge in about ${mins(f(190))}.`);
+    add('fort', 'Darkcone Fort', false, real(f(190)), `Open for challenge in about ${mins(real(f(190)))}.`);
   else add('fort', 'Darkcone Fort', false, null, 'Open for challenge.'); // its resting state: listed last, never the next event
   return out.sort((a, b) => b.open - a.open || (a.minutes ?? 1e9) - (b.minutes ?? 1e9));
 }
@@ -174,7 +192,13 @@ export function runSchedule(state, ctx) {
   const {flags, hour, before, now, run, waiting, announce} = ctx,
     f = i => flags[i] | 0;
   const until = minutesUntil(hour, NIGHTFALL);
-  if (f(82) === 0 && until <= 6 && until > 4 && state.warned !== Math.floor(now / (DAY_MINUTES * 60000))) {
+  if (
+    f(82) === 0 &&
+    until <= 6 &&
+    until > 4 &&
+    carnageDay(worldDay(now + until * 60000)) &&
+    state.warned !== Math.floor(now / (DAY_MINUTES * 60000))
+  ) {
     state.warned = Math.floor(now / (DAY_MINUTES * 60000));
     announce(`Carnage opens at nightfall, in about ${until} minutes. No items or experience are lost.`);
   }
@@ -184,7 +208,7 @@ export function runSchedule(state, ctx) {
     state.carnageAt = now + CARNAGE_WAIT;
     state.game ??= carnageGame(Math.floor(now / (DAY_MINUTES * 60000)));
   }
-  if (crossed(before, hour, NIGHTFALL) && f(82) === 0) {
+  if (crossed(before, hour, NIGHTFALL) && f(82) === 0 && carnageDay(worldDay(now))) {
     state.game = carnageGame(Math.floor(now / (DAY_MINUTES * 60000)));
     run('CARNHOST');
     state.carnageAt = now + CARNAGE_WAIT;
@@ -203,7 +227,7 @@ export function runSchedule(state, ctx) {
       }
     }
   }
-  if (crossed(before, hour, DAWN) && f(85) === 0) run('TOFHOST');
+  if (crossed(before, hour, DAWN) && f(85) === 0 && !carnageDay(worldDay(now))) run('TOFHOST');
   return state;
 }
 

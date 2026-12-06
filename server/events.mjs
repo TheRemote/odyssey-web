@@ -24,6 +24,7 @@ function worldEvents(self) {
     guildName: id => combatEngine.shared.guilds.get(id)?.name ?? '',
     game: self.eventSchedule.game ?? carnageGame(Math.floor(now / (48 * 60000))),
     carnageIn: self.eventSchedule.carnageAt ? self.eventSchedule.carnageAt - now : null,
+    now,
   });
   self.boardCache = {at: now, board};
   return board;

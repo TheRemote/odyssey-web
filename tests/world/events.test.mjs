@@ -75,12 +75,16 @@ test('the schedule: Carnage opens at nightfall and starts 3 minutes later with t
   assert.deepEqual(ran, ['CARNHOST'], 'still waiting');
   runSchedule(state, ctx(19.6, 19.1, 1e6 + CARNAGE_WAIT));
   assert.deepEqual(ran, ['CARNHOST', state.game.script.toUpperCase()], "tonight's game starts");
-  // Next night, one fighter: called off (the waiting room closes again).
+  // The next night is an odd world day: no Carnage (every other day, for a small player base).
+  ran.length = 0;
+  runSchedule(state, ctx(18.2, 17.7, 48 * 60000 + 1e6));
+  assert.deepEqual(ran, [], 'not on odd world days');
+  // The night after, one fighter: called off (the waiting room closes again).
   waiting = 1;
   ran.length = 0;
   said.length = 0;
-  runSchedule(state, ctx(18.2, 17.7, 5e6));
-  runSchedule(state, ctx(19.7, 19.2, 5e6 + CARNAGE_WAIT));
+  runSchedule(state, ctx(18.2, 17.7, 2 * 48 * 60000 + 1e6));
+  runSchedule(state, ctx(19.7, 19.2, 2 * 48 * 60000 + 1e6 + CARNAGE_WAIT));
   assert.deepEqual(ran, ['CARNHOST', 'CARNHOST']);
   assert.equal(flags[82], 0);
   assert.match(said.at(-1), /called off/);
@@ -89,15 +93,17 @@ test('the schedule: Carnage opens at nightfall and starts 3 minutes later with t
 test('the schedule: ToF Run opens at dawn only when closed', () => {
   const flags = {82: 1, 85: 0},
     ran = [];
-  const c = (hour, before) => ({
+  const c = (hour, before, now = 48 * 60000) => ({
     flags,
     hour,
     before,
-    now: 0,
+    now, // an odd world day (ToF Run's; Carnage has the even ones)
     run: n => ran.push(n),
     waiting: () => 0,
     announce: () => {},
   });
+  runSchedule({}, c(6.3, 5.8, 0));
+  assert.deepEqual(ran, [], 'not on even world days');
   runSchedule({}, c(6.3, 5.8));
   assert.deepEqual(ran, ['TOFHOST']);
   flags[85] = 40;
@@ -143,4 +149,13 @@ test('a waiting room found open with no start time (after a restart) starts or c
   runSchedule(state, c(CARNAGE_WAIT));
   assert.deepEqual(ran, ['CARNHOST'], 'nobody came: closed');
   assert.equal(flags[82], 0);
+});
+
+test('the board counts to the next event day, and script minutes as real ones', () => {
+  // Day 1 (odd), 10:00: Carnage's next nightfall is day 2's - 8 hours plus a world day on.
+  const board = eventBoard({85: 4}, {hour: 10, now: 48 * 60000 + 1000});
+  const carnage = board.find(e => e.id === 'carnage');
+  assert.equal(carnage.minutes, Math.round(8 * 2) + 48);
+  // ToF Run open with 4 script minutes left: 6 real minutes at 90 s each.
+  assert.equal(board.find(e => e.id === 'tof').minutes, 6);
 });

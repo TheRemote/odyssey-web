@@ -1,6 +1,7 @@
 // Starts the live world (game/live/live-server.mjs): the world tick, streams to players, and what
 // each player is sent.
 import {LiveServer} from '../game/live/live-server.mjs';
+import {SCRIPT_MINUTE_MS} from '../game/world/events.mjs';
 
 // Called once by createServer (server.mjs), when everything else exists.
 export function setupLive(ctx) {
@@ -94,10 +95,11 @@ export function setupLive(ctx) {
             ctx.liveRuntime.fault(error);
           }
         }
-        // frmMain.frm MinuteTimer: the MINUTETIMER world script every 60 seconds
-        // (day/night light, jail, lottery…). It needs a script context, so it is
-        // hosted by a connected player; nobody online means nothing observes it.
-        if (tick - ctx.lastMinute >= 60000) {
+        // frmMain.frm MinuteTimer: the MINUTETIMER world script (day/night light, jail, lottery,
+        // the timed events), every SCRIPT_MINUTE_MS (90 s: the original's 60 s ran the events too
+        // often for a small player base). It needs a script context, so it is hosted by a
+        // connected player; nobody online means nothing observes it.
+        if (tick - ctx.lastMinute >= SCRIPT_MINUTE_MS) {
           ctx.lastMinute = tick;
           runMinuteTimer();
         }
