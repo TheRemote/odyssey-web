@@ -145,8 +145,26 @@ function stretchEnd(route, mapId) {
   return k;
 }
 
+// Where the player was at the last look: a jump off the way (a teleport, death, a warp it doesn't
+// take) gets a new way from the server at once - what was done before (a touch plate stepped on)
+// may need doing again, and the step followed may be a monster, for which none is asked.
+let lastSeen = null;
 function trimRoute() {
   if (!ui.questRoute?.path || !ui.current) return;
+  const s0 = ui.current.state,
+    jumped =
+      lastSeen &&
+      (lastSeen[0] !== s0.mapId || Math.abs(lastSeen[1] - s0.x) + Math.abs(lastSeen[2] - s0.y) > 2);
+  lastSeen = [s0.mapId, s0.x, s0.y];
+  if (
+    jumped &&
+    !ui.questRoute.path
+      .slice(0, 400)
+      .some(([m, x, y]) => m === s0.mapId && Math.abs(x - s0.x) + Math.abs(y - s0.y) <= 1)
+  ) {
+    fetchRoute();
+    return;
+  }
   const s = ui.current.state,
     end = stretchEnd(ui.questRoute, s.mapId),
     near = ui.questRoute.path.slice(0, end + 1),
