@@ -309,7 +309,13 @@ export function scanMaps(maps, {only = null} = {}) {
           }
           for (const [x, y] of filled) {
             const t = V.get(`${x},${y}`);
-            if (!t.ground2 && !t.bg1 && !t.bg2) {
+            // (not beside a tile that already has pieces: a continued line's own edge is there, and
+            // a second one beside it doubled the edge)
+            const pieced = ROUND.some(([dx, dy]) => {
+              const n = V.get(`${x + dx},${y + dy}`);
+              return n && (n.ground2 || n.bg1 || n.fg1);
+            });
+            if (!t.ground2 && !t.bg1 && !t.bg2 && !pieced) {
               const k8 = situation(V, t),
                 want =
                   (k8 && (drawnAs.get(k8)?.size ? consensusOr(k8) : null)) ??
