@@ -493,12 +493,21 @@ function openStep(map, x, y, direction, hp = Infinity) {
     (to.att === 17 && to.attData[0] & (1 << bits[1]))
   )
     return false;
-  const open = t =>
-    WALKABLE.has(t.att) ||
-    (t.att === 19 && !(t.attData[2] & 1)) ||
-    (t.att === 20 && !(t.attData[3] & 1)) ||
-    (t.att === 9 && t.attData[0] < hp);
-  return !(from.att2 === 17 || to.att2 === 17 || !open(to) || !WALKABLE.has(to.att2));
+  // A script tile with no script (the server says which have one) is a floor like any other.
+  const inert =
+      ui.current?.scriptTiles && !ui.current.scriptTiles.some(([a, b]) => a === x + dx && b === y + dy),
+    open = t =>
+      WALKABLE.has(t.att) ||
+      (t.att === 11 && inert) ||
+      (t.att === 19 && !(t.attData[2] & 1)) ||
+      (t.att === 20 && !(t.attData[3] & 1)) ||
+      (t.att === 9 && t.attData[0] < hp);
+  return !(
+    from.att2 === 17 ||
+    to.att2 === 17 ||
+    !open(to) ||
+    !(WALKABLE.has(to.att2) || (to.att2 === 11 && inert))
+  );
 }
 
 // The shortest walk (up to `limit` steps, staying on this map) from (x, y) to (tx, ty):

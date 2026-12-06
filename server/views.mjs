@@ -148,6 +148,9 @@ function snapshot(self, sessionId, session, extra = {}) {
   const ordinaryDoors = open.filter(d => d.type === 'ordinary').map(d => d.key),
     unlockedDoors = open.filter(d => d.type === 'key').map(d => d.key);
   const worldState = combatEngine.shared.world.getState(session.state.mapId);
+  // Script tiles in sight that have a script: the client waits for the server on those only (a
+  // script tile with none - 262 of 1089 - is walked over like any floor, without a pause).
+  const scriptTiles = scriptedTiles(self, map).filter(([tx, ty]) => inSight(x, y, tx, ty));
   return {
     identity: {...identity.describe(session), status: session.status ?? 0},
     ...{
@@ -182,6 +185,7 @@ function snapshot(self, sessionId, session, extra = {}) {
     },
     state: session.state,
     ordinaryDoors,
+    scriptTiles,
     projectileEffect: projectiles.describe(session),
     repair: repairs.describe(session, place),
     unlockedDoors,
@@ -245,4 +249,20 @@ function advanceSession(self, session, tick = Date.now(), frameCombat = null) {
           ]),
         );
   return {...base, ...merged, monsterAttacks: combat.monsterAttacks ?? []};
+}
+
+// The script tiles (attribute 11, either slot) of a map that have a script, worked out again when
+// a map or the scripts change.
+function scriptedTiles(self, map) {
+  const rows = self.ctx.scriptRuntime?.rows;
+  if (!rows || !map) return [];
+  const key = `${self.ctx.mapEdits}:${rows.size}`;
+  self.scripted ??= new Map();
+  const cached = self.scripted.get(map.id);
+  if (cached?.key === key) return cached.list;
+  const list = [];
+  for (const t of map.tiles)
+    if (t && (t.att === 11 || t.att2 === 11) && rows.has(`MAP${map.id}_${t.x}_${t.y}`)) list.push([t.x, t.y]);
+  self.scripted.set(map.id, {key, list});
+  return list;
 }
