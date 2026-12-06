@@ -93,6 +93,28 @@ export function scanMaps(maps, {only = null} = {}) {
     const e = banks.get(g);
     return !!e && e.n >= 20 && e.edged >= 0.5 * e.n;
   };
+  // Which tiles the world repeats along each axis (the same tile beside itself): a cliff edge over
+  // water stacks up and down a face; a shore's rounded end is never set beside itself.
+  const tileKey = t => `${t.ground},${t.ground2},${t.bg1},${t.bg2},${t.fg1},${t.fg2},${t.att}`;
+  const repeats = {h: new Map(), v: new Map()},
+    seenKey = new Map();
+  for (const [, m] of maps) {
+    const T = index(m);
+    for (const t of m.tiles) {
+      if (!t.ground) continue;
+      const k = tileKey(t);
+      seenKey.set(k, (seenKey.get(k) ?? 0) + 1);
+      const r = T.get(`${t.x + 1},${t.y}`),
+        d = T.get(`${t.x},${t.y + 1}`);
+      if (r && tileKey(r) === k) repeats.h.set(k, (repeats.h.get(k) ?? 0) + 1);
+      if (d && tileKey(d) === k) repeats.v.set(k, (repeats.v.get(k) ?? 0) + 1);
+    }
+  }
+  const repeatable = (t, axis) => {
+    const k = tileKey(t),
+      n = repeats[axis].get(k) ?? 0;
+    return n >= 4 && n >= 0.25 * (seenKey.get(k) ?? 1);
+  };
   // The pieces a situation clearly calls for (6+ alike, 60%+ agreeing, some piece), or null.
   // consensusOr: for the exact situation, undefined (try the 4 sides) when too few to tell.
   const consensusOr = k => {
@@ -175,12 +197,8 @@ export function scanMaps(maps, {only = null} = {}) {
           const top = [...base].sort((p, q) => q[1] - p[1])[0]?.[0];
           if (!top) continue;
           const [ground, att] = top.split(',').map(Number);
-          // Continue the pattern the border follows, decided tile by tile (a big gap has many
-          // borders): filling inward from the drawn tiles, each gap tile looks along each direction
-          // at the two known tiles behind it; where they match, the border repeats that way, so it
-          // takes the nearer one (all its layers) - a match on a feature (pieces, or a ground
-          // change) before plain ground. A diagonal cliff, a straight wall, the grounds either side
-          // all carry on through it.
+          // Continue what the border draws, straight across (never along a diagonal: there are no
+          // natural staircases).
           const V = new Map(T);
           const filled = [];
           for (const [cx, cy] of blocks)
@@ -195,33 +213,11 @@ export function scanMaps(maps, {only = null} = {}) {
             p.fg2 === q.fg2 &&
             p.att === q.att;
           // Fill by extrusion, never by growth (growing from every side at once met in staircases):
-          //  1. a real drawn diagonal (three or more alike) carries on along itself;
-          //  2. every other tile copies the drawn tile straight across from the nearest side whose
+          // every tile copies the drawn tile straight across from the nearest side whose
           //     border changes along it (lines cross that side: a shore, a wall, a river), else from
           //     the nearest side - so each line keeps its direction. Decorations (trees, on fg
           //     alone) are not copied.
           const todo = new Set(filled.map(([x, y]) => `${x},${y}`));
-          for (const [x, y] of filled)
-            for (const [dx, dy] of [
-              [1, 1],
-              [-1, 1],
-              [1, -1],
-              [-1, -1],
-            ]) {
-              const a = T.get(`${x - dx},${y - dy}`),
-                b = T.get(`${x - 2 * dx},${y - 2 * dy}`),
-                c = T.get(`${x - 3 * dx},${y - 3 * dy}`);
-              if (!a || !b || !c || !a.ground || !same(a, b) || !same(b, c) || !(a.ground2 || a.bg1 || a.fg1))
-                continue;
-              for (let k = 0; ; k++) {
-                const kx = x + k * dx,
-                  ky = y + k * dy,
-                  key = `${kx},${ky}`;
-                if (!todo.has(key)) break;
-                V.set(key, {...a, x: kx, y: ky});
-                todo.delete(key);
-              }
-            }
           // (what makes a line: ground, blocking, edge pieces - not decorations like trees)
           const look = q => (q ? `${q.ground},${q.ground2},${SHORE.has(q.bg1) ? q.bg1 : 0},${q.att}` : '');
           // Each side: does its border (the drawn tiles just outside) change along it?
@@ -232,6 +228,17 @@ export function scanMaps(maps, {only = null} = {}) {
             for (let k = 1; k <= 200; k++) {
               const q = T.get(`${x + k * dx},${y + k * dy}`);
               if (q && q.ground) {
+                if (repeatable(q, dx ? 'h' : 'v')) return [q, k, true];
+                // An edge piece whose bank faces across the way (land beside it, not behind it: a
+                // cliff hanging over the water) carries on straight; a rounded end does not.
+                if (q.ground2 || q.bg1 || q.fg1) {
+                  const other = n => n && n.ground && n.ground !== q.ground;
+                  const behind = T.get(`${x + (k + 1) * dx},${y + (k + 1) * dy}`),
+                    sides = [-1, 1].map(sgn =>
+                      T.get(`${x + k * dx + (dy ? sgn : 0)},${y + k * dy + (dx ? sgn : 0)}`),
+                    );
+                  if (behind && !other(behind) && sides.filter(other).length === 1) return [q, k, true];
+                }
                 for (let j = 0; j < 3; j++) {
                   const p0 = T.get(`${x + (k + j) * dx},${y + (k + j) * dy}`),
                     p1 = T.get(`${x + (k + j + 1) * dx},${y + (k + j + 1) * dy}`);
@@ -289,12 +296,14 @@ export function scanMaps(maps, {only = null} = {}) {
               const r = borderOf(x, y, dx, dy);
               if (!r) continue;
               const score = (sideLines[`${dx},${dy}`] ? 0 : 1000) + r[1];
-              if (!best || score < best.score) best = {q: r[0], score};
+              if (!best || score < best.score) best = {q: r[0], keep: r[2], score};
             }
             const q = best?.q;
             V.set(
               key,
-              q ? {...q, fg1: q.ground2 || q.bg1 ? q.fg1 : 0, fg2: 0, bg2: 0, x, y} : {...plain, x, y},
+              q
+                ? {...q, fg1: best.keep || q.ground2 || q.bg1 ? q.fg1 : 0, fg2: 0, bg2: 0, x, y}
+                : {...plain, x, y},
             );
           }
           // Finishing: water in the fill beside land the world banks gets its shore piece (by where
@@ -310,7 +319,7 @@ export function scanMaps(maps, {only = null} = {}) {
             const plan = [];
             for (const [x, y] of filled) {
               const t = V.get(`${x},${y}`);
-              if (t.ground !== WATER || t.ground2 || t.bg1 || t.bg2) continue;
+              if (t.ground !== WATER || t.ground2 || t.bg1 || t.bg2 || t.fg1) continue;
               const N = isLand(x, y - 1),
                 E = isLand(x + 1, y),
                 S = isLand(x, y + 1),

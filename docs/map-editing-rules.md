@@ -121,7 +121,11 @@ Fill the **whole connected region by continuing what is drawn, straight**:
   grown from every side at once, which meets in staircases;
 - copy only tiles that repeat (a shore's rounded end, a lone tree are not stretched into rows);
 - random texture variants (several grounds of one sea or rock) and decorations are not lines;
-- a diagonal continues only where the map already draws a real one (three or more alike);
+- never continue along a diagonal: a diagonal drawn at the gap's edge is ended, and the fill
+  carries on straight (the Crags block at (60, 60));
+- an edge piece whose bank faces across the fill (land beside it, not behind it) carries on
+  straight with all its layers — the cliff overhang (water + fg 740) stacks up a vertical cliff
+  face (The Crags' sea at (35, 0–23)); shore pieces are not added over it;
 - then edge the new boundaries (shore pieces on the water side, over the land's ground).
 
 ## The map-fix tools
