@@ -794,13 +794,24 @@ export function scanMaps(maps, {only = null} = {}) {
           [-1, 0],
           [0, 1],
           [0, -1],
-        ]
-          .map(([dx, dy]) => T.get(`${x + dx},${y + dy}`))
+        ].map(([dx, dy]) => [x + dx, y + dy, T.get(`${x + dx},${y + dy}`)]);
+        const ordinary = around
+          .map(a => a[2])
           .filter(n => n && n.ground && !BLACK.has(n.ground) && n.ground !== WATER);
+        // (another object on black beside it, or the map's edge, keeps it company: a row of rocks)
+        const company = around.filter(
+          ([ax, ay, n]) =>
+            ax < 0 ||
+            ay < 0 ||
+            ax >= m.width ||
+            ay >= m.height ||
+            (n && (BLACK_BORDER.get(n.ground) ?? 0) >= 0.7),
+        ).length;
         const slot = !t.bg1 ? 'bg1' : !t.ground2 ? 'ground2' : null;
-        if (around.length >= 3 && slot) {
+        if (ordinary.length >= 2 && ordinary.length + company >= 3 && slot) {
+          const around2 = ordinary;
           const c = new Map();
-          for (const n of around) c.set(n.ground, (c.get(n.ground) ?? 0) + 1);
+          for (const n of around2) c.set(n.ground, (c.get(n.ground) ?? 0) + 1);
           const g = [...c].sort((a, b) => b[1] - a[1])[0][0];
           found.push({
             map: id,
@@ -1057,8 +1068,20 @@ export function scanMaps(maps, {only = null} = {}) {
               b = past(1);
             // the side both ends bank on (a corner piece at an end banks on two sides: the shore
             // turning just past the bridge, Below Crendale Keep (41, 53))
-            const BANKS = {3: [2, 3, 4], 17: [16, 17, 18], 9: [2, 9, 16], 11: [4, 11, 18]};
-            const p = pieces.find(q => BANKS[q].includes(side(a)) && BANKS[q].includes(side(b)));
+            const BANKS = {
+              3: [2, 3, 4, 562, 563],
+              17: [16, 17, 18, 555, 556],
+              9: [2, 9, 16, 556, 563],
+              11: [4, 11, 18, 555, 562],
+            };
+            // (and the bridge's own bank side is land: a bridge running along open water is not
+            // on the shore)
+            const LAND_SIDE = {3: [0, -1], 17: [0, 1], 9: [-1, 0], 11: [1, 0]};
+            const p = pieces.find(q => {
+              if (!BANKS[q].includes(side(a)) || !BANKS[q].includes(side(b))) return false;
+              const n = at(t.x + LAND_SIDE[q][0], t.y + LAND_SIDE[q][1]);
+              return n && n.ground && n.ground !== WATER && !side(n);
+            });
             if (!p) continue;
             found.push({
               map: id,
