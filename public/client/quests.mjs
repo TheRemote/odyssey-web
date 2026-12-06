@@ -217,6 +217,7 @@ function trimRoute() {
 
 // Called on every state update: progress changes reload the list; a new waypoint gets a route.
 function questsTick() {
+  followStep();
   // The waypoint's name is shown in the top bar: the list is needed even with the panel closed.
   if (ui.current?.questState?.waypoint && !ui.quests.list && !ui.quests.loading) loadQuests();
   questDistance();
@@ -427,7 +428,71 @@ function mapPlayers() {
 
 const party = (action, more = {}) => calls.command('/api/party', {action, ...more});
 
-export {loadQuests, party, questName, questsTick, renderQuests, setWaypoint, startDone, startTick};
+export {
+  followStep,
+  loadQuests,
+  party,
+  questName,
+  questsTick,
+  renderQuests,
+  setWaypoint,
+  startDone,
+  startTick,
+};
 
 // Called from lower parts of the client through calls (client/calls.mjs).
 Object.assign(calls, {mapPlayers, nextStep, partyIds, questName});
+
+// Step by step: the waypoint leads to the first thing still to be done, and no farther. A step
+// that gets an item (pick it up, a monster's drop, a trade) is done once it is in the bag; a
+// place (a touch plate, a door, a warp) once the way has gone past it. The line and the arrow
+// end at that step (for a drop, at the nearest such monster in sight), and its text stays shown.
+let stepAsked = 0;
+function followStep() {
+  const r = ui.questRoute,
+    el = $('quest-step');
+  if (!r?.path || !ui.current) {
+    if (el && !el.hidden) el.hidden = true;
+    return;
+  }
+  const s = ui.current.state,
+    bag = new Set((ui.current.inventory?.items ?? []).map(i => i.objectId)),
+    where = new Map();
+  r.path.forEach((q, i) => {
+    const k = q.join(':');
+    if (!where.has(k)) where.set(k, i);
+  });
+  let step = null;
+  for (const n of r.notes ?? []) {
+    if (!n.text) continue;
+    if (n.key) {
+      if (bag.has(n.key)) continue;
+    } else if (!n.at || !where.has(n.at.join(':'))) continue;
+    step = n;
+    break;
+  }
+  const at = step?.at && where.get(step.at.join(':'));
+  r.step = step;
+  r.focus = null;
+  if (step?.kind === 'loot') {
+    let best = null;
+    for (const m of ui.current.combat?.monsters ?? []) {
+      if (m.monsterId !== step.monster || m.dead) continue;
+      const d = Math.abs(m.x - s.x) + Math.abs(m.y - s.y);
+      if (!best || d < best.d) best = {d, x: m.x, y: m.y};
+    }
+    if (best) r.focus = {x: best.x, y: best.y};
+  }
+  r.ahead = r.focus ? [] : at !== undefined ? r.path.slice(0, at + 1) : step ? [] : r.path;
+  // An item step whose place the way has gone past without it (a pickup walked by): ask for a
+  // way back to it (the server plans from what the player carries), every 5 s at most.
+  if (step && step.key && step.kind !== 'loot' && at === undefined && performance.now() - stepAsked > 5000) {
+    stepAsked = performance.now();
+    fetchRoute();
+  }
+  if (el) {
+    const text = step ? `Next: ${step.text}` : '';
+    if (el.textContent !== text) el.textContent = text;
+    el.hidden = !text;
+  }
+}

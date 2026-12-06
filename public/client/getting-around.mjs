@@ -164,7 +164,7 @@ function markAt(t, r) {
     const dist = d(x, y);
     if (dist <= r) best.push({dist, rank, text});
   };
-  const target = routeTarget(ui.questRoute?.path, map.id),
+  const target = ui.questRoute?.focus ?? routeTarget(ui.questRoute?.ahead ?? ui.questRoute?.path, map.id),
     q = ui.questRoute && ui.quests.list?.find(q => q.id === ui.questRoute.quest);
   if (target && ui.questRoute)
     add(
@@ -269,7 +269,10 @@ function questDistance() {
   const el = $('quest-distance');
   if (!el) return;
   const steps = ui.questRoute?.path?.length ?? 0,
-    target = ui.current && routeTarget(ui.questRoute?.path, ui.current.state.mapId);
+    target =
+      ui.current &&
+      (ui.questRoute?.focus ??
+        routeTarget(ui.questRoute?.ahead ?? ui.questRoute?.path, ui.current.state.mapId));
   const on = !!(ui.quests.waypoint && steps);
   $('topbar-waypoint').hidden = !on;
   el.hidden = !on || ui.sidePanel !== 'quests';
@@ -310,7 +313,7 @@ function drawWorld() {
     monsters: ui.current.combat?.monsters,
     npcs: ui.current.npcs,
     route: ui.questRoute?.path,
-    target: routeTarget(ui.questRoute?.path, map.id),
+    target: ui.questRoute?.focus ?? routeTarget(ui.questRoute?.ahead ?? ui.questRoute?.path, map.id),
   });
   const zone = ui.current.zone?.name || map.name || '';
   $('worldmap-title').textContent = zone && zone !== map.name ? `${map.name} — ${zone}` : map.name || 'Map';

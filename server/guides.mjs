@@ -106,6 +106,9 @@ function describeNotes(self, found) {
     kind: n.kind,
     at: n.at ?? found.path[n.step],
     text: noteText(n, self.guideNames),
+    // For following it step by step: the item a step gets (not a plate's way), and whose drop.
+    ...(n.key && n.key < OPENER && ['key', 'loot', 'npc'].includes(n.kind) && !n.opens ? {key: n.key} : {}),
+    ...(n.kind === 'loot' && n.monster ? {monster: n.monster} : {}),
   }));
 }
 

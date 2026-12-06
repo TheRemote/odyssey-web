@@ -3000,3 +3000,21 @@ body {
     opacity: 0;
   }
 }
+
+/* The waypoint's next step, over the top of the game view while a waypoint is set. */
+.quest-step {
+  position: absolute;
+  left: 50%;
+  top: 6px;
+  transform: translateX(-50%);
+  max-width: 86%;
+  padding: 4px 12px;
+  font-size: 12px;
+  line-height: 1.35;
+  text-align: center;
+  color: #f2e3b3;
+  background: #140c07cc;
+  border: 1px solid var(--bronze);
+  pointer-events: none;
+  z-index: 3;
+}

@@ -488,8 +488,20 @@ function displayOf(tile) {
 // on this map, pulsing towards the quest; a diamond on the quest tile, or an arrow where the
 // way leaves this map (a warp or map edge).
 function drawRoute(now) {
-  const path = ui.questRoute?.path;
-  if (!path?.length || !ui.current) return;
+  const path = ui.questRoute?.ahead ?? ui.questRoute?.path;
+  if (!ui.current) return;
+  // A monster's drop to get: a ring on the nearest one.
+  const f = ui.questRoute?.focus;
+  if (f) {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,214,77,0.95)';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(f.x * 32 + 16, f.y * 32 + 16, 15 + Math.sin(now / 200) * 2, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+  if (!path?.length) return;
   const here = ui.current.state.mapId,
     steps = [];
   for (const p of path) {
@@ -525,9 +537,9 @@ function drawRoute(now) {
   ctx.stroke();
   ctx.setLineDash([]);
   // Places on this map where something is to be done: a yellow ring.
-  for (const n of ui.questRoute.notes ?? []) {
+  for (const n of ui.questRoute.step ? [ui.questRoute.step] : []) {
     const [m, x, y] = n.at ?? [];
-    if (m !== here || ['warp', 'edge'].includes(n.kind)) continue;
+    if (m !== here || ['warp', 'edge'].includes(n.kind) || ui.questRoute.focus) continue;
     ctx.strokeStyle = 'rgba(255,214,77,0.95)';
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -914,9 +926,19 @@ function render() {
   // Screen overlays (fx.mjs): ambient weather and the sky outdoors, a red edge when hurt, warp fades.
   drawWeatherAndScreen({cam, map, now, zoom});
   // Getting around: the waypoint compass, the corner minimap, and the world map window when open.
-  const target = routeTarget(ui.questRoute?.path, map.id);
+  const ahead = ui.questRoute?.ahead ?? ui.questRoute?.path,
+    focus = ui.questRoute?.focus,
+    target = focus ?? routeTarget(ahead, map.id);
   if (target)
-    drawCompass(ctx, {cam, state: ui.current.state, target, steps: ui.questRoute.path.length, zoom});
+    drawCompass(ctx, {
+      cam,
+      state: ui.current.state,
+      target,
+      steps: focus
+        ? Math.abs(focus.x - ui.current.state.x) + Math.abs(focus.y - ui.current.state.y)
+        : ahead.length,
+      zoom,
+    });
   // The minimap: every frame while you move (it scrolls with you), else ten times a second
   // (monsters and others moving on it) - it costs as much as a third of a frame's work.
   updateMinimap({map, now, pose});
