@@ -74,9 +74,14 @@ function entities(events, type, before = [], after = [], key = 'id') {
     if (Object.keys(delta).length) events.push({type: `${type}.update`, id, ...delta});
   }
 }
-export function worldEvents(before, after) {
+// changed: the view's sections (its top-level keys) that differ from before, when the caller knows
+// (the sender compares each section's text): the rest are not diffed at all - the inventory, bank,
+// ground and every entity list were walked and indexed on every send though most had not changed.
+export function worldEvents(before, after, changed = null) {
   const events = [];
   const changedMap = !equal(before.mapRef, after.mapRef);
+  if (changedMap) changed = null;
+  const diff = key => !changed || changed.has(key);
   if (changedMap) {
     events.push({type: 'map.enter', ref: after.mapRef});
     before = {
@@ -90,35 +95,42 @@ export function worldEvents(before, after) {
   }
   const moveKeys = ['mapId', 'x', 'y', 'direction'],
     resourceKeys = ['hp', 'maxHp', 'mana', 'maxMana', 'energy', 'maxEnergy'];
-  for (const [type, keys] of [
-    ['player.move', moveKeys],
-    ['player.resources', resourceKeys],
-  ]) {
+  for (const [type, keys] of diff('state')
+    ? [
+        ['player.move', moveKeys],
+        ['player.resources', resourceKeys],
+      ]
+    : []) {
     const delta = change(
       Object.fromEntries(keys.filter(k => Object.hasOwn(before.state, k)).map(k => [k, before.state[k]])),
       Object.fromEntries(keys.filter(k => Object.hasOwn(after.state, k)).map(k => [k, after.state[k]])),
     );
     if (Object.keys(delta).length) events.push({type, id: after.self, ...delta});
   }
-  component(
-    events,
-    'player.attributes',
-    Object.fromEntries(
-      Object.entries(before.state).filter(([k]) => ![...moveKeys, ...resourceKeys].includes(k)),
-    ),
-    Object.fromEntries(
-      Object.entries(after.state).filter(([k]) => ![...moveKeys, ...resourceKeys].includes(k)),
-    ),
-  );
-  component(events, 'inventory.meta', omit(before.inventory, 'items'), omit(after.inventory, 'items'));
-  component(events, 'bank.meta', omit(before.bank, 'items'), omit(after.bank, 'items'));
-  component(events, 'combat.meta', omit(before.combat, 'monsters'), omit(after.combat, 'monsters'));
-  entities(events, 'player', before.players, after.players);
-  entities(events, 'monster', before.combat?.monsters, after.combat?.monsters, 'instanceId');
-  entities(events, 'inventory.slot', before.inventory?.items, after.inventory?.items, 'slot');
-  if (after.bank) entities(events, 'bank.slot', before.bank?.items, after.bank.items, 'slot');
-  entities(events, 'ground', before.groundItems, after.groundItems, 'key');
-  entities(events, 'projectile', before.projectiles, after.projectiles);
+  if (diff('state'))
+    component(
+      events,
+      'player.attributes',
+      Object.fromEntries(
+        Object.entries(before.state).filter(([k]) => ![...moveKeys, ...resourceKeys].includes(k)),
+      ),
+      Object.fromEntries(
+        Object.entries(after.state).filter(([k]) => ![...moveKeys, ...resourceKeys].includes(k)),
+      ),
+    );
+  if (diff('inventory'))
+    component(events, 'inventory.meta', omit(before.inventory, 'items'), omit(after.inventory, 'items'));
+  if (diff('bank')) component(events, 'bank.meta', omit(before.bank, 'items'), omit(after.bank, 'items'));
+  if (diff('combat'))
+    component(events, 'combat.meta', omit(before.combat, 'monsters'), omit(after.combat, 'monsters'));
+  if (diff('players')) entities(events, 'player', before.players, after.players);
+  if (diff('combat'))
+    entities(events, 'monster', before.combat?.monsters, after.combat?.monsters, 'instanceId');
+  if (diff('inventory'))
+    entities(events, 'inventory.slot', before.inventory?.items, after.inventory?.items, 'slot');
+  if (after.bank && diff('bank')) entities(events, 'bank.slot', before.bank?.items, after.bank.items, 'slot');
+  if (diff('groundItems')) entities(events, 'ground', before.groundItems, after.groundItems, 'key');
+  if (diff('projectiles')) entities(events, 'projectile', before.projectiles, after.projectiles);
   for (const key of [
     'identity',
     'character',
@@ -140,11 +152,12 @@ export function worldEvents(before, after) {
     'nextEvent',
     ...(Array.isArray(after.projectiles) ? [] : ['projectileEffect']),
   ])
-    component(events, key, before[key], after[key]);
+    if (diff(key)) component(events, key, before[key], after[key]);
   for (const [kind, key] of [
     ['ordinary', 'ordinaryDoors'],
     ['key', 'unlockedDoors'],
   ]) {
+    if (!diff(key)) continue;
     const previous = new Set(before[key] ?? []),
       next = new Set(after[key] ?? []);
     for (const value of previous) if (!next.has(value)) events.push({type: 'door.close', kind, key: value});

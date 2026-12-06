@@ -54,8 +54,20 @@ export class LiveServer {
   }
   slot(session) {
     if (this.slots) return this.slots.get(session) ?? null;
-    for (const [id, c] of this.clients) if (this.session(id) === session) return c.slot;
-    return null;
+    // Remembered (session -> client id), checked on use: still connected, still that session (a
+    // rollback replaces session objects). The combat frame asks for every player's slot per tick: a
+    // scan of every client each time grew with the square of the players online.
+    const known = this.slotMemo?.get(session);
+    if (known !== undefined && this.clients.has(known) && this.session(known) === session)
+      return this.clients.get(known).slot;
+    this.slotMemo = new Map();
+    let found = null;
+    for (const [id, c] of this.clients) {
+      const s = this.session(id);
+      if (s) this.slotMemo.set(s, id);
+      if (s === session) found = c.slot;
+    }
+    return found;
   }
   // The roster by map, once per publish: a view only looks through the players on its own map.
   onMap(mapId) {
@@ -425,7 +437,9 @@ export class LiveServer {
             changed = Object.keys(texts).filter(k => old[k] !== texts[k]),
             gone = Object.keys(old).filter(k => !Object.hasOwn(texts, k));
           const same = !changed.length && !gone.length;
-          const events = same ? transient : [...worldEvents(stream.last, value), ...transient];
+          const events = same
+            ? transient
+            : [...worldEvents(stream.last, value, new Set([...changed, ...gone])), ...transient];
           if (events.length)
             this.write(stream, 'events', {sequence: ++stream.sequence, revision: this.revision, events});
           if (!same) {

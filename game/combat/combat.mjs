@@ -963,11 +963,16 @@ export class SourceCombat {
   // How dangerous a monster definition is for this player (0 trivial … 4 deadly): the hits it
   // takes to kill it against the hits it takes to kill you, both at full health.
   dangerFor(session, supported = true) {
-    const st = supported ? this.characters.calculate(session) : null,
-      attack = st?.physicalAttack ?? 1,
-      defense = st?.totalDefense ?? 0,
-      life = Math.max(1, session.state.maxHp ?? 1);
+    // (the player's stats worked out at the first monster rated: most views - in towns - have none
+    // in sight, and every view worked the whole character out for nothing)
+    let attack, defense, life;
     return d => {
+      if (life === undefined) {
+        const st = supported ? this.characters.calculate(session) : null;
+        attack = st?.physicalAttack ?? 1;
+        defense = st?.totalDefense ?? 0;
+        life = Math.max(1, session.state.maxHp ?? 1);
+      }
       const toKill = Math.ceil(d.hp / Math.max(1, attack - d.armor)),
         toDie = Math.ceil(life / Math.max(1, d.strength - defense)),
         r = toKill / toDie;
