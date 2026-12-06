@@ -847,7 +847,10 @@ export function scanMaps(maps, {only = null} = {}) {
                   family(land(px, py)) === own &&
                   // a bank, not a bridge: land five tiles back (a bridge, however wide, has water just
                   // past it - Assault Point's stone bridge)
-                  [2, 3, 4, 5].every(k => land(k * px, k * py)),
+                  [2, 3, 4, 5].every(k => land(k * px, k * py)) &&
+                  // (nor land with something hanging over its edge on fg - a bridge's rail with the
+                  // water passing under it: Troll Shoppe (7, 10))
+                  !T.get(`${x + px},${y + py}`)?.fg1,
               );
               if (sides.length !== 1 || land(-sx, -sy) || land(-sides[0][0], -sides[0][1])) continue;
               const [vy, hx] = sx ? [sides[0], [sx, sy]] : [[sx, sy], sides[0]];
