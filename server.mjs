@@ -331,7 +331,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   });
   const port = Number(process.env.PORT || 8091),
     host = process.env.HOST || '127.0.0.1';
-  server.listen(port, host, () => console.log(`The Odyssey Online Classic II: http://${host}:${server.address().port}`));
+  server.listen(port, host, () =>
+    console.log(`The Odyssey Online Classic II: http://${host}:${server.address().port}`),
+  );
   // Save the shared world before exiting (restarts, Ctrl+C).
   for (const signal of ['SIGTERM', 'SIGINT'])
     process.once(signal, () => {
