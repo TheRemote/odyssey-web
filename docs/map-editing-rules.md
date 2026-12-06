@@ -171,6 +171,12 @@ From the user's Overworld finds ((199, 165), (215-216, 168), (223, 168)):
   under it. With no land beside it: left alone (a channel drawn with a piece as its ground, The
   Virtually Impossible Task, is deliberate, its last tile included); nor where it banks on land off
   the map's edge.
+- **A shore piece on fg** is the right piece on the wrong layer: moved to bg1 / ground2, not removed
+  (Bridge of Doom (11, 21)). Plain water on fg is removed.
+- **A straight shore piece with land on a second side too** (The Crags (36, 81): an 11 with land
+  below it): the outer corner (18). Only where that land is the same ground as the bank it already
+  faces and goes two tiles deep (or a cliff's trim is drawn on fg there) - bridges and the banks
+  between streams are not corners.
 - **Two shores meeting at a right angle without their corner**: a side piece facing another
   shore's side piece (an 11 facing a 3) becomes the inner corner they share (562). Not side
   pieces facing water in general: those were often drawn so on purpose (ponds, waterfalls).

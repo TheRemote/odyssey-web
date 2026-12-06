@@ -686,8 +686,16 @@ export function scanMaps(maps, {only = null} = {}) {
           patch = seen.size;
         }
         if (patch && patch <= 2)
-          for (const f of ['fg1', 'fg2'])
-            if (t[f] === WATER || SHORE.has(t[f])) changes.push({field: f, from: t[f], to: 0});
+          for (const f of ['fg1', 'fg2']) {
+            if (t[f] === WATER) changes.push({field: f, from: t[f], to: 0});
+            // (a shore piece on fg is the right piece on the wrong layer: moved down, not removed -
+            // Bridge of Doom (11, 21))
+            else if (SHORE.has(t[f])) {
+              const to = !t.bg1 ? 'bg1' : !t.ground2 ? 'ground2' : null;
+              if (to && !changes.some(c => c.field === to))
+                changes.push({field: f, from: t[f], to: 0}, {field: to, from: 0, to: t[f]});
+            }
+          }
         const land = (dx, dy) => {
           const n = T.get(`${x + dx},${y + dy}`);
           return n &&
@@ -786,7 +794,41 @@ export function scanMaps(maps, {only = null} = {}) {
         else if (!w)
           for (const f of ['bg1', 'ground2']) {
             const v = t[f];
-            if (!SIDE[v] || land(...SIDE[v])) continue;
+            // A side piece with land on a second side at a right angle too (and water opposite
+            // both): the outer corner (The Crags (36, 81): an 11 with land below it is an 18).
+            if (SIDE[v] && land(...SIDE[v])) {
+              const [sx, sy] = SIDE[v],
+                perp = sx
+                  ? [
+                      [0, -1],
+                      [0, 1],
+                    ]
+                  : [
+                      [-1, 0],
+                      [1, 0],
+                    ],
+                OUTER = {'0,-1|-1,0': 2, '0,-1|1,0': 4, '0,1|-1,0': 16, '0,1|1,0': 18};
+              // (and the same ground as the land the piece already faces: a bridge's planks are not
+              // the bank)
+              const own = family(land(sx, sy));
+              const sides = perp.filter(
+                ([px, py]) =>
+                  land(px, py) &&
+                  family(land(px, py)) === own &&
+                  // two deep (a bridge is one tile with plain water past it); a cliff's trim drawn on
+                  // fg over the water there counts (The Crags (36, 83))
+                  (land(2 * px, 2 * py) || !!T.get(`${x + 2 * px},${y + 2 * py}`)?.fg1),
+              );
+              if (sides.length !== 1 || land(-sx, -sy) || land(-sides[0][0], -sides[0][1])) continue;
+              const [vy, hx] = sx ? [sides[0], [sx, sy]] : [[sx, sy], sides[0]];
+              const corner = OUTER[`${vy[0]},${vy[1]}|${hx[0]},${hx[1]}`];
+              if (corner) {
+                changes.push({field: f, from: v, to: corner});
+                break;
+              }
+              continue;
+            }
+            if (!SIDE[v]) continue;
             // (only where it faces another shore's side piece at a right angle - two shores meeting,
             // which share an inner corner: a side piece facing water in general was often drawn
             // so on purpose, and replacing it broke ponds and waterfalls into blocks)
