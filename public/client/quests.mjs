@@ -383,7 +383,11 @@ function renderQuests() {
                   body: [
                     questText(q.description),
                     `Recommended level: ${q.minLevel}${level < q.minLevel ? ' (above yours)' : ''}${q.pk ? ' · PK area: other players can attack you there' : ''}`,
-                    `Reward: ${q.rewards?.length ? q.rewards.join(', ') : 'none listed'}`,
+                    // Items are the icons below (hover one for what it is); only experience, which has
+                    // no icon, is said here.
+                    (xp => (xp.length ? `Reward: ${xp.join(', ')}` : ''))(
+                      (q.rewards ?? []).filter(r => /experience/i.test(r)),
+                    ),
                     q.completed
                       ? 'Completed.'
                       : q.located
@@ -406,11 +410,6 @@ function renderQuests() {
               'span',
               {class: 'quest-meta'},
               `${q.completed ? '✓ ' : ''}Lv ${q.minLevel}${q.pk ? ' PK' : ''}`,
-            ),
-            h(
-              'span',
-              {class: 'quest-reward'},
-              q.rewards?.length ? q.rewards.join(' · ') : 'No listed reward',
             ),
           ),
         )

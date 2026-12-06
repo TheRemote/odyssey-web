@@ -643,14 +643,6 @@ legend {
   color: #9ab;
   flex: none;
 }
-.spell-list li.quest .quest-reward {
-  flex-basis: 100%;
-  font-size: 10px;
-  color: #d8c27a;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 .spell-list li.quest.done span:first-child {
   color: #8c8;
   text-decoration: line-through;
@@ -2797,10 +2789,6 @@ input[type='range'] {
    details box below gives the list more room (it scrolls for a long description). */
 .spell-list li.start-list,
 .spell-list li.quest .quest-name,
-.spell-list li.quest .quest-reward {
-  white-space: normal;
-  overflow: visible;
-}
 .side-panel.quests .item-box {
   height: 100px;
 }
