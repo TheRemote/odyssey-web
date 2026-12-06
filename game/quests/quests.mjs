@@ -992,7 +992,9 @@ export class QuestRoutes {
             // Its key in hand: through. Else either way that may open it is tried, the shorter
             // wins: its key (if one can be had), or a touch plate or lever that opens it (as for a
             // wall it opens). Garden Quest, map 806: a door no key exists for, opened by a plate.
-            if (has(si, k)) {
+            // (Only a key opens one: a door whose number is a weapon's - Small Clearing's edge,
+            // object 1, the Rusty Dagger everyone carries - stays shut; the way is the teleport.)
+            if (this.isKey(k) && has(si, k)) {
               offer(tm, tx, ty, si, sk, c + 1, [edgeNote, {kind: 'door', key: k, at}]);
               continue;
             }
