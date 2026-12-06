@@ -160,6 +160,24 @@ Fill the **whole connected region by continuing what is drawn, straight**:
     on bg1, with the land's ground as ground (5-6, 2: grass 33, ground2 17, bg1 157).
 - A map's edge does not stop a line: the tile off the map is taken to mirror the one inside.
 
+## Stray pieces (the scan's `rogue`)
+
+From the user's Overworld finds ((199, 165), (215-216, 168), (223, 168)):
+- **Water on fg1 / fg2** (drawn over the player): taken off - only a lone tile or a pair; big
+  stretches of water on fg are deliberate (wading).
+- **A shore piece used as ground** (its black parts show; blue where land should be under it): the
+  piece its neighbours call for over the land's ground, or plain water with no land beside it -
+  only on its own (a channel drawn with a piece as its ground all the way down is deliberate).
+- **Two shores meeting at a right angle without their corner**: a side piece facing another
+  shore's side piece (an 11 facing a 3) becomes the inner corner they share (562). Not side
+  pieces facing water in general: those were often drawn so on purpose (ponds, waterfalls).
+
+## Black void in outdoor maps
+
+On maps under 10% void, a blank stretch of 100+ drawn tiles is filled like a block never filled
+(the Overworld's edge at (0-20, 60-71), cut into the sea). Smaller black strips inside buildings
+are drawn so.
+
 ## The map-fix tools
 
 - `tools/map_fix_live.sh pull <dir>` — the live content to work on (with its sha).

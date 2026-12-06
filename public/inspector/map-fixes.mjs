@@ -10,6 +10,7 @@ const KIND = {
   blink: 'Blinking piece',
   gap: 'Block never filled',
   under: 'Wrong ground under an edge',
+  rogue: 'Stray piece',
   stair: 'Staircase shore (by hand)',
 };
 const view = {proposals: [], kind: 'all', loading: false};

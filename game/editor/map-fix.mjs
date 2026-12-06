@@ -280,6 +280,10 @@ export function scanMaps(maps, {only = null} = {}) {
       // A map drawn with black void between its rooms (dungeons: a quarter or more of their drawn
       // tiles are void) means its blank blocks too: filling them made slabs of floor and stray walls.
       const voidShare = m.tiles.filter(t => !t.ground).length / Math.max(1, m.tiles.length);
+      // Regions to fill: 12x12 blocks never filled (joined), and on these maps any blank stretch of
+      // drawn tiles bigger than a hole (black void cut into the sea at the Overworld's edge, (0-15,
+      // 60-71)).
+      const regions = [];
       for (let by = 0; by < BH && voidShare < 0.1; by++)
         for (let bx = 0; bx < BW; bx++) {
           if (!blank(bx, by) || seenBlock.has(`${bx},${by}`)) continue;
@@ -299,30 +303,60 @@ export function scanMaps(maps, {only = null} = {}) {
                 blocks.push([nx, ny]);
               }
             }
-          // The plain tiles bordering the region: what it is filled with.
-          const base = new Map();
+          const cells = [];
           for (const [cx, cy] of blocks)
-            for (let i = -1; i <= 12; i++)
-              for (const [x, y] of [
-                [cx * 12 + i, cy * 12 - 1],
-                [cx * 12 + i, cy * 12 + 12],
-                [cx * 12 - 1, cy * 12 + i],
-                [cx * 12 + 12, cy * 12 + i],
-              ]) {
-                const n = T.get(`${x},${y}`);
-                if (!n || !n.ground || n.ground2 || n.bg1 || n.bg2) continue;
-                const k = `${n.ground},${n.att}`;
-                base.set(k, (base.get(k) ?? 0) + 1);
+            for (let j = 0; j < 12; j++) for (let i = 0; i < 12; i++) cells.push([cx * 12 + i, cy * 12 + j]);
+          regions.push({bx, by, cells});
+        }
+      if (voidShare < 0.1) {
+        const empty = t => t && !t.ground && !t.ground2 && !t.bg1 && !t.bg2 && !t.fg1 && !t.fg2,
+          seenTile = new Set();
+        for (const t of m.tiles) {
+          if (!empty(t) || seenTile.has(`${t.x},${t.y}`)) continue;
+          const cells = [[t.x, t.y]];
+          seenTile.add(`${t.x},${t.y}`);
+          for (let i = 0; i < cells.length; i++)
+            for (const [dx, dy] of [
+              [1, 0],
+              [-1, 0],
+              [0, 1],
+              [0, -1],
+            ]) {
+              const k = `${cells[i][0] + dx},${cells[i][1] + dy}`;
+              if (!seenTile.has(k) && empty(T.get(k))) {
+                seenTile.add(k);
+                cells.push([cells[i][0] + dx, cells[i][1] + dy]);
               }
+            }
+          // (100+ tiles: the small black strips inside buildings and catacombs are drawn so)
+          if (cells.length >= 100) regions.push({bx: `t${t.x}`, by: t.y, cells});
+        }
+      }
+      for (const {bx, by, cells} of regions) {
+        {
+          // The plain tiles bordering the region: what it is filled with.
+          const base = new Map(),
+            inRegion = new Set(cells.map(([x, y]) => `${x},${y}`));
+          for (const [cx, cy] of cells)
+            for (const [x, y] of [
+              [cx + 1, cy],
+              [cx - 1, cy],
+              [cx, cy + 1],
+              [cx, cy - 1],
+            ]) {
+              if (inRegion.has(`${x},${y}`)) continue;
+              const n = T.get(`${x},${y}`);
+              if (!n || !n.ground || n.ground2 || n.bg1 || n.bg2) continue;
+              const k = `${n.ground},${n.att}`;
+              base.set(k, (base.get(k) ?? 0) + 1);
+            }
           const top = [...base].sort((p, q) => q[1] - p[1])[0]?.[0];
           if (!top) continue;
           const [ground, att] = top.split(',').map(Number);
           // Continue what the border draws, straight across (never along a diagonal: there are no
           // natural staircases).
           const V = new Map(T);
-          const filled = [];
-          for (const [cx, cy] of blocks)
-            for (let j = 0; j < 12; j++) for (let i = 0; i < 12; i++) filled.push([cx * 12 + i, cy * 12 + j]);
+          const filled = cells;
           const plain = {ground, ground2: 0, bg1: 0, bg2: 0, fg1: 0, fg2: 0, att};
           // Fill by extrusion, never by growth (growing from every side at once met in staircases):
           // every tile copies the drawn tile straight across from the nearest side whose
@@ -542,9 +576,18 @@ export function scanMaps(maps, {only = null} = {}) {
               changes = [];
             for (const f of ['ground', 'ground2', 'bg1', 'bg2', 'fg1', 'fg2', 'att'])
               if (t[f]) changes.push({field: f, from: 0, to: t[f]});
-            found.push({map: id, kind: 'gap', x, y, changes, create: true, region: `${bx},${by}`});
+            found.push({
+              map: id,
+              kind: 'gap',
+              x,
+              y,
+              changes,
+              create: !T.has(`${x},${y}`),
+              region: `${bx},${by}`,
+            });
           }
         }
+      }
     }
     // Blank groups (4-connected): a pocket is at most 6 tiles and does not touch the map's edge.
     const group = new Map();
@@ -603,6 +646,133 @@ export function scanMaps(maps, {only = null} = {}) {
           if (want.pieces[1] !== t.bg1) changes.push({field: 'bg1', from: t.bg1, to: want.pieces[1]});
           if (changes.length) found.push({map: id, kind: 'edge', x, y, changes});
         }
+      }
+      // rogue: stray pieces (the Overworld at (199, 165), (215-216, 168), (223, 168), by the user):
+      //  - water or a shore piece on fg1 / fg2 (drawn over the player): taken off;
+      //  - a shore piece used as ground (its black parts show): the piece its neighbours call for
+      //    over the land's ground, or plain water;
+      //  - a side piece whose land side is not land (an 11 facing a shoreline): the piece its
+      //    neighbours call for.
+      {
+        const changes = [];
+        // (a lone tile or a pair: big stretches of water on fg are drawn so on purpose - wading)
+        const wet = n => n && [n.fg1, n.fg2].some(v => v === WATER || SHORE.has(v));
+        let patch = 0;
+        if (wet(t)) {
+          const seen = new Set([`${x},${y}`]),
+            q = [[x, y]];
+          while (q.length && seen.size <= 3) {
+            const [px, py] = q.pop();
+            for (const [dx, dy] of [
+              [1, 0],
+              [-1, 0],
+              [0, 1],
+              [0, -1],
+            ]) {
+              const k = `${px + dx},${py + dy}`;
+              if (!seen.has(k) && wet(T.get(k))) {
+                seen.add(k);
+                q.push([px + dx, py + dy]);
+              }
+            }
+          }
+          patch = seen.size;
+        }
+        if (patch && patch <= 2)
+          for (const f of ['fg1', 'fg2'])
+            if (t[f] === WATER || SHORE.has(t[f])) changes.push({field: f, from: t[f], to: 0});
+        const land = (dx, dy) => {
+          const n = T.get(`${x + dx},${y + dy}`);
+          return n &&
+            n.ground &&
+            n.ground !== WATER &&
+            !SHORE.has(n.ground) &&
+            !SHORE.has(n.bg1) &&
+            !SHORE.has(n.ground2)
+            ? n.ground
+            : 0;
+        };
+        const want = () => {
+          const N = land(0, -1),
+            E = land(1, 0),
+            S = land(0, 1),
+            W = land(-1, 0),
+            NE = land(1, -1),
+            SE = land(1, 1),
+            SW = land(-1, 1),
+            NW = land(-1, -1);
+          // (land on opposite sides: a channel one tile wide - no single piece; left alone)
+          if ((N && S) || (E && W)) return null;
+          const piece =
+            N && W
+              ? 2
+              : N && E
+                ? 4
+                : S && W
+                  ? 16
+                  : S && E
+                    ? 18
+                    : N
+                      ? 3
+                      : S
+                        ? 17
+                        : W
+                          ? 9
+                          : E
+                            ? 11
+                            : SE
+                              ? 555
+                              : SW
+                                ? 556
+                                : NE
+                                  ? 562
+                                  : NW
+                                    ? 563
+                                    : 0;
+          return [piece, N || E || S || W || SE || SW || NE || NW];
+        };
+        const SIDE = {3: [0, -1], 17: [0, 1], 9: [-1, 0], 11: [1, 0]};
+        // (on its own: a channel drawn with a piece as its ground all the way down is deliberate)
+        const sameGround =
+          [
+            [1, 0],
+            [-1, 0],
+            [0, 1],
+            [0, -1],
+          ].filter(([dx, dy]) => T.get(`${x + dx},${y + dy}`)?.ground === t.ground).length >= 2;
+        if (SHORE.has(t.ground) && !t.bg1 && !t.ground2 && !sameGround) {
+          const w = want();
+          if (w)
+            changes.push(
+              ...(w[0]
+                ? [
+                    {field: 'ground', from: t.ground, to: w[1]},
+                    {field: 'bg1', from: 0, to: w[0]},
+                  ]
+                : [{field: 'ground', from: t.ground, to: WATER}]),
+            );
+        } else
+          for (const f of ['bg1', 'ground2']) {
+            const v = t[f];
+            if (!SIDE[v] || land(...SIDE[v])) continue;
+            // (only where it faces another shore's side piece at a right angle - two shores meeting,
+            // which share an inner corner: a side piece facing water in general was often drawn
+            // so on purpose, and replacing it broke ponds and waterfalls into blocks)
+            const facing = T.get(`${x + SIDE[v][0]},${y + SIDE[v][1]}`),
+              fp =
+                facing &&
+                (SHORE.has(facing.bg1) ? facing.bg1 : SHORE.has(facing.ground2) ? facing.ground2 : 0),
+              perpendicular = SIDE[fp] && (SIDE[fp][0] === 0) !== (SIDE[v][0] === 0);
+            if (!perpendicular) continue;
+            const w = want();
+            if (!w || ![555, 556, 562, 563].includes(w[0]) || w[0] === v) continue;
+            // (onto bg1 if it is free: a piece on ground2 was under something else on bg1)
+            if (f === 'ground2' && !t.bg1)
+              changes.push({field: 'ground2', from: v, to: 0}, {field: 'bg1', from: 0, to: w[0]});
+            else changes.push({field: f, from: v, to: w[0]});
+            break;
+          }
+        if (changes.length) found.push({map: id, kind: 'rogue', x, y, changes});
       }
       // under: a shore piece (water drawn with a bank) over water ground. Its clear parts are the
       // land's side, so the ground under it is the land's: water there bleeds blue through the
@@ -909,7 +1079,7 @@ export function scanMaps(maps, {only = null} = {}) {
     }
     a.tiles.push({x: f.x, y: f.y, changes: f.changes, ...(f.create ? {create: true} : {})});
   }
-  const order = {gap: 0, under: 1, stair: 2, hole: 3, edge: 4, blink: 5};
+  const order = {gap: 0, rogue: 1, under: 2, stair: 3, hole: 4, edge: 5, blink: 6};
   areas.sort((a, b) => order[a.kind] - order[b.kind] || b.tiles.length - a.tiles.length || a.map - b.map);
   const proposals = areas.map((a, i) => {
     const xs = a.tiles.map(p => p.x),

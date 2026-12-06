@@ -46,7 +46,7 @@ if (mode === 'scan') {
   const proposals = scanMaps(maps, {only});
   fs.writeFileSync(path.join(dir, 'proposals.json'), JSON.stringify(proposals, null, 1));
   const count = k => proposals.filter(p => p.kind === k);
-  for (const k of ['gap', 'under', 'stair', 'hole', 'edge', 'blink'])
+  for (const k of ['gap', 'rogue', 'under', 'stair', 'hole', 'edge', 'blink'])
     console.log(
       `${k.padEnd(5)} ${String(count(k).length).padStart(4)} areas, ${count(k).reduce((n, p) => n + p.tiles.length, 0)} tiles`,
     );
