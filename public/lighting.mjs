@@ -232,7 +232,10 @@ export class Lighting {
     // Darkness per tile from its zone (modLighting UpdateLights per zone).
     // The same tiles, light level and map as last frame (the view moved within a tile): the darkness
     // grid, spill included, is the same - kept rather than worked out again every frame.
-    const darkKey = `${tx0},${ty0},${outdoor},${flags}`;
+    // (the whole grid's extent: its width changes with the camera's place within a tile, and a grid
+    // of another width read with this one's rows shifted the darkness across the view until the
+    // light level next changed - the Study's corner lit up at the map's edge, zoomed in)
+    const darkKey = `${tx0},${ty0},${tx1},${ty1},${outdoor},${flags}`;
     let dark;
     if (this.darkCache?.map === map && this.darkCache.key === darkKey) {
       dark = this.darkCache.dark;

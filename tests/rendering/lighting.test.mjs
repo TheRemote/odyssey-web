@@ -113,3 +113,32 @@ test("a player's light changes smoothly as they walk past a wall, not with a jum
     prev = next;
   }
 });
+
+test('the view moving within a tile near the map edge shows the same light as drawn afresh', () => {
+  // The darkness grid was kept by its top-left tile alone; its width changes with the camera's
+  // place within a tile, so a grid of another width was read with its rows shifted - the Study in
+  // Crendale Keep lit up in the corner at the map's edge, zoomed in, until the light level changed.
+  const map = cave(36, 36);
+  map.zones = [
+    {...map.zones[0], x1: 0, y1: 0, x2: 11, y2: 11, flags: 2},
+    {...map.zones[0], id: 2, x1: 0, y1: 12, x2: 11, y2: 23, flags: ALWAYS_DARK},
+    {...map.zones[0], id: 3, x1: 12, y1: 0, x2: 35, y2: 35, flags: 0},
+  ];
+  const ctx = {save() {}, restore() {}, drawImage() {}, set imageSmoothingEnabled(_v) {}},
+    l = new Lighting();
+  l.canvas = {getContext: () => ({putImageData() {}})};
+  l.image = {data: new Uint8ClampedArray(192 * 192 * 4)};
+  l.draw(ctx, map, 200, [], {x: 0, y: 260});
+  l.draw(ctx, map, 200, [], {x: 16.144, y: 260});
+  // (counted, not assert.deepEqual on the arrays: a failing deepEqual of two 36,864-cell arrays
+  // builds a diff of both in full - it used up all memory and took the desktop down)
+  const fresh = lightMap(map, {x: 16.144, y: 260}, 200);
+  let wrong = 0,
+    first = -1;
+  for (let i = 0; i < fresh.length; i++)
+    if (l.map[i] !== fresh[i]) {
+      wrong++;
+      if (first < 0) first = i;
+    }
+  assert.equal(wrong, 0, `${wrong} cells differ; first at ${first}: ${l.map[first]} vs ${fresh[first]}`);
+});
