@@ -172,6 +172,16 @@ From the user's Overworld finds ((199, 165), (215-216, 168), (223, 168)):
   shore's side piece (an 11 facing a 3) becomes the inner corner they share (562). Not side
   pieces facing water in general: those were often drawn so on purpose (ponds, waterfalls).
 
+## Objects on black (the scan's `black`)
+
+An object drawn on black (a rock, a barrel, a dead tree) used as a tile's **ground** shows its
+black (Ancient Isle Guild Hall (7-8, 6-8)). As an overlay its black is clear: move it to bg1 (or
+ground2 under a bg1) and give the tile the ground around it. Which graphics are drawn on black is
+measured from the sheet (`game/editor/black-tiles.json`: the black share, and the share of the
+tile's outer edge that is black). Only graphics with black around 70%+ of their edge: holes (cave
+mouths, pits, wall openings) are black in the middle, framed by ground, and are drawn as ground
+on purpose. Only amid ordinary ground on 3+ sides.
+
 ## Black void in outdoor maps
 
 On maps under 10% void, a blank stretch of 100+ drawn tiles is filled like a block never filled

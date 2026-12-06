@@ -11,6 +11,7 @@ const KIND = {
   gap: 'Block never filled',
   under: 'Wrong ground under an edge',
   rogue: 'Stray piece',
+  black: 'Object on black',
   stair: 'Staircase shore (by hand)',
 };
 const view = {proposals: [], kind: 'all', loading: false};

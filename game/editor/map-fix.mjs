@@ -12,9 +12,16 @@
 //
 // Every proposal is for review: in trials many of each kind were not improvements (black squares
 // on purpose, floors flashing on purpose), so nothing is applied without a look.
+import {readFileSync} from 'node:fs';
 const WATER = 10;
 // The shore pieces: water with a bank facing the land (docs/map-editing-rules.md).
 const SHORE = new Set([2, 3, 4, 9, 11, 16, 17, 18, 555, 556, 562, 563]);
+// Tile graphics drawn on black (measured from assets/tiles_rsc.png): meant as overlays.
+// (and how much of each one's outer edge is black: an object on black has black around it, a hole
+// - a cave mouth, a pit - is black in the middle, framed by ground)
+const BLACK_DATA = JSON.parse(readFileSync(new URL('./black-tiles.json', import.meta.url), 'utf8'));
+const BLACK = new Map(Object.entries(BLACK_DATA.black).map(([k, v]) => [Number(k), v]));
+const BLACK_BORDER = new Map(Object.entries(BLACK_DATA.border).map(([k, v]) => [Number(k), v]));
 const index = m => {
   const T = new Map(m.tiles.map(t => [`${t.x},${t.y}`, t]));
   T.w = m.width;
@@ -774,6 +781,36 @@ export function scanMaps(maps, {only = null} = {}) {
           }
         if (changes.length) found.push({map: id, kind: 'rogue', x, y, changes});
       }
+      // black: an object drawn on black used as a tile's ground (a rock, a barrel, a dead tree on
+      // Ancient Isle Guild Hall (7-8, 6-8)): its black shows. Moved onto an overlay slot (where
+      // black is clear) over the ground around it. Only amid ordinary ground (3+ sides).
+      const black = BLACK.get(t.ground) ?? 0;
+      if (black >= 0.3 && black < 0.95 && (BLACK_BORDER.get(t.ground) ?? 0) >= 0.7 && !t.bg2) {
+        const around = [
+          [1, 0],
+          [-1, 0],
+          [0, 1],
+          [0, -1],
+        ]
+          .map(([dx, dy]) => T.get(`${x + dx},${y + dy}`))
+          .filter(n => n && n.ground && !BLACK.has(n.ground) && n.ground !== WATER);
+        const slot = !t.bg1 ? 'bg1' : !t.ground2 ? 'ground2' : null;
+        if (around.length >= 3 && slot) {
+          const c = new Map();
+          for (const n of around) c.set(n.ground, (c.get(n.ground) ?? 0) + 1);
+          const g = [...c].sort((a, b) => b[1] - a[1])[0][0];
+          found.push({
+            map: id,
+            kind: 'black',
+            x,
+            y,
+            changes: [
+              {field: 'ground', from: t.ground, to: g},
+              {field: slot, from: 0, to: t.ground},
+            ],
+          });
+        }
+      }
       // under: a shore piece (water drawn with a bank) over water ground. Its clear parts are the
       // land's side, so the ground under it is the land's: water there bleeds blue through the
       // corner (the user's rule; rock shores were drawn so, many beaches were not).
@@ -1084,7 +1121,7 @@ export function scanMaps(maps, {only = null} = {}) {
     }
     a.tiles.push({x: f.x, y: f.y, changes: f.changes, ...(f.create ? {create: true} : {})});
   }
-  const order = {gap: 0, rogue: 1, under: 2, stair: 3, hole: 4, edge: 5, blink: 6};
+  const order = {gap: 0, rogue: 1, black: 2, under: 3, stair: 4, hole: 5, edge: 6, blink: 7};
   areas.sort((a, b) => order[a.kind] - order[b.kind] || b.tiles.length - a.tiles.length || a.map - b.map);
   const proposals = areas.map((a, i) => {
     const xs = a.tiles.map(p => p.x),
