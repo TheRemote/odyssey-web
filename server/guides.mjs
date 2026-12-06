@@ -109,6 +109,7 @@ function describeNotes(self, found) {
     // For following it step by step: the item a step gets (not a plate's way), and whose drop.
     ...(n.key && n.key < OPENER && ['key', 'loot', 'npc'].includes(n.kind) && !n.opens ? {key: n.key} : {}),
     ...(n.kind === 'loot' && n.monster ? {monster: n.monster} : {}),
+    ...(n.kind === 'npc' && n.npc ? {npc: n.npc} : {}),
   }));
 }
 

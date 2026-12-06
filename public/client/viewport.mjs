@@ -487,7 +487,14 @@ function displayOf(tile) {
 // The waypoint's way, like a GPS line: a dotted trail over the ground along the route's steps
 // on this map, pulsing towards the quest; a diamond on the quest tile, or an arrow where the
 // way leaves this map (a warp or map edge).
+// The step followed is worked out a few times a second as the view is drawn (the bag, the
+// monsters and the player's place change between server updates).
+let stepAt = 0;
 function drawRoute(now) {
+  if (now - stepAt > 200) {
+    stepAt = now;
+    calls.followStep();
+  }
   const path = ui.questRoute?.ahead ?? ui.questRoute?.path;
   if (!ui.current) return;
   // A monster's drop to get: a ring on the nearest one.

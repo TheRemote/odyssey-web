@@ -186,7 +186,8 @@ function trimRoute() {
     // Off the line: within 4 tiles of a point of it, join it there (the line is drawn from the
     // player to that point) with no new route; farther, ask the server again - at most every 3 s
     // (each is a search on the server; it was every 0.7 s while a player wandered off the line).
-    if (!nextTo && ui.questRoute.path.length) {
+    // (Not while the step is a monster or an NPC to go to: the line isn't followed then.)
+    if (!nextTo && ui.questRoute.path.length && !ui.questRoute.focus) {
       // Join the line along tiles (it was drawn straight to its nearest point: often diagonally,
       // which no one can walk): of its points within 4 tiles, the one cheapest to walk to for the
       // way it saves. None reachable in a short walk: the server is asked for a new way.
@@ -441,7 +442,7 @@ export {
 };
 
 // Called from lower parts of the client through calls (client/calls.mjs).
-Object.assign(calls, {mapPlayers, nextStep, partyIds, questName});
+Object.assign(calls, {followStep, mapPlayers, nextStep, partyIds, questName});
 
 // Step by step: the waypoint leads to the first thing still to be done, and no farther. A step
 // that gets an item (pick it up, a monster's drop, a trade) is done once it is in the bag; a
@@ -483,10 +484,15 @@ function followStep() {
     }
     if (best) r.focus = {x: best.x, y: best.y};
   }
+  // A trade: the NPC himself, once on his map (he trades from where he stands, to a few tiles).
+  if (step?.kind === 'npc' && step.at?.[0] === s.mapId) {
+    const n = (ui.current.map?.npcs ?? []).find(n => n.npc === step.npc);
+    if (n) r.focus = {x: n.x, y: n.y};
+  }
   r.ahead = r.focus ? [] : at !== undefined ? r.path.slice(0, at + 1) : step ? [] : r.path;
   // An item step whose place the way has gone past without it (a pickup walked by): ask for a
   // way back to it (the server plans from what the player carries), every 5 s at most.
-  if (step && step.key && step.kind !== 'loot' && at === undefined && performance.now() - stepAsked > 5000) {
+  if (step?.kind === 'key' && at === undefined && performance.now() - stepAsked > 15000) {
     stepAsked = performance.now();
     fetchRoute();
   }
