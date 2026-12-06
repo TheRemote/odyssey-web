@@ -38,6 +38,11 @@ alternates with `bg1`.
   steady piece goes on `ground2`, never on `bg1` or `bg2`: replacing a frame makes the animated
   thing blink off every other frame (the Abyss orbs at (50, 6) and (57, 6) did, with the shore
   corner on bg1 and the orb on bg2 alone).
+- **Or move the decoration off the edge.** Where an animated decoration sits on a tile the outline
+  needs, move it to a plain tile nearby and give the edge tile its piece: the Abyss orbs went from
+  (50, 6) / (57, 6) down to (50, 7) / (57, 7) (plain water), leaving the shore corners 562 / 563
+  alone on bg1. **Move its attributes with it** — the orbs' light (attribute 19, `[100, 0, 1, 0]`)
+  went to the new tiles, and the old ones became plain blocked water.
 - **Corner pieces complete the outline**: wherever the outline turns, the inner/outer corner piece
   (2/4/16/18, 555/556/562/563) goes on that tile, stacked with whatever else it needs, so the
   bank is unbroken from side to side.
