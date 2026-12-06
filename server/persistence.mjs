@@ -236,7 +236,20 @@ function stripRuntime(self, s) {
 // A session's combat.maps/parameters/monsters alias the shared monster state, which is
 // snapshotted once below; copying them with every session cost a copy of all hosted
 // areas per player per commit (the world maps host many more areas at once).
-function snapshotSession(self, s) {
+function snapshotSession(self, s, light = false) {
+  // A plain step (light) changes only the player's position and pace, their combat book and a few
+  // runtime notes: those are copied; inventory, bank, quests and the rest are the same objects (the
+  // mover's whole session was copied on every step).
+  if (light) {
+    const copy = {...s, state: structuredClone(s.state)};
+    if (s.combat) {
+      const {maps: _maps, parameters: _parameters, monsters: _monsters, ...combat} = s.combat;
+      copy.combat = structuredClone(combat);
+    }
+    for (const k of ['npcGreeted', 'npcTalked', 'nearNpc', 'walkRouting'])
+      if (s[k] && typeof s[k] === 'object') copy[k] = structuredClone(s[k]);
+    return copy;
+  }
   if (!s.combat) return structuredClone(s);
   const {maps: _maps, parameters: _parameters, monsters: _monsters, ...combat} = s.combat;
   return structuredClone({...s, combat});
@@ -375,7 +388,7 @@ function takeSnapshot(self, inScope, scopedAccounts, areas) {
   const previous = {
     sessions: [...self.sessions]
       .filter(([sid]) => !inScope || inScope.has(sid))
-      .map(([sid, s]) => [sid, snapshotSession(self, s)]),
+      .map(([sid, s]) => [sid, snapshotSession(self, s, !!areas)]),
     shared: {
       maps: areas
         ? {

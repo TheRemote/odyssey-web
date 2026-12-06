@@ -15,6 +15,33 @@ import {inSight, SIGHT} from '../../public/viewport.mjs';
 // World merge (docs/world-merge.md): positions are world coordinates on world maps;
 // monster, ground-item and door state is per area (shared.maps is keyed by area id).
 // The live world's authoritative combat, monster, script and shared-state engine.
+// The areas of a world map overlapping a rectangle, in their usual order: from an index of the
+// areas by 12x12 block, built once per map (the Overworld has hundreds of areas, and every step,
+// view and frame filtered them all, several times over).
+const AREA_BLOCK = 12;
+const areaIndexes = new WeakMap();
+function areasNear(map, x1, y1, x2, y2) {
+  const list = areas(map);
+  let index = areaIndexes.get(list);
+  if (!index) {
+    index = new Map();
+    for (const a of list)
+      for (let by = Math.floor(a.y1 / AREA_BLOCK); by <= Math.floor(a.y2 / AREA_BLOCK); by++)
+        for (let bx = Math.floor(a.x1 / AREA_BLOCK); bx <= Math.floor(a.x2 / AREA_BLOCK); bx++) {
+          const k = bx * 65536 + by;
+          if (!index.has(k)) index.set(k, []);
+          index.get(k).push(a);
+        }
+    areaIndexes.set(list, index);
+  }
+  const found = new Set();
+  for (let by = Math.floor(y1 / AREA_BLOCK); by <= Math.floor(y2 / AREA_BLOCK); by++)
+    for (let bx = Math.floor(x1 / AREA_BLOCK); bx <= Math.floor(x2 / AREA_BLOCK); bx++)
+      for (const a of index.get(bx * 65536 + by) ?? [])
+        if (a.x1 <= x2 && a.x2 >= x1 && a.y1 <= y2 && a.y2 >= y1) found.add(a);
+  return found.size < 2 ? [...found] : [...found].sort((p, q) => p.ordinal - q.ordinal);
+}
+
 export class SourceCombat {
   constructor(catalog, maps, options = {}) {
     const {now = Date.now, rng = Math.random, characters, ground, hooks} = options;
@@ -117,13 +144,17 @@ export class SourceCombat {
   // extra: LEASH for monsters, which roam up to LEASH tiles outside their area.
   areasInSight(mapId, x, y, extra = 0) {
     const r = SIGHT + extra;
-    return areas(this.maps.get(mapId) ?? {spawns: []}).filter(
-      a => a.x1 <= x + r && a.x2 >= x - r && a.y1 <= y + r && a.y2 >= y - r,
-    );
+    return areasNear(this.maps.get(mapId) ?? {spawns: []}, x - r, y - r, x + r, y + r);
   }
   // The live monster on a world tile, from whichever area it belongs to.
   monsterTile(mapId, x, y) {
-    for (const a of areas(this.maps.get(mapId) ?? {spawns: []}))
+    for (const a of areasNear(
+      this.maps.get(mapId) ?? {spawns: []},
+      x - LEASH,
+      y - LEASH,
+      x + LEASH,
+      y + LEASH,
+    ))
       if (a.x1 - LEASH <= x && a.x2 + LEASH >= x && a.y1 - LEASH <= y && a.y2 + LEASH >= y) {
         const m = this.shared.maps[a.id]?.monsters.find(m => m.monsterId > 0 && m.x === x && m.y === y);
         if (m) return m;

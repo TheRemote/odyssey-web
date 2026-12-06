@@ -2,13 +2,30 @@
 // Input is the sanitized recipient view, never sessions or runtime records.
 // Numbers, strings and the like compare directly; only objects and arrays need their text (the
 // text of every field of every entity, both sides, on every tick was most of a busy server's work).
-const equal = (a, b) =>
-  a === b ||
-  (a !== null &&
-    b !== null &&
-    typeof a === 'object' &&
-    typeof b === 'object' &&
-    JSON.stringify(a) === JSON.stringify(b));
+// (compared in place: the JSON text of both sides was two strings made per field per entity)
+function equal(a, b) {
+  if (a === b) return true;
+  if (a === null || b === null || typeof a !== 'object' || typeof b !== 'object') return false;
+  if (Array.isArray(a)) {
+    if (!Array.isArray(b) || a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) if (!equal(a[i], b[i])) return false;
+    return true;
+  }
+  if (Array.isArray(b)) return false;
+  let n = 0;
+  for (const k in a) {
+    if (!Object.hasOwn(a, k)) continue;
+    // (JSON leaves out undefined fields: they count as absent)
+    if (a[k] === undefined) {
+      if (b[k] !== undefined) return false;
+      continue;
+    }
+    n++;
+    if (!Object.hasOwn(b, k) || !equal(a[k], b[k])) return false;
+  }
+  for (const k in b) if (Object.hasOwn(b, k) && b[k] !== undefined) n--;
+  return n === 0;
+}
 const omit = (v, key) => (v == null ? v : Object.fromEntries(Object.entries(v).filter(([k]) => k !== key)));
 // Plain loops, nothing made unless something changed (this runs for every entity of every view
 // that changed: the arrays and objects it built each time showed in the server's profile).

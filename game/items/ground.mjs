@@ -9,6 +9,8 @@ const inside = (map, x, y) =>
   Number.isInteger(x) &&
   Number.isInteger(y) &&
   (map.world ? inArea(map, x, y) : x >= 0 && y >= 0 && x < (map.width ?? 12) && y < (map.height ?? 12));
+const itemTileCache = new WeakMap();
+
 export class SharedGroundItems {
   constructor(
     catalog,
@@ -293,8 +295,10 @@ export class SharedGroundItems {
     const mapState = this._prepare(map);
     this._cleanExpired(mapState);
     const items = [];
-    for (const tile of map.tiles) {
-      if (!tile || tile.att !== 7) continue;
+    // (the map's item tiles, found once per map: every view scanned every tile of every area)
+    let itemTiles = itemTileCache.get(map.tiles);
+    if (!itemTiles) itemTileCache.set(map.tiles, (itemTiles = map.tiles.filter(t => t && t.att === 7)));
+    for (const tile of itemTiles) {
       const [lo, hi, a, b] = tile.attData ?? [0, 0, 0, 0],
         object = this.ground.objects.get(hi * 256 + lo);
       if (!object) continue;
